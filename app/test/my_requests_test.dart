@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/media_request.dart';
 import 'package:onyx/models/my_request.dart';
+import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/screens/requests/my_requests_screen.dart';
+import 'package:onyx/screens/requests/request_stage.dart';
+import 'package:onyx/screens/requests/widgets/request_stepper.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/widgets/global/onyx_dialog.dart';
 import 'package:provider/provider.dart';
@@ -14,26 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Api extends ApiClient {
   _Api(this.requests,
-      {this.all = const [],
-      this.access = RequestAccess.basic,
-      this.sso = false});
+      {this.all = const [], this.access = RequestAccess.basic});
   final List<MyRequest> requests;
   final List<MyRequest> all;
   final RequestAccess access;
-  final bool sso;
   final moderated = <(List<int>, RequestModeration, String?)>[];
-  int tickets = 0;
-
-  @override
-  Future<bool> supportsMediaHubSso() async => sso;
-
-  @override
-  Future<MediaHubTicket> openMediaHubTicket() async {
-    tickets++;
-    // Une adresse que openExternalUrl refuse : le test ne lance pas de
-    // navigateur, il passe par le presse-papiers.
-    return const MediaHubTicket(url: 'pas-une-adresse', expiresIn: 60);
-  }
 
   @override
   Future<List<MyRequest>> getMyRequests() async => requests;
@@ -121,11 +108,215 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Matrix'), findsOneWidget);
-    // Libellés en capitales, comme les pastilles d'OnyxHub.
-    expect(find.text('EN COURS'), findsOneWidget);
+    // Une demande en route montre son parcours, pas une pastille : l'étape
+    // où elle en est, et la progression chiffrée du téléchargement.
+    expect(find.byType(RequestStepper), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : Téléchargement'), findsOneWidget);
+    expect(find.text('40 %'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // Une demande arrivée garde sa pastille, en capitales comme chez OnyxHub.
     expect(find.text('Saison 1'), findsOneWidget);
     expect(find.text('DISPONIBLE'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  test('le parcours d’une demande se lit de son statut', () {
+    List<RequestStepState> states(MyRequestStatus status) =>
+        [for (final step in RequestTimeline.steps(status)) step.state];
+    const done = RequestStepState.done;
+    const todo = RequestStepState.todo;
+
+    // Demandé, téléchargement, import, disponible : les mêmes quatre étapes
+    // que dans MediaHub et sorraa.
+    expect([
+      for (final step in RequestTimeline.steps(MyRequestStatus.processing))
+        step.label
+    ], [
+      'Demandé',
+      'Téléchargement',
+      'Import',
+      'Disponible'
+    ]);
+    // En attente d'une décision, la demande n'a pas encore passé la première.
+    expect(states(MyRequestStatus.pending),
+        [RequestStepState.waiting, todo, todo, todo]);
+    // Approuvée : on attend une release à télécharger.
+    expect(states(MyRequestStatus.approved),
+        [done, RequestStepState.waiting, todo, todo]);
+    expect(states(MyRequestStatus.processing),
+        [done, RequestStepState.active, todo, todo]);
+    expect(states(MyRequestStatus.available), [done, done, done, done]);
+  });
+
+  test('le parcours suit l’étape que le compagnon donne : téléchargement, import',
+      () {
+    List<RequestStepState> states(RequestTransferSummary transfer) => [
+          for (final step
+              in RequestTimeline.steps(MyRequestStatus.processing, transfer))
+            step.state
+        ];
+    const done = RequestStepState.done;
+    const todo = RequestStepState.todo;
+
+    // Le téléchargement est fini, la copie dans la bibliothèque tourne.
+    expect(
+        states(const RequestTransferSummary(
+          step: RequestTransferStep.importing,
+          state: RequestTransferState.active,
+          progress: 37.5,
+        )),
+        [done, done, RequestStepState.active, todo]);
+    // Un téléchargement sans source est bloqué, pas « en cours ».
+    expect(
+        states(const RequestTransferSummary(
+          step: RequestTransferStep.downloading,
+          state: RequestTransferState.stuck,
+          progress: 12,
+        )),
+        [done, RequestStepState.stuck, todo, todo]);
+    expect(
+        states(const RequestTransferSummary(
+          step: RequestTransferStep.importing,
+          state: RequestTransferState.failed,
+          progress: 0,
+        )),
+        [done, done, RequestStepState.failed, todo]);
+
+    // La barre chiffre l'étape en cours : ici l'import, pas le téléchargement.
+    const importing = MyRequest(
+      tmdbId: 603,
+      mediaType: RequestMediaType.movie,
+      title: 'Matrix',
+      posterPath: null,
+      seasons: [],
+      status: MyRequestStatus.processing,
+      requestedAt: null,
+      progress: 100,
+      transfer: RequestTransferSummary(
+        step: RequestTransferStep.importing,
+        state: RequestTransferState.active,
+        progress: 37.5,
+      ),
+    );
+    expect(RequestTimeline.stepProgress(importing), 0.375);
+    expect(RequestTimeline.shortLabel(importing), '38 %');
+    expect(RequestTimeline.sentence(importing), 'Import dans la bibliothèque');
+  });
+
+  test('une demande lit son parcours dans « transfer », absent sans sorraa', () {
+    final request = MyRequest.fromJson({
+      'tmdbId': 1399,
+      'mediaType': 'tv',
+      'status': 'processing',
+      'progress': 80.8,
+      'transfer': {
+        'step': 'download',
+        'state': 'active',
+        'progress': 80.8,
+        'count': 2
+      },
+    });
+    expect(request.transfer?.step, RequestTransferStep.downloading);
+    expect(request.transfer?.state, RequestTransferState.active);
+    expect(request.transfer?.count, 2);
+    expect(RequestTimeline.sentence(request), '2 téléchargements en cours');
+    expect(MyRequest.fromJson({'status': 'processing'}).transfer, isNull);
+  });
+
+  group('compteurs, familles et recherche', () {
+    MyRequest request(String title, MyRequestStatus status) => MyRequest(
+          tmdbId: title.hashCode,
+          mediaType: RequestMediaType.movie,
+          title: title,
+          posterPath: null,
+          seasons: const [],
+          status: status,
+          requestedAt: null,
+          progress: null,
+        );
+
+    Future<void> pump(WidgetTester tester, List<MyRequest> requests) async {
+      // Assez haut pour que la liste, construite à la demande, monte les
+      // trois familles.
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        value: _Api(requests),
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('les demandes sont rangées par famille, celles en route d’abord',
+        (tester) async {
+      await pump(tester, [
+        request('Arrivé', MyRequestStatus.available),
+        request('En attente', MyRequestStatus.pending),
+        request('En route', MyRequestStatus.processing),
+      ]);
+
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('EN COURS'), lessThan(top('En route')));
+      expect(top('En route'), lessThan(top('EN ATTENTE D’APPROBATION')));
+      expect(top('EN ATTENTE D’APPROBATION'), lessThan(top('TERMINÉES')));
+      expect(top('TERMINÉES'), lessThan(top('Arrivé')));
+    });
+
+    testWidgets('un compteur ne garde que sa famille, « Toutes » rend la liste',
+        (tester) async {
+      await pump(tester, [
+        request('Arrivé', MyRequestStatus.available),
+        request('Refusé', MyRequestStatus.declined),
+        request('En route', MyRequestStatus.processing),
+      ]);
+      // Une famille vide n'a pas de compteur.
+      expect(find.bySemanticsLabel('En attente : 0'), findsNothing);
+      expect(find.bySemanticsLabel('Toutes : 3'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Refusées : 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Refusé'), findsOneWidget);
+      expect(find.text('Arrivé'), findsNothing);
+      expect(find.text('En route'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Toutes : 3'));
+      await tester.pumpAndSettle();
+      expect(find.text('Arrivé'), findsOneWidget);
+      expect(find.text('En route'), findsOneWidget);
+    });
+
+    testWidgets('la recherche filtre par titre, et dit quand rien ne répond',
+        (tester) async {
+      await pump(tester, [
+        request('Dune', MyRequestStatus.available),
+        request('Matrix', MyRequestStatus.processing),
+      ]);
+
+      await tester.enterText(find.byType(TextField), 'dun');
+      await tester.pumpAndSettle();
+      expect(find.text('Dune'), findsOneWidget);
+      expect(find.text('Matrix'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('Aucune demande ne porte ce titre.'), findsOneWidget);
+      // Les compteurs restent : ils comptent tout, pas la recherche.
+      expect(find.bySemanticsLabel('Toutes : 2'), findsOneWidget);
+    });
+
+    testWidgets('les demandes terminées se replient au-delà de cinq',
+        (tester) async {
+      await pump(tester, [
+        for (var i = 0; i < 8; i++)
+          request('Film $i', MyRequestStatus.available),
+      ]);
+      expect(find.text('Film 4'), findsOneWidget);
+      expect(find.text('Film 5'), findsNothing);
+
+      await tester.tap(find.text('Afficher les 8'));
+      await tester.pumpAndSettle();
+      expect(find.text('Film 7'), findsOneWidget);
+    });
   });
 
   testWidgets('sans demande, l’écran dit où elles apparaîtront',
@@ -293,52 +484,15 @@ void main() {
 
     await tester.tap(find.text('Refuser'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Doublon');
+    // Le champ du motif, pas la recherche de la page.
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(OnyxDialog), matching: find.byType(TextField)),
+        'Doublon');
     await tester.tap(find.descendant(
         of: find.byType(OnyxDialog), matching: find.text('Refuser')));
     await tester.pumpAndSettle();
     expect(api.moderated.single.$2, RequestModeration.decline);
     expect(api.moderated.single.$3, 'Doublon');
-  });
-
-  testWidgets(
-      'Ouvrir MediaHub tire un code au clic, seulement chez un MediaHub qui le permet',
-      (tester) async {
-    final copied = <String>[];
-    tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied.add((call.arguments as Map)['text'] as String);
-      }
-      return null;
-    });
-    addTearDown(() => tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, null));
-    final api = _Api(const [], access: _moderator, sso: true);
-    await tester.pumpWidget(Provider<ApiClient>.value(
-      value: api,
-      child: const MaterialApp(home: MyRequestsScreen()),
-    ));
-    await tester.pumpAndSettle();
-    expect(api.tickets, 0, reason: 'le code ne vaut qu’une minute');
-
-    await tester.tap(find.byTooltip('Ouvrir MediaHub'));
-    await tester.pumpAndSettle();
-    expect(api.tickets, 1);
-    expect(copied, ['pas-une-adresse']);
-    expect(find.textContaining('Lien copié'), findsOneWidget);
-
-    // OnyxHub, ou un serveur qui ne sait pas tirer de code : pas de bouton.
-    for (final other in [
-      _Api(const [], access: _moderator),
-      _Api(const [], sso: true),
-    ]) {
-      await tester.pumpWidget(Provider<ApiClient>.value(
-        value: other,
-        child: MaterialApp(home: MyRequestsScreen(key: UniqueKey())),
-      ));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Ouvrir MediaHub'), findsNothing);
-    }
   });
 }

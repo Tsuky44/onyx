@@ -1,0 +1,75 @@
+{
+  "active": true,
+  "downloading": true,
+  "transfers": [
+    {
+      "id": 1,
+      "releaseName": "releaseName-value",
+      "season": 2,
+      "episode": 3,
+      "stage": "importing",
+      "step": "import",
+      "state": "active",
+      "progress": 4.5,
+      "message": "message-value",
+      "download": {
+        "progress": 5.5,
+        "size": 6,
+        "sizeLeft": 7,
+        "speed": 8,
+        "etaSeconds": 9,
+        "client": "client-value",
+        "clientDetail": "clientDetail-value",
+        "indexer": "indexer-value",
+        "protocol": "protocol-value",
+        "seeds": 10,
+        "swarmSeeds": 11,
+        "peers": 12,
+        "availability": 13.5,
+        "grabbedAt": "grabbedAt-value",
+        "statusSince": "statusSince-value",
+        "lastActivityAt": "lastActivityAt-value"
+      },
+      "import": {
+        "state": "running",
+        "step": "copying",
+        "progress": 14.5,
+        "files": 15,
+        "filesDone": 16,
+        "bytes": 17,
+        "bytesDone": 18,
+        "current": "current-value",
+        "currentProgress": 19.5,
+        "speed": 20,
+        "etaSeconds": 21,
+        "idleSeconds": 22,
+        "attempts": 23,
+        "nextTryAt": "nextTryAt-value",
+        "lastError": "lastError-value",
+        "failure": "failure-value"
+      }
+    }
+  ],
+  "download": {
+    "progress": 24.5,
+    "timeleft": "timeleft-value",
+    "speed": "speed-value",
+    "size": "size-value",
+    "sizeLeft": "sizeLeft-value",
+    "releaseTitle": "releaseTitle-value"
+  },
+  "imports": [
+    {
+      "releaseName": "releaseName-value",
+      "progress": 25.5,
+      "files": 26,
+      "filesDone": 27,
+      "size": "size-value",
+      "sizeDone": "sizeDone-value",
+      "sizeLeft": "sizeLeft-value",
+      "current": "current-value",
+      "failed": true,
+      "message": "message-value"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -425,5 +426,72 @@ func TestMediaHubEventsAreAppliedOncePerDelivery(t *testing.T) {
 	}
 	if _, ok := mediaHubStatusCache.Get("1399"); !ok {
 		t.Fatal("la même livraison a été appliquée deux fois")
+	}
+}
+
+// Le suivi par release : ce que MediaHub écrit de chaque release (étape,
+// état, vitesse, fichier en cours de copie…) arrive à l'app sans qu'un champ
+// se perde, résumé d'avant compris.
+func TestMediaHubContractProgressRelaysEachReleaseUntouched(t *testing.T) {
+	seedRequestUser(t, 3, "lea")
+	v1Stub(t, map[string]http.HandlerFunc{
+		"GET /progress/1399": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("type") != "tv" || r.Header.Get("X-Player-Username") != "lea" {
+				t.Errorf("suivi demandé : %s pour %q", r.URL.RawQuery, r.Header.Get("X-Player-Username"))
+			}
+			_, _ = w.Write(mediaHubContract(t, "progress.json"))
+		},
+	})
+	recorder := httptest.NewRecorder()
+	MediaHubProgress(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/progress?tmdbId=1399&type=tv", nil), nil, 3)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
+	}
+	var want, have interface{}
+	if err := json.Unmarshal(mediaHubContract(t, "progress.json"), &want); err != nil {
+		t.Fatalf("contract/mediahub/progress.json illisible : %v", err)
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &have); err != nil {
+		t.Fatalf("réponse illisible : %v", err)
+	}
+	if !reflect.DeepEqual(want, have) {
+		t.Fatalf("Onyx perd ou change un champ du suivi de MediaHub (contract/mediahub/progress.json).\nRendu à l'app : %s", recorder.Body.String())
+	}
+}
+
+// Un MediaHub d'avant le suivi par release ne rend pas `transfers` : l'app
+// reçoit une liste vide, pas null, et retombe sur le résumé.
+func TestMediaHubProgressWithoutTransfersRendersAnEmptyList(t *testing.T) {
+	seedRequestUser(t, 3, "lea")
+	v1Stub(t, map[string]http.HandlerFunc{
+		"GET /progress/603": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"active":true,"downloading":true,"download":{"progress":10,"timeleft":null,"speed":null,"size":null,"sizeLeft":null,"releaseTitle":"Matrix"},"imports":[]}`))
+		},
+	})
+	recorder := httptest.NewRecorder()
+	MediaHubProgress(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/progress?tmdbId=603&type=movie", nil), nil, 3)
+	if !strings.Contains(recorder.Body.String(), `"transfers":[]`) {
+		t.Fatalf("transfers attendu vide : %s", recorder.Body.String())
+	}
+}
+
+// Une demande en route dit où en est son titre sur le parcours : l'app en
+// tire les quatre étapes de « Mes demandes ».
+func TestMyRequestsCarryWhereTheTitleStandsOnItsJourney(t *testing.T) {
+	seedRequestUser(t, 3, "lea")
+	v1Stub(t, map[string]http.HandlerFunc{
+		"GET /requests": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(mediaHubContract(t, "requests_list_downloading.json"))
+		},
+	})
+	recorder := httptest.NewRecorder()
+	MediaHubMyRequests(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/mine", nil), nil, 3)
+	var got myRequestsResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &got); err != nil || recorder.Code != http.StatusOK || len(got.Requests) != 1 {
+		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
+	}
+	transfer := got.Requests[0].Transfer
+	if transfer == nil || transfer.Step != "download" || transfer.State != "active" || transfer.Progress != 80.8 || transfer.Count != 2 {
+		t.Fatalf("parcours du lot = %+v", transfer)
 	}
 }

@@ -53,6 +53,11 @@ abstract final class AppColors {
   /// un seul gris pour dire « pas là » partout.
   static const unavailableTint = Color(0x73000000);
 
+  /// Le fond d'une pastille de texte posée sur une affiche (le statut d'une
+  /// demande) : presque opaque, pour qu'un mot de 10 px se lise sur une
+  /// affiche claire comme sur une sombre.
+  static const posterTag = Color(0xD10A0A0A);
+
   /// Le voile de la recherche du bureau, posé sur la page floutée : assez
   /// dense pour que les affiches des résultats ne se mêlent pas à celles de
   /// dessous, assez léger pour qu'on reconnaisse encore la page qu'on a

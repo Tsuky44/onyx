@@ -9,6 +9,8 @@ import 'package:onyx/models/server_capabilities.dart';
 import 'package:onyx/models/watch_party_invite.dart';
 import 'package:onyx/models/media_request.dart';
 import 'package:onyx/models/my_request.dart';
+import 'package:onyx/models/request_progress.dart';
+import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
 import 'package:onyx/models/request_feed.dart';
 import 'package:onyx/models/request_release.dart';
@@ -366,6 +368,11 @@ void main() {
     expect(lot.note, isNotNull);
     expect(lot.requester, isNotNull);
     expect(lot.progress, isNotNull);
+    // Le parcours du titre : l'étape en cours, son état, son avancement.
+    expect(lot.transfer?.step, RequestTransferStep.importing);
+    expect(lot.transfer?.state, RequestTransferState.active);
+    expect(lot.transfer?.progress, greaterThan(0));
+    expect(lot.transfer?.count, greaterThan(0));
 
     final feed = RequestFeed.fromJson(_contract('requests_feed'));
     expect(feed.requests.single.mediaType, RequestMediaType.tv);
@@ -401,6 +408,75 @@ void main() {
     final ticket = MediaHubTicket.fromJson(_contract('mediahub_sso'));
     expect(ticket.url, isNotEmpty);
     expect(ticket.expiresIn, greaterThan(0));
+  });
+
+  // Le suivi d'un titre : chaque release sur son parcours, avec tout ce que
+  // sorraa en sait, puis le résumé des compagnons qui ne détaillent pas.
+  test('suivi d’une demande : chaque release, puis le résumé', () {
+    final progress = RequestProgress.fromJson(_contract('requests_progress'));
+
+    final transfer = progress.transfers.single;
+    expect(transfer.id, greaterThan(0));
+    expect(transfer.releaseName, 'releaseName-value');
+    expect(transfer.season, greaterThan(0));
+    expect(transfer.episode, greaterThan(0));
+    expect(transfer.stage, 'importing');
+    expect(transfer.step, RequestTransferStep.importing);
+    expect(transfer.state, RequestTransferState.active);
+    expect(transfer.progress, greaterThan(0));
+    expect(transfer.message, 'message-value');
+
+    final download = transfer.download;
+    expect(download.progress, greaterThan(0));
+    expect(download.size, greaterThan(0));
+    expect(download.sizeLeft, greaterThan(0));
+    expect(download.speed, greaterThan(0));
+    expect(download.etaSeconds, greaterThan(0));
+    expect(download.client, 'client-value');
+    expect(download.clientDetail, 'clientDetail-value');
+    expect(download.indexer, 'indexer-value');
+    expect(download.protocol, 'protocol-value');
+    expect(download.seeds, greaterThan(0));
+    expect(download.swarmSeeds, greaterThan(0));
+    expect(download.peers, greaterThan(0));
+    expect(download.availability, greaterThan(0));
+
+    final job = transfer.importJob!;
+    expect(job.state, 'running');
+    expect(job.step, 'copying');
+    expect(job.progress, greaterThan(0));
+    expect(job.files, greaterThan(0));
+    expect(job.filesDone, greaterThan(0));
+    expect(job.bytes, greaterThan(0));
+    expect(job.bytesDone, greaterThan(0));
+    expect(job.current, 'current-value');
+    expect(job.currentProgress, greaterThan(0));
+    expect(job.speed, greaterThan(0));
+    expect(job.etaSeconds, greaterThan(0));
+    expect(job.idleSeconds, greaterThan(0));
+    expect(job.attempts, greaterThan(0));
+    expect(job.lastError, 'lastError-value');
+    expect(job.failure, 'failure-value');
+
+    final summary = progress.download!;
+    expect(summary.progress, greaterThan(0));
+    expect(summary.timeLeft, 'timeleft-value');
+    expect(summary.speed, 'speed-value');
+    expect(summary.size, 'size-value');
+    expect(summary.sizeLeft, 'sizeLeft-value');
+    expect(summary.releaseTitle, 'releaseTitle-value');
+
+    final imported = progress.imports.single;
+    expect(imported.releaseName, 'releaseName-value');
+    expect(imported.progress, greaterThan(0));
+    expect(imported.files, greaterThan(0));
+    expect(imported.filesDone, greaterThan(0));
+    expect(imported.size, 'size-value');
+    expect(imported.sizeDone, 'sizeDone-value');
+    expect(imported.sizeLeft, 'sizeLeft-value');
+    expect(imported.current, 'current-value');
+    expect(imported.failed, isTrue);
+    expect(imported.message, 'message-value');
   });
 
   test('invitations à regarder ensemble, et qui inviter (ADR-0148)', () {

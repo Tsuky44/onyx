@@ -37,11 +37,15 @@ type Import struct {
 
 // Progress est le suivi d'un titre (GET /progress/:tmdbId) : les widgets de
 // téléchargement et d'import de MediaHub, sans rien recalculer côté Onyx.
+// Transfers détaille chaque release (sorraa) ; Download et Imports sont le
+// résumé d'avant, seul rendu par Radarr, Sonarr, Seerr ou un MediaHub plus
+// ancien.
 type Progress struct {
-	Active      bool      `json:"active"`
-	Downloading bool      `json:"downloading"`
-	Download    *Download `json:"download"`
-	Imports     []Import  `json:"imports"`
+	Active      bool       `json:"active"`
+	Downloading bool       `json:"downloading"`
+	Transfers   []Transfer `json:"transfers"`
+	Download    *Download  `json:"download"`
+	Imports     []Import   `json:"imports"`
 }
 
 // Progress rend le suivi d'un titre au nom du compte. ErrUnsupported dit que
@@ -71,6 +75,9 @@ func (c Client) Progress(ctx context.Context, as Account, tmdbID int, mediaType 
 	}
 	if progress.Imports == nil {
 		progress.Imports = []Import{}
+	}
+	if progress.Transfers == nil {
+		progress.Transfers = []Transfer{}
 	}
 	return progress, nil
 }

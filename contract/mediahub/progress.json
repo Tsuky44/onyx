@@ -1,0 +1,45 @@
+{
+  "active": true,
+  "downloading": true,
+  "transfers": [
+    {
+      "id": 812, "releaseName": "Show.S01E01.MULTi.1080p.WEB.H264-GRP", "season": 1, "episode": 1,
+      "stage": "importing", "step": "import", "state": "active", "progress": 37.5, "message": null,
+      "download": {
+        "progress": 100, "size": 4294967296, "sizeLeft": 0, "speed": 0, "etaSeconds": null,
+        "client": "qBittorrent", "clientDetail": null, "indexer": "Indexeur A", "protocol": "torrent",
+        "seeds": 12, "swarmSeeds": 40, "peers": 3, "availability": 1,
+        "grabbedAt": "2026-11-30T20:00:00Z", "statusSince": "2026-11-30T20:12:00Z", "lastActivityAt": "2026-11-30T20:12:00Z"
+      },
+      "import": {
+        "state": "running", "step": "copying", "progress": 37.5,
+        "files": 2, "filesDone": 0, "bytes": 4294967296, "bytesDone": 1610612736,
+        "current": "Show - S01E01.mkv", "currentProgress": 40.2,
+        "speed": 94371840, "etaSeconds": 28, "idleSeconds": 0,
+        "attempts": 0, "nextTryAt": null, "lastError": null, "failure": null
+      }
+    },
+    {
+      "id": 813, "releaseName": "Show.S01E02.MULTi.1080p.WEB.H264-GRP", "season": 1, "episode": 2,
+      "stage": "downloading", "step": "download", "state": "active", "progress": 42.5, "message": null,
+      "download": {
+        "progress": 42.5, "size": 2147483648, "sizeLeft": 1234803098, "speed": 5242880, "etaSeconds": 236,
+        "client": "qBittorrent", "clientDetail": null, "indexer": "Indexeur A", "protocol": "torrent",
+        "seeds": 14, "swarmSeeds": 52, "peers": 3, "availability": 1,
+        "grabbedAt": "2026-11-30T20:05:00Z", "statusSince": "2026-11-30T20:06:00Z", "lastActivityAt": "2026-11-30T20:14:00Z"
+      },
+      "import": null
+    }
+  ],
+  "download": {
+    "progress": 42.5, "timeleft": "3m", "speed": "5 MB/s", "size": "2 GB", "sizeLeft": "1.15 GB",
+    "releaseTitle": "Show.S01E02.MULTi.1080p.WEB.H264-GRP"
+  },
+  "imports": [
+    {
+      "releaseName": "Show.S01E01.MULTi.1080p.WEB.H264-GRP", "progress": 37.5, "files": 2, "filesDone": 0,
+      "size": "4 GB", "sizeDone": "1.5 GB", "sizeLeft": "2.5 GB", "current": "Show - S01E01.mkv",
+      "failed": false, "message": null
+    }
+  ]
+}

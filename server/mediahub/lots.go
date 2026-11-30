@@ -22,10 +22,14 @@ type Lot struct {
 	SeasonStatuses []SeasonStatus `json:"seasonStatuses"`
 	RequestedAt    string         `json:"requestedAt"`
 	UpdatedAt      string         `json:"updatedAt,omitempty"`
-	// Progress : 0 à 100 pendant un téléchargement. MediaHub v1 ne le donne
-	// pas encore (toujours null), OnyxHub le donnait.
+	// Progress : 0 à 100 pendant un téléchargement, quand le compagnon le
+	// donne (MediaHub avec sorraa, OnyxHub) ; nil sinon.
 	Progress *float64 `json:"progress"`
-	Waiting  *Waiting `json:"waiting,omitempty"`
+	// Transfer : l'étape en cours du titre (download ou import), son état et
+	// son avancement, quand MediaHub lit sorraa. L'app en tire le parcours à
+	// quatre étapes ; sans lui, elle retombe sur Status et Progress.
+	Transfer *TransferSummary `json:"transfer,omitempty"`
+	Waiting  *Waiting         `json:"waiting,omitempty"`
 	// Note est le motif d'un refus.
 	Note      *string `json:"note,omitempty"`
 	Requester string  `json:"requester,omitempty"`
@@ -125,6 +129,11 @@ func GroupLots(rows []Request) []Lot {
 		if lot.Progress == nil {
 			lot.Progress = row.Progress
 		}
+		// Le suivi est celui du titre : MediaHub rend le même à chaque ligne
+		// encore en route, la première qui le porte suffit.
+		if lot.Transfer == nil {
+			lot.Transfer = row.Transfer
+		}
 		if lot.Waiting == nil {
 			lot.Waiting = row.Waiting
 		}
@@ -150,6 +159,10 @@ func GroupLots(rows []Request) []Lot {
 		// ligne plus ancienne ne doit pas s'afficher sous « Disponible ».
 		if lot.Status == "available" || lot.Status == "partial" {
 			lot.Waiting = nil
+		}
+		// Tout est arrivé : plus de parcours à montrer.
+		if lot.Status == "available" {
+			lot.Transfer = nil
 		}
 		lots = append(lots, lot)
 	}
