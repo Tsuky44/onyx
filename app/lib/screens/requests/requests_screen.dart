@@ -14,6 +14,7 @@ import '../../utils/poster_url.dart';
 import '../../widgets/global/app_network_image.dart';
 import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/filter_panel/onyx_filter_dock.dart';
+import '../../widgets/global/live_refresh.dart';
 import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../widgets/global/staggered_entrance.dart';
@@ -501,10 +502,15 @@ class _RequestsScreenState extends State<RequestsScreen> {
                         children: [
                           if (showsInFlight) ...[
                             const SizedBox(height: 8),
-                            RequestsInFlightStrip(
-                              requests: provider.inFlight,
-                              onOpen: _openRequest,
-                              onSeeAll: () => _showView(RequestsView.mine),
+                            // Le bandeau n'existe que s'il reste une demande
+                            // en route : tant qu'on le voit, il se relit.
+                            LiveRefresh(
+                              onRefresh: _provider.refreshMine,
+                              child: RequestsInFlightStrip(
+                                requests: provider.inFlight,
+                                onOpen: _openRequest,
+                                onSeeAll: () => _showView(RequestsView.mine),
+                              ),
                             ),
                             const SizedBox(height: 24),
                           ],

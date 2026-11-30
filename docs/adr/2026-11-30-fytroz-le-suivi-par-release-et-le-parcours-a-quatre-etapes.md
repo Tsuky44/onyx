@@ -63,6 +63,17 @@ qu'un import peut durer autant que le téléchargement.
    OnyxHub), le parcours se lit du statut et de `progress`, comme avant.
 7. **Le résumé d'avant reste** (`download`, `imports`) pour les compagnons qui ne détaillent pas
    leurs releases : la fiche le pose sur le même parcours.
+8. **Le suivi est en direct, de bout en bout** (ajouté le 2026-12-01). Un film téléchargé en
+   moins de deux minutes restait affiché « Bloqué, 0 % » jusqu'à ce qu'on rouvre la fiche. Trois
+   causes, trois réponses :
+   - sorraa ne relit un téléchargement en file, en pause ou sans source que toutes les deux
+     minutes : tant que quelqu'un regarde, MediaHub lui demande un suivi rapproché
+     (`GET /grabs/{id}?watch=true`), et sorraa interroge alors son client toutes les 5 secondes ;
+   - la fiche ne relisait que le suivi, pas son propre état : `RequestProgressPanel.onChanged`
+     la prévient quand une release part, change d'étape ou arrive, et elle se relit sans repasser
+     par son chargement (`_refreshQuietly`). Le statut et « Lire » suivent sans qu'on la rouvre ;
+   - « Mes demandes » et le bandeau ne se relisaient qu'à l'ouverture : `LiveRefresh` les relit
+     toutes les 5 secondes tant qu'une demande est en route et qu'on les regarde.
 
 ## Écarté
 
@@ -72,9 +83,11 @@ qu'un import peut durer autant que le téléchargement.
   endroits (sorraa, MediaHub, Onyx) et divergerait au premier statut ajouté.
 - **Garder « Approuvée » comme étape.** L'approbation est une décision, pas un travail : elle se
   dit par l'état de « Demandé » (en attente) et par la phrase de la carte.
-- **Relire « Mes demandes » en continu.** La liste se relit toujours à l'ouverture, au retour
-  d'une fiche et après une décision : son parcours peut dater. Un sondage de fond touche le
-  cycle de vie de plusieurs écrans et n'a pas pu être essayé ici ; il reste à faire.
+- **Pousser les changements du serveur vers l'app.** Un canal ouvert en permanence (WebSocket,
+  SSE) pour quelques demandes en route : le sondage ne tourne que tant qu'on regarde
+  (`OnScreenState`) et ne coûte rien le reste du temps.
+- **Sonder la fiche en entier à chaque pas.** Sa lecture interroge TMDB et le compagnon : le
+  suivi seul est sondé, et la fiche ne se relit que lorsqu'il change de nature.
 
 ## Conséquences
 
@@ -87,6 +100,15 @@ qu'un import peut durer autant que le téléchargement.
   n'a été pris pour le même film, saison ou épisode (règle de MediaHub).
 - `contract/requests_progress.json` épingle ce que le serveur rend à l'app ; le test Dart lit
   aussi l'exemple de MediaHub (`contract/mediahub/progress.json`).
-- Tests : `request_transfer_test.dart` (lecture, mots, fiche large, téléphone, résumé d'avant),
+- Le pas du sondage de la fiche suit ce qui se passe : 2 secondes pendant un import, 3 tant
+  qu'une release est en route, 5 sinon. De retour sur l'écran, la lecture part tout de suite.
+- Après la fin du suivi, la fiche se relit encore à six sondages : le compagnon met quelques
+  secondes à dire « disponible ».
+- `MediaRequestsProvider.refreshMine` ne prévient les écrans que d'un vrai changement : relu
+  toutes les 5 secondes, il redessinerait sinon tout l'onglet pour rien.
+- Une relecture silencieuse ne rejoue pas la cascade d'arrivée de « Mes demandes » : sa clé
+  ne change qu'à un rechargement demandé.
+- Tests : `live_refresh_test.dart` (pas régulier, arrêt, panne), `request_transfer_test.dart`
+  (lecture, mots, fiche large, téléphone, résumé d'avant, fin du suivi),
   `my_requests_test.dart` (parcours, étape du compagnon), `api_contract_test.dart`,
   `server/handlers/mediahub_contract_test.go`, `server/mediahub/mediahub_test.go`.

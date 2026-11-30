@@ -239,4 +239,67 @@ void main() {
     await _pumpPanel(tester, null);
     expect(find.byType(RequestJourneyTrack), findsNothing);
   });
+
+  testWidgets(
+      'quand tout est arrivé, les cartes s’effacent et la fiche est prévenue',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Une release s'importe, l'autre se télécharge ; à la lecture suivante,
+    // tout est dans la bibliothèque.
+    final api = _ScriptedApi([_example(), null]);
+    var changes = 0;
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: api),
+        ChangeNotifierProvider(create: (_) => MediaRequestsProvider(api)),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: RequestProgressPanel(
+              tmdbId: 1399,
+              mediaType: RequestMediaType.tv,
+              onChanged: () => changes++,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.byType(RequestJourneyTrack), findsNWidgets(2));
+    expect(changes, 0, reason: 'la première lecture ne change rien');
+
+    // Un import tourne : la fiche relit de près, toutes les 2 secondes.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(api.reads, 2);
+    expect(find.byType(RequestJourneyTrack), findsNothing);
+    expect(changes, 1, reason: 'la fiche relit son statut et son bouton');
+
+    // Le compagnon met quelques secondes à dire « disponible » : la fiche est
+    // encore prévenue au sondage suivant.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(changes, 2);
+  });
+}
+
+/// Rend une réponse par lecture, puis la dernière indéfiniment.
+class _ScriptedApi extends ApiClient {
+  _ScriptedApi(this.answers);
+
+  final List<RequestProgress?> answers;
+  int reads = 0;
+
+  @override
+  Future<RequestProgress?> getRequestProgress(
+    int tmdbId,
+    RequestMediaType mediaType,
+  ) async {
+    final answer = answers[reads < answers.length ? reads : answers.length - 1];
+    reads++;
+    return answer;
+  }
 }
