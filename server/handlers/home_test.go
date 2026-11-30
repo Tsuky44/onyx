@@ -49,16 +49,16 @@ func decodeHome(t *testing.T) models.HomeResponse {
 func TestHomeRecentMoviesAreCardsNewestFirst(t *testing.T) {
 	cleanup := setupContinueWatchingTestDB(t)
 	defer cleanup()
-	seedMovies(t, 40)
+	seedMovies(t, homeRecentMovies+10)
 
 	resp := decodeHome(t)
 
 	if len(resp.RecentMovies) != homeRecentMovies {
 		t.Fatalf("RecentMovies = %d cards, want %d", len(resp.RecentMovies), homeRecentMovies)
 	}
-	// Film 39 is the newest, and the row is newest-first.
+	// The last film seeded is the newest, and the row is newest-first.
 	for i, card := range resp.RecentMovies {
-		want := fmt.Sprintf("Film %02d", 39-i)
+		want := fmt.Sprintf("Film %02d", homeRecentMovies+9-i)
 		if card.Title != want {
 			t.Fatalf("RecentMovies[%d] = %q, want %q", i, card.Title, want)
 		}
@@ -66,8 +66,8 @@ func TestHomeRecentMoviesAreCardsNewestFirst(t *testing.T) {
 }
 
 // TestHomeCollapsesVersionsIntoOneCard is the reason the limit cannot simply be
-// a LIMIT on the outer query: two files of one film are one card, so fifteen
-// cards need thirty rows.
+// a LIMIT on the outer query: two files of one film are one card, so a row of
+// cards needs twice as many rows.
 func TestHomeCollapsesVersionsIntoOneCard(t *testing.T) {
 	cleanup := setupContinueWatchingTestDB(t)
 	defer cleanup()
@@ -121,7 +121,7 @@ func TestHomeKeepsUnidentifiedMoviesApart(t *testing.T) {
 func TestHomeDiscoveryIsBoundedAndGrouped(t *testing.T) {
 	cleanup := setupContinueWatchingTestDB(t)
 	defer cleanup()
-	seedMovies(t, 60)
+	seedMovies(t, homeDiscoveryItems+20)
 
 	resp := decodeHome(t)
 
