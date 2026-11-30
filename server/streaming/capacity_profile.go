@@ -296,7 +296,11 @@ func registerTrials(reg *capacity.Registry, inv capacity.Inventory) {
 				if !encoderUsable(reg, enc.Name) {
 					return capacity.TrialResult{Note: enc.Name + " n'est pas un encodeur de ce serveur"}
 				}
-				return capacity.TrialResult{Works: resolveHardwareFilters(enc), Choice: enc.surface, GPU: true}
+				// Le tone mapping sur la carte (HARDWARE_TONEMAP) n'est pas
+				// encore une recette du profil : seul l'essai sans profil le
+				// règle (HardwareFiltersUsable).
+				filters, _ := resolveHardwareFilters(enc)
+				return capacity.TrialResult{Works: filters, Choice: enc.surface, GPU: true}
 			},
 		})
 	}

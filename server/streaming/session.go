@@ -81,6 +81,8 @@ type TranscodeSession struct {
 	// vidéo (hardware_filters.go) : si FFmpeg meurt avant le premier segment,
 	// c'est cette chaîne qui est retirée.
 	hardwareFilters bool
+	// hardwareToneMap dit que son tone mapping se fait aussi sur ce matériel.
+	hardwareToneMap bool
 	// vulkanGPU dit que le tone mapping de cette session passe par libplacebo
 	// sur un vrai circuit (vulkan_device.go), avec la même conséquence.
 	vulkanGPU bool

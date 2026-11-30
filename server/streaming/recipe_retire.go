@@ -30,6 +30,8 @@ type recipeKind int
 
 const (
 	recipeNone recipeKind = iota
+	// recipeHardwareToneMap : le tone mapping sur la carte (hardware_tonemap.go).
+	recipeHardwareToneMap
 	// recipeHardwareFilters : la chaîne qui garde l'image sur le circuit.
 	recipeHardwareFilters
 	// recipeVulkanGPU : libplacebo sur un vrai circuit.
@@ -45,6 +47,11 @@ const (
 // retirer deux recettes pour une seule mort.
 func (s *TranscodeSession) recipeAtFault() (recipeKind, string) {
 	switch {
+	// Le tone mapping sur la carte est le dernier arrivé et le moins éprouvé :
+	// lui d'abord. La session suivante garde la chaîne matérielle avec le tone
+	// mapping du processeur, et ne la retire que si elle meurt à son tour.
+	case s.hardwareToneMap:
+		return recipeHardwareToneMap, ""
 	case s.hardwareFilters:
 		return recipeHardwareFilters, ""
 	case s.vulkanGPU:
@@ -63,6 +70,9 @@ func retireRecipe(kind recipeKind, encoder, sessionID, stderr string) bool {
 	reason := strings.TrimSpace(stderr)
 	now := time.Now()
 	switch kind {
+	case recipeHardwareToneMap:
+		return noteHardwareToneMapDied(sessionID, stderr)
+
 	case recipeHardwareFilters:
 		if !hardwareFiltersOff.CompareAndSwap(false, true) {
 			return false

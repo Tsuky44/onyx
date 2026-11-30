@@ -35,6 +35,7 @@ func (in startInputs) optionsFor(quality string) TranscodeOptions {
 		Quality:                quality,
 		Encoder:                SelectedVideoEncoder(),
 		HardwareFilters:        HardwareFiltersUsable(),
+		HardwareToneMap:        HardwareToneMapUsable(),
 		HEVCEncoder:            in.hevcEncoder,
 		StartSeconds:           in.startSeconds,
 		Probe:                  in.probe,

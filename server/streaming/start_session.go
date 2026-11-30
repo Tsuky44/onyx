@@ -16,6 +16,7 @@ func (s *TranscodeSession) prepare(decision admission, inputs startInputs, previ
 	s.reservation = decision.served.cost
 	// Une image recopiée n'a pas de chaîne : usesHardwareFilters le sait.
 	s.hardwareFilters = options.usesHardwareFilters()
+	s.hardwareToneMap = options.usesHardwareToneMap()
 	s.vulkanGPU = sessionToneMapper(options).Vulkan && vulkanOnGPU()
 	if plan := options.Pipeline; plan != nil {
 		s.plan = plan
