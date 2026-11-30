@@ -1,0 +1,617 @@
+<title>Calendrier PC, propositions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Mise en page : une section par proposition, chacune dans un écran de PC 16:10
+   dessiné à 1280 x 800 puis mis à l'échelle de la colonne. Look unique sombre,
+   celui d'Onyx : tokens AppColors (Quiet Premium), police Manrope de l'app. */
+:root {
+  color-scheme: dark;
+  --page: #060607; --panel: #111113; --line: #232326;
+  --bg: #0A0A0A; --surface: #141414; --elev: #1C1C1C; --hover: #252525; --border: #2C2C2E;
+  --accent: #0A84FF; --accent-muted: #64B5FF; --request: #2F6FE4; --success: #30D158;
+  --t1: #F5F5F7; --t2: #A1A1A6; --t3: #6E6E73;
+  --glass: rgba(255,255,255,.06); --glass-b: rgba(255,255,255,.08);
+  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--t1); font-family: var(--font); font-size: 15px; line-height: 1.55; margin: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 80px; display: grid; gap: 64px; }
+.eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--t2); }
+.head h1 { font-weight: 800; font-size: clamp(30px, 5vw, 46px); line-height: 1.04; letter-spacing: -.025em; margin: 6px 0 14px; text-wrap: balance; }
+.head p { color: var(--t2); max-width: 70ch; margin: 0 0 10px; }
+.head p b { color: var(--t1); }
+.issues { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 18px; }
+.issues div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: var(--t2); }
+.issues div b { display: block; color: var(--t1); font-size: 14px; margin-bottom: 2px; }
+
+.sec { display: grid; gap: 14px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sec-head .n { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+.sec-head h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.sec-head .tag { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: rgba(10,132,255,.14); color: var(--accent-muted); border: 1px solid rgba(10,132,255,.3); }
+.cap { color: var(--t2); max-width: 78ch; margin: 0; }
+.cap b { color: var(--t1); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px; justify-self: start; }
+.seg button { font: inherit; font-size: 13px; font-weight: 600; color: var(--t2); background: none; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--t1); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pros { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 28px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--t2); }
+.pros li { padding-left: 18px; position: relative; }
+.pros li::before { content: "+"; position: absolute; left: 0; color: var(--success); font-weight: 800; }
+.pros li.minus::before { content: "-"; color: var(--t3); }
+.pros b { color: var(--t1); }
+
+/* ---------- L'écran : 1280 x 800, mis à l'échelle ---------- */
+.stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 30px 60px -30px #000; }
+.screen { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; transform-origin: 0 0; background: var(--bg); font-family: var(--font); font-size: 14px; line-height: 1.4; color: var(--t1); overflow: hidden; }
+.screen .view { position: absolute; inset: 0; }
+.screen .view[hidden] { display: none !important; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+
+/* En-tête de la coquille bureau (ShellDesktopHeader) */
+.shell { position: absolute; z-index: 20; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center; gap: 18px; padding: 0 0 0 28px; }
+.shell.solid { background: linear-gradient(var(--bg) 60%, rgba(10,10,10,0)); }
+.brand { height: 38px; padding: 0 16px; border-radius: 999px; display: flex; align-items: center; font-weight: 800; letter-spacing: .2em; font-size: 13px; background: rgba(20,20,20,.72); border: 1px solid var(--glass-b); backdrop-filter: blur(20px); }
+.tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(20,20,20,.72); border: 1px solid var(--glass-b); backdrop-filter: blur(20px); }
+.tabs span { font-size: 13px; font-weight: 600; color: var(--t2); padding: 7px 14px; border-radius: 999px; }
+.tabs span.on { color: var(--bg); background: var(--t1); }
+.shell .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.search { width: 220px; height: 38px; border-radius: 999px; background: rgba(20,20,20,.72); border: 1px solid var(--glass-b); display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px; color: var(--t3); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: #3A6EA5; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.caption { display: flex; align-self: stretch; margin-left: 6px; }
+.caption i { width: 46px; display: grid; place-items: center; color: var(--t2); }
+.caption svg { width: 11px; height: 11px; }
+
+/* Briques communes */
+.ico { width: 16px; height: 16px; flex: none; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--glass); border: 1px solid var(--glass-b); color: var(--t2); }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.server, .pill.ready { color: var(--success); }
+.pill.request { color: var(--accent-muted); background: rgba(47,111,228,.16); border-color: rgba(47,111,228,.35); }
+.pill.watching { color: var(--t1); }
+.dotsrc { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--t2); }
+.dotsrc.server, .dotsrc.ready { background: var(--success); }
+.dotsrc.request { background: var(--accent-muted); }
+.dotsrc.watching { background: var(--t1); }
+.chip { font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--t2); white-space: nowrap; }
+.chip.on { background: var(--t1); color: var(--bg); border-color: var(--t1); }
+.round { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-b); color: var(--t1); flex: none; }
+.round .ico { width: 15px; height: 15px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 10px 18px; border: 1px solid transparent; white-space: nowrap; }
+.btn.primary { background: var(--t1); color: var(--bg); }
+.btn.glass { background: rgba(255,255,255,.1); border-color: var(--glass-b); color: var(--t1); backdrop-filter: blur(14px); }
+.btn .ico { width: 14px; height: 14px; }
+.segm { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-b); }
+.segm span { font-size: 12.5px; font-weight: 700; color: var(--t2); padding: 6px 14px; border-radius: 999px; }
+.segm span.on { background: var(--t1); color: var(--bg); }
+
+.art { position: relative; overflow: hidden; background: var(--elev); flex: none; }
+.art.p23 { aspect-ratio: 2 / 3; border-radius: 10px; }
+.art.p169 { aspect-ratio: 16 / 9; border-radius: 12px; }
+.art .pt { position: absolute; left: 9px; right: 9px; bottom: 8px; font-size: 11px; font-weight: 800; line-height: 1.15; letter-spacing: .03em; text-transform: uppercase; color: rgba(255,255,255,.94); text-shadow: 0 1px 8px rgba(0,0,0,.65); }
+.art .play { position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; background: var(--t1); color: var(--bg); display: grid; place-items: center; }
+.art .play svg { width: 11px; height: 11px; margin-left: 1px; }
+.art .badge { position: absolute; left: 8px; top: 8px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); color: var(--t1); }
+.hover-ring { box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
+
+/* ---------- Vue actuelle (reproduction) ---------- */
+.cur { padding: 80px 48px 40px; }
+.cur-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.cur-head h3 { margin: 0 8px 0 0; font-size: 24px; font-weight: 800; }
+.cur-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.cur-col { min-height: 340px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid transparent; display: flex; flex-direction: column; gap: 12px; }
+.cur-col.today { background: var(--elev); border-color: rgba(245,245,247,.22); }
+.cur-col .dh { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 2px 0; }
+.cur-col .dh b { font-size: 12px; } .cur-col .dh strong { font-size: 20px; font-weight: 800; }
+.cur-col.empty .dh { color: var(--t3); }
+.cur-col .none { text-align: center; font-size: 11px; color: var(--t3); margin-top: 24px; }
+.cur-card .tt { font-size: 12px; font-weight: 700; margin-top: 5px; }
+.cur-card .ep { font-size: 11px; font-weight: 600; color: var(--t2); margin: 2px 0 4px; }
+.cur-month { position: absolute; inset: 0; display: flex; }
+.cur-month .main { flex: 1; padding: 80px 20px 0 48px; }
+.cur-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cur-grid .wd { font-size: 11px; font-weight: 700; letter-spacing: .07em; color: var(--t3); padding: 0 4px 2px; }
+.cur-cell { height: 82px; border-radius: 10px; background: var(--surface); padding: 6px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid transparent; }
+.cur-cell.out { opacity: .35; } .cur-cell.sel { border-color: var(--t1); }
+.cur-cell .num { font-size: 12px; font-weight: 700; color: var(--t2); }
+.cur-cell .num.today { width: 22px; height: 22px; border-radius: 50%; background: var(--t1); color: var(--bg); display: grid; place-items: center; font-weight: 800; }
+.cur-cell .minis { display: flex; gap: 3px; align-items: flex-end; font-size: 10px; font-weight: 700; color: var(--t2); }
+.cur-cell .minis .art { width: 22px; border-radius: 4px; }
+.cur-side { width: 280px; border-left: 1px solid var(--border); padding: 84px 18px 0; }
+
+/* ---------- A · Programme ---------- */
+.pg { padding: 76px 48px 48px; }
+.pg-top { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+.pg-top h3 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.pg-top .sub { color: var(--t2); font-size: 13px; margin-top: 6px; font-weight: 600; }
+.pg-top .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.pg-top .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.spot { position: relative; height: 236px; border-radius: 18px; overflow: hidden; display: flex; align-items: flex-end; margin-bottom: 22px; box-shadow: 0 0 0 1px var(--glass-b); }
+.spot .bg { position: absolute; inset: 0; }
+.spot .veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,.96) 0%, rgba(10,10,10,.82) 34%, rgba(10,10,10,0) 70%), linear-gradient(0deg, rgba(10,10,10,.7), rgba(10,10,10,0) 55%); }
+.spot .body { position: relative; padding: 26px 30px; display: flex; gap: 30px; align-items: flex-end; width: 100%; }
+.spot .info { flex: 1; min-width: 0; }
+.spot .eb { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--t2); text-transform: uppercase; }
+.spot .eb em { font-style: normal; color: var(--accent-muted); }
+.spot h4 { margin: 8px 0 4px; font-size: 40px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.spot .ep { font-size: 14px; color: var(--t2); font-weight: 600; }
+.spot .acts { display: flex; gap: 10px; margin-top: 18px; }
+.spot .count { text-align: right; padding-bottom: 4px; }
+.spot .count b { display: block; font-size: 64px; font-weight: 300; letter-spacing: -2px; line-height: .85; }
+.spot .count span { font-size: 13px; color: var(--t2); font-weight: 600; }
+.strip { position: sticky; top: 64px; z-index: 5; display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; padding: 10px 0 12px; background: linear-gradient(var(--bg) 82%, rgba(10,10,10,0)); }
+.strip .d { display: grid; justify-items: center; gap: 2px; padding: 7px 0 8px; border-radius: 12px; cursor: pointer; }
+.strip .d small { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t3); }
+.strip .d b { font-size: 17px; font-weight: 800; color: var(--t3); }
+.strip .d .dots { display: flex; gap: 3px; height: 5px; }
+.strip .d .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--t2); }
+.strip .d.has b { color: var(--t1); } .strip .d.has small { color: var(--t2); }
+.strip .d.today { background: var(--elev); box-shadow: inset 0 0 0 1px rgba(245,245,247,.2); }
+.strip .d.sel { background: var(--t1); } .strip .d.sel b, .strip .d.sel small { color: var(--bg); } .strip .d.sel .dots i { background: var(--bg); }
+.strip .d.wsep { box-shadow: inset 1px 0 0 var(--border); border-radius: 0 12px 12px 0; }
+.day { display: grid; grid-template-columns: 150px 1fr; gap: 20px; padding: 18px 0; border-top: 1px solid rgba(255,255,255,.05); }
+.day .when { position: sticky; top: 150px; align-self: start; }
+.day .when small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }
+.day .when b { display: block; font-size: 20px; font-weight: 800; margin-top: 2px; }
+.day .when span { font-size: 12px; color: var(--t2); font-weight: 600; }
+.day.today .when small { color: var(--accent-muted); }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.ecard .art { width: 100%; }
+.ecard .tt { display: flex; align-items: baseline; gap: 8px; margin-top: 9px; }
+.ecard .tt b { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ecard .tt span { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--t3); font-family: var(--mono); }
+.ecard .ep { font-size: 12.5px; color: var(--t2); margin: 2px 0 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gap-row { display: grid; grid-template-columns: 150px 1fr; gap: 20px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.05); color: var(--t3); font-size: 12.5px; font-weight: 600; }
+
+/* ---------- B · Affiche (rails) ---------- */
+.af-hero { position: relative; height: 430px; }
+.af-hero .bg { position: absolute; inset: 0; }
+.af-hero .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,10,0) 35%, var(--bg) 97%), linear-gradient(90deg, rgba(10,10,10,.9), rgba(10,10,10,0) 65%); }
+.af-hero .body { position: absolute; left: 48px; bottom: 30px; right: 48px; }
+.af-hero .eb { font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--t2); text-transform: uppercase; }
+.af-hero h4 { margin: 8px 0 12px; font-size: 52px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.af-hero .row { display: flex; align-items: flex-end; gap: 18px; }
+.af-hero .row b { font-size: 64px; font-weight: 300; letter-spacing: -2px; line-height: .85; }
+.af-hero .row span { color: var(--t2); font-size: 14px; font-weight: 600; padding-bottom: 6px; }
+.af-hero .acts { display: flex; gap: 10px; margin-top: 18px; }
+.af-hero .manage { position: absolute; right: 48px; top: 80px; }
+.rail { padding: 6px 0 22px; }
+.rail h5 { margin: 0 48px 12px; font-size: 18px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; }
+.rail h5 span { font-size: 12px; color: var(--t3); font-weight: 700; }
+.rail h5 em { margin-left: auto; font-style: normal; font-size: 12.5px; color: var(--t2); font-weight: 700; }
+.rail .track { display: flex; gap: 16px; padding: 0 48px; overflow: hidden; }
+.rail .it { width: 150px; flex: none; }
+.rail .it small { display: block; font-size: 11.5px; font-weight: 800; color: var(--t2); margin-bottom: 6px; }
+.rail .it small.hot { color: var(--accent-muted); }
+.rail .it .ep { font-size: 12px; color: var(--t2); margin-top: 7px; font-weight: 600; }
+
+/* ---------- C · Semaine repensée ---------- */
+.wk { position: absolute; inset: 0; padding: 76px 48px 0; display: flex; flex-direction: column; }
+.wk-top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.wk-top h3 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.wk-top .range { font-size: 15px; color: var(--t2); font-weight: 600; }
+.wk-top .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.navcap { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-b); }
+.navcap i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
+.navcap i .ico { width: 14px; height: 14px; }
+.navcap span { font-size: 12.5px; font-weight: 700; padding: 0 10px; }
+.wk-grid { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--border); min-height: 0; }
+.wk-col { border-right: 1px solid rgba(255,255,255,.05); padding: 0 10px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.wk-col:first-child { padding-left: 0; } .wk-col:last-child { border-right: 0; padding-right: 0; }
+.wk-col .dh { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 14px 0 4px; }
+.wk-col .dh small { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--t3); }
+.wk-col .dh b { font-size: 26px; font-weight: 800; line-height: 1; color: var(--t3); }
+.wk-col.has .dh b { color: var(--t1); } .wk-col.has .dh small { color: var(--t2); }
+.wk-col.today .dh::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: var(--t1); border-radius: 2px; }
+.wk-col.today .dh small { color: var(--t1); }
+.wk-col .rel { font-size: 11px; font-weight: 700; color: var(--accent-muted); margin-left: auto; }
+.wcard .art { width: 100%; }
+.wcard .tt { font-size: 13px; font-weight: 800; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wcard .meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--t2); font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; }
+.wcard .meta .t { margin-left: auto; font-family: var(--mono); color: var(--t3); font-size: 11px; }
+.wk-legend { display: flex; gap: 16px; padding: 12px 0 16px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--t2); font-weight: 600; }
+.wk-legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+.mo { position: absolute; inset: 0; padding: 76px 48px 0; display: flex; flex-direction: column; }
+.mo-grid { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 24px repeat(5, 1fr); gap: 6px; padding-bottom: 22px; min-height: 0; }
+.mo-grid .wd { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--t3); text-transform: uppercase; padding-left: 4px; }
+.mcell { position: relative; border-radius: 12px; overflow: hidden; background: var(--surface); padding: 9px 10px; display: flex; flex-direction: column; }
+.mcell.out { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+.mcell.out .n { color: #3a3a3d; }
+.mcell .n { position: relative; z-index: 2; font-size: 13px; font-weight: 800; color: var(--t3); }
+.mcell.img .n { color: var(--t1); text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.mcell .bgi { position: absolute; inset: 0; }
+.mcell .bgi::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,10,.45), rgba(10,10,10,.1) 40%, rgba(10,10,10,.85)); }
+.mcell .lbl { position: relative; z-index: 2; margin-top: auto; display: grid; gap: 1px; }
+.mcell .lbl b { font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.mcell .lbl span { font-size: 11px; font-weight: 600; color: rgba(245,245,247,.75); display: flex; align-items: center; gap: 5px; }
+.mcell .more { position: absolute; z-index: 2; top: 8px; right: 8px; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); }
+.mcell.today { box-shadow: inset 0 0 0 1.5px var(--t1); }
+.mcell.today .n::after { content: " Aujourd’hui"; font-size: 10.5px; font-weight: 700; color: var(--t1); letter-spacing: .02em; }
+.mcell.sel { box-shadow: 0 0 0 2px var(--t1); }
+.pop { position: absolute; z-index: 30; width: 320px; border-radius: 16px; background: rgba(28,28,28,.94); backdrop-filter: blur(24px); border: 1px solid var(--glass-b); box-shadow: 0 30px 60px -20px rgba(0,0,0,.8); padding: 14px; }
+.pop .ph { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.pop .ph b { font-size: 15px; font-weight: 800; } .pop .ph small { font-size: 11px; color: var(--accent-muted); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.pop .row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; padding: 6px; border-radius: 10px; }
+.pop .row:hover, .pop .row.h { background: rgba(255,255,255,.06); }
+.pop .row b { font-size: 13px; font-weight: 800; display: block; }
+.pop .row span { font-size: 11.5px; color: var(--t2); display: block; margin: 1px 0 4px; }
+.pop .row .pill { display: inline-flex; margin: 0; }
+
+/* Recommandation */
+.reco { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px 26px; display: grid; gap: 12px; }
+.reco h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.reco p, .reco li { color: var(--t2); margin: 0; max-width: 80ch; }
+.reco b { color: var(--t1); }
+.reco ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.reco code { font-family: var(--mono); font-size: 12.5px; color: var(--t1); background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 5px; }
+@media (max-width: 640px) { .wrap { gap: 44px; } .sec-head h2 { font-size: 20px; } }
+@media (prefers-reduced-motion: no-preference) { .screen .view { animation: fade .25s ease-out; } @keyframes fade { from { opacity: 0; } } }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <div class="eyebrow">Onyx · onglet « À venir » · client Windows / bureau</div>
+    <h1>Le calendrier sur PC, trois pistes</h1>
+    <p>La vue bureau actuelle reprend la grille d'un agenda de productivité : sept boîtes grises de même taille, affiches portrait empilées, une barre d'outils posée en vrac à côté du titre. Le reste de l'app parle en <b>héros, images 16:9 et rangées</b>. Les trois propositions ci-dessous ramènent le calendrier dans cette grammaire. Chaque écran est dessiné à 1280 x 800, avec les vraies tailles de l'app, et défile.</p>
+    <div class="issues">
+      <div><b>Des boîtes vides</b>Un jour sans sortie occupe autant de place qu'un jour chargé, avec « Rien ce jour-là » répété.</div>
+      <div><b>Affiches étirées</b>La colonne fait 1/7 de l'écran : sur un grand moniteur, chaque affiche 2:3 dépasse 300 px de haut.</div>
+      <div><b>Barre d'outils en vrac</b>Titre, Semaine, Mois, flèches et filtre s'enchaînent dans un seul <code style="font-family:var(--mono);font-size:12px">Wrap</code>.</div>
+      <div><b>Mois illisible</b>Cases de 82 px avec des miniatures de 22 px, panneau latéral de 280 px qui mange la grille.</div>
+    </div>
+  </header>
+
+  <!-- ACTUEL -->
+  <section class="sec" data-sec>
+    <div class="sec-head"><span class="n">ÉTAT ACTUEL</span><h2>Pour comparer</h2></div>
+    <div class="seg" role="group" aria-label="Vue actuelle">
+      <button type="button" aria-pressed="true" data-v="cur-week">Semaine</button>
+      <button type="button" aria-pressed="false" data-v="cur-month">Mois</button>
+    </div>
+    <div class="stage"><div class="screen">
+      <div class="view" data-view="cur-week"><div class="scroll" id="curWeek"></div></div>
+      <div class="view" data-view="cur-month" hidden><div id="curMonth"></div></div>
+    </div></div>
+  </section>
+
+  <!-- A -->
+  <section class="sec" data-sec>
+    <div class="sec-head"><span class="n">PROPOSITION A</span><h2>Programme</h2><span class="tag">Recommandée</span></div>
+    <p class="cap">Un en-tête de page propre, la <b>prochaine sortie mise en avant</b> dans un bandeau image, une <b>frise de 14 jours</b> collante qui sert de sommaire, puis une liste par jour avec les vignettes 16:9 de l'épisode (celles de « Reprendre la lecture »). Les jours vides disparaissent de la liste et restent grisés dans la frise.</p>
+    <div class="seg" role="group" aria-label="Proposition A">
+      <button type="button" aria-pressed="true" data-v="a-main">Programme</button>
+      <button type="button" aria-pressed="false" data-v="a-month">Bascule Mois</button>
+    </div>
+    <div class="stage"><div class="screen">
+      <div class="view" data-view="a-main"><div class="scroll" id="aMain"></div></div>
+      <div class="view" data-view="a-month" hidden><div id="aMonth"></div></div>
+    </div></div>
+    <ul class="pros">
+      <li>La densité suit le contenu : <b>4 sorties un mardi, 0 un dimanche</b>, sans case vide.</li>
+      <li>Les vignettes 16:9 et le nom de l'épisode sont <b>déjà dans le flux</b> (<code style="font-family:var(--mono);font-size:12px">still_url</code>, <code style="font-family:var(--mono);font-size:12px">episode_name</code>).</li>
+      <li>Une seule ligne d'outils, alignée à droite, groupée par rôle.</li>
+      <li class="minus">La vue la plus longue à coder des trois (frise collante + défilement synchronisé).</li>
+    </ul>
+  </section>
+
+  <!-- B -->
+  <section class="sec" data-sec>
+    <div class="sec-head"><span class="n">PROPOSITION B</span><h2>Affiche, comme l'Accueil</h2></div>
+    <p class="cap">On reprend la vue TV (héros plein cadre, compte à rebours géant) et on la donne au PC, avec les rangées <b>Cette semaine / La semaine prochaine / Plus tard</b>. Le calendrier ressemble alors à une page de l'Accueil, avec le même rythme de défilement.</p>
+    <div class="stage"><div class="screen">
+      <div class="view"><div class="scroll" id="bMain"></div></div>
+    </div></div>
+    <ul class="pros">
+      <li>Coût minimal : <b>CalendarDisplayView existe déjà</b>, il suffit de l'ouvrir au bureau.</li>
+      <li>L'intégration la plus forte avec l'Accueil et les fiches.</li>
+      <li class="minus">On perd la lecture « quel jour exactement » et la navigation par semaine ou par mois.</li>
+      <li class="minus">Doublon avec la rangée « Cette semaine » de l'Accueil.</li>
+    </ul>
+  </section>
+
+  <!-- C -->
+  <section class="sec" data-sec>
+    <div class="sec-head"><span class="n">PROPOSITION C</span><h2>Semaine et Mois repensés</h2></div>
+    <p class="cap">On garde la structure actuelle, mais on retire les boîtes : <b>colonnes séparées par un filet</b>, aujourd'hui marqué par un trait blanc, vignettes 16:9 compactes, outils dans une seule capsule. En Mois, chaque case qui a une sortie <b>prend l'image de l'épisode</b> en fond, et le détail du jour s'ouvre dans une bulle au lieu d'un panneau fixe.</p>
+    <div class="seg" role="group" aria-label="Proposition C">
+      <button type="button" aria-pressed="true" data-v="c-week">Semaine</button>
+      <button type="button" aria-pressed="false" data-v="c-month">Mois</button>
+    </div>
+    <div class="stage"><div class="screen">
+      <div class="view" data-view="c-week"><div id="cWeek"></div></div>
+      <div class="view" data-view="c-month" hidden><div id="cMonth"></div></div>
+    </div></div>
+    <ul class="pros">
+      <li>Le moins de changement pour l'utilisateur : <b>mêmes vues, même bascule</b>.</li>
+      <li>Le Mois devient lisible d'un coup d'oeil, la grille garde toute la largeur.</li>
+      <li class="minus">Une semaine creuse reste une page à moitié vide.</li>
+    </ul>
+  </section>
+
+  <section class="reco">
+    <h2>Ce que je ferais</h2>
+    <ol>
+      <li><b>A · Programme</b> comme vue bureau par défaut, et <b>le Mois de C</b> derrière la bascule « Programme / Mois ». La Semaine actuelle disparaît : la frise de 14 jours fait son travail en mieux.</li>
+      <li><b>B</b> reste la vue TV, telle qu'elle est aujourd'hui.</li>
+      <li>Côté données, passer <code>still_url</code>, <code>episode_name</code> et <code>episode_type</code> du flux (<code>CalendarFeedEntry</code>) jusqu'à <code>CalendarEntry</code> : ils arrivent déjà du serveur mais ne sont pas transmis aux vues.</li>
+      <li>Les filtres « Tout / Séries / Films / Demandés » de l'agenda mobile remontent dans l'en-tête bureau, qui n'en a aucun aujourd'hui.</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+(() => {
+  const TODAY = new Date(2026, 10, 29);
+  const D = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const SRC = { watching: 'En cours', followed: 'Suivie', request: 'Demandé', server: 'Sur le serveur' };
+  const E = [
+    { d: '2026-11-29', t: 'Les Veilleurs', k: 's', e: 'S2 · É9', n: 'Le signal', src: 'watching', h: 205, time: '03:00', ready: true },
+    { d: '2026-11-29', t: 'Orbite basse', k: 's', e: 'S1 · É4', n: 'Apogée', src: 'followed', h: 262, time: '21:00' },
+    { d: '2026-12-01', t: 'Cendres', k: 's', e: 'S3 · É1', n: 'Ce qui reste', tag: 'Retour', src: 'request', h: 18 },
+    { d: '2026-12-01', t: 'Le Dernier Phare', k: 'f', e: 'Film', n: 'Sortie numérique', src: 'request', h: 38 },
+    { d: '2026-12-01', t: 'Nord Sombre', k: 's', e: 'S1 · É7', n: 'La passe', src: 'watching', h: 178, time: '09:00' },
+    { d: '2026-12-03', t: 'Halcyon', k: 's', e: 'S4 · É10', n: 'Marée haute', tag: 'Finale', src: 'followed', h: 318 },
+    { d: '2026-12-03', t: 'Les Veilleurs', k: 's', e: 'S2 · É10', n: 'Contre-jour', src: 'watching', h: 205, time: '03:00' },
+    { d: '2026-12-04', t: 'La Ligue', k: 's', e: 'S5 · É2', n: 'Le pacte', src: 'server', h: 140, ready: true },
+    { d: '2026-12-04', t: 'Orbite basse', k: 's', e: 'S1 · É5', n: 'Périgée', src: 'followed', h: 262, time: '21:00' },
+    { d: '2026-12-05', t: 'Cendres', k: 's', e: 'S3 · É2', n: 'Braises', src: 'request', h: 18 },
+    { d: '2026-12-08', t: 'Nord Sombre', k: 's', e: 'S1 · É8', n: 'Les glaces', src: 'watching', h: 178 },
+    { d: '2026-12-10', t: 'Les Veilleurs', k: 's', e: 'S2 · É11', n: 'Veille', src: 'watching', h: 205 },
+    { d: '2026-12-11', t: 'Brume', k: 'f', e: 'Film', n: 'Sortie numérique', src: 'server', h: 92 },
+    { d: '2026-12-11', t: 'La Ligue', k: 's', e: 'S5 · É3', n: 'Trois contre un', src: 'server', h: 140 },
+    { d: '2026-12-16', t: 'Kestrel', k: 'f', e: 'Film', n: 'Sortie numérique', src: 'request', h: 350 },
+    { d: '2026-12-18', t: 'La Ligue', k: 's', e: 'S5 · É4', n: 'La rupture', src: 'server', h: 140 },
+    { d: '2026-12-23', t: 'Nord Sombre', k: 's', e: 'S1 · É9', n: 'Le dernier hiver', tag: 'Finale', src: 'watching', h: 178 },
+  ].map((x) => ({ ...x, date: D(x.d) }));
+
+  const WD = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  const WDL = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+  const MO = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const same = (a, b) => a.getTime() === b.getTime();
+  const diff = (d) => Math.round((d - TODAY) / 86400000);
+  const on = (d) => E.filter((e) => same(e.date, d));
+  const rel = (d) => { const n = diff(d); return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : n > 1 ? `dans ${n} jours` : ''; };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  const I = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    prev: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    next: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
+    sliders: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+    search: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>',
+    info: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+    bell: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15zM10 20h4"/></svg>',
+  };
+
+  const shell = (solid = true) => `
+    <div class="shell ${solid ? 'solid' : ''}">
+      <div class="brand">ONYX</div>
+      <div class="tabs"><span>Accueil</span><span>Films</span><span>Séries</span><span>Demandes</span><span class="on">À venir</span><span>Listes</span></div>
+      <div class="right">
+        <div class="search">${I.search}Rechercher</div>
+        <div class="avatar">T</div>
+        <div class="caption">
+          <i><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor"/></svg></i>
+          <i><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor"/></svg></i>
+          <i><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor"/></svg></i>
+        </div>
+      </div>
+    </div>`;
+
+  const grad = (h) => `linear-gradient(135deg, hsl(${h % 360} 42% 36%) 0%, hsl(${(h + 28) % 360} 46% 14%) 70%, hsl(${(h + 40) % 360} 40% 8%) 100%)`;
+  // Faux photogramme : ciel, horizon et halo dérivés de la teinte du titre.
+  const still = (h) => `radial-gradient(ellipse 60% 55% at 70% 38%, hsl(${(h + 10) % 360} 70% 62% / .55), transparent 70%),
+    linear-gradient(180deg, hsl(${h % 360} 38% 30%) 0%, hsl(${(h + 20) % 360} 45% 18%) 55%, hsl(${(h + 34) % 360} 40% 7%) 56%, hsl(${(h + 40) % 360} 35% 10%) 100%)`;
+  const poster = (e, cls = '') => `<div class="art p23 ${cls}" style="background:${grad(e.h)}"><div class="pt">${e.t}</div>${e.ready ? `<div class="play">${I.play}</div>` : ''}</div>`;
+  const stillBox = (e, opts = {}) => `<div class="art p169 ${opts.cls || ''}" style="background:${still(e.h)}">${e.tag ? `<div class="badge">${e.tag}</div>` : ''}${opts.title ? `<div class="pt">${e.t}</div>` : ''}${e.ready ? `<div class="play">${I.play}</div>` : ''}</div>`;
+  const srcKey = (e) => (e.ready ? 'ready' : e.src);
+  const pill = (e) => `<span class="pill ${srcKey(e)}">${e.ready ? 'Disponible' : SRC[e.src]}</span>`;
+  const epLabel = (e) => (e.k === 'f' ? `Film · ${e.n.toLowerCase()}` : `${e.e} · ${e.n}`);
+
+  /* ---------- Actuel ---------- */
+  function curWeek() {
+    let cols = '';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(TODAY, i), list = on(d), t = i === 0;
+      cols += `<div class="cur-col ${t ? 'today' : ''} ${list.length ? '' : 'empty'}">
+        <div class="dh"><b>${t ? 'Aujourd’hui' : WD[d.getDay()]}</b><strong>${d.getDate()}</strong></div>
+        ${list.length ? list.map((e) => `<div class="cur-card">${poster(e)}<div class="tt">${e.t}</div><div class="ep">${e.e}</div>${pill(e)}</div>`).join('') : '<div class="none">Rien ce jour-là</div>'}
+      </div>`;
+    }
+    return shell() + `<div class="cur">
+      <div class="cur-head"><h3>Les 7 prochains jours</h3><span class="chip on">Semaine</span><span class="chip">Mois</span>
+      <span class="round">${I.prev}</span><span class="round">${I.next}</span><span class="round">${I.sliders}</span></div>
+      <div class="cur-week">${cols}</div></div>`;
+  }
+
+  function monthDays(y, m) {
+    const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, start = addDays(first, -lead);
+    const last = new Date(y, m + 1, 0).getDate(), rows = lead + last <= 35 ? 35 : 42;
+    return Array.from({ length: rows }, (_, i) => addDays(start, i));
+  }
+
+  function curMonth() {
+    const sel = D('2026-12-01');
+    const days = monthDays(2026, 11);
+    const cells = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'].map((w) => `<div class="wd">${w}</div>`).join('') +
+      days.map((d) => {
+        const list = on(d);
+        return `<div class="cur-cell ${d.getMonth() !== 11 ? 'out' : ''} ${same(d, sel) ? 'sel' : ''}">
+          <span class="num ${same(d, TODAY) ? 'today' : ''}">${d.getDate()}</span>
+          <div class="minis">${list.slice(0, 2).map((e) => `<div class="art p23" style="background:${grad(e.h)};width:22px;border-radius:4px"></div>`).join('')}${list.length > 2 ? `+${list.length - 2}` : ''}</div>
+        </div>`;
+      }).join('');
+    const side = on(sel).map((e) => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0">
+      <div class="art p23" style="background:${grad(e.h)};width:46px;border-radius:6px"></div>
+      <div style="min-width:0"><div style="font-size:13px;font-weight:700">${e.t}</div><div style="font-size:11px;color:var(--t2);margin:2px 0 4px">${e.e}</div>${pill(e)}</div></div>`).join('');
+    return `<div class="cur-month">${shell()}
+      <div class="main"><div class="cur-head"><h3 style="font-size:22px">Décembre 2026</h3><span class="chip">Semaine</span><span class="chip on">Mois</span>
+        <span class="round">${I.prev}</span><span class="round">${I.next}</span><span class="round">${I.sliders}</span></div>
+        <div class="cur-grid">${cells}</div></div>
+      <div class="cur-side"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--t3)">DANS 2 JOURS</div>
+        <div style="font-size:15px;font-weight:800;margin:4px 0 14px">Mar. 1 déc.</div>${side}</div></div>`;
+  }
+
+  /* ---------- A · Programme ---------- */
+  const filters = `<span class="chip on">Tout</span><span class="chip">Séries</span><span class="chip">Films</span><span class="chip">Demandés</span>`;
+
+  function aMain() {
+    const hero = E.find((e) => e.src === 'request' && e.k === 's');
+    let strip = '';
+    for (let i = 0; i < 14; i++) {
+      const d = addDays(TODAY, i), n = on(d).length;
+      strip += `<div class="d ${n ? 'has' : ''} ${i === 0 ? 'today' : ''} ${i === 2 ? 'sel' : ''} ${i === 7 ? 'wsep' : ''}" data-i="${i}">
+        <small>${i === 0 ? 'auj.' : WD[d.getDay()]}</small><b>${d.getDate()}</b><span class="dots">${'<i></i>'.repeat(Math.min(n, 3))}</span></div>`;
+    }
+    const groups = [];
+    let empty = [];
+    for (let i = 0; i < 26; i++) {
+      const d = addDays(TODAY, i), list = on(d);
+      if (!list.length) { empty.push(d); continue; }
+      if (empty.length) { groups.push({ gap: empty }); empty = []; }
+      groups.push({ d, list });
+    }
+    const days = groups.map((g) => {
+      if (g.gap) {
+        const a = g.gap[0], b = g.gap[g.gap.length - 1];
+        const txt = g.gap.length === 1 ? `${cap(WD[a.getDay()])} ${a.getDate()}` : `${cap(WD[a.getDay()])} ${a.getDate()} au ${WD[b.getDay()]} ${b.getDate()}`;
+        return `<div class="gap-row"><span></span><span>${txt} · rien de prévu</span></div>`;
+      }
+      const n = diff(g.d);
+      return `<div class="day ${n === 0 ? 'today' : ''}">
+        <div class="when"><small>${n <= 1 ? rel(g.d) : WDL[g.d.getDay()]}</small><b>${g.d.getDate()} ${MO[g.d.getMonth()]}</b><span>${g.list.length} sortie${g.list.length > 1 ? 's' : ''}${n > 1 ? ` · ${rel(g.d)}` : ''}</span></div>
+        <div class="cards">${g.list.map((e, j) => `<div class="ecard">${stillBox(e, { cls: n === 0 && j === 0 ? 'hover-ring' : '' })}
+          <div class="tt"><b>${e.t}</b>${e.time ? `<span>${e.time}</span>` : ''}</div>
+          <div class="ep">${epLabel(e)}</div>${pill(e)}</div>`).join('')}</div></div>`;
+    }).join('');
+    return shell() + `<div class="pg">
+      <div class="pg-top">
+        <div><h3>À venir</h3><div class="sub">17 sorties d'ici le 23 déc. · 6 séries suivies</div></div>
+        <div class="tools"><span class="segm"><span class="on">Programme</span><span>Mois</span></span><span class="sep"></span>${filters}<span class="sep"></span><span class="round" title="Gérer les séries suivies">${I.sliders}</span></div>
+      </div>
+      <div class="spot">
+        <div class="bg" style="background:${still(hero.h)}"></div><div class="veil"></div>
+        <div class="body">
+          <div class="info"><div class="eb">Prochaine sortie · <em>Demandé par vous</em></div><h4>${hero.t}</h4>
+            <div class="ep">${hero.e} · ${hero.n} · retour de saison</div>
+            <div class="acts"><span class="btn primary">${I.info}Voir la fiche</span><span class="btn glass">${I.play.replace('<svg', '<svg class="ico"')}Revoir la saison 2</span></div></div>
+          <div class="count"><b>J-2</b><span>Mardi 1 déc.</span></div>
+        </div>
+      </div>
+      <div class="strip">${strip}</div>
+      ${days}
+    </div>`;
+  }
+
+  /* ---------- Mois (A et C) ---------- */
+  function monthView(withPop) {
+    const days = monthDays(2026, 11);
+    const sel = D('2026-12-03');
+    const cells = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((w) => `<div class="wd">${w}</div>`).join('') +
+      days.slice(0, 35).map((d) => {
+        const list = on(d), first = list[0], out = d.getMonth() !== 11 && !same(d, TODAY) && diff(d) < 0;
+        return `<div class="mcell ${out ? 'out' : ''} ${first ? 'img' : ''} ${same(d, TODAY) ? 'today' : ''} ${withPop && same(d, sel) ? 'sel' : ''}">
+          ${first ? `<div class="bgi" style="background:${still(first.h)}"></div>` : ''}
+          <span class="n">${d.getDate()}</span>
+          ${list.length > 1 ? `<span class="more">+${list.length - 1}</span>` : ''}
+          ${first ? `<div class="lbl"><b>${first.t}</b><span><i class="dotsrc ${srcKey(first)}"></i>${first.k === 'f' ? 'Film' : first.e}</span></div>` : ''}
+        </div>`;
+      }).join('');
+    const pop = withPop ? `<div class="pop" style="left:${48 + 3 * ((1184 - 36) / 7 + 6)}px;top:292px">
+      <div class="ph"><b>Jeudi 3 déc.</b><small>dans 4 jours</small></div>
+      ${on(sel).map((e, i) => `<div class="row ${i === 0 ? 'h' : ''}">${stillBox(e)}<div><b>${e.t}</b><span>${epLabel(e)}</span>${pill(e)}</div></div>`).join('')}
+    </div>` : '';
+    return { cells, pop };
+  }
+
+  function aMonth() {
+    const { cells, pop } = monthView(true);
+    return shell() + `<div class="mo">
+      <div class="pg-top" style="margin-bottom:16px">
+        <div><h3>Décembre 2026</h3><div class="sub">14 sorties ce mois-ci</div></div>
+        <div class="tools"><span class="navcap"><i>${I.prev}</i><span>Aujourd’hui</span><i>${I.next}</i></span><span class="segm"><span>Programme</span><span class="on">Mois</span></span><span class="sep"></span>${filters}<span class="sep"></span><span class="round">${I.sliders}</span></div>
+      </div>
+      <div class="mo-grid">${cells}</div>${pop}</div>`;
+  }
+
+  /* ---------- B · Affiche ---------- */
+  function bMain() {
+    const hero = E.find((e) => e.src === 'request' && e.k === 's');
+    const rail = (title, range, list, more) => `<div class="rail"><h5>${title}<span>${range}</span>${more ? `<em>Tout voir ›</em>` : ''}</h5>
+      <div class="track">${list.map((e) => { const n = diff(e.date); const lbl = n === 0 ? (e.time && e.time > '18' ? 'Ce soir' : 'Aujourd’hui') : n === 1 ? 'Demain' : `${cap(WD[e.date.getDay()])} ${e.date.getDate()}`;
+        return `<div class="it"><small class="${n <= 1 ? 'hot' : ''}">${lbl}</small>${poster(e)}<div class="ep">${e.k === 'f' ? 'Film' : e.e}</div></div>`; }).join('')}</div></div>`;
+    const wk = E.filter((e) => diff(e.date) < 7), nx = E.filter((e) => diff(e.date) >= 7 && diff(e.date) < 14), lt = E.filter((e) => diff(e.date) >= 14);
+    return shell(false) + `<div class="af-hero"><div class="bg" style="background:${still(hero.h)}"></div><div class="veil"></div>
+      <span class="btn glass manage">${I.sliders}Gérer les séries suivies</span>
+      <div class="body"><div class="eb">Prochaine sortie · Demandé</div><h4>${hero.t}</h4>
+        <div class="row"><b>J-2</b><span>${hero.e} · ${hero.n} · mardi 1 déc.</span></div>
+        <div class="acts"><span class="btn primary">${I.info}Voir la fiche</span><span class="btn glass">${I.bell}Me prévenir</span></div></div></div>
+      ${rail('Cette semaine', '29 nov. – 5 déc.', wk)}
+      ${rail('La semaine prochaine', '6 – 12 déc.', nx)}
+      ${rail('Plus tard', '', lt)}
+      <div style="height:30px"></div>`;
+  }
+
+  /* ---------- C · Semaine ---------- */
+  function cWeek() {
+    let cols = '';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(TODAY, i), list = on(d);
+      cols += `<div class="wk-col ${i === 0 ? 'today' : ''} ${list.length ? 'has' : ''}">
+        <div class="dh"><small>${WD[d.getDay()]}</small><b>${d.getDate()}</b>${i <= 1 ? `<span class="rel">${rel(d)}</span>` : ''}</div>
+        ${list.map((e) => `<div class="wcard">${stillBox(e)}<div class="tt">${e.t}</div>
+          <div class="meta"><i class="dotsrc ${srcKey(e)}"></i>${e.k === 'f' ? 'Film' : e.e}${e.time ? `<span class="t">${e.time}</span>` : ''}</div></div>`).join('')}
+      </div>`;
+    }
+    return shell() + `<div class="wk">
+      <div class="wk-top"><h3>Cette semaine</h3><span class="range">29 nov. – 5 déc.</span>
+        <div class="tools"><span class="navcap"><i>${I.prev}</i><span>Aujourd’hui</span><i>${I.next}</i></span>
+        <span class="segm"><span class="on">Semaine</span><span>Mois</span></span><span class="round">${I.sliders}</span></div></div>
+      <div class="wk-grid">${cols}</div>
+      <div class="wk-legend"><span><i class="dotsrc watching"></i>En cours</span><span><i class="dotsrc followed"></i>Suivie</span><span><i class="dotsrc request"></i>Demandé</span><span><i class="dotsrc ready"></i>Disponible / sur le serveur</span></div>
+    </div>`;
+  }
+
+  function cMonth() {
+    const { cells, pop } = monthView(true);
+    return shell() + `<div class="mo">
+      <div class="wk-top"><h3>Décembre 2026</h3><span class="range">14 sorties</span>
+        <div class="tools"><span class="navcap"><i>${I.prev}</i><span>Aujourd’hui</span><i>${I.next}</i></span>
+        <span class="segm"><span>Semaine</span><span class="on">Mois</span></span><span class="round">${I.sliders}</span></div></div>
+      <div class="mo-grid">${cells}</div>${pop}</div>`;
+  }
+
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set('curWeek', curWeek()); set('curMonth', curMonth());
+  set('aMain', aMain()); set('aMonth', aMonth());
+  set('bMain', bMain());
+  set('cWeek', cWeek()); set('cMonth', cMonth());
+
+  // Frise du Programme : sélection d'un jour.
+  document.querySelectorAll('#aMain .strip .d').forEach((d) => d.addEventListener('click', () => {
+    document.querySelectorAll('#aMain .strip .d').forEach((x) => x.classList.remove('sel'));
+    d.classList.add('sel');
+  }));
+
+  // Onglets de variantes.
+  document.querySelectorAll('[data-sec]').forEach((sec) => {
+    const btns = sec.querySelectorAll('.seg button');
+    btns.forEach((b) => b.addEventListener('click', () => {
+      btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      sec.querySelectorAll('.view[data-view]').forEach((v) => { v.hidden = v.dataset.view !== b.dataset.v; });
+    }));
+  });
+
+  // Mise à l'échelle de l'écran 1280 x 800.
+  const fit = () => document.querySelectorAll('.stage').forEach((s) => {
+    s.querySelector('.screen').style.transform = `scale(${s.clientWidth / 1280})`;
+  });
+  fit();
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(document.body); else addEventListener('resize', fit);
+})();
+</script>
