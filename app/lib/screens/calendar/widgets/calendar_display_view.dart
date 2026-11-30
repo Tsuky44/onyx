@@ -154,7 +154,8 @@ class _DisplayHero extends StatelessWidget {
     final big = daysLeft <= 0 ? tr('Jour J') : tr('J-{0}', [daysLeft]);
     final hue = entry.hue;
     final gradStart = HSLColor.fromAHSL(1, hue % 360, 0.55, 0.34).toColor();
-    final gradMid = HSLColor.fromAHSL(1, (hue + 20) % 360, 0.50, 0.12).toColor();
+    final gradMid =
+        HSLColor.fromAHSL(1, (hue + 20) % 360, 0.50, 0.12).toColor();
     final sourceLabel = CalendarFormat.sourceLabel(
       entry.source,
       ready: entry.ready,

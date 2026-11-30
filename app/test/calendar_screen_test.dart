@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/models.dart';
@@ -19,7 +20,11 @@ class _CalendarServer extends ApiClient {
 
   static Map<String, dynamic> _ep(String date, int tmdb, String title,
           String source, int season, int episode,
-          {String type = '', bool ready = false, int mediaId = 0}) =>
+          {String type = '',
+          String episodeName = '',
+          String backdropUrl = '',
+          bool ready = false,
+          int mediaId = 0}) =>
       {
         'id': 'tv:$tmdb:s${season}e$episode',
         'kind': 'show',
@@ -31,16 +36,18 @@ class _CalendarServer extends ApiClient {
         'air_date': date,
         'season_number': season,
         'episode_number': episode,
-        'episode_name': '',
+        'episode_name': episodeName,
         'episode_type': type,
         'release_type': '',
         'poster_url': '',
+        'backdrop_url': backdropUrl,
         'still_url': '',
         'ready': ready,
       };
 
   static Map<String, dynamic> _movie(
-          String date, int tmdb, String title, String source) =>
+          String date, int tmdb, String title, String source,
+          {String backdropUrl = ''}) =>
       {
         'id': 'movie:$tmdb',
         'kind': 'movie',
@@ -56,6 +63,7 @@ class _CalendarServer extends ApiClient {
         'episode_type': '',
         'release_type': 'digital',
         'poster_url': '',
+        'backdrop_url': backdropUrl,
         'still_url': '',
         'ready': false,
       };
@@ -83,16 +91,25 @@ class _CalendarServer extends ApiClient {
       'to': '2027-05-26',
       'today': '2026-11-27',
       'entries': [
-        _ep('2026-11-27', 1, 'Les Veilleurs', 'watching', 2, 9, ready: true),
-        _ep('2026-11-27', 2, 'Orbite basse', 'followed', 1, 4),
-        _ep('2026-11-28', 3, 'Cendres', 'request', 3, 1, type: 'premiere'),
+        _ep('2026-11-27', 1, 'Les Veilleurs', 'watching', 2, 9,
+            episodeName: 'Le signal', ready: true),
+        _ep('2026-11-27', 2, 'Orbite basse', 'followed', 1, 4,
+            episodeName: 'Apogée'),
+        _ep('2026-11-28', 3, 'Cendres', 'request', 3, 1,
+            type: 'premiere', episodeName: 'Ce qui reste'),
         _movie('2026-11-30', 10, 'Le Dernier Phare', 'request'),
-        _ep('2026-12-01', 4, 'Nord Sombre', 'watching', 1, 7),
-        _ep('2026-12-02', 5, 'Halcyon', 'followed', 4, 10, type: 'finale'),
-        _ep('2026-12-03', 1, 'Les Veilleurs', 'watching', 2, 10),
-        _ep('2026-12-04', 6, 'La Ligue', 'server', 5, 2),
-        _ep('2026-12-05', 3, 'Cendres', 'request', 3, 2),
-        _ep('2026-12-11', 6, 'La Ligue', 'server', 5, 3),
+        _ep('2026-12-01', 4, 'Nord Sombre', 'watching', 1, 7,
+            episodeName: 'La passe'),
+        _ep('2026-12-02', 5, 'Halcyon', 'followed', 4, 10,
+            type: 'finale', episodeName: 'Marée haute'),
+        _ep('2026-12-03', 1, 'Les Veilleurs', 'watching', 2, 10,
+            episodeName: 'Contre-jour'),
+        _ep('2026-12-04', 6, 'La Ligue', 'server', 5, 2,
+            episodeName: 'Le pacte'),
+        _ep('2026-12-05', 3, 'Cendres', 'request', 3, 2,
+            episodeName: 'Braises'),
+        _ep('2026-12-11', 6, 'La Ligue', 'server', 5, 3,
+            episodeName: 'Trois contre un'),
       ],
       'followed': [
         _show(1, 'Les Veilleurs', 'watching'),
@@ -119,22 +136,23 @@ Future<CalendarProvider> _loadedProvider({_CalendarServer? server}) async {
   return provider;
 }
 
-Widget _wrap({
+Widget _wrap(
+  WidgetTester tester, {
   required CalendarProvider provider,
   required Widget child,
   Size size = const Size(390, 844),
   bool isTv = false,
 }) {
-  return MediaQuery(
-    data: MediaQueryData(size: size),
-    child: ChangeNotifierProvider<CalendarProvider>.value(
-      value: provider,
-      child: TvScope(
-        isTv: isTv,
-        child: MaterialApp(
-          theme: AppTheme.dark,
-          home: Scaffold(body: child),
-        ),
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  return ChangeNotifierProvider<CalendarProvider>.value(
+    value: provider,
+    child: TvScope(
+      isTv: isTv,
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(body: child),
       ),
     ),
   );
@@ -147,6 +165,7 @@ void main() {
     addTearDown(provider.dispose);
 
     await tester.pumpWidget(_wrap(
+      tester,
       provider: provider,
       size: const Size(390, 844),
       child: const CalendarScreen(),
@@ -173,26 +192,134 @@ void main() {
     expect(find.text('Retirée du calendrier'), findsOneWidget);
   });
 
-  testWidgets('bureau (>= 700 px) affiche Semaine puis bascule vers Mois',
+  testWidgets(
+      'bureau (>= 700 px) affiche Programme (Option A), filtre et bascule vers Mois',
       (tester) async {
     final provider = await _loadedProvider();
     addTearDown(provider.dispose);
 
     await tester.pumpWidget(_wrap(
+      tester,
       provider: provider,
       size: const Size(1280, 800),
       child: const CalendarScreen(embedded: true),
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Les 7 prochains jours'), findsOneWidget);
-    expect(find.text('Semaine'), findsOneWidget);
+    expect(find.text('À venir'), findsOneWidget);
+    expect(find.text('Programme'), findsOneWidget);
     expect(find.text('Mois'), findsOneWidget);
+    expect(find.text('Tout'), findsOneWidget);
+    expect(find.text('Séries'), findsOneWidget);
+    expect(find.text('Films'), findsOneWidget);
+    expect(find.text('Demandés'), findsOneWidget);
 
+    // Le bandeau met en avant la prochaine sortie avec le nom de l'épisode.
+    expect(find.text('Voir la fiche'), findsOneWidget);
+    expect(find.text('Jour J'), findsOneWidget);
+    expect(find.text('S2 · É9 · Le signal'), findsOneWidget);
+    expect(find.text('AUJ.'), findsOneWidget);
+
+    // Sélection d'un jour dans la frise 14 jours : la frise reste épinglée.
+    await tester.tap(find.text('28').first);
+    await tester.pumpAndSettle();
+    expect(find.text('AUJ.'), findsOneWidget);
+
+    // Remonte tout en haut pour retrouver l'en-tête et tester les filtres.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 900));
+    await tester.pumpAndSettle();
+
+    // Les filtres rapides s'appliquent tout de suite.
+    await tester.tap(find.text('Films'));
+    await tester.pumpAndSettle();
+    expect(find.text('Le Dernier Phare'), findsWidgets);
+    expect(find.text('Les Veilleurs'), findsNothing);
+
+    await tester.tap(find.text('Demandés'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cendres'), findsWidgets);
+    expect(find.text('La Ligue'), findsNothing);
+    // Le Dernier Phare (30 nov.) est plus bas dans la liste : on défile pour le voir.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('Le Dernier Phare'), findsWidgets);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tout'));
+    await tester.pumpAndSettle();
+
+    // Bascule vers Mois + navigation et bulle de détail du jour.
     await tester.tap(find.text('Mois'));
     await tester.pumpAndSettle();
     expect(find.text('Novembre 2026'), findsOneWidget);
     expect(find.text('LUN'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mois suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Décembre 2026'), findsOneWidget);
+
+    await tester.tap(find.text('Aujourd’hui').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Novembre 2026'), findsOneWidget);
+
+    // Vue Mois épurée : lignes de titres intégrées, aucune pastille +1.
+    expect(find.text('+1'), findsNothing);
+    expect(find.text('Les Veilleurs'), findsNWidgets(2));
+    expect(find.text('Orbite basse'), findsOneWidget);
+    expect(find.text('Cendres'), findsNWidgets(2));
+    expect(find.text('Le Dernier Phare'), findsOneWidget);
+
+    // Survol à la souris sur le 27 novembre : affiche les détails du jour.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Orbite basse')));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fermer'), findsOneWidget);
+    expect(find.text('S2 · É9 · Le signal'), findsOneWidget);
+
+    // Déplacement vers le 28 novembre : la bulle suit la journée survolée.
+    await mouse.moveTo(tester.getCenter(find.text('Cendres').first));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(find.text('S3 · É1 · Ce qui reste'), findsOneWidget);
+
+    // Sortie de la grille : la bulle se referme d'elle-même.
+    await mouse.moveTo(const Offset(10, 10));
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fermer'), findsNothing);
+
+    // Clic tactile / accessibilité : ouvre aussi la bulle puis fermeture.
+    await tester.tap(find.text('Orbite basse'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fermer'), findsOneWidget);
+    expect(find.text('S2 · É9 · Le signal'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Fermer'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fermer'), findsNothing);
+  });
+
+  testWidgets('tablette étroite (720 px) rend Programme et Mois sans débordement',
+      (tester) async {
+    final provider = await _loadedProvider();
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(_wrap(
+      tester,
+      provider: provider,
+      size: const Size(720, 800),
+      child: const CalendarScreen(embedded: true),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('À venir'), findsOneWidget);
+
+    await tester.tap(find.text('Mois'));
+    await tester.pumpAndSettle();
+    expect(find.text('Novembre 2026'), findsOneWidget);
   });
 
   testWidgets('TV affiche la vue Affiche (hero + rangées)', (tester) async {
@@ -200,6 +327,7 @@ void main() {
     addTearDown(provider.dispose);
 
     await tester.pumpWidget(_wrap(
+      tester,
       provider: provider,
       size: const Size(1280, 720),
       isTv: true,
@@ -230,6 +358,7 @@ void main() {
     var opened = 0;
 
     await tester.pumpWidget(_wrap(
+      tester,
       provider: provider,
       size: const Size(1280, 800),
       child: SingleChildScrollView(

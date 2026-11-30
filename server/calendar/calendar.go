@@ -136,16 +136,18 @@ type Episode struct {
 
 // Show est le programme d'une série.
 type Show struct {
-	Name       string
-	PosterPath string
-	Episodes   []Episode
+	Name         string
+	PosterPath   string
+	BackdropPath string
+	Episodes     []Episode
 }
 
 // Movie est la sortie d'un film.
 type Movie struct {
-	Name        string
-	PosterPath  string
-	ReleaseDate string // AAAA-MM-JJ
+	Name         string
+	PosterPath   string
+	BackdropPath string
+	ReleaseDate  string // AAAA-MM-JJ
 	// ReleaseType vaut « digital », « physical » ou « theatrical » : la
 	// sortie qu'on retient, celle qui permet de le voir chez soi d'abord.
 	ReleaseType string
@@ -178,6 +180,7 @@ type Entry struct {
 	EpisodeType string `json:"episode_type"`
 	ReleaseType string `json:"release_type"`
 	PosterURL   string `json:"poster_url"`
+	BackdropURL string `json:"backdrop_url"`
 	StillURL    string `json:"still_url"`
 	Ready       bool   `json:"ready"`
 }
@@ -223,6 +226,7 @@ func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, prese
 			}
 			title := firstNonEmpty(it.Title, show.Name)
 			poster := firstNonEmpty(it.PosterURL, TMDBImage(show.PosterPath, "w342"))
+			backdrop := TMDBImage(show.BackdropPath, "w780")
 			for _, ep := range show.Episodes {
 				if !inRange(ep.AirDate, from, to) {
 					continue
@@ -242,6 +246,7 @@ func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, prese
 					EpisodeName:    ep.Name,
 					EpisodeType:    episodeType(ep),
 					PosterURL:      poster,
+					BackdropURL:    backdrop,
 					StillURL:       TMDBImage(ep.StillPath, "w300"),
 					Ready:          mediaID > 0,
 				})
@@ -263,6 +268,7 @@ func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, prese
 				AirDate:        movie.ReleaseDate,
 				ReleaseType:    movie.ReleaseType,
 				PosterURL:      firstNonEmpty(it.PosterURL, TMDBImage(movie.PosterPath, "w342")),
+				BackdropURL:    TMDBImage(movie.BackdropPath, "w780"),
 				Ready:          mediaID > 0,
 			})
 		}

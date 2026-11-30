@@ -11,6 +11,7 @@ import '../../../theme/app_type.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/empty_state.dart';
 import '../../../widgets/global/sliver_scroll_end.dart';
+import '../calendar_entry_launch.dart';
 import 'calendar_shared.dart';
 import 'followed_shows_sheet.dart';
 
@@ -237,9 +238,8 @@ class _SegmentButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: AppType.footnote,
                 fontWeight: FontWeight.w700,
-                color: selected
-                    ? AppColors.textPrimary
-                    : AppColors.textSecondary,
+                color:
+                    selected ? AppColors.textPrimary : AppColors.textSecondary,
               ),
             ),
           ),
@@ -270,12 +270,16 @@ class _AgendaDayHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            CalendarFormat.dayHeader(day, today),
-            style: const TextStyle(
-              fontSize: AppType.headline,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+          Flexible(
+            child: Text(
+              CalendarFormat.dayHeader(day, today),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: AppType.headline,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           if (sub != null) ...[
@@ -308,9 +312,9 @@ class _AgendaEntryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sub = entry.timeLabel != null
-        ? '${entry.subtitle} · ${entry.timeLabel}'
-        : entry.subtitle;
+    final baseLine = entry.programSubtitle;
+    final sub =
+        entry.timeLabel != null ? '$baseLine · ${entry.timeLabel}' : baseLine;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -325,9 +329,15 @@ class _AgendaEntryRow extends StatelessWidget {
               child: CalendarPoster(
                 title: entry.title,
                 hue: entry.hue,
-                posterUrl: entry.posterUrl,
+                posterUrl: entry.landscapeImageUrl,
+                fallbackPosterUrl: entry.posterUrl,
+                tmdbTargetSize: 'w780',
                 aspectRatio: 16 / 9,
+                badgeLabel: entry.badgeLabel,
                 showPlayBadge: entry.ready,
+                onPlayTap: entry.ready
+                    ? () => playCalendarEntry(context, entry)
+                    : null,
               ),
             ),
             const SizedBox(width: 12),

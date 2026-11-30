@@ -457,6 +457,7 @@ void main() {
     expect(entry.episodeName, isNotEmpty);
     expect(entry.episodeType, 'finale');
     expect(entry.posterUrl, isNotEmpty);
+    expect(entry.backdropUrl, isNotEmpty);
     expect(entry.stillUrl, isNotEmpty);
     expect(entry.ready, isTrue);
 

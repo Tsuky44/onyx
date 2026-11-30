@@ -18,6 +18,7 @@
       "episode_type": "finale",
       "release_type": "",
       "poster_url": "poster_url-value",
+      "backdrop_url": "backdrop_url-value",
       "still_url": "still_url-value",
       "ready": true
     }

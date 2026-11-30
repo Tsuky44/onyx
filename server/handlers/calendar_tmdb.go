@@ -139,6 +139,7 @@ func fetchCalendarShow(tmdbID int, lang mediaLanguage, today time.Time) (calenda
 	var payload struct {
 		Name             string      `json:"name"`
 		PosterPath       *string     `json:"poster_path"`
+		BackdropPath     *string     `json:"backdrop_path"`
 		NextEpisodeToAir *episodeRef `json:"next_episode_to_air"`
 		LastEpisodeToAir *episodeRef `json:"last_episode_to_air"`
 		Seasons          []struct {
@@ -181,6 +182,9 @@ func fetchCalendarShow(tmdbID int, lang mediaLanguage, today time.Time) (calenda
 	if payload.PosterPath != nil {
 		show.PosterPath = *payload.PosterPath
 	}
+	if payload.BackdropPath != nil {
+		show.BackdropPath = *payload.BackdropPath
+	}
 	complete := true
 	for _, n := range seasons {
 		episodes := FetchTMDBSeasonEpisodes(tmdbID, n, lang)
@@ -222,6 +226,7 @@ func fetchCalendarMovie(tmdbID int, lang mediaLanguage) (calendar.Movie, bool) {
 	var payload struct {
 		Title        string  `json:"title"`
 		PosterPath   *string `json:"poster_path"`
+		BackdropPath *string `json:"backdrop_path"`
 		ReleaseDate  string  `json:"release_date"`
 		ReleaseDates struct {
 			Results []struct {
@@ -245,6 +250,9 @@ func fetchCalendarMovie(tmdbID int, lang mediaLanguage) (calendar.Movie, bool) {
 	movie := calendar.Movie{Name: strings.TrimSpace(payload.Title)}
 	if payload.PosterPath != nil {
 		movie.PosterPath = *payload.PosterPath
+	}
+	if payload.BackdropPath != nil {
+		movie.BackdropPath = *payload.BackdropPath
 	}
 	movie.ReleaseDate, movie.ReleaseType = calendar.PickRelease(releases, localeCountry(locale), payload.ReleaseDate)
 	calendarMovieCache.Put(calendarCacheKey(tmdbID, lang), movie)

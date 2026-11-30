@@ -30,12 +30,22 @@ class PlayerMediaInfo {
   String get playerTitle =>
       playerMediaTitle(source, seasonNumber: seasonNumber);
 
+  /// Le nom de la série appris de sa fiche, pour un épisode ouvert depuis la
+  /// liste d'une saison : ce [Media] nu ne le porte pas.
+  String? learnedShowTitle;
+
   /// The show name on an episode, the film title on a movie.
+  ///
+  /// Vide sur un épisode tant que la série n'est pas connue. L'ancien repli
+  /// prenait le titre de l'épisode, qui s'affichait alors en haut à la place
+  /// du logo de la série — sur les épisodes tout juste arrivés surtout, dont
+  /// la fiche n'était pas encore en cache.
   String get showTitle {
     final known = item;
-    if (known != null) return known.displayTitle;
-    final parts = playerTitle.split(' – ');
-    return parts.isNotEmpty ? parts.first : playerTitle;
+    if (!isEpisode) return known?.displayTitle ?? media.title;
+    final fromRow = known?.showTitle;
+    if (fromRow != null && fromRow.isNotEmpty) return fromRow;
+    return learnedShowTitle ?? '';
   }
 
   /// The episode's own title (TV) or the media title (movies) — as opposed
@@ -71,8 +81,9 @@ class PlayerMediaInfo {
       detailsId = media.id;
     } else if (media.type == MediaType.episode) {
       // The logo belongs to the show, so an episode has to resolve its parent.
-      // showId is only present when the player was opened from a home row;
-      // parentId covers the episode-list route, which otherwise got no logo.
+      // showId is only present when the player was opened from a home row.
+      // parentId est la saison : le serveur remonte de la saison à sa série
+      // pour la fiche (avant, il répondait 404 et le logo manquait).
       detailsId = showId;
       if (detailsId == null || detailsId <= 0) detailsId = media.parentId;
     }

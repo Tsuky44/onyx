@@ -42,6 +42,18 @@ void main() {
     expect(info.knownDurationSeconds, 1200);
   });
 
+  test('le titre de l’épisode ne prend jamais la place du nom de la série',
+      () {
+    final info =
+        PlayerMediaInfo(_media(7, MediaType.episode, 'Pilote', parentId: 4));
+
+    // Tant que la fiche n'a pas répondu, le bandeau n'a rien à dire de la
+    // série ; il disait « Pilote », en haut, à la place du logo.
+    expect(info.showTitle, isEmpty);
+    info.learnedShowTitle = 'Severance';
+    expect(info.showTitle, 'Severance');
+  });
+
   test('un film porte son propre logo', () {
     final info = PlayerMediaInfo(_media(9, MediaType.movie, 'Dune'));
 

@@ -34,8 +34,11 @@ class CalendarProvider extends ChangeNotifier {
 
   DateTime _baseDay;
 
-  CalendarViewMode _desktopMode = CalendarViewMode.week;
+  CalendarViewMode _desktopMode = CalendarViewMode.program;
   CalendarViewMode get desktopMode => _desktopMode;
+
+  CalendarDesktopFilter _desktopFilter = CalendarDesktopFilter.all;
+  CalendarDesktopFilter get desktopFilter => _desktopFilter;
 
   late DateTime _selectedDate = _baseDay;
   DateTime get selectedDate => _selectedDate;
@@ -249,9 +252,13 @@ class CalendarProvider extends ChangeNotifier {
       kind: movie ? CalendarEntryKind.movie : CalendarEntryKind.show,
       date: _dateOnly(date),
       subtitle: _subtitle(e),
+      episodeName: e.episodeName.isEmpty ? null : e.episodeName,
+      episodeType: e.episodeType.isEmpty ? null : e.episodeType,
       source: _source(e.source),
       hue: _hue(e.tmdbId),
       posterUrl: e.posterUrl.isEmpty ? null : e.posterUrl,
+      backdropUrl: e.backdropUrl.isEmpty ? null : e.backdropUrl,
+      stillUrl: e.stillUrl.isEmpty ? null : e.stillUrl,
       ready: e.ready,
       mediaId: e.mediaId > 0 ? e.mediaId : null,
       tmdbId: e.tmdbId,
@@ -267,6 +274,7 @@ class CalendarProvider extends ChangeNotifier {
         title: f.title,
         source: _source(f.source),
         hue: _hue(f.tmdbId),
+        posterUrl: f.posterUrl.isEmpty ? null : f.posterUrl,
         nextSummary: f.nextSeason > 0
             ? _episodeLabel(f.nextSeason, f.nextEpisode)
             : null,
@@ -353,6 +361,25 @@ class CalendarProvider extends ChangeNotifier {
     final target = _dateOnly(day);
     return entries.where((e) => e.date == target).toList(growable: false);
   }
+
+  /// Entrées filtrées par le filtre actif de l'en-tête bureau.
+  List<CalendarEntry> get filteredDesktopEntries =>
+      filterDesktopEntries(entries);
+
+  List<CalendarEntry> filterDesktopEntries(List<CalendarEntry> list) {
+    return switch (_desktopFilter) {
+      CalendarDesktopFilter.all => list,
+      CalendarDesktopFilter.shows =>
+        list.where((e) => e.kind == CalendarEntryKind.show).toList(growable: false),
+      CalendarDesktopFilter.movies =>
+        list.where((e) => e.kind == CalendarEntryKind.movie).toList(growable: false),
+      CalendarDesktopFilter.requested =>
+        list.where((e) => e.source == CalendarSource.request).toList(growable: false),
+    };
+  }
+
+  List<CalendarEntry> filteredEntriesOn(DateTime day) =>
+      filterDesktopEntries(entriesOn(day));
 
   // ---------------------------------------------------------------------------
   // Suivre / ne plus suivre
@@ -444,6 +471,20 @@ class CalendarProvider extends ChangeNotifier {
   void setDesktopMode(CalendarViewMode mode) {
     if (_desktopMode == mode) return;
     _desktopMode = mode;
+    notifyListeners();
+  }
+
+  void setDesktopFilter(CalendarDesktopFilter filter) {
+    if (_desktopFilter == filter) return;
+    _desktopFilter = filter;
+    notifyListeners();
+  }
+
+  /// Recentre la vue Mois et la sélection sur le jour courant.
+  void goToToday() {
+    _selectedDate = _baseDay;
+    _focusedMonth = DateTime(_baseDay.year, _baseDay.month);
+    _coverMonth(_focusedMonth);
     notifyListeners();
   }
 

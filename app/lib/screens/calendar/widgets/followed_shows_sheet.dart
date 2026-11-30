@@ -148,6 +148,7 @@ class _FollowedShowTile extends StatelessWidget {
             child: CalendarPoster(
               title: show.title,
               hue: show.hue,
+              posterUrl: show.posterUrl,
               borderRadius: 6,
             ),
           ),
@@ -167,11 +168,13 @@ class _FollowedShowTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     CalendarSourcePill(source: show.source),
-                    if (show.nextSummary != null) ...[
-                      const SizedBox(width: 8),
+                    if (show.nextSummary != null)
                       Text(
                         show.nextSummary!,
                         style: const TextStyle(
@@ -179,7 +182,6 @@ class _FollowedShowTile extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                    ],
                   ],
                 ),
               ],
@@ -187,6 +189,10 @@ class _FollowedShowTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: const Size(0, 36),
+            ),
             onPressed: onRemove,
             child: Text(
               tr('Ne plus suivre'),

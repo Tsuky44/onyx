@@ -36,6 +36,7 @@ class CalendarFeedEntry {
   /// `digital`, `physical`, `theatrical` (films), vide pour un épisode.
   final String releaseType;
   final String posterUrl;
+  final String backdropUrl;
   final String stillUrl;
   final bool ready;
 
@@ -54,6 +55,7 @@ class CalendarFeedEntry {
     required this.episodeType,
     required this.releaseType,
     required this.posterUrl,
+    this.backdropUrl = '',
     required this.stillUrl,
     required this.ready,
   });
@@ -74,6 +76,7 @@ class CalendarFeedEntry {
         episodeType: _str(json['episode_type']),
         releaseType: _str(json['release_type']),
         posterUrl: _str(json['poster_url']),
+        backdropUrl: _str(json['backdrop_url']),
         stillUrl: _str(json['still_url']),
         ready: json['ready'] == true,
       );

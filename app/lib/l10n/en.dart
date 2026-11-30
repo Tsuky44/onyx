@@ -4821,6 +4821,30 @@ const Map<String, String> kEnglish = <String, String>{
   'Sam': 'Sat',
   'Dim': 'Sun',
 
+  // Calendrier des sorties : refonte Option A (Programme + Mois)
+  'Programme': 'Schedule',
+  'Prochaine sortie': 'Next release',
+  'Revoir la saison {0}': 'Rewatch season {0}',
+  'auj.': 'today',
+  'Aujourd’hui {0}': 'Today {0}',
+  '{0} sortie': '{0} release',
+  '{0} sorties': '{0} releases',
+  '{0} sortie ce mois-ci': '{0} release this month',
+  '{0} sorties ce mois-ci': '{0} releases this month',
+  '{0} sortie d’ici le {1}': '{0} release until {1}',
+  '{0} sorties d’ici le {1}': '{0} releases until {1}',
+  '+ {0} autre': '+ {0} more',
+  '+ {0} autres': '+ {0} more',
+  '{0} ép.': '{0} ep.',
+  '{0} série suivie': '{0} followed show',
+  '{0} séries suivies': '{0} followed shows',
+  'Aujourd’hui · rien de prévu': 'Today · nothing scheduled',
+  '{0} {1} · rien de prévu': '{0} {1} · nothing scheduled',
+  '{0} {1} au {2} {3} · rien de prévu':
+      '{0} {1} to {2} {3} · nothing scheduled',
+  '{0} {1} {2} au {3} {4} {5} · rien de prévu':
+      '{0} {1} {2} to {3} {4} {5} · nothing scheduled',
+
   // Calendrier des sorties : données du serveur (ADR
   // 2026-11-27-tsuky-calendrier-sorties-serveur)
   'S{0} · É{1}': 'S{0} · E{1}',

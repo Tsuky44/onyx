@@ -283,6 +283,7 @@ func scanMovieScope(scope scanScope) *scanOutcome {
 		}
 		if id, err := res.LastInsertId(); err == nil {
 			outcome.added = append(outcome.added, int(id))
+			adoptCarriedProgress(int(id))
 		}
 
 		// Rien à identifier dans une bibliothèque « autre » : ses vidéos ne
@@ -428,6 +429,7 @@ func scanSeriesScope(scope scanScope) *scanOutcome {
 		}
 		if id, err := res.LastInsertId(); err == nil {
 			outcome.added = append(outcome.added, int(id))
+			adoptCarriedProgress(int(id))
 		}
 
 		reportIndexed(sectionSeries, showTMDBID > 0)
@@ -552,6 +554,7 @@ func cleanMissingMediasSeen(seen map[string]bool, roots ...string) error {
 	removedEpisode := false
 	for _, it := range itemsToDelete {
 		log.Printf("Indexer: Physical file missing, deleting media %s from database (Path: %s)", it.title, it.filePath)
+		carryProgressBeforeRemoval(it.id)
 		_, err := database.DB.Exec("DELETE FROM medias WHERE id = ?", it.id)
 		if err != nil {
 			log.Printf("Indexer: Error deleting orphaned media: %v", err)
@@ -635,6 +638,7 @@ func removeMissingUnder(root, dir string, shallow bool, seen map[string]bool) in
 	removedEpisode := false
 	for _, it := range gone {
 		log.Printf("Indexer: Physical file missing, deleting media %s from database (Path: %s)", it.title, it.filePath)
+		carryProgressBeforeRemoval(it.id)
 		if _, err := database.DB.Exec("DELETE FROM medias WHERE id = ?", it.id); err != nil {
 			log.Printf("Indexer: Error deleting orphaned media: %v", err)
 			continue

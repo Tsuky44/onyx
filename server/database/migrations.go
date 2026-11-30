@@ -944,6 +944,26 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   36,
+		name: "progress carryover",
+		// Voir l'ADR 2026-11-30-tsuky-progression-survit-au-remplacement-de-fichier.
+		// La progression d'un fichier disparu, mise de côté sous l'identité du
+		// média (série + numéro, ou film TMDB) jusqu'à ce que le fichier qui le
+		// remplace soit indexé. Pas de clé vers medias : la ligne n'existe plus.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS progress_carryover (
+				identity TEXT NOT NULL,
+				user_id INTEGER NOT NULL,
+				current_position_seconds INTEGER NOT NULL DEFAULT 0,
+				is_finished BOOLEAN NOT NULL DEFAULT 0,
+				updated_at TIMESTAMP,
+				removed_at INTEGER NOT NULL,
+				PRIMARY KEY (identity, user_id),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
 }
 
 // applyMigrations brings the database up to the latest schema version.

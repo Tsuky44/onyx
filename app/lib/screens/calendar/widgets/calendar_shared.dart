@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/calendar.dart';
+import '../../../providers/calendar_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
@@ -9,9 +11,10 @@ import '../../../theme/app_type.dart';
 import '../../../utils/poster_url.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../calendar_entry_launch.dart';
+import 'calendar_poster_ambient.dart';
 
-/// Utilitaires de formatage et briques visuelles partagés par les quatre vues
-/// du calendrier (Agenda, Semaine, Mois, Affiche).
+/// Utilitaires de formatage et briques visuelles partagés par les vues du
+/// calendrier (Agenda, Programme, Mois, Affiche).
 abstract final class CalendarFormat {
   static String weekdayShort(int weekday) {
     final labels = [
@@ -25,6 +28,22 @@ abstract final class CalendarFormat {
     ];
     return labels[(weekday - 1).clamp(0, 6)];
   }
+
+  static String weekdayFull(int weekday) {
+    final labels = [
+      tr('Lundi'),
+      tr('Mardi'),
+      tr('Mercredi'),
+      tr('Jeudi'),
+      tr('Vendredi'),
+      tr('Samedi'),
+      tr('Dimanche'),
+    ];
+    return labels[(weekday - 1).clamp(0, 6)];
+  }
+
+  static String _capitalize(String s) =>
+      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
   static String monthShort(int month) {
     final labels = [
@@ -66,9 +85,50 @@ abstract final class CalendarFormat {
     final n = day.difference(today).inDays;
     if (n == 0) return tr('Aujourd’hui');
     if (n == 1) return tr('Demain');
-    final w = weekdayShort(day.weekday);
-    final cap = w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}';
-    return tr('{0} {1} {2}', [cap, day.day, monthShort(day.month)]);
+    return tr('{0} {1} {2}', [
+      _capitalize(weekdayShort(day.weekday)),
+      day.day,
+      monthShort(day.month),
+    ]);
+  }
+
+  /// Ex. « Mardi 1 déc. » ou « Aujourd’hui » pour le compteur du bandeau.
+  static String fullDayDate(DateTime day, DateTime today) {
+    final n = day.difference(today).inDays;
+    if (n == 0) return tr('Aujourd’hui');
+    if (n == 1) return tr('Demain');
+    return tr('{0} {1} {2}', [
+      weekdayFull(day.weekday),
+      day.day,
+      monthShort(day.month),
+    ]);
+  }
+
+  /// Libellé compact d'une plage de jours sans sortie dans Programme.
+  static String gapLabel(DateTime start, DateTime end, DateTime today) {
+    if (start == end) {
+      if (start == today) return tr('Aujourd’hui · rien de prévu');
+      return tr('{0} {1} · rien de prévu', [
+        _capitalize(weekdayShort(start.weekday)),
+        start.day,
+      ]);
+    }
+    if (start.month == end.month) {
+      return tr('{0} {1} au {2} {3} · rien de prévu', [
+        _capitalize(weekdayShort(start.weekday)),
+        start.day,
+        weekdayShort(end.weekday),
+        end.day,
+      ]);
+    }
+    return tr('{0} {1} {2} au {3} {4} {5} · rien de prévu', [
+      _capitalize(weekdayShort(start.weekday)),
+      start.day,
+      monthShort(start.month),
+      weekdayShort(end.weekday),
+      end.day,
+      monthShort(end.month),
+    ]);
   }
 
   static String shortDayLabel(CalendarEntry entry, DateTime today) {
@@ -79,15 +139,17 @@ abstract final class CalendarFormat {
       return tr('Aujourd’hui');
     }
     if (n == 1) return tr('Demain');
-    final w = weekdayShort(entry.date.weekday);
-    final cap = w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}';
-    return tr('{0} {1}', [cap, entry.date.day]);
+    return tr('{0} {1}', [
+      _capitalize(weekdayShort(entry.date.weekday)),
+      entry.date.day,
+    ]);
   }
 
   static String relativeInDays(DateTime day, DateTime today) {
     final n = day.difference(today).inDays;
     if (n == 0) return tr('Aujourd’hui');
     if (n == 1) return tr('Demain');
+    if (n == -1) return tr('Hier');
     if (n > 1) return tr('dans {0} jours', [n]);
     return tr('il y a {0} jours', [-n]);
   }
@@ -120,6 +182,32 @@ abstract final class CalendarFormat {
         CalendarSource.request => tr('Demandé par vous'),
         CalendarSource.server => tr('Dans la bibliothèque'),
       };
+
+  static Color sourceColor(CalendarSource source, {bool ready = false}) {
+    if (ready || source == CalendarSource.server) return AppColors.success;
+    return switch (source) {
+      CalendarSource.request => AppColors.accentMuted,
+      CalendarSource.watching => AppColors.textPrimary,
+      CalendarSource.followed => AppColors.textSecondary,
+      CalendarSource.server => AppColors.success,
+    };
+  }
+}
+
+/// Regroupe les sorties d'une journée par œuvre (`showId`), dans l'ordre de
+/// leur première apparition.
+///
+/// Une série diffusée en bloc (sept épisodes le même jour) remplissait une
+/// case du Mois de lignes identiques et poussait les autres titres sous
+/// « 4 autres » : une ligne par œuvre, avec son nombre d'épisodes.
+List<List<CalendarEntry>> groupCalendarEntriesByShow(
+  List<CalendarEntry> entries,
+) {
+  final groups = <String, List<CalendarEntry>>{};
+  for (final entry in entries) {
+    groups.putIfAbsent(entry.showId, () => []).add(entry);
+  }
+  return groups.values.toList(growable: false);
 }
 
 /// Retourne le dégradé factice fidèle à la maquette pour un titre donné.
@@ -135,35 +223,60 @@ List<Color> calendarHueGradient(double hue) {
 }
 
 /// Affiche 2:3 ou vignette 16:9 d'une entrée du calendrier (image réseau si
-/// disponible, sinon dégradé Quiet Premium avec titre optionnel).
+/// disponible, repli optionnel sur une affiche 2:3 centrée sans recadrage dans
+/// les vignettes 16:9, ou dégradé Quiet Premium).
 class CalendarPoster extends StatelessWidget {
   const CalendarPoster({
     super.key,
     required this.title,
     required this.hue,
     this.posterUrl,
+    this.fallbackPosterUrl,
     this.serverBaseUrl,
+    this.tmdbTargetSize,
     this.aspectRatio = 2 / 3,
     this.borderRadius = 10,
     this.showTitleOverlay = false,
     this.showPlayBadge = false,
+    this.onPlayTap,
+    this.badgeLabel,
     this.compactOverlay = false,
   });
 
   final String title;
   final double hue;
   final String? posterUrl;
+
+  /// Affiche 2:3 centrée sans recadrage lorsqu'une vignette 16:9 n'a pas de
+  /// fond paysage (`backdropUrl == null`).
+  final String? fallbackPosterUrl;
   final String? serverBaseUrl;
+
+  /// Plafond TMDB demandé avant adaptation par [AppNetworkImage] (ex. `w780`
+  /// pour des vignettes 16:9 dont le flux n'envoie que `w300`).
+  final String? tmdbTargetSize;
   final double aspectRatio;
   final double borderRadius;
   final bool showTitleOverlay;
   final bool showPlayBadge;
+  final VoidCallback? onPlayTap;
+  final String? badgeLabel;
   final bool compactOverlay;
 
   @override
   Widget build(BuildContext context) {
-    final resolved = posterUrl != null
-        ? resolvePosterUrl(posterUrl, serverBaseUrl: serverBaseUrl)
+    final base = serverBaseUrl ??
+        Provider.of<CalendarProvider?>(context, listen: false)
+            ?.apiClient
+            .baseUrl;
+    var resolved = posterUrl != null
+        ? resolvePosterUrl(posterUrl, serverBaseUrl: base)
+        : null;
+    if (resolved != null && tmdbTargetSize != null) {
+      resolved = tmdbSizedUrl(resolved, tmdbTargetSize!);
+    }
+    final fallbackResolved = resolved == null && fallbackPosterUrl != null
+        ? resolvePosterUrl(fallbackPosterUrl, serverBaseUrl: base)
         : null;
     final colors = calendarHueGradient(hue);
 
@@ -190,6 +303,64 @@ class CalendarPoster extends StatelessWidget {
                 url: resolved,
                 fit: BoxFit.cover,
                 errorWidget: const SizedBox.shrink(),
+              )
+            else if (fallbackResolved != null) ...[
+              CalendarPosterAmbient(url: fallbackResolved),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  vertical: aspectRatio > 1 ? 8 : 6,
+                  horizontal: 10,
+                ),
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: AspectRatio(
+                        aspectRatio: 2 / 3,
+                        child: AppNetworkImage(
+                          url: fallbackResolved,
+                          fit: BoxFit.cover,
+                          errorWidget: const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (badgeLabel != null && badgeLabel!.isNotEmpty)
+              Positioned(
+                left: 8,
+                top: 8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.62),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    badgeLabel!.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: AppType.micro,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
               ),
             if (showTitleOverlay)
               Positioned(
@@ -217,25 +388,85 @@ class CalendarPoster extends StatelessWidget {
               ),
             if (showPlayBadge)
               Positioned(
-                right: 6,
-                bottom: 6,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: const BoxDecoration(
-                    color: AppColors.textPrimary,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    AppIcons.play,
-                    size: 12,
-                    color: AppColors.background,
-                  ),
+                right: onPlayTap != null ? 4 : 8,
+                bottom: onPlayTap != null ? 4 : 8,
+                child: _PlayCircleBadge(
+                  title: title,
+                  onTap: onPlayTap,
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PlayCircleBadge extends StatelessWidget {
+  const _PlayCircleBadge({required this.title, this.onTap});
+
+  final String title;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = Container(
+      width: 26,
+      height: 26,
+      decoration: const BoxDecoration(
+        color: AppColors.textPrimary,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: const Icon(
+        AppIcons.play,
+        size: 12,
+        color: AppColors.background,
+      ),
+    );
+    if (onTap == null) return badge;
+    return Tooltip(
+      message: tr('Lire {0}', [title]),
+      child: Semantics(
+        button: true,
+        label: tr('Lire {0}', [title]),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: badge,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Point coloré indiquant la provenance / disponibilité d'une sortie.
+class CalendarSourceDot extends StatelessWidget {
+  const CalendarSourceDot({
+    super.key,
+    required this.source,
+    this.ready = false,
+    this.size = 7,
+  });
+
+  final CalendarSource source;
+  final bool ready;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: CalendarFormat.sourceColor(source, ready: ready),
+        shape: BoxShape.circle,
       ),
     );
   }
@@ -256,30 +487,14 @@ class CalendarSourcePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = CalendarFormat.sourceLabel(source, ready: ready);
-    final isReadyOrServer = ready || source == CalendarSource.server;
     final isRequest = !ready && source == CalendarSource.request;
-    final isWatching = !ready && source == CalendarSource.watching;
-
-    final Color textColor;
-    final Color bgColor;
-    final Color borderColor;
-    if (isReadyOrServer) {
-      textColor = AppColors.success;
-      bgColor = AppColors.glassFill;
-      borderColor = AppColors.glassBorder;
-    } else if (isRequest) {
-      textColor = AppColors.accentMuted;
-      bgColor = AppColors.request.withValues(alpha: 0.16);
-      borderColor = AppColors.request.withValues(alpha: 0.35);
-    } else if (isWatching) {
-      textColor = AppColors.textPrimary;
-      bgColor = AppColors.glassFill;
-      borderColor = AppColors.glassBorder;
-    } else {
-      textColor = AppColors.textSecondary;
-      bgColor = AppColors.glassFill;
-      borderColor = AppColors.glassBorder;
-    }
+    final textColor = CalendarFormat.sourceColor(source, ready: ready);
+    final bgColor = isRequest
+        ? AppColors.request.withValues(alpha: 0.16)
+        : AppColors.glassFill;
+    final borderColor = isRequest
+        ? AppColors.request.withValues(alpha: 0.35)
+        : AppColors.glassBorder;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -291,14 +506,7 @@ class CalendarSourcePill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: textColor,
-              shape: BoxShape.circle,
-            ),
-          ),
+          CalendarSourceDot(source: source, ready: ready, size: 6),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
@@ -319,7 +527,7 @@ class CalendarSourcePill extends StatelessWidget {
 }
 
 /// Bouton rond en verre utilisé dans l'en-tête Agenda (« Gérer les séries
-/// suivies ») et pour la navigation entre semaines / mois.
+/// suivies ») et la barre bureau.
 class CalendarRoundIconButton extends StatelessWidget {
   const CalendarRoundIconButton({
     super.key,
@@ -363,7 +571,7 @@ class CalendarRoundIconButton extends StatelessWidget {
   }
 }
 
-/// Puce cliquable (« Semaine » / « Mois », ou filtre d'origine).
+/// Puce cliquable (« Tout » / « Séries » / « Films » / « Demandés »).
 class CalendarChip extends StatelessWidget {
   const CalendarChip({
     super.key,
@@ -401,7 +609,8 @@ class CalendarChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: AppType.footnote,
                 fontWeight: FontWeight.w600,
-                color: selected ? AppColors.background : AppColors.textSecondary,
+                color:
+                    selected ? AppColors.background : AppColors.textSecondary,
               ),
             ),
           ),

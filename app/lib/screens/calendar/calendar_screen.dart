@@ -9,21 +9,22 @@ import '../../../tv/tv_mode.dart';
 import 'widgets/calendar_agenda_view.dart';
 import 'widgets/calendar_display_view.dart';
 import 'widgets/calendar_month_view.dart';
-import 'widgets/calendar_week_view.dart';
+import 'widgets/calendar_program_view.dart';
 
 /// Onglet « À venir » : calendrier personnel des prochaines sorties.
 ///
 /// S'adapte au format de l'écran selon la maquette :
-/// - TV (`TvScope`) : vue **D · Affiche** (hero + rangées navigables au D-pad) ;
-/// - Téléphone (`< 700 px`) : vue **A · Agenda** ;
-/// - Bureau et tablette (`>= 700 px`) : bascule entre **B · Semaine** et **C · Mois**.
+/// - TV (`TvScope`) : vue **Affiche** (hero + rangées navigables au D-pad) ;
+/// - Téléphone (`< 700 px`) : vue **Agenda** ;
+/// - Bureau et tablette (`>= 700 px`) : bascule entre **Programme** (Option A)
+///   et **Mois**.
 class CalendarScreen extends StatelessWidget {
   const CalendarScreen({super.key, this.embedded = false});
 
   /// Sous l'en-tête de la coquille large : le contenu commence plus bas.
   final bool embedded;
 
-  /// Seuil choisi dans la maquette entre Agenda mobile et Semaine bureau.
+  /// Seuil choisi dans la maquette entre Agenda mobile et Programme bureau.
   static const double desktopBreakpoint = 700;
 
   @override
@@ -44,7 +45,7 @@ class CalendarScreen extends StatelessWidget {
         (c) => c.desktopMode,
       );
       child = switch (mode) {
-        CalendarViewMode.week => CalendarWeekView(topInset: topInset),
+        CalendarViewMode.program => CalendarProgramView(topInset: topInset),
         CalendarViewMode.month => CalendarMonthView(topInset: topInset),
       };
     }

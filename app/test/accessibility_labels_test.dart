@@ -8,8 +8,10 @@ import 'package:onyx/models/device_pairing.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/models/watch_list.dart';
 import 'package:onyx/providers/auth_provider.dart';
+import 'package:onyx/providers/calendar_provider.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/auth/login_screen.dart';
+import 'package:onyx/screens/calendar/calendar_screen.dart';
 import 'package:onyx/screens/library/movie_detail_screen.dart';
 import 'package:onyx/screens/lists/list_detail_screen.dart';
 import 'package:onyx/screens/lists/lists_screen.dart';
@@ -71,6 +73,57 @@ class _Api extends ApiClient {
       WatchListsOverview.fromJson({
         'mine': [_list(1, 'watch_later'), _list(2, 'custom')],
         'shared': [_list(3, 'custom', mine: false)],
+      });
+
+  @override
+  Future<CalendarFeed?> getCalendar({
+    required DateTime from,
+    required DateTime to,
+    required DateTime today,
+  }) async =>
+      CalendarFeed.fromJson({
+        'from': '2026-11-01',
+        'to': '2027-05-01',
+        'today': '2026-11-27',
+        'entries': [
+          {
+            'id': 'tv:1:s2e9',
+            'kind': 'show',
+            'source': 'watching',
+            'tmdb_id': 1,
+            'media_id': 51,
+            'episode_media_id': 901,
+            'title': 'Les Veilleurs',
+            'air_date': '2026-11-27',
+            'season_number': 2,
+            'episode_number': 9,
+            'episode_name': 'Le signal',
+            'episode_type': '',
+            'release_type': '',
+            'poster_url': '',
+            'still_url': '',
+            'ready': true,
+          },
+          {
+            'id': 'tv:2:s3e1',
+            'kind': 'show',
+            'source': 'request',
+            'tmdb_id': 2,
+            'media_id': 0,
+            'episode_media_id': 0,
+            'title': 'Cendres',
+            'air_date': '2026-11-29',
+            'season_number': 3,
+            'episode_number': 1,
+            'episode_name': 'Ce qui reste',
+            'episode_type': 'premiere',
+            'release_type': '',
+            'poster_url': '',
+            'still_url': '',
+            'ready': false,
+          },
+        ],
+        'followed': const [],
       });
 
   @override
@@ -309,6 +362,35 @@ void main() {
           ChangeNotifierProvider<WatchListsProvider>.value(value: lists),
         ],
         child: MaterialApp(home: screen),
+      ));
+      await tester.pumpAndSettle();
+
+      await expectEveryTargetNamed(tester);
+      handle.dispose();
+    });
+  }
+
+  for (final (name, size, mode) in [
+    ('mobile', const Size(390, 844), CalendarViewMode.program),
+    ('bureau Programme', const Size(1280, 800), CalendarViewMode.program),
+    ('bureau Mois', const Size(1280, 800), CalendarViewMode.month),
+  ]) {
+    testWidgets('le calendrier nomme chaque action ($name)', (tester) async {
+      final handle = tester.ensureSemantics();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+
+      final calendar = CalendarProvider(_Api(), clock: DateTime(2026, 11, 27));
+      addTearDown(calendar.dispose);
+      await calendar.load();
+      calendar.setDesktopMode(mode);
+
+      await tester.pumpWidget(ChangeNotifierProvider<CalendarProvider>.value(
+        value: calendar,
+        child: const MaterialApp(
+          home: CalendarScreen(),
+        ),
       ));
       await tester.pumpAndSettle();
 

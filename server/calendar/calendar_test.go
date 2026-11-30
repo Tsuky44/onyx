@@ -65,13 +65,13 @@ func TestBuildKeepsOnlyTheWindowAndMarksWhatTheServerHolds(t *testing.T) {
 		{Kind: KindMovie, TMDBID: 9, Source: SourceRequest},
 		{Kind: KindShow, TMDBID: 2, Source: SourceServer}, // programme inconnu : absent
 	}
-	shows := map[int]Show{1: {Name: "The Watchers", PosterPath: "/w.jpg", Episodes: []Episode{
+	shows := map[int]Show{1: {Name: "The Watchers", PosterPath: "/w.jpg", BackdropPath: "/w-bg.jpg", Episodes: []Episode{
 		{Season: 2, Number: 8, AirDate: "2026-11-20"},
 		{Season: 2, Number: 9, AirDate: "2026-11-27", StillPath: "/s9.jpg"},
 		{Season: 2, Number: 10, AirDate: "2026-12-04", Type: "finale"},
 		{Season: 3, Number: 1, AirDate: ""},
 	}}}
-	movies := map[int]Movie{9: {Name: "Brume", PosterPath: "/b.jpg", ReleaseDate: "2026-12-01", ReleaseType: "digital"}}
+	movies := map[int]Movie{9: {Name: "Brume", PosterPath: "/b.jpg", BackdropPath: "/b-bg.jpg", ReleaseDate: "2026-12-01", ReleaseType: "digital"}}
 	presence := Presence{Episodes: map[int]map[[2]int]int{1: {{2, 9}: 555}}}
 
 	got := Build(interests, shows, movies, presence, "2026-11-27", "2026-12-31")
@@ -80,13 +80,16 @@ func TestBuildKeepsOnlyTheWindowAndMarksWhatTheServerHolds(t *testing.T) {
 	}
 	ep9, movie, finale := got[0], got[1], got[2]
 	if ep9.ID != "tv:1:s2e9" || !ep9.Ready || ep9.EpisodeMediaID != 555 || ep9.Title != "Les Veilleurs" ||
-		ep9.StillURL != "https://image.tmdb.org/t/p/w300/s9.jpg" || ep9.PosterURL != "https://image.tmdb.org/t/p/w342/w.jpg" {
+		ep9.StillURL != "https://image.tmdb.org/t/p/w300/s9.jpg" ||
+		ep9.BackdropURL != "https://image.tmdb.org/t/p/w780/w-bg.jpg" ||
+		ep9.PosterURL != "https://image.tmdb.org/t/p/w342/w.jpg" {
 		t.Errorf("épisode du jour = %+v", ep9)
 	}
-	if movie.ID != "movie:9" || movie.Title != "Brume" || movie.ReleaseType != "digital" || movie.Ready {
+	if movie.ID != "movie:9" || movie.Title != "Brume" || movie.ReleaseType != "digital" || movie.Ready ||
+		movie.BackdropURL != "https://image.tmdb.org/t/p/w780/b-bg.jpg" {
 		t.Errorf("film = %+v", movie)
 	}
-	if finale.EpisodeType != "finale" || finale.Ready {
+	if finale.EpisodeType != "finale" || finale.Ready || finale.BackdropURL != ep9.BackdropURL {
 		t.Errorf("finale = %+v", finale)
 	}
 }

@@ -9,6 +9,9 @@ Map<String, dynamic> _episode(int tmdb, String date,
         int season = 2,
         int episode = 9,
         String type = '',
+        String episodeName = '',
+        String backdropUrl = '',
+        String stillUrl = '',
         bool ready = false}) =>
     {
       'id': 'tv:$tmdb:s${season}e$episode',
@@ -21,9 +24,12 @@ Map<String, dynamic> _episode(int tmdb, String date,
       'air_date': date,
       'season_number': season,
       'episode_number': episode,
+      'episode_name': episodeName,
       'episode_type': type,
       'release_type': '',
       'poster_url': 'https://image.tmdb.org/t/p/w342/p$tmdb.jpg',
+      'backdrop_url': backdropUrl,
+      'still_url': stillUrl,
       'ready': ready,
     };
 
@@ -212,5 +218,95 @@ void main() {
         tmdbImagePath('https://image.tmdb.org/t/p/w342/abc.jpg'), '/abc.jpg');
     expect(tmdbImagePath('/api/media/3/poster'), isNull);
     expect(tmdbImagePath(null), isNull);
+  });
+
+  test(
+      'backdrop_url, still_url, episode_name, episode_type et filtres bureau sont propagés',
+      () async {
+    final server = _Server({
+      'entries': [
+        _episode(
+          1,
+          '2026-11-27',
+          episodeName: 'Le signal',
+          backdropUrl: 'https://image.tmdb.org/t/p/w780/bg1.jpg',
+          stillUrl: 'https://image.tmdb.org/t/p/w300/still1.jpg',
+          ready: true,
+        ),
+        _episode(
+          2,
+          '2026-11-28',
+          source: 'request',
+          season: 1,
+          episode: 1,
+          type: 'premiere',
+          episodeName: 'Pilote',
+          backdropUrl: 'https://image.tmdb.org/t/p/w780/bg2.jpg',
+        ),
+        _episode(
+          3,
+          '2026-12-02',
+          source: 'followed',
+          season: 4,
+          episode: 10,
+          type: 'finale',
+        ),
+        {
+          'id': 'movie:9',
+          'kind': 'movie',
+          'source': 'request',
+          'tmdb_id': 9,
+          'title': 'Brume',
+          'air_date': '2026-12-16',
+          'release_type': 'digital',
+          'poster_url': 'https://image.tmdb.org/t/p/w342/m9.jpg',
+          'backdrop_url': 'https://image.tmdb.org/t/p/w780/m9-bg.jpg',
+        },
+      ],
+      'followed': [],
+    });
+    final calendar = CalendarProvider(server, clock: today);
+    await calendar.load();
+
+    final first = calendar.entries[0];
+    expect(first.stillUrl, 'https://image.tmdb.org/t/p/w300/still1.jpg');
+    expect(first.backdropUrl, 'https://image.tmdb.org/t/p/w780/bg1.jpg');
+    expect(first.landscapeImageUrl, first.backdropUrl);
+    expect(first.episodeName, 'Le signal');
+    expect(first.programSubtitle, 'S2 · É9 · Le signal');
+    expect(first.badgeLabel, isNull);
+
+    final premiere = calendar.entries[1];
+    expect(premiere.badgeLabel, 'Nouvelle série');
+    expect(premiere.programSubtitle, 'S1 · É1 · Pilote');
+    expect(premiere.landscapeImageUrl, 'https://image.tmdb.org/t/p/w780/bg2.jpg');
+
+    final finale = calendar.entries[2];
+    expect(finale.badgeLabel, 'Finale');
+    expect(finale.programSubtitle, 'S4 · É10');
+    expect(finale.landscapeImageUrl, isNull);
+
+    final movie = calendar.entries[3];
+    expect(movie.landscapeImageUrl, 'https://image.tmdb.org/t/p/w780/m9-bg.jpg');
+    expect(movie.programSubtitle, 'Film · sortie numérique');
+
+    expect(calendar.desktopMode, CalendarViewMode.program);
+    expect(calendar.filteredDesktopEntries, hasLength(4));
+
+    calendar.setDesktopFilter(CalendarDesktopFilter.movies);
+    expect(calendar.filteredDesktopEntries.map((e) => e.id), ['movie:9']);
+
+    calendar.setDesktopFilter(CalendarDesktopFilter.requested);
+    expect(calendar.filteredDesktopEntries.map((e) => e.id),
+        ['tv:2:s1e1', 'movie:9']);
+
+    calendar.setDesktopFilter(CalendarDesktopFilter.shows);
+    expect(calendar.filteredDesktopEntries, hasLength(3));
+
+    calendar.shiftMonth(2);
+    expect(calendar.focusedMonth, DateTime(2027, 1));
+    calendar.goToToday();
+    expect(calendar.focusedMonth, DateTime(2026, 11));
+    expect(calendar.selectedDate, today);
   });
 }
