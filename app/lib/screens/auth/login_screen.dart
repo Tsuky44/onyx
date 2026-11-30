@@ -2,6 +2,8 @@ import 'widgets/setup_code_hint.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart' show DioException;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/semantics.dart' show SemanticsBinding, SemanticsHandle;
 import 'package:material_ui/material_ui.dart';
 import '../device_library/device_library_entry.dart';
 import '../../tv/tv_deferred_keyboard.dart';
@@ -95,6 +97,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// True while the address in the field is being checked.
   bool _probing = true;
+
+  /// Arbre sémantique tenu ouvert tant que cet écran est affiché, sur le web.
+  ///
+  /// Sans lui, le navigateur ne contient aucun `<input>` avant le premier
+  /// clic, et le champ qui n'a pas le focus est réduit à 0 px : le
+  /// gestionnaire de mots de passe ne voit jamais de mot de passe visible à
+  /// côté de l'identifiant. Avec lui, chaque champ a son `<input>` réel, posé
+  /// sur le champ dès l'affichage, `type="password"` compris.
+  SemanticsHandle? _webSemantics;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) _webSemantics = SemanticsBinding.instance.ensureSemantics();
+  }
 
   @override
   void didChangeDependencies() {
@@ -269,6 +286,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _inviteFocus.dispose();
     _usernameFocus.dispose();
     _passwordFocus.dispose();
+    _webSemantics?.dispose();
     super.dispose();
   }
 
