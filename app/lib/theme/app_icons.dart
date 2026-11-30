@@ -164,6 +164,8 @@ abstract final class AppIcons {
       IconData(0xe444, fontFamily: _regular); // sortAscending
   static const IconData calendar =
       IconData(0xe10a, fontFamily: _regular); // calendarBlank
+  static const IconData calendarSelected =
+      IconData(0xe10a, fontFamily: _fill); // calendarBlank
   static const IconData language =
       IconData(0xe288, fontFamily: _regular); // globe
   static const IconData duration =
@@ -188,6 +190,16 @@ abstract final class AppIcons {
   static const IconData openInBrowser =
       IconData(0xe288, fontFamily: _regular); // globe
   static const IconData copy = IconData(0xe1ca, fontFamily: _regular); // copy
+
+  // Le Rétro : partager l'image de récap, revoir la story depuis le début.
+  static const IconData share =
+      IconData(0xeaf0, fontFamily: _regular); // export
+  static const IconData replay =
+      IconData(0xe014, fontFamily: _regular); // arrowCounterClockwise
+  static const IconData volumeOn =
+      IconData(0xe44a, fontFamily: _regular); // speakerHigh
+  static const IconData volumeOff =
+      IconData(0xe45a, fontFamily: _regular); // speakerSlash
 
   // Listes (ADR-0070) : le signet creux propose d'ajouter, plein il dit que
   // le titre est déjà dans une liste.

@@ -50,7 +50,7 @@ Ouvrez `http://<votre-serveur>:8080` et créez votre compte : le premier devient
 Si vous créez le compte depuis Internet plutôt que depuis la machine ou le réseau local, l'app demande le **code d'installation** que le serveur écrit dans son journal au démarrage : `docker logs onyx-server`.
 
 ### 3. Vos médias
-Le serveur voit vos médias sous `/media`. Le compose monte `./media`, le dossier à côté de lui : Docker le crée **vide** au premier lancement, donc mettez-y vos médias, ou remplacez `./media` par le chemin du dossier qui les contient, dans le fichier `docker-compose.yml`. Les réglages avancés (`PUID`/`PGID`, `TZ`, `VIDEO_ENCODER`, `MAX_TRANSCODES`, `TLS_CERT_FILE`/`TLS_KEY_FILE`, `TRUSTED_PROXIES`, `LIBRARY_WATCH`, `LIBRARY_POLL_INTERVAL`, `LOG_LEVEL`, `LOG_FORMAT`) se posent dans un bloc `environment:` sous le service ; le transcodage matériel ajoute aussi `devices: ["/dev/dri:/dev/dri"]`.
+Le serveur voit vos médias sous `/media`. Le compose monte `./media`, le dossier à côté de lui : Docker le crée **vide** au premier lancement, donc mettez-y vos médias, ou remplacez `./media` par le chemin du dossier qui les contient, dans le fichier `docker-compose.yml`. Les réglages avancés (`PUID`/`PGID`, `TZ`, les forçages du transcodage `VIDEO_ENCODER` et `MAX_TRANSCODES`, `TLS_CERT_FILE`/`TLS_KEY_FILE`, `TRUSTED_PROXIES`, `LIBRARY_WATCH`, `LIBRARY_POLL_INTERVAL`, `LOG_LEVEL`, `LOG_FORMAT`) se posent dans un bloc `environment:` sous le service ; le transcodage matériel ajoute aussi `devices: ["/dev/dri:/dev/dri"]` : le compose le fournit en commentaire, à décommenter pour un iGPU Intel ou AMD. Les threads d'encodage et le nombre de sessions par défaut suivent les cœurs que le conteneur peut réellement utiliser, donc un `cpus: 4` les réduit en conséquence.
 
 Une bibliothèque se crée depuis l'app, qui propose les sous-dossiers de `/media` (`MEDIA_ROOT` le change, hors de Docker).
 
@@ -277,6 +277,66 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   de côté au plus). Le contenu est décodé avant d'être gardé ; `400` sinon. Rend le compte.
 * `GET /api/users/:id/avatar` (`RequireAuth`) — la photo d'un compte du serveur, `404` sans photo.
   Toute session du serveur la lit ; l'URL porte la version, d'où `Cache-Control: immutable`.
+
+#### ➡️ Mes statistiques (« Mes stats », ADR 2026-11-26-tsuky-statistiques-personnelles)
+* **Route :** `GET /api/me/stats` (`RequireAuth`, sans droit) — ce que le compte a regardé, à
+  lui seul. Paramètres : `days` (1 à 365, 30 par défaut), `tz_offset` (minutes, pour découper
+  les jours dans le fuseau de l'appareil), `all=1` pour tout l'historique (de la première
+  lecture à aujourd'hui, dix ans au plus ; `days` est alors ignoré).
+* **Réponse :** la forme de `GET /api/admin/stats` sans `top_users`, plus `personal` :
+  `previous` (la période d'avant, absente avec `all=1`), `streak { current, best }` (jours
+  d'affilée sur tout l'historique), `weekday_hour` (7 × 24 secondes, lundi d'abord),
+  `longest_play`, `marathon` (le plus d'épisodes d'une série en un jour, deux au moins),
+  `shows` (6 au plus : `episodes_seen` / `episodes_total` selon la progression, saison 0 exclue)
+  avec `shows_count` et `shows_finished`, `unfinished_movies` (5 au plus, `percent`),
+  `average_movie_seconds`, `decades`, `genres` (identifiants TMDB, ceux des séries repliés sur
+  ceux des films ; vides tant que la tâche de fond ne les a pas lus), `devices` (par nom
+  d'appareil, `secondary` = l'application), `lifetime { plays, watched_seconds, longest_play,
+  most_rewatched }`. Un serveur plus ancien n'envoie pas `personal`.
+* Les genres viennent d'une tâche de fond (`indexer.RunGenreFiller`) qui lit `/movie/:id` et
+  `/tv/:id` chez TMDB par lots de 40 et les garde dans `media_genres` ; une nouvelle
+  identification (`rematch`) les fait relire.
+
+#### ➡️ Rétro de fin d'année (ADR 2026-11-26-tsuky-retro-annuel, capacité `retro`)
+Compte du 1er janvier au 30 novembre (fuseau de l'appareil), visible du 1er décembre au
+15 janvier (heure du serveur). `ONYX_RETRO_PREVIEW=1` l'ouvre hors saison, pour tester.
+Toutes les routes sont en `RequireAuth`, sans droit : chacun ne lit que le sien.
+* `GET /api/me/retro?tz_offset=<minutes>` — pour l'accueil : `{ year, open, eligible, seen,
+  ends_at }`. Hors saison, `open` est faux et c'est l'année du prochain Rétro.
+* `GET /api/me/retro/:year?tz_offset=<minutes>` — le Rétro complet, `404` hors saison ou pour
+  une autre année. `eligible` est faux sous 5 h de lecture, et le reste est alors vide.
+  Sinon : `watched_seconds`, `plays`, `titles`, `movie_seconds`, `top` (5 au plus, regroupés
+  par série : `media_id`, `title`, `media_type` `show`/`movie`, `poster_url`,
+  `watched_seconds`, `episodes`, `times` = fois vu à moitié au moins), `months` (12),
+  `hours` (24), `weekdays` (7, lundi d'abord), `marathon`, `first_play` et `latest_night`
+  (`{ title, at }`, `at` en `AAAA-MM-JJTHH:MM` à l'heure de l'appareil ; la plus tardive
+  commence entre 0 h et 5 h), `devices`, `direct_percent`, `archetype` (`marathon`,
+  `night_owl`, `cinephile`, `explorer`, `weekend`, `good_audience`), `server { members,
+  watched_seconds, rank, top_title, top_title_viewers }` (agrégats, sans nom).
+  Gardé une heure en mémoire.
+* `POST /api/me/retro/:year/seen` — `204`. Le Rétro est vu : l'accueil retire sa diapo et
+  l'anneau de l'avatar sur tous les appareils du compte.
+
+#### ➡️ Calendrier « À venir » (ADR 2026-11-27-tsuky-calendrier-sorties-serveur, capacité `calendar`)
+Les sorties qui concernent le compte, jamais toutes celles du monde : les séries dont il a
+lancé un épisode dans l'année (`watching`), celles qu'il suit à la main (`followed`), ses
+demandes au compagnon, séries et films, refus exclus (`request`), et les séries de la
+bibliothèque qui ont reçu un épisode ces six derniers mois (`server`). Une série retirée
+n'y revient pas d'elle-même. Dates TMDB, gardées 3 h (séries) et 6 h (films) en mémoire.
+Toutes les routes sont en `RequireAuth`.
+* `GET /api/calendar?from=AAAA-MM-JJ&to=AAAA-MM-JJ&today=AAAA-MM-JJ` — par défaut
+  aujourd'hui −31 j à +180 j, 400 j au plus. `today` est le jour de l'appareil.
+  Réponse `{ from, to, today, entries, followed }`. `entries` triées par date : `id`
+  (`tv:<tmdb>:s<n>e<n>` ou `movie:<tmdb>`), `kind` `show`/`movie`, `source`, `tmdb_id`,
+  `media_id` (fiche de la bibliothèque, 0 sinon), `episode_media_id` (épisode présent,
+  0 sinon), `title`, `air_date`, `season_number`, `episode_number`, `episode_name`,
+  `episode_type` (`premiere`, `finale` ou vide), `release_type` (`digital`, `physical`,
+  `theatrical`, films seulement), `poster_url`, `still_url`, `ready` (déjà sur le serveur).
+  `followed` : les séries du calendrier, `{ tmdb_id, media_id, title, source, poster_url,
+  next_air_date, next_season, next_episode, next_entry_id }`. Une série dont TMDB n'a pas
+  répondu en 6 s manque à ce chargement et arrive au suivant.
+* `PUT /api/calendar/follows/:tmdbId` — `204`. Suit la série, ou la remet après un retrait.
+* `DELETE /api/calendar/follows/:tmdbId` — `204`. La retire, même regardée ou demandée.
 
 #### ➡️ Changer son mot de passe
 * **Route :** `POST /api/auth/password`
@@ -663,13 +723,25 @@ Exige `manage_library`. Détails : `docs/adr/0068-affiche-choisie-parmi-tmdb-et-
 #### ➡️ Transcodage (HLS)
 * **Configuration :**
   * `ONYX_DEV_LINE_KBPS` : **développement seulement.** Bride tous les flux vidéo (Direct Play et segments HLS) à ce débit, pour reproduire une ligne lente ; `0` démarre libre. Quand la variable est définie, `PUT /api/dev/line?kbps=N` (administrateur) change le débit pendant une lecture. Voir ADR-0056.
-  * `VIDEO_ENCODER` : l'encodeur H.264 des sessions. Non défini : `libx264`, sur le processeur. `auto` prend le premier encodeur matériel qui encode réellement une image au démarrage (`h264_videotoolbox`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`) ; un nom précis le force. Tout échec retombe sur `libx264` et le journal le dit. Sous Docker, le circuit d'un processeur Intel ou AMD demande en plus `devices: - /dev/dri:/dev/dri`. Voir ADR-0023.
-  * `VAAPI_DEVICE` : le nœud de rendu donné à `h264_vaapi` (`/dev/dri/renderD128` par défaut).
-  * `MAX_TRANSCODES` : nombre maximal de sessions simultanées (par défaut la moitié des cœurs, au moins 4 ; `0` retire la limite). Au-delà, `/start` répond 503 avec `Retry-After`.
+  * **Profil matériel.** Le serveur mesure sa machine et se règle seul : aucune variable n'est nécessaire, celles qui suivent sont des **forçages**, prioritaires sur la mesure. Au premier démarrage (puis à chaque changement de processeur, de quota, de circuit passé au conteneur, de FFmpeg, de version du serveur ou d'un forçage), il essaie libx264 et chaque encodeur du circuit, la chaîne VAAPI et les périphériques Vulkan, puis chiffre chaque étape (décodage, mise à l'échelle, tone mapping, encodage) en quelques secondes, en priorité basse et jamais pendant une session. Le résultat est écrit dans `capacity-profile.json`, à côté de la base : les démarrages suivants ne relancent aucun essai. Tant que la mesure n'a pas fini, le serveur se comporte comme avant elle. Ensuite, chaque session reçoit sa recette (encodeur, preset, chaîne de filtres, threads) : la meilleure image qui tient 1,5× la lecture, et, faute de marge, celle qui épargne la ressource la plus rare. Le journal dit `Streaming: profil matériel prêt …` puis, à chaque session, `HLS start: media N: recette …`. Supprimer le fichier relance la mesure. Voir l'ADR `2026-11-25-tsuky-profil-materiel-et-planificateur` et `docs/transcodage-adaptatif.md`.
+  * `VIDEO_ENCODER` : force l'encodeur H.264. Non défini : la mesure choisit, session par session, entre libx264 et les encodeurs du circuit qui tournent. `libx264` garde le processeur ; `auto` prend le premier encodeur matériel qui encode réellement une image au démarrage (`h264_videotoolbox`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`) ; un nom précis le force. Tout échec retombe sur `libx264` et le journal le dit, et libx264 reste le repli de ce que l'encodeur forcé ne sait pas faire (un Dolby Vision profil 5 avec `h264_vaapi`). Sous Docker, le circuit d'un processeur Intel ou AMD demande en plus `devices: - /dev/dri:/dev/dri`. Une carte NVIDIA demande l'image `-nvidia` (`ghcr.io/tsuky44/onyx-server:latest-nvidia`), qui règle déjà `auto`, le NVIDIA Container Toolkit sur l'hôte avec un pilote 570 ou plus récent, et `runtime: nvidia` dans le compose (`--runtime=nvidia` sur Unraid) ; l'image Alpine n'a pas NVENC. Voir ADR-0023 et l'ADR `2026-11-27-fytroz-image-nvidia`.
+  * `VAAPI_DEVICE` : le nœud de rendu donné à VAAPI (`/dev/dri/renderD128` par défaut).
+  * `VULKAN_DEVICE` : force le périphérique Vulkan de libplacebo (tone mapping Dolby Vision profil 5). Non défini : le serveur essaie chaque périphérique et garde le plus rapide, circuit vidéo ou rendu logiciel ; le journal dit `Streaming: libplacebo renders on …`. Un index ou un morceau de nom le force, `llvmpipe` revient au rendu logiciel. Voir l'ADR `2026-11-25-fytroz-libplacebo-prend-le-peripherique-vulkan-le-plus-rapide`.
+  * `HARDWARE_FILTERS` : `off` force les filtres logiciels. Non défini : quand un encodeur VAAPI ou NVENC tourne et que l'essai a vu la chaîne fonctionner, le décodage et la mise à l'échelle peuvent rester sur le circuit vidéo, si la recette de la session la prend ; le journal dit `Streaming: hardware filters on (vaapi)` ou `(cuda)`, ou pourquoi ils sont restés logiciels. Une session qui meurt avec cette chaîne avant son premier segment la retire, aussi du profil. Voir l'ADR `2026-11-25-fytroz-la-chaine-vaapi-ne-ramene-plus-le-4k-en-memoire`.
+  * `HARDWARE_TONEMAP` : `on` fait aussi le tone mapping d'une source HDR10 ou HLG sur la carte NVIDIA (libplacebo), si l'essai du démarrage le voit fonctionner ; le journal dit alors `Streaming: tone mapping on the device`. Désactivé par défaut : au banc il tient 3× et plus, mais les premières vraies sessions n'ont tenu que 0,7×, cause non trouvée. Sans lui, la chaîne matérielle garde le tone mapping zscale du processeur. Voir l'ADR `2026-11-27-fytroz-image-nvidia`.
+  * **Budget et admission.** Une fois le profil prêt, le serveur ne compte plus des sessions mais ce qu'elles coûtent : chaque session réserve le coût prévu de sa recette sur chaque ressource (cœurs, décodeur, encodeur et calcul du circuit), son audio compris ; une recopie réserve presque rien ; une session en attente (`standby=1`) réserve aussi ; une session remplacée rend sa part dès qu'elle est gelée. Une nouvelle session est jugée contre ce qui reste, sans les sessions du même ticket qu'elle remplace. Si même la recette la moins chère ne tient pas 1,3× la lecture : en Auto (`auto=1`), le barreau descend jusqu'au plus haut qui tient ; sans `auto=1` (choix manuel, clients plus anciens), le barreau demandé est servi tel quel, avec un avertissement. `/start` ne répond 503 `server_busy` que si aucun barreau ne suivrait la lecture. Le journal dit `HLS start: media N: 1080p demandé, 720p-6m servi (degraded, …)`. Sur une petite machine (4 cœurs ou moins, sans circuit utilisable), une session ne publie que deux pistes audio, la choisie et la VO ; la passe de fond des aperçus attend qu'un cœur soit libre dans le budget. Voir l'ADR `2026-11-25-tsuky-budget-et-admission`.
+  * **Rétroaction.** Chaque session rapporte au profil ce qu'elle a vraiment tenu : sa vitesse à plein régime (à la première pause du bridage, ou dès qu'elle passe 20 s sous 1×) et son temps CPU (à la fin). Une correction lissée par classe de recette (décodage, hauteur produite, tone mapping, encodeur) multiplie les coûts du banc, bornée entre ×0,5 et ×3 ; elle est écrite dans `capacity-profile.json` et repart de zéro à une remesure ou un changement de machine. Une session qui passe 20 s sous 1× rend aussi le fichier plus lourd pendant 20 minutes : la session suivante de ce fichier prend un preset plus rapide, puis, faute de mieux, un barreau plus bas en Auto (manuel : servi tel quel, avec `too_heavy`). Une recette qui tue une session avant son premier segment (chaîne VAAPI, libplacebo sur le circuit, encodeur du circuit choisi par la mesure) est retirée pour tout le serveur, avec l'erreur de FFmpeg gardée dans le profil (`withdrawals`). Le journal dit `Session … sous la vitesse de lecture depuis 20s`, `Streaming: correction de …` et `Streaming: media N : … prochaines recettes comptent ×…`. Voir l'ADR `2026-11-25-tsuky-tenue-des-barreaux-et-retroaction`.
+  * `MAX_TRANSCODES` : force le nombre maximal de sessions simultanées. Posé, il s'applique toujours, en plus du budget ; `0` retire la limite. Non défini : tant que le profil n'est pas prêt, la moitié des cœurs que le processus peut utiliser, quota `--cpus` Docker compris, au moins 4 ; ensuite, le budget seul. Au-delà, `/start` répond 503 `server_busy` avec `Retry-After`.
   * `HLS_DIR` : dossier de travail des sessions (par défaut `onyx-hls` dans le dossier temporaire du système). Les sessions laissées par un arrêt brutal y sont effacées au démarrage.
   * `HLS_MIN_FREE_MB` : espace libre minimal sur ce dossier pour ouvrir une session (`2048` par défaut, `0` pour désactiver).
   * `HLS_RETAIN_MINUTES` : ce qu'une session garde derrière la lecture quand le client sait rouvrir une session pour reculer plus loin (`30` par défaut). Les clients plus anciens gardent toute leur session.
 * **Comportement :** une seule session par ticket de lecture. Celle que remplace une nouvelle session (saut, changement de qualité) est arrêtée trente secondes plus tard si le client ne l'a pas fait lui-même.
+* **Ouvrir une session :** `GET /api/v1/stream/:id/start?ticket=…` (ticket de lecture).
+  * **Paramètres :** `quality` (clé d'un barreau de `/tracks`, `720p` par défaut), `start` (secondes), `audio` (piste audio, le N de `0:a:N`), `burnsub` (sous-titre image à incruster, `-1` sinon), `standby=1` (session préparée, qui ne remplace la session lue qu'à son premier segment, ADR-0056), `purge=1` (le client sait rouvrir une session pour reculer), les capacités du client (`container`, `vcodec`, `acodec`, `channels`, `bitdepth`, `hdr`, `encode=hevc`, `progressive`, `h264bitdepth`), et **`auto=1`** : c'est l'Auto qui a choisi `quality`, et le serveur peut le descendre si sa machine ne le tient pas. Sans `auto=1`, le barreau demandé est toujours servi. La capacité `transcode_capacity` de `/api/ping` dit que le serveur comprend `auto=1`.
+  * **Réponse :** `session_id`, `master_url`, `duration`, `start_offset`, `quality` (le barreau **servi**), `requested_quality` (le barreau demandé, seulement s'il diffère), `capacity_warning` (`degraded` : l'Auto a été descendu ; `too_heavy` : servi tel quel, le serveur prévoit qu'il ne tiendra pas 1,3× et la lecture peut saccader ; absent sinon), `audio_map`, `burned_subtitle`, `video_mode` (`copy` ou `encode`), `video_reason`, `container`, `retain_seconds`, `subtitles`, `standby`. Contrat : `contract/hls_start.json`.
+  * **Refus :** `503` `{"error": "server_busy", "reason": "…"}` avec `Retry-After: 15` quand aucun barreau ne suivrait la lecture, ou au-delà de `MAX_TRANSCODES` ; `503` avec `Retry-After: 60` quand l'espace de travail a moins de `HLS_MIN_FREE_MB` libres.
+* **Menu Qualité :** `GET /api/media/:id/tracks` rend, dans `qualities`, toute l'échelle de la source (rien au-dessus de sa résolution). Chaque barreau porte `fit`, sa tenue prévue sur ce serveur sous la charge du moment : `ok` (au moins 1,5× la lecture), `limite` (de 1 à 1,5×) ou `trop_lourd` (sous 1×, peut saccader). Un barreau que le client recopierait est `ok`. Aucun barreau n'est retiré. Les capacités du client (mêmes paramètres que `/start`) décident de la recopie ; sans elles, celles d'un client qui n'a rien déclaré. `fit` est absent tant que le profil matériel n'est pas prêt. Contrat : `contract/media_tracks.json`.
+* **Santé d'une session :** `GET /api/v1/stream/:id/:session/health?ticket=…` rend `ahead_seconds` (avance de l'encodeur sur le dernier segment demandé), `speed` (sa vitesse rapportée à la lecture, 0 tant qu'elle n'est pas mesurable) et `suggested_quality`, le barreau que le serveur conseille d'ouvrir : plus bas quand la session est sous 1× depuis 20 s (le plus haut qui tient 1,3× sans elle) ; plus haut quand la marge est revenue depuis 30 s (le plus haut `ok`, au plus le barreau que l'Auto avait demandé avant d'être descendu) ; le barreau en cours quand une recette plus légère y tient. C'est une suggestion : l'Auto décide, un choix manuel n'en fait qu'un message. Absent quand il n'y a rien à suggérer ou sans profil. Contrat : `contract/hls_health.json`.
 
 ---
 
@@ -731,6 +803,14 @@ Côté visiteur, sans compte — le code voyage dans le corps JSON :
 
 Le ticket ouvre ensuite les routes habituelles (`/stream`, `/api/v1/stream/…`, sous-titres,
 aperçus). Un lien tient au plus quatre lectures simultanées.
+
+---
+
+### 🔗 Serveurs liés & fédération (ADR-0017)
+
+* `GET /api/peers/suggested` (authentifié) — liste les serveurs pairs mutuellement acceptés par les administrateurs (`[{"server_id", "name", "url"}]`) sans secret ni erreur interne, pour les proposer lors de l'ajout d'un serveur dans l'app.
+* `GET /api/peers`, `POST /api/peers/:id/approve`, `PUT /api/peers/:id`, `DELETE /api/peers/:id` (`manage_settings`) — administration des paires entre serveurs.
+* `GET /api/links`, `POST /api/links`, `POST /api/links/code`, `DELETE /api/links/:id` (authentifié) — liaison de comptes entre deux serveurs pour la transmission de progression.
 
 ---
 

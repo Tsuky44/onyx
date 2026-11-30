@@ -9,9 +9,11 @@ import 'package:onyx/models/server_capabilities.dart';
 import 'package:onyx/models/watch_party_invite.dart';
 import 'package:onyx/models/media_request.dart';
 import 'package:onyx/models/my_request.dart';
+import 'package:onyx/models/retro.dart';
 import 'package:onyx/models/request_feed.dart';
 import 'package:onyx/models/request_release.dart';
 import 'package:onyx/services/api_types.dart';
+import 'package:onyx/services/hls_session.dart';
 
 /// Le contrat entre le serveur et l'app, vu de l'app.
 ///
@@ -141,6 +143,32 @@ void main() {
         reason: 'la qualité automatique choisit ses barreaux contre ce débit');
     expect(tracks.activeArea, isNotNull,
         reason: 'les modes d\'affichage zooment sur la zone utile (ADR-0067)');
+    expect(tracks.qualities.single.fit, QualityTier.fitLimit,
+        reason: 'chaque barreau porte sa tenue prévue sur ce serveur');
+
+    // Un serveur sans tenue (plus ancien, ou profil pas prêt) : pas de fit,
+    // et une tenue inconnue de cette version ne vaut rien.
+    final legacy = QualityTier.fromJson(
+        {'key': '1080p', 'label': '1080p', 'height': 1080});
+    expect(legacy.fit, isNull);
+    final unknown = QualityTier.fromJson(
+        {'key': '1080p', 'label': '1080p', 'height': 1080, 'fit': 'peut-etre'});
+    expect(unknown.fit, isNull);
+  });
+
+  test('santé d’une session HLS : avance, vitesse et suggestion', () {
+    final health = HlsSessionHealth.tryParse(_contract('hls_health'));
+    expect(health, isNotNull);
+    expect(health!.aheadSeconds, greaterThan(0));
+    expect(health.speed, greaterThan(0));
+    expect(health.suggestedQuality, isNotEmpty,
+        reason: 'le serveur suggère un barreau, l’Auto décide');
+
+    // Un serveur d'avant la suggestion : l'avance et la vitesse seules.
+    final legacy = HlsSessionHealth.tryParse({'ahead_seconds': 30, 'speed': 2});
+    expect(legacy!.suggestedQuality, isNull);
+    expect(HlsSessionHealth.tryParse({'speed': 2}), isNull);
+    expect(HlsSessionHealth.tryParse('<html>'), isNull);
   });
 
   test('ce que le serveur annonce de lui-même', () {
@@ -164,6 +192,30 @@ void main() {
 
     expect(ServerCapabilities.tryParse('<html>'), isNull);
     expect(ServerCapabilities.tryParse({'status': 'down'}), isNull);
+  });
+
+  test('session HLS : le barreau servi, celui demandé, et l’avertissement', () {
+    final session = HlsSession.fromJson(_contract('hls_start'));
+    expect(session.sessionId, isNotEmpty);
+    expect(session.masterUrl, isNotEmpty);
+    expect(session.audioMap, hasLength(1));
+    expect(session.subtitles, hasLength(1));
+    expect(session.standby, isTrue);
+    expect(session.quality, isNotEmpty);
+    expect(session.requestedQuality, isNotEmpty,
+        reason: 'l’Auto descendu dit quel barreau il avait demandé');
+    expect(session.capacityWarning, HlsSession.capacityDegraded);
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.transcodeCapacity),
+        isTrue,
+        reason: 'l’app sait ainsi que `auto=1` est compris');
+
+    // Un serveur d'avant le budget : ni avertissement ni barreau demandé.
+    final legacy = HlsSession.fromJson({'session_id': 's', 'master_url': 'm'});
+    expect(legacy.capacityWarning, isNull);
+    expect(legacy.requestedQuality, isNull);
+    expect(legacy.quality, isNull);
   });
 
   test('message de l’administrateur, et son absence', () {
@@ -380,5 +432,84 @@ void main() {
     expect(WatchPartyInviteStatus.parse('declined'),
         WatchPartyInviteStatus.declined);
     expect(WatchPartyInviteStatus.parse(''), WatchPartyInviteStatus.none);
+  });
+
+  test('le calendrier « À venir » : sorties et séries suivies', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.calendar),
+        isTrue);
+
+    final feed = CalendarFeed.fromJson(_contract('calendar'));
+    expect(feed.from, '2026-11-01');
+    expect(feed.today, '2026-11-27');
+    final entry = feed.entries.single;
+    expect(entry.id, isNotEmpty);
+    expect(entry.kind, 'show');
+    expect(entry.source, 'watching');
+    expect(entry.tmdbId, greaterThan(0));
+    expect(entry.mediaId, greaterThan(0));
+    expect(entry.episodeMediaId, greaterThan(0));
+    expect(entry.title, isNotEmpty);
+    expect(entry.airDate, '2026-11-27');
+    expect(entry.seasonNumber, greaterThan(0));
+    expect(entry.episodeNumber, greaterThan(0));
+    expect(entry.episodeName, isNotEmpty);
+    expect(entry.episodeType, 'finale');
+    expect(entry.posterUrl, isNotEmpty);
+    expect(entry.backdropUrl, isNotEmpty);
+    expect(entry.stillUrl, isNotEmpty);
+    expect(entry.ready, isTrue);
+
+    final show = feed.followed.single;
+    expect(show.tmdbId, greaterThan(0));
+    expect(show.mediaId, greaterThan(0));
+    expect(show.title, isNotEmpty);
+    expect(show.source, 'followed');
+    expect(show.posterUrl, isNotEmpty);
+    expect(show.nextAirDate, '2026-12-04');
+    expect(show.nextSeason, greaterThan(0));
+    expect(show.nextEpisode, greaterThan(0));
+  });
+
+  test('le Rétro : l’état de l’accueil et le Rétro complet', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.retro),
+        isTrue);
+
+    final status = RetroStatus.fromJson(_contract('retro_status'));
+    expect(status.year, greaterThan(0));
+    expect(status.open && status.eligible && status.seen, isTrue);
+    expect(status.endsAt, isNull,
+        reason: 'le générateur écrit un texte, pas une date : la clé est lue');
+
+    final report = RetroReport.fromJson(_contract('retro_report'));
+    expect(report.eligible, isTrue);
+    expect(report.watchedSeconds, greaterThan(0));
+    expect(report.plays, greaterThan(0));
+    expect(report.titles, greaterThan(0));
+    expect(report.movieSeconds, greaterThan(0));
+    final top = report.top.single;
+    expect(top.mediaId, greaterThan(0));
+    expect(top.title, 'title-value');
+    expect(top.posterUrl, 'poster_url-value');
+    expect(top.watchedSeconds, greaterThan(0));
+    expect(top.episodes, greaterThan(0));
+    expect(top.times, greaterThan(0));
+    expect(report.months.first, greaterThan(0));
+    expect(report.hours.first, greaterThan(0));
+    expect(report.weekdays.first, greaterThan(0));
+    expect(report.marathon?.title, 'title-value');
+    expect(report.marathon?.episodes, greaterThan(0));
+    expect(report.firstPlay, isNull,
+        reason: 'at n’est pas une date dans le contrat : la séance est écartée');
+    expect(report.devices.single.label, 'label-value');
+    expect(report.directPercent, greaterThan(0));
+    expect(report.server.members, greaterThan(0));
+    expect(report.server.watchedSeconds, greaterThan(0));
+    expect(report.server.rank, greaterThan(0));
+    expect(report.server.topTitle, 'top_title-value');
+    expect(report.server.topTitleViewers, greaterThan(0));
   });
 }

@@ -6,10 +6,16 @@
 const Map<String, String> kEnglish = <String, String>{
   ' supprimé':
       ' deleted',
+  '1 h 30 à 2 h':
+      '1 h 30 to 2 h',
   '1 épisode':
       '1 episode',
   '1 épisode restant':
       '1 episode left',
+  '2000 – 2009':
+      '2000 – 2009',
+  '2010 – 2019':
+      '2010 – 2019',
   '24 heures':
       '24 hours',
   '30 derniers jours':
@@ -184,6 +190,12 @@ const Map<String, String> kEnglish = <String, String>{
       'Wait for Wi-Fi',
   'Aucun genre.':
       'No genres.',
+  'Aucun titre de cette bibliothèque ne passe ces filtres.':
+      'No title in this library matches these filters.',
+  'Aucun titre ne correspond':
+      'No matching titles',
+  'Avant 2000':
+      'Before 2000',
   'Brésil':
       'Brazil',
   'Chacun la rejoint':
@@ -198,10 +210,16 @@ const Map<String, String> kEnglish = <String, String>{
       'South Korea',
   'Danemark':
       'Denmark',
+  'Dates précises':
+      'Exact dates',
+  'Depuis 2020':
+      'Since 2020',
   'Depuis ce panneau, pendant la lecture.':
       'From this panel, during playback.',
   'Dernier épisode':
       'Last episode',
+  'Durée précise':
+      'Exact runtime',
   'Dès {0}':
       'From {0}',
   'Démarrez la séance':
@@ -710,6 +728,10 @@ const Map<String, String> kEnglish = <String, String>{
       'Request',
   'Cochez les saisons à ajouter.':
       'Tick the seasons to add.',
+  'Effacer les filtres':
+      'Clear filters',
+  'Fermer les filtres':
+      'Close filters',
   'Film à venir':
       'Upcoming movie',
   'Fin à {0}':
@@ -740,10 +762,16 @@ const Map<String, String> kEnglish = <String, String>{
       'Account menu › Join a session.',
   'Mexique':
       'Mexico',
+  'Moins de 1 h 30':
+      'Under 1 h 30',
+  'Non vus':
+      'Unwatched',
   'Norvège':
       'Norway',
   'Pays-Bas':
       'Netherlands',
+  'Plus de 2 h':
+      'Over 2 h',
   'Prochain épisode':
       'Next episode',
   'Regardez à plusieurs':
@@ -756,14 +784,30 @@ const Map<String, String> kEnglish = <String, String>{
       'Streaming · {0}',
   'Suède':
       'Sweden',
+  'Tous les genres':
+      'All genres',
+  'Tous les titres':
+      'All titles',
   'Tout cocher':
       'Select all',
   'Tout décocher':
       'Clear all',
   'Tout effacer':
       'Clear all',
+  'Toutes les dates':
+      'All dates',
+  'Toutes les durées':
+      'Any runtime',
   'Trier : {0}':
       'Sort: {0}',
+  'Trier et filtrer':
+      'Sort and filter',
+  'Visionnage':
+      'Watch status',
+  'Voir 1 autre service':
+      'Show 1 more service',
+  'Voir les {0} autres services':
+      'Show {0} more services',
   'demain':
       'tomorrow',
   'diffusé le':
@@ -3538,8 +3582,8 @@ const Map<String, String> kEnglish = <String, String>{
       'This device\'s language, display and notifications, and help if something goes wrong. These settings do not follow your account.',
   'Comment les films et les séries se lisent. Vos préférences suivent votre compte sur tous vos appareils ; seuls les réglages du lecteur restent propres à celui-ci.':
       'How movies and shows play. Your preferences follow your account on all your devices; only the player settings stay specific to this one.',
-  'Votre profil sur {0}, votre activité, et les appareils où vous êtes connecté ou que vous voulez y ajouter.':
-      'Your profile on {0}, your activity, and the devices you are signed in on or want to add.',
+  'Votre profil sur {0}, et les appareils où vous êtes connecté ou que vous voulez y ajouter.':
+      'Your profile on {0}, and the devices you are signed in on or want to add.',
   'Ce que cet appareil garde pour s’afficher plus vite. Cela ne change rien sur vos autres appareils.':
       'What this device keeps so it can display faster. This changes nothing on your other devices.',
   'Ce que cet appareil garde hors ligne, quand il a le droit de l’aller chercher, et la place que cela prend. Ces réglages ne changent rien sur vos autres appareils.':
@@ -4233,4 +4277,588 @@ const Map<String, String> kEnglish = <String, String>{
       '?',
   'à':
       'to',
+  'Se déconnecter ?':
+      'Sign out?',
+  'Vous devrez vous reconnecter pour accéder à votre bibliothèque sur cet appareil.':
+      'You will need to sign back in to access your library on this device.',
+  'Gérer les serveurs':
+      'Manage servers',
+  'Connecté à {0}':
+      'Connected to {0}',
+  'Serveur principal':
+      'Primary server',
+  'Configurer les serveurs':
+      'Configure servers',
+  '{0} demande en attente':
+      '{0} pending request',
+  '{0} demandes en attente':
+      '{0} pending requests',
+  '{0} serveur lié à connecter':
+      '{0} linked server to connect',
+  '{0} serveurs liés à connecter':
+      '{0} linked servers to connect',
+  'Gérer {0}':
+      'Manage {0}',
+  'Serveurs proposés':
+      'Suggested servers',
+  'Serveur partenaire':
+      'Partner server',
+  'Compte lié · {0}':
+      'Linked account · {0}',
+  '12 mois':
+      '12 months',
+  'Depuis le début':
+      'All time',
+  'Impossible de calculer vos statistiques.':
+      'Couldn’t work out your stats.',
+  'Mes stats':
+      'My stats',
+  'Ce que vous avez regardé : votre temps, vos habitudes, vos séries et vos genres. Vous seul les voyez.':
+      'What you’ve watched: your time, your habits, your shows and your genres. Only you can see them.',
+  'Temps regardé par jour':
+      'Watch time per day',
+  'Temps regardé par semaine':
+      'Watch time per week',
+  'Temps regardé par mois':
+      'Watch time per month',
+  'Mes titres les plus regardés':
+      'My most watched titles',
+  'Temps regardé, habitudes, séries, genres':
+      'Watch time, habits, shows, genres',
+  'Lundi':
+      'Monday',
+  'Mardi':
+      'Tuesday',
+  'Mercredi':
+      'Wednesday',
+  'Jeudi':
+      'Thursday',
+  'Vendredi':
+      'Friday',
+  'Samedi':
+      'Saturday',
+  'Dimanche':
+      'Sunday',
+  'lun.':
+      'Mon',
+  'mar.':
+      'Tue',
+  'mer.':
+      'Wed',
+  'jeu.':
+      'Thu',
+  'ven.':
+      'Fri',
+  'sam.':
+      'Sat',
+  'dim.':
+      'Sun',
+  'le matin':
+      'morning',
+  'l’après-midi':
+      'afternoon',
+  'le soir':
+      'evening',
+  'la nuit':
+      'night',
+  'Autant que la période d’avant':
+      'Same as the period before',
+  '{0} de plus que la période d’avant':
+      '{0} more than the period before',
+  '{0} de moins que la période d’avant':
+      '{0} less than the period before',
+  'Temps regardé':
+      'Watch time',
+  'Séance moyenne : {0}':
+      'Average session: {0}',
+  'Jours d’affilée':
+      'Day streak',
+  'Record : {0} jour':
+      'Best: {0} day',
+  'Record : {0} jours':
+      'Best: {0} days',
+  'Films vus':
+      'Movies watched',
+  '{0} en moyenne':
+      '{0} on average',
+  'Épisodes vus':
+      'Episodes watched',
+  'de {0} série':
+      'from {0} show',
+  'de {0} séries':
+      'from {0} shows',
+  'Séries terminées':
+      'Shows finished',
+  'Mes habitudes':
+      'My habits',
+  'Selon l’heure de début de chaque lecture.':
+      'Based on when each play started.',
+  'Créneau préféré':
+      'Favourite time',
+  '{0}, {1}':
+      '{0}, {1}',
+  'Plus longue séance':
+      'Longest session',
+  '{0} · {1}':
+      '{0} · {1}',
+  'Jour record':
+      'Biggest day',
+  'Après minuit':
+      'After midnight',
+  '{0} % de votre temps, entre minuit et 5 h':
+      '{0}% of your time, between midnight and 5 am',
+  'Grille des heures de visionnage par jour de la semaine':
+      'Grid of viewing hours by day of the week',
+  '{0}, {1} h : {2}':
+      '{0}, {1}:00: {2}',
+  'Depuis mon arrivée':
+      'Since I joined',
+  'soit {0} jour devant l’écran':
+      'that’s {0} day in front of the screen',
+  'soit {0} jours devant l’écran':
+      'that’s {0} days in front of the screen',
+  'depuis le {0}':
+      'since {0}',
+  'Le plus revu':
+      'Most rewatched',
+  '{1}, vu {0} fois':
+      '{1}, watched {0} times',
+  'Mes séries':
+      'My shows',
+  'Les {0} séries les plus regardées sur {1}.':
+      'The {0} most watched of {1} shows.',
+  'Aucune série regardée sur cette période.':
+      'No shows watched in this period.',
+  'Plus gros marathon':
+      'Biggest binge',
+  '{0} épisode de {1}':
+      '{0} episode of {1}',
+  '{0} épisodes de {1}':
+      '{0} episodes of {1}',
+  'Terminée':
+      'Finished',
+  '{0} / {1} ép.':
+      '{0} / {1} ep.',
+  '{0} regardées sur la période':
+      '{0} watched in this period',
+  'Films à finir':
+      'Movies to finish',
+  'Vos films durent {0} en moyenne.':
+      'Your movies run {0} on average.',
+  'Aucun film en cours : tout est fini.':
+      'No movies in progress: you’ve finished them all.',
+  'Vu à {0} %':
+      '{0}% watched',
+  'Mes décennies':
+      'My decades',
+  'Selon l’année de sortie des films et des séries regardés.':
+      'Based on the release year of the movies and shows you watched.',
+  'Aucune date de sortie connue sur cette période.':
+      'No known release dates in this period.',
+  '{0} titre':
+      '{0} title',
+  '{0}s':
+      '{0}s',
+  'Mes genres':
+      'My genres',
+  'Un titre compte dans chacun de ses genres.':
+      'A title counts towards each of its genres.',
+  'Les genres de vos titres arrivent : le serveur les lit peu à peu chez TMDB.':
+      'Your titles’ genres are on their way: the server is fetching them from TMDB bit by bit.',
+  'Où je regarde':
+      'Where I watch',
+  'Action':
+      'Action',
+  'Aventure':
+      'Adventure',
+  'Animation':
+      'Animation',
+  'Comédie':
+      'Comedy',
+  'Crime':
+      'Crime',
+  'Documentaire':
+      'Documentary',
+  'Drame':
+      'Drama',
+  'Familial':
+      'Family',
+  'Fantastique':
+      'Fantasy',
+  'Histoire':
+      'History',
+  'Horreur':
+      'Horror',
+  'Musique':
+      'Music',
+  'Mystère':
+      'Mystery',
+  'Romance':
+      'Romance',
+  'Science-fiction':
+      'Science fiction',
+  'Téléfilm':
+      'TV movie',
+  'Thriller':
+      'Thriller',
+  'Guerre':
+      'War',
+  'Western':
+      'Western',
+  'Action et aventure':
+      'Action and adventure',
+  'Science-fiction et fantastique':
+      'Sci-fi and fantasy',
+  'Guerre et politique':
+      'War and politics',
+  'Enfants':
+      'Kids',
+  'Actualités':
+      'News',
+  'Téléréalité':
+      'Reality',
+  'Feuilleton':
+      'Soap',
+  'Talk-show':
+      'Talk show',
+  'semaine du {0}':
+      'week of {0}',
+  'Pilier de canapé':
+      'Couch Legend',
+  'Noctambule':
+      'Night Owl',
+  'Projectionniste':
+      'The Projectionist',
+  'Globe-trotter':
+      'Globe-trotter',
+  'Pro du dimanche':
+      'Sunday Pro',
+  'Fan de premier rang':
+      'Front-Row Fan',
+  '{0} épisodes de {1} en une seule journée.':
+      '{0} episodes of {1} in a single day.',
+  '{0} % de ton temps entre 22 h et 4 h.':
+      '{0}% of your time between 10 pm and 4 am.',
+  '{0} % de ton temps passé sur des films.':
+      '{0}% of your time spent on movies.',
+  '{0} titres différents commencés cette année.':
+      '{0} different titles started this year.',
+  '{0} % de ton temps le samedi et le dimanche.':
+      '{0}% of your time on Saturdays and Sundays.',
+  'Un peu de tout, toujours au bon moment.':
+      'A bit of everything, always at the right time.',
+  '{0}, ton année {1} sur Onyx.':
+      '{0}, your {1} on Onyx.',
+  'Rétro {0}':
+      'Recap {0}',
+  '{0},\nton année\nsur Onyx.':
+      '{0},\nyour year\non Onyx.',
+  'Une année de séances, racontée par ton propre historique.':
+      'A year of watching, told by your own history.',
+  '{0} heure de lecture.':
+      '{0} hour of watching.',
+  '{0} heures de lecture.':
+      '{0} hours of watching.',
+  'Temps passé devant Onyx':
+      'Time spent on Onyx',
+  'heure de lecture.':
+      'hour of watching.',
+  'heures de lecture.':
+      'hours of watching.',
+  'Pas forcément beaucoup, mais bien choisies.':
+      'Not necessarily many, but well chosen.',
+  'Ton titre {0}':
+      'Your {0} title',
+  'Ton titre de l’année est dans cette carte.':
+      'Your title of the year is in this card.',
+  'Ton titre':
+      'Your title',
+  'Ton ticket {0}':
+      'Your {0} ticket',
+  'Séances':
+      'Sessions',
+  'Mois record':
+      'Best month',
+  'Ta place':
+      'Your place',
+  'n°{0} sur {1}':
+      '#{0} of {1}',
+  'Marathon':
+      'Marathon',
+  'Ton ticket de l’année est prêt : il se partage tel quel.':
+      'Your ticket for the year is ready, to share as it is.',
+  'Rétro {0} · jusqu’au {1}':
+      'Recap {0} · until {1}',
+  '{0}, ton année est prête.':
+      '{0}, your year is ready.',
+  'Tes heures, tes titres et un profil rien qu’à toi.':
+      'Your hours, your titles and a profile all your own.',
+  '{0} heures, {1} titres et un profil rien qu’à toi.':
+      '{0} hours, {1} titles and a profile all your own.',
+  '{0} · {1} h':
+      '{0} · {1} h',
+  'Voir mon Rétro':
+      'See my Recap',
+  'Revoir ton année':
+      'Watch your year again',
+  'Voir ton année':
+      'See your year',
+  'Menu · ton Rétro est prêt':
+      'Menu · your Recap is ready',
+  'Partager l’image':
+      'Share image',
+  'Enregistrer l’image':
+      'Save image',
+  'Revoir':
+      'Watch again',
+  'Image enregistrée : {0}':
+      'Image saved: {0}',
+  'Impossible de préparer l’image du Rétro. Réessaie dans un instant.':
+      'Couldn’t prepare your Recap image. Try again in a moment.',
+  'Membre · {0}':
+      'Member · {0}',
+  '{0} séance':
+      '{0} session',
+  '{0} séances':
+      '{0} sessions',
+  'Du 1er janvier au 30 novembre':
+      'January 1 to November 30',
+  'toi':
+      'you',
+  'ta place sur {0}':
+      'your place out of {0}',
+  'Le titre le plus partagé':
+      'The most shared title',
+  'vu par {0} membres':
+      'watched by {0} members',
+  'jour entier, mis bout à bout':
+      'full day, back to back',
+  'jours entiers, mis bout à bout':
+      'full days, back to back',
+  'film de deux heures':
+      'two-hour movie',
+  'films de deux heures':
+      'two-hour movies',
+  '{0} %':
+      '{0}%',
+  'des membres de ton serveur en ont vu moins':
+      'of your server’s members watched less',
+  'épisode':
+      'episode',
+  'épisodes':
+      'episodes',
+  'visionnage':
+      'viewing',
+  'visionnages':
+      'viewings',
+  'de visionnage':
+      'watched',
+  'Vu {0} fois':
+      'Watched {0} times',
+  'Ton n°1 : {0}, {1}.':
+      'Your #1: {0}, {1}.',
+  'La série de ton année':
+      'Your show of the year',
+  'Le film que tu n’as pas lâché':
+      'The movie you couldn’t let go of',
+  'Ton top {0}':
+      'Your top {0}',
+  '{0} titre commencé cette année.':
+      '{0} title started this year.',
+  '{0} titres commencés cette année.':
+      '{0} titles started this year.',
+  'La nuit t’appartient.':
+      'The night is yours.',
+  'Le matin, avant tout le monde.':
+      'In the morning, before everyone else.',
+  'L’après-midi, tranquillement.':
+      'In the afternoon, taking it easy.',
+  'Le soir, après la journée.':
+      'In the evening, after the day.',
+  'Ton heure : {0} h.':
+      'Your hour: {0}:00.',
+  'Quand tu regardes':
+      'When you watch',
+  'Répartition par heure, pic à {0} h':
+      'Time by hour, peak at {0}:00',
+  '{0} h':
+      '{0} h',
+  'Ton heure':
+      'Your hour',
+  'Heures par mois, record en {0}':
+      'Hours by month, record in {0}',
+  '{0}, ton mois record.':
+      '{0}, your biggest month.',
+  '{0} heure en {1}.':
+      '{0} hour in {1}.',
+  '{0} heures en {1}.':
+      '{0} hours in {1}.',
+  'Mois par mois':
+      'Month by month',
+  '{0} séance cette année.':
+      '{0} session this year.',
+  '{0} séances cette année.':
+      '{0} sessions this year.',
+  '{0} épisodes de {1} le même jour.':
+      '{0} episodes of {1} on the same day.',
+  'Tes séances':
+      'Your sessions',
+  'séance cette année.':
+      'session this year.',
+  'séances cette année.':
+      'sessions this year.',
+  'Ton plus gros marathon':
+      'Your biggest binge',
+  'épisodes de {0} le même jour.':
+      'episodes of {0} on the same day.',
+  'Première séance':
+      'First session',
+  'La plus tardive':
+      'The latest one',
+  '{0} membre a regardé':
+      '{0} member watched',
+  '{0} membres ont regardé':
+      '{0} members watched',
+  'Le titre le plus partagé : {0}, vu par {1} membres.':
+      'The most shared title: {0}, watched by {1} members.',
+  '{0} h sur ton serveur cette année.':
+      '{0} h on your server this year.',
+  'Ta place : n°{0}.':
+      'Your rank: #{0}.',
+  'Ton serveur, ensemble':
+      'Your server, together',
+  'sur ton serveur cette année.':
+      'on your server this year.',
+  'Tu es la seule personne à regarder ici cette année. Le serveur est à toi.':
+      'You are the only one watching here this year. The server is all yours.',
+  'n°{0}':
+      '#{0}',
+  'Ton profil {0} : {1}. {2}':
+      'Your {0} profile: {1}. {2}',
+  'Ton profil {0}':
+      'Your {0} profile',
+  'Heures':
+      'Hours',
+  'Titres':
+      'Titles',
+  'N°1':
+      '#1',
+  'Impossible de charger ton Rétro. Vérifie la connexion au serveur, puis réessaie.':
+      'Couldn’t load your Recap. Check the connection to the server, then try again.',
+  'Rendez-vous l’an prochain':
+      'See you next year',
+  'Il faut au moins 5 heures de lecture dans l’année pour avoir un Rétro.':
+      'You need at least 5 hours of watching in the year to get a Recap.',
+  'Fermer le Rétro':
+      'Close the Recap',
+  'Écran précédent':
+      'Previous screen',
+  'Écran suivant':
+      'Next screen',
+  'Mon Rétro {0}':
+      'My Recap {0}',
+  '{0} H':
+      '{0} H',
+
+  // Calendrier des sorties (« À venir »)
+  'À venir': 'Upcoming',
+  'Cette semaine': 'This week',
+  'La semaine prochaine': 'Next week',
+  'Les 7 prochains jours': 'The next 7 days',
+  'Semaine': 'Week',
+  'Mois': 'Month',
+  'Semaine précédente': 'Previous week',
+  'Semaine suivante': 'Next week',
+  'Mois précédent': 'Previous month',
+  'Mois suivant': 'Next month',
+  'Gérer les séries suivies': 'Manage followed shows',
+  'Séries suivies': 'Followed shows',
+  'Retirez une série pour masquer ses sorties du calendrier.':
+      'Remove a show to hide its upcoming releases from your calendar.',
+  'Aucune série suivie': 'No followed shows',
+  'Ce soir': 'Tonight',
+  'Demain': 'Tomorrow',
+  'Janvier': 'January',
+  'Février': 'February',
+  'Mars': 'March',
+  'Avril': 'April',
+  'Mai': 'May',
+  'Juin': 'June',
+  'Juillet': 'July',
+  'Août': 'August',
+  'Septembre': 'September',
+  'Octobre': 'October',
+  'Novembre': 'November',
+  'Décembre': 'December',
+  'dans {0} jours': 'in {0} days',
+  '{0} – {1} {2}': '{0}–{1} {2}',
+  '{0} {1} – {2} {3}': '{0} {1} – {2} {3}',
+  '{0} — prêt à être lu ({1})': '{0} — ready to play ({1})',
+  'Demandés': 'Requested',
+  'Suivie': 'Following',
+  'Suivie par vous': 'Followed by you',
+  'Demandé par vous': 'Requested by you',
+  'Dans la bibliothèque': 'In the library',
+  'Suivre': 'Follow',
+  'Suivie car vous la regardez': 'Followed because you’re watching it',
+  'Suivie car vous l’avez demandée': 'Followed because you requested it',
+  'Ajoutée au calendrier': 'Added to your calendar',
+  'Retirée du calendrier': 'Removed from your calendar',
+  'Voir dans le calendrier': 'View in calendar',
+  'Prochaine sortie · {0}': 'Next release · {0}',
+  'Revoir l’épisode précédent': 'Rewatch previous episode',
+  'Fiche': 'Details',
+  'Rien de prévu pour l’instant': 'Nothing coming up yet',
+  'Rien de prévu avec ce filtre.': 'Nothing scheduled with this filter.',
+  'Suivez une série depuis sa fiche pour voir ses prochains épisodes ici.':
+      'Follow a show from its page to see its next episodes here.',
+  'Rien ce jour-là': 'Nothing that day',
+  'Lun': 'Mon',
+  'Mar': 'Tue',
+  'Mer': 'Wed',
+  'Jeu': 'Thu',
+  'Ven': 'Fri',
+  'Sam': 'Sat',
+  'Dim': 'Sun',
+
+  // Calendrier des sorties : refonte Option A (Programme + Mois)
+  'Programme': 'Schedule',
+  'Prochaine sortie': 'Next release',
+  'Revoir la saison {0}': 'Rewatch season {0}',
+  'auj.': 'today',
+  'Aujourd’hui {0}': 'Today {0}',
+  '{0} sortie': '{0} release',
+  '{0} sorties': '{0} releases',
+  '{0} sortie ce mois-ci': '{0} release this month',
+  '{0} sorties ce mois-ci': '{0} releases this month',
+  '{0} sortie d’ici le {1}': '{0} release until {1}',
+  '{0} sorties d’ici le {1}': '{0} releases until {1}',
+  '+ {0} autre': '+ {0} more',
+  '+ {0} autres': '+ {0} more',
+  '{0} ép.': '{0} ep.',
+  '{0} série suivie': '{0} followed show',
+  '{0} séries suivies': '{0} followed shows',
+  'Aujourd’hui · rien de prévu': 'Today · nothing scheduled',
+  '{0} {1} · rien de prévu': '{0} {1} · nothing scheduled',
+  '{0} {1} au {2} {3} · rien de prévu':
+      '{0} {1} to {2} {3} · nothing scheduled',
+  '{0} {1} {2} au {3} {4} {5} · rien de prévu':
+      '{0} {1} {2} to {3} {4} {5} · nothing scheduled',
+
+  // Calendrier des sorties : données du serveur (ADR
+  // 2026-11-27-tsuky-calendrier-sorties-serveur)
+  'S{0} · É{1}': 'S{0} · E{1}',
+  'Film · sortie numérique': 'Movie · digital release',
+  'Film · sortie en DVD / Blu-ray': 'Movie · DVD / Blu-ray release',
+  'Film · au cinéma': 'Movie · in theaters',
+  'Finale': 'Finale',
+  'Nouvelle série': 'Series premiere',
+  'Reprise': 'Season premiere',
+  'Impossible de charger le calendrier.': 'Couldn’t load your calendar.',
+  'Cette série n’est pas identifiée : impossible de la suivre.':
+      'This show isn’t identified, so it can’t be followed.',
+  'Impossible de suivre cette série pour le moment.':
+      'Couldn’t follow this show right now.',
+  'Impossible de retirer cette série pour le moment.':
+      'Couldn’t remove this show right now.',
 };

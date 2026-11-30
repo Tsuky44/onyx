@@ -4,6 +4,7 @@ import (
 	"log"
 	"project-player/server/playbackauth"
 	"project-player/server/safego"
+	"project-player/server/streaming/capacity"
 	"sync"
 	"time"
 )
@@ -13,6 +14,13 @@ type SessionManager struct {
 	mu       sync.RWMutex
 	sessions map[string]*TranscodeSession
 	tickets  *playbackauth.Store
+	// budget tient le coût réservé par chaque session vivante (phase 3 du
+	// plan docs/transcodage-adaptatif.md). Nil dans les tests qui posent un
+	// gestionnaire à la main : rien n'y est alors réservé.
+	budget *capacity.Budget
+	// admitMu fait de l'admission et de la réservation un seul pas
+	// (admitAndReserve).
+	admitMu sync.Mutex
 }
 
 // NewSessionManager creates a new SessionManager and starts the background reaper.
@@ -20,6 +28,7 @@ func NewSessionManager(tickets *playbackauth.Store) *SessionManager {
 	m := &SessionManager{
 		sessions: make(map[string]*TranscodeSession),
 		tickets:  tickets,
+		budget:   capacity.NewBudget(),
 	}
 	go safego.Forever("m.reaper", m.reaper)
 	return m
@@ -30,6 +39,9 @@ func (m *SessionManager) CreateSession(session *TranscodeSession) {
 	m.mu.Lock()
 	m.sessions[session.ID] = session
 	m.mu.Unlock()
+	// Une session en attente (standby) réserve comme les autres : son FFmpeg
+	// encode déjà pendant que le lecteur lit encore l'ancienne.
+	session.reserveIn(m.budget)
 	log.Printf("SessionManager: created session %s for media %d quality %s", session.ID, session.MediaID, session.Quality)
 }
 
@@ -77,18 +89,37 @@ func (m *SessionManager) LiveCountExcept(ticket [32]byte) int {
 var supersedeGrace = 30 * time.Second
 
 // Supersede marque comme remplacées les sessions ouvertes avec ce ticket,
-// sauf keepID, et les détruit au bout de supersedeGrace si le client ne l'a
-// pas fait avant.
+// sauf keepID, les gèle aussitôt (TranscodeSession.Freeze), et les détruit au
+// bout de supersedeGrace si le client ne l'a pas fait avant.
+//
+// Gelées, elles restent servies pendant la grâce : leurs segments déjà écrits
+// sont lisibles, et l'image que le client montre encore pendant l'ouverture de
+// la nouvelle ne se coupe pas. Elles ne prennent plus de processeur, que la
+// nouvelle session réclame. Une session en attente (standby) n'est jamais
+// remplacée avant Claim : elle n'est donc jamais gelée par ici.
 func (m *SessionManager) Supersede(ticket [32]byte, keepID string) {
 	m.mu.Lock()
 	var ids []string
+	var toFreeze []*TranscodeSession
 	for id, s := range m.sessions {
 		if id != keepID && s.TicketHash == ticket && !s.superseded {
 			s.superseded = true
 			ids = append(ids, id)
+			// Une attente que ce nouveau départ emporte, et que le lecteur
+			// pourrait encore prendre dans la grâce, ne se gèle pas : Claim ne
+			// la dégèlerait pas.
+			if !s.standby {
+				toFreeze = append(toFreeze, s)
+			}
 		}
 	}
 	m.mu.Unlock()
+	for _, s := range toFreeze {
+		s.Freeze()
+		// Freeze rend la réservation d'un FFmpeg qui tourne ; celle d'une
+		// session dont le processus n'a pas démarré se rend ici.
+		m.budget.Release(s.ID)
+	}
 	for _, id := range ids {
 		id := id
 		time.AfterFunc(supersedeGrace, func() { m.DestroySession(id) })

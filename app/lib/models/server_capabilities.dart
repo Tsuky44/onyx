@@ -69,6 +69,24 @@ class ServerCapabilities {
   /// invitations (ADR-0148).
   static const watchPartyInvites = 'watch_party_invites';
 
+  /// `/start` comprend `auto=1` : en Auto, le serveur peut servir un barreau
+  /// plus bas que celui demandé, s'il ne tient pas l'autre, et le dit
+  /// ([HlsSession.capacityWarning]). Sans `auto=1`, le barreau demandé est
+  /// toujours servi.
+  static const transcodeCapacity = 'transcode_capacity';
+
+  /// `GET /api/peers/suggested` liste les serveurs pairs mutuellement acceptés
+  /// par les administrateurs, proposés lors de l'ajout d'un serveur.
+  static const suggestedPeers = 'suggested_peers';
+
+  /// `GET /api/me/retro`, `GET /api/me/retro/:year` et
+  /// `POST /api/me/retro/:year/seen` : le Rétro de fin d'année.
+  static const retro = 'retro';
+
+  /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
+  /// le calendrier « À venir ».
+  static const calendar = 'calendar';
+
   bool supports(String capability) => capabilities.contains(capability);
 
   /// Null quand la réponse n'est pas celle d'un serveur Onyx qui va bien.

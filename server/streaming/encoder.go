@@ -49,10 +49,24 @@ type VideoEncoder struct {
 	// uploadFilter termine la chaîne de filtres en envoyant l'image au
 	// périphérique, pour un encodeur qui ne prend pas d'images logicielles.
 	uploadFilter string
+	// surface nomme les images du périphérique (`vaapi`) quand le même circuit
+	// sait aussi décoder et mettre à l'échelle : l'image peut alors y rester
+	// de bout en bout. Vide : les filtres sont logiciels. Voir
+	// hardware_filters.go.
+	surface string
+	// surfaceArgs est ce que le décodage sur la surface demande en plus,
+	// avant l'entrée, quand deviceArgs n'ouvre pas déjà le périphérique des
+	// filtres : c'est le cas d'un encodeur qui prend aussi des images
+	// logicielles et n'a donc besoin d'aucun périphérique pour encoder.
+	surfaceArgs []string
+	// surfaceToneMap est le tone mapping HDR vers SDR que le même matériel
+	// sait faire, à la place de la chaîne zscale du processeur. Vide : le
+	// tone mapping reste logiciel. Voir hardware_tonemap.go.
+	surfaceToneMap string
 	// rateControl builds the flags that set quality and bitrate, which is where
 	// the encoders differ most: libx264 targets a quality and caps the result,
 	// while the hardware encoders take a bitrate and hold it.
-	rateControl func(preset qualityPreset) []string
+	rateControl func(preset encodeTarget) []string
 }
 
 // softwareEncoder is the default and the fallback. Its flags are exactly the
@@ -60,9 +74,9 @@ type VideoEncoder struct {
 var softwareEncoder = VideoEncoder{
 	Name:        "libx264",
 	PixelFormat: "yuv420p",
-	rateControl: func(preset qualityPreset) []string {
+	rateControl: func(preset encodeTarget) []string {
 		return []string{
-			"-preset", encoderPresetFor(preset),
+			"-preset", preset.x264Preset,
 			// CRF is the quality target; maxrate/bufsize are the VBV ceiling
 			// that keeps a detailed scene from bursting past what the link
 			// carries.
@@ -70,7 +84,7 @@ var softwareEncoder = VideoEncoder{
 			"-b:v", "0",
 			"-maxrate", preset.VideoBitrate,
 			"-bufsize", doubleBitrate(preset.VideoBitrate),
-			"-threads", strconv.Itoa(maxEncoderThreads),
+			"-threads", strconv.Itoa(preset.threads),
 		}
 	},
 }
@@ -90,7 +104,7 @@ var hardwareEncoders = []VideoEncoder{
 		Name:        "h264_videotoolbox",
 		Hardware:    true,
 		PixelFormat: "yuv420p",
-		rateControl: func(preset qualityPreset) []string {
+		rateControl: func(preset encodeTarget) []string {
 			return []string{
 				// No CRF here: VideoToolbox takes a bitrate and holds it. The
 				// stream therefore sits at the tier's number rather than under
@@ -108,7 +122,37 @@ var hardwareEncoders = []VideoEncoder{
 		Name:        "h264_nvenc",
 		Hardware:    true,
 		PixelFormat: "yuv420p",
-		rateControl: func(preset qualityPreset) []string {
+		// La carte décode (NVDEC) et met à l'échelle (scale_cuda) : l'image
+		// peut y rester jusqu'à l'encodeur, qui prend les images CUDA telles
+		// quelles. Le périphérique n'est ouvert que pour ces sessions : nommé
+		// dans deviceArgs, il deviendrait le périphérique des filtres de
+		// toutes, y compris de celles où libplacebo veut Vulkan (ADR-0060).
+		//
+		// NVDEC n'ouvre pas un décodeur de plus de 32 surfaces (nvdec.c :
+		// « Using more than 32 decode surfaces might cause nvdec to fail »),
+		// et FFmpeg en demande le DPB du flux, cinq de marge fixe, une par
+		// thread de décodage, plus -extra_hw_frames. Vu sur une P2200 le
+		// 2026-11-27 : « cuvidCreateDecoder failed -> CUDA_ERROR_INVALID_VALUE »
+		// dès la source d'essai en 720p, et tout était décodé sur le
+		// processeur. La cause est lue dans les sources : 16 threads (le
+		// défaut de FFmpeg sur un processeur qui en a autant) et huit images
+		// de marge font 29 surfaces avant même le DPB. D'où -threads 4 :
+		// c'est la carte qui décode, les threads ne servent qu'au repli
+		// logiciel d'un codec qu'elle ne connaît pas. Au pire, un DPB HEVC de
+		// 17 : 17+5+4+4 = 30. Avec ces réglages, la même carte a décodé la
+		// source d'essai.
+		//
+		// -extra_hw_frames 4 : quand la source est déjà à la taille et au
+		// format du barreau, scale_cuda laisse passer les images du décodeur,
+		// et NVENC en retient plusieurs le temps de les encoder (quatre au
+		// moins, nb_surfaces dans nvenc.c). Marge raisonnée, pas mesurée.
+		surface: "cuda",
+		surfaceArgs: []string{
+			"-init_hw_device", "cuda=gpu", "-filter_hw_device", "gpu",
+			"-threads", "4", "-extra_hw_frames", "4",
+		},
+		surfaceToneMap: cudaToneMapFilter,
+		rateControl: func(preset encodeTarget) []string {
 			return []string{
 				"-rc", "vbr",
 				"-b:v", preset.VideoBitrate,
@@ -118,6 +162,12 @@ var hardwareEncoders = []VideoEncoder{
 				// ones costs wall-clock this path does not have to spare.
 				"-preset", "p4",
 				"-no-scenecut", "1",
+				// Sans lui, NVENC rend une image I ordinaire là où
+				// -force_key_frames demande une image clé : le segment qui
+				// commence dessus ne se décode pas seul, et une recherche qui
+				// y tombe montre des macroblocs jusqu'à la prochaine IDR.
+				// Repris tel quel par hevc_nvenc (hevcSiblings).
+				"-forced-idr", "1",
 			}
 		},
 	},
@@ -127,7 +177,7 @@ var hardwareEncoders = []VideoEncoder{
 		// Quick Sync works in NV12; handing it yuv420p makes FFmpeg insert a
 		// conversion on every frame.
 		PixelFormat: "nv12",
-		rateControl: func(preset qualityPreset) []string {
+		rateControl: func(preset encodeTarget) []string {
 			return []string{
 				"-b:v", preset.VideoBitrate,
 				"-maxrate", preset.VideoBitrate,
@@ -141,7 +191,8 @@ var hardwareEncoders = []VideoEncoder{
 		Hardware:     true,
 		deviceArgs:   []string{"-vaapi_device", vaapiDevice()},
 		uploadFilter: "format=nv12,hwupload",
-		rateControl: func(preset qualityPreset) []string {
+		surface:      "vaapi",
+		rateControl: func(preset encodeTarget) []string {
 			return []string{
 				// Nommé : laissé à lui-même, FFmpeg lit un débit égal à son
 				// plafond comme une demande de débit constant.

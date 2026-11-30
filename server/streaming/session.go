@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"project-player/server/safego"
+	"project-player/server/streaming/capacity"
 )
 
 var (
@@ -76,19 +77,52 @@ type TranscodeSession struct {
 	// superseded est posé, sous le verrou du gestionnaire, quand une session
 	// plus récente sur le même ticket la remplace. Voir SessionManager.Supersede.
 	superseded bool
+	// hardwareFilters dit que l'image de cette session reste sur le circuit
+	// vidéo (hardware_filters.go) : si FFmpeg meurt avant le premier segment,
+	// c'est cette chaîne qui est retirée.
+	hardwareFilters bool
+	// hardwareToneMap dit que son tone mapping se fait aussi sur ce matériel.
+	hardwareToneMap bool
+	// vulkanGPU dit que le tone mapping de cette session passe par libplacebo
+	// sur un vrai circuit (vulkan_device.go), avec la même conséquence.
+	vulkanGPU bool
+	// hardwareEncoder est l'encodeur du circuit que la mesure a choisi pour
+	// cette session, vide sinon : lui aussi est retiré si elle meurt avant
+	// son premier segment (recipe_retire.go).
+	hardwareEncoder string
+	// plan est la recette prévue, nil pour une recopie ou sans profil, et
+	// extraCost ce que la session coûte en plus de l'image (l'audio). La
+	// session les rapporte au profil avec ce qu'elle a vraiment tenu
+	// (session_feedback.go).
+	plan      *capacity.Pipeline
+	extraCost capacity.Cost
+	// ladder est ce que /health sait pour suggérer un barreau
+	// (suggest_quality.go) ; nil pour une session posée par un test.
+	ladder *ladderContext
 	// standby est posé, sous le même verrou, pour une session que le lecteur
 	// prépare sans encore la lire : elle ne remplace rien tant que son premier
 	// segment n'a pas été demandé. Voir SessionManager.Claim et ADR-0056.
 	standby bool
+	// reservation est le coût prévu de la session sur chaque ressource, posé
+	// par /start ; le gestionnaire le réserve dans son budget (CreateSession).
+	reservation capacity.Cost
 
 	ctx    context.Context
 	cancel context.CancelFunc
 	cmd    *exec.Cmd
 	stderr lockedBuffer
 
-	mu                   sync.Mutex
-	active               bool
-	paused               bool
+	mu     sync.Mutex
+	active bool
+	paused bool
+	// frozen est posé par Freeze : la session est arrêtée (SIGSTOP) pour de bon,
+	// et le bridage ne la relance plus jamais. Il implique paused.
+	frozen bool
+	// cpuUsed est le temps processeur que FFmpeg a consommé, connu à sa sortie
+	// seulement. Voir CPUCost.
+	cpuUsed time.Duration
+	// exited dit que cpuUsed est fixé : FFmpeg est sorti et a été attendu.
+	exited               bool
 	lastAccess           time.Time
 	lastRequestedSegment int
 	producedSegments     int
@@ -99,6 +133,20 @@ type TranscodeSession struct {
 	// et le temps écoulé ne mesure plus rien. Voir Health.
 	startedAt  time.Time
 	burstSpeed float64
+	// budget est celui où la réservation est posée, nil tant qu'elle ne l'est
+	// pas. Voir session_budget.go.
+	budget *capacity.Budget
+	// pace suit la vitesse de la session qui tourne (session_pace.go) ;
+	// pausedAt et pausedProduced datent la première pause du bridage.
+	pace           paceWatch
+	pausedAt       time.Time
+	pausedProduced int
+	// speedReported dit que la vitesse a été rapportée au profil, et
+	// speedRatio ce qu'elle a dit (session_feedback.go).
+	speedReported bool
+	speedRatio    float64
+	// suggestion est l'état de suggested_quality (suggest_quality.go).
+	suggestion suggestionState
 }
 
 // SessionHealth est ce qu'une session dit de son encodeur.
@@ -112,6 +160,13 @@ type SessionHealth struct {
 	// qu'il a depuis le début s'il ne l'a jamais prise. Sous 1, aucune ligne
 	// ne rendra la lecture fluide.
 	Speed float64 `json:"speed"`
+	// SuggestedQuality est le barreau que le serveur conseille d'ouvrir :
+	// plus bas quand la session ne suit plus la lecture, plus haut quand la
+	// marge est revenue, ou le barreau en cours quand une recette plus légère
+	// y tient. Le client décide : l'Auto peut y aller, un choix manuel n'en
+	// fait qu'un message. Absent quand il n'y a rien à suggérer, et d'un
+	// serveur sans profil matériel prêt (suggest_quality.go).
+	SuggestedQuality string `json:"suggested_quality,omitempty"`
 }
 
 // Health mesure l'avance et la vitesse de l'encodeur à l'instant now.
@@ -167,10 +222,27 @@ func (s *TranscodeSession) Start() error {
 
 // watch reaps the process so it never becomes a zombie and records its exit.
 func (s *TranscodeSession) watch() {
-	_ = s.cmd.Wait()
+	err := s.cmd.Wait()
+	cpu := processCPUTime(s.cmd.ProcessState)
 	s.mu.Lock()
 	s.active = false
+	s.cpuUsed, s.exited = cpu, true
+	// FFmpeg est sorti (film encodé jusqu'au bout, ou mort) : il ne coûte plus.
+	s.releaseBudgetLocked()
 	s.mu.Unlock()
+	// Morte seule (personne ne l'a arrêtée), en erreur, sans avoir rien écrit.
+	if !s.diedBeforeFirstSegment(err) {
+		return
+	}
+	if kind, encoder := s.recipeAtFault(); kind != recipeNone {
+		retireRecipe(kind, encoder, s.ID, s.stderr.String())
+	}
+}
+
+// diedBeforeFirstSegment dit que FFmpeg a échoué de lui-même sans produire un
+// seul segment : la commande ne tient pas sur cet hôte, ou pas sur ce fichier.
+func (s *TranscodeSession) diedBeforeFirstSegment(waitErr error) bool {
+	return waitErr != nil && s.ctx.Err() == nil && s.countVideoSegments() == 0
 }
 
 // IsActive reports whether the FFmpeg process is still running.
@@ -225,27 +297,69 @@ func (s *TranscodeSession) throttle() {
 			produced := s.countVideoSegments()
 			s.purgeBehind()
 
-			s.mu.Lock()
-			bufferAhead := (produced - 1) - s.lastRequestedSegment
-			paused := s.paused
-			s.mu.Unlock()
-
-			if bufferAhead >= segmentsAhead && !paused {
-				s.signal(syscall.SIGSTOP)
-				s.mu.Lock()
-				s.paused = true
-				if s.burstSpeed == 0 {
-					s.burstSpeed = s.speedLocked(produced, time.Now())
-				}
-				s.mu.Unlock()
-			} else if bufferAhead < segmentsAhead && paused {
-				s.signal(syscall.SIGCONT)
-				s.mu.Lock()
-				s.paused = false
-				s.mu.Unlock()
-			}
+			s.throttleStep(produced)
+			s.afterTick(time.Now(), produced)
 		}
 	}
+}
+
+// throttleStep décide d'arrêter ou de relancer FFmpeg selon l'avance qu'il a
+// prise. Le signal part sous s.mu, comme celui de Freeze : sinon un bridage qui
+// a lu « pas gelé » relancerait, une fois le gel posé, la session qu'on vient
+// d'arrêter.
+func (s *TranscodeSession) throttleStep(produced int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.frozen {
+		return
+	}
+	bufferAhead := (produced - 1) - s.lastRequestedSegment
+	switch {
+	case bufferAhead >= segmentsAhead && !s.paused:
+		s.signal(syscall.SIGSTOP)
+		s.paused = true
+		if s.burstSpeed == 0 {
+			s.burstSpeed = s.speedLocked(produced, time.Now())
+			s.pausedAt, s.pausedProduced = time.Now(), produced
+		}
+	case bufferAhead < segmentsAhead && s.paused:
+		s.signal(syscall.SIGCONT)
+		s.paused = false
+	}
+}
+
+// Freeze arrête FFmpeg pour de bon (SIGSTOP) : une session remplacée n'a plus
+// de lecteur à servir, seulement des segments déjà écrits que le client peut
+// encore demander pendant la grâce de Supersede. Sans le gel, elle encodait
+// pendant ces trente secondes à côté de celle qui la remplace — sur une machine
+// juste assez rapide pour une session, c'est ce qui faisait saccader la nouvelle.
+//
+// Contrairement à l'arrêt du bridage, le gel survit à l'avance qui retombe :
+// throttleStep ne relance jamais une session gelée. Kill la relance quand même
+// avant SIGTERM, qu'un processus arrêté ignore.
+func (s *TranscodeSession) Freeze() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.frozen || !s.active {
+		return
+	}
+	s.frozen = true
+	// Gelée, elle ne prend plus rien : sa part revient aux autres sessions.
+	s.releaseBudgetLocked()
+	if !s.paused {
+		s.signal(syscall.SIGSTOP)
+		s.paused = true
+		if s.burstSpeed == 0 {
+			s.burstSpeed = s.speedLocked(s.producedSegments, time.Now())
+		}
+	}
+}
+
+// Frozen dit que la session a été gelée par Freeze.
+func (s *TranscodeSession) Frozen() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.frozen
 }
 
 // countVideoSegments returns how many .ts segments of the video rendition have
@@ -322,20 +436,25 @@ func (s *TranscodeSession) segmentExt() string {
 }
 
 func (s *TranscodeSession) signal(sig syscall.Signal) {
-	if s.cmd.Process != nil {
+	// Pas de commande : une session que les tests posent dans le gestionnaire
+	// sans lancer FFmpeg.
+	if s.cmd != nil && s.cmd.Process != nil {
 		_ = s.cmd.Process.Signal(sig)
 	}
 }
 
 // Kill terminates FFmpeg (continuing it first if paused) and removes temp files.
 func (s *TranscodeSession) Kill() {
-	if health := s.Health(time.Now()); health.Speed > 0 && s.producedSegments >= 10 {
+	if health := s.Health(time.Now()); health.Speed > 0 && s.countVideoSegments() >= reportMinSegments {
 		// Sous 1, c'est le serveur qui faisait attendre le lecteur, pas la ligne.
 		log.Printf("Session %s: %s encodé à %.1f× la vitesse de lecture", s.ID, s.Quality, health.Speed)
 	}
 	s.mu.Lock()
+	s.releaseBudgetLocked()
 	if !s.active {
 		s.mu.Unlock()
+		s.logCPUCost()
+		s.reportEnd()
 		s.cleanup()
 		return
 	}
@@ -368,6 +487,10 @@ func (s *TranscodeSession) Kill() {
 	s.active = false
 	s.mu.Unlock()
 
+	// Après l'attente de FFmpeg, qui seule donne son temps processeur, et avant
+	// le nettoyage, qui emporte les segments que le coût rapporte.
+	s.logCPUCost()
+	s.reportEnd()
 	s.cleanup()
 }
 

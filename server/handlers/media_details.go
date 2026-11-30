@@ -74,6 +74,18 @@ func GetMediaDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Param
 		return
 	}
 	mt := models.MediaType(mediaType)
+	if mt == models.TypeEpisode || mt == models.TypeSeason {
+		// La fiche d'un épisode ou d'une saison est celle de sa série. Le
+		// lecteur ouvert depuis la liste d'une saison ne connaît que le parent
+		// de l'épisode (la saison) : sans ce détour il recevait 404, n'avait
+		// pas de logo, et affichait le titre de l'épisode à sa place.
+		showID, ok := showOfMedia(mediaID, mt)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "Média introuvable")
+			return
+		}
+		mediaID, mt = showID, models.TypeShow
+	}
 	if mt == models.TypeShow {
 		mediaID = indexer.ResolveCanonicalShowID(mediaID)
 	} else if mt == models.TypeMovie {
@@ -405,4 +417,16 @@ func RematchMediaMetadata(w http.ResponseWriter, r *http.Request, ps httprouter.
 	indexer.TranslateMissingAsync()
 
 	writeMediaByID(w, r, mediaID)
+}
+
+// showOfMedia remonte d'un épisode ou d'une saison à sa série.
+func showOfMedia(mediaID int, mt models.MediaType) (int, bool) {
+	if mt == models.TypeEpisode {
+		return resolveShowIDForEpisode(mediaID)
+	}
+	var showID int
+	err := database.DB.QueryRow(
+		`SELECT parent_id FROM medias WHERE id = ? AND type = 'season' AND parent_id IS NOT NULL`, mediaID,
+	).Scan(&showID)
+	return showID, err == nil && showID > 0
 }

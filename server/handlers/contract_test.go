@@ -10,9 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"project-player/server/calendar"
 	"project-player/server/libraries"
 	"project-player/server/mediahub"
 	"project-player/server/models"
+	"project-player/server/streaming"
+	"project-player/server/streaming/capacity"
 )
 
 // Le contrat entre le serveur et l'app.
@@ -40,6 +43,14 @@ var contractValues = map[string]string{
 	"request_status": "unknown",
 	"status":         "Returning Series",
 	"kind":           "shows",
+	// /start : l'app connaît ces deux avertissements (streaming/admission.go).
+	"capacity_warning": streaming.CapacityDegraded,
+	// /tracks : la tenue d'un barreau est l'un des trois verdicts du
+	// planificateur (streaming/ladder_fit.go).
+	"fit": string(capacity.VerdictLimit),
+	// /health : la suggestion est une clé de barreau.
+	"suggested_quality": "1080p",
+	"video_mode":        "encode",
 }
 
 var contractTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -143,6 +154,19 @@ func TestAPIContract(t *testing.T) {
 	watchListItem := filled[models.WatchListItem]()
 	watchListItem.MediaType = string(models.TypeMovie)
 
+	// Le calendrier « À venir » : ses énumérations prennent des valeurs que
+	// l'app connaît (calendar.Kind, calendar.Source, episode_type,
+	// release_type).
+	calendarResp := filled[CalendarResponse]()
+	calendarResp.From, calendarResp.To, calendarResp.Today = "2026-11-01", "2027-05-01", "2026-11-27"
+	calendarResp.Entries[0].Kind = calendar.KindShow
+	calendarResp.Entries[0].Source = calendar.SourceWatching
+	calendarResp.Entries[0].AirDate = "2026-11-27"
+	calendarResp.Entries[0].EpisodeType = "finale"
+	calendarResp.Entries[0].ReleaseType = ""
+	calendarResp.Followed[0].Source = calendar.SourceFollowed
+	calendarResp.Followed[0].NextAirDate = "2026-12-04"
+
 	// Les demandes viennent de MediaHub en lots (ADR-0089) : leurs statuts
 	// sont ceux que l'app connaît.
 	myRequests := filled[myRequestsResponse]()
@@ -192,6 +216,11 @@ func TestAPIContract(t *testing.T) {
 		"mediahub_sso":         filled[mediahub.SSOTicket](),
 		"watch_party_invites":  filled[watchPartyInvitesResponse](),
 		"watch_party_invitees": filled[watchPartyInviteesResponse](),
+		"hls_start":            filled[streaming.StartResponse](),
+		"hls_health":           filled[streaming.SessionHealth](),
+		"retro_status":         filled[RetroStatus](),
+		"retro_report":         filled[RetroReport](),
+		"calendar":             calendarResp,
 	}
 
 	update := os.Getenv("ONYX_UPDATE_CONTRACT") != ""

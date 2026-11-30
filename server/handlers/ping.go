@@ -87,6 +87,22 @@ const (
 	// POST /api/setup/complete existent : l'assistant du premier lancement
 	// (ADR-0164).
 	CapabilitySetupWizard = "setup_wizard"
+	// /api/v1/stream/:id/start comprend auto=1 : en Auto, le serveur peut
+	// descendre le barreau que sa machine ne tient pas, et la réponse dit le
+	// barreau servi, celui demandé et capacity_warning. Sans auto=1, le
+	// barreau demandé est toujours servi (budget et admission, phase 3 de
+	// docs/transcodage-adaptatif.md).
+	CapabilityTranscodeCapacity = "transcode_capacity"
+	// GET /api/peers/suggested liste les serveurs liés mutuellement approuvés
+	// par les administrateurs (nom, identifiant, adresse) pour l'ajout client.
+	CapabilitySuggestedPeers = "suggested_peers"
+	// GET /api/me/retro, GET /api/me/retro/:year et POST
+	// /api/me/retro/:year/seen existent : le Rétro de fin d'année.
+	CapabilityRetro = "retro"
+	// GET /api/calendar et PUT/DELETE /api/calendar/follows/:tmdbId
+	// existent : le calendrier « À venir » (ADR
+	// 2026-11-27-tsuky-calendrier-sorties-serveur).
+	CapabilityCalendar = "calendar"
 )
 
 type pingResponse struct {
@@ -130,6 +146,10 @@ func pingPayload() pingResponse {
 			CapabilityRequestServices,
 			CapabilityWatchPartyInvites,
 			CapabilitySetupWizard,
+			CapabilityTranscodeCapacity,
+			CapabilitySuggestedPeers,
+			CapabilityRetro,
+			CapabilityCalendar,
 		},
 	}
 }

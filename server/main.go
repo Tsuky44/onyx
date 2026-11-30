@@ -93,6 +93,8 @@ func main() {
 	go safego.Forever("handlers.RunEmbySync", func() { handlers.RunEmbySync(playbackContext) })
 	go safego.Forever("handlers.RunPlaybackActivity", func() { handlers.RunPlaybackActivity(playbackContext) })
 	go safego.Forever("handlers.RunWatchParties", func() { handlers.RunWatchParties(playbackContext) })
+	// Les genres des titres, lus après le scan pour « Mes stats ».
+	go safego.Forever("indexer.RunGenreFiller", func() { indexer.RunGenreFiller(playbackContext) })
 	// Les titres connus de TMDB, pour compléter la recherche des demandes (ADR-0135).
 	handlers.StartRequestTitleIndex(playbackContext, filepath.Dir(absDbPath))
 
@@ -315,6 +317,9 @@ func main() {
 	router.POST("/api/links", handlers.RequireAuth(handlers.CreateAccountLink))
 	router.POST("/api/links/code", handlers.RequireAuth(handlers.CreateLinkCode))
 	router.DELETE("/api/links/:id", handlers.RequireAuth(handlers.DeleteAccountLink))
+	// Serveurs mutuellement acceptés par les administrateurs : n'expose que
+	// nom, identifiant et adresse publique à un utilisateur déjà connecté.
+	router.GET("/api/peers/suggested", handlers.RequireAuth(handlers.ListSuggestedPeerServers))
 	// Synchronisation de la progression avec un compte Emby de l'utilisateur.
 	router.GET("/api/me/emby", handlers.RequireAuth(handlers.GetEmbyLink))
 	router.PUT("/api/me/emby", handlers.RequireAuth(handlers.LinkEmby))
@@ -380,6 +385,18 @@ func main() {
 	// La page du lien, /share#code, est l'app web elle-même (webui, plus bas) :
 	// elle ouvre le lecteur Onyx en invité. Le code reste dans le fragment.
 	router.GET("/api/me/stats", handlers.RequireAuth(handlers.GetMyPlaybackStats))
+	// Le Rétro de fin d'année : chacun ne lit que le sien. Sa place sur le
+	// serveur n'y est qu'en agrégats (total, rang, titre le plus partagé).
+	router.GET("/api/me/retro", handlers.RequireAuth(handlers.GetMyRetroStatus))
+	router.GET("/api/me/retro/:year", handlers.RequireAuth(handlers.GetMyRetro))
+	router.POST("/api/me/retro/:year/seen", handlers.RequireAuth(handlers.MarkMyRetroSeen))
+	// Le calendrier « À venir » : chacun ne lit que ses séries (regardées,
+	// suivies, demandées) et celles que la bibliothèque reçoit. Pas de
+	// permission dédiée : il ne montre rien que le compte ne voie déjà, et
+	// ses demandes ne remontent que s'il en a faites.
+	router.GET("/api/calendar", handlers.RequireAuth(handlers.GetCalendar))
+	router.PUT("/api/calendar/follows/:tmdbId", handlers.RequireAuth(handlers.FollowCalendarShow))
+	router.DELETE("/api/calendar/follows/:tmdbId", handlers.RequireAuth(handlers.UnfollowCalendarShow))
 	router.GET("/api/me/devices", handlers.RequireAuth(handlers.ListMyDevices))
 	router.DELETE("/api/me/devices/:id", handlers.RequireAuth(handlers.RevokeMyDevice))
 	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))
@@ -506,14 +523,16 @@ func main() {
 
 	// 6. HLS sessions require the same ticket on start, playlists and segments.
 	// Dispatch parses the path manually to avoid httprouter wildcard conflicts.
-	//
-	// Resolve the encoder here rather than on the first session: picking one
-	// means running FFmpeg to see whether it actually encodes on this host, and
-	// that second belongs to boot, not to the first viewer to press play. It
-	// also puts the answer in the log before anything has been served.
-	streaming.SelectedVideoEncoder()
 	hlsHandler := streaming.NewHandler(db, handlers.PlaybackTickets)
+	// Le profil matériel, avant de servir : lu du cache sans rien relancer,
+	// ou, au premier démarrage, l'encodeur, la chaîne VAAPI et le périphérique
+	// Vulkan choisis comme avant (leur verdict au journal avant la première
+	// lecture, pas au premier spectateur), puis la mesure en arrière-plan.
+	hlsHandler.StartCapacity(filepath.Dir(absDbPath), buildinfo.Version)
 	handlers.ActiveTranscodes = hlsHandler.ActiveSessions
+	// Le menu Qualité de /tracks porte la tenue de chaque barreau, qui dépend
+	// du profil et de la charge que ce gestionnaire connaît.
+	handlers.QualityLadder = hlsHandler.QualityLadder
 	router.POST("/api/v1/stream/*path", hlsHandler.Dispatch)
 	router.GET("/api/v1/stream/*path", hlsHandler.Dispatch)
 	router.DELETE("/api/v1/stream/*path", hlsHandler.Dispatch)

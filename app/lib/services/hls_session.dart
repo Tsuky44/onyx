@@ -48,6 +48,24 @@ class HlsSession {
   /// l'ancienne. Voir ADR-0056.
   final bool standby;
 
+  /// Le barreau que le serveur sert. Null d'un serveur qui ne le renvoyait pas
+  /// encore lu ici : c'est alors celui demandé.
+  final String? quality;
+
+  /// Le barreau demandé, seulement quand le serveur en a servi un autre :
+  /// l'Auto (`auto=1`) demandait plus que ce que la machine tient.
+  final String? requestedQuality;
+
+  /// Ce que le serveur prévoit de sa machine pour cette session :
+  /// [capacityDegraded] (l'Auto a été descendu, voir [requestedQuality]) ou
+  /// [capacityTooHeavy] (servi tel quel, peut saccader). Null quand le
+  /// serveur tient le barreau, ou d'un serveur sans budget
+  /// (`ServerCapabilities.transcodeCapacity`).
+  final String? capacityWarning;
+
+  static const capacityDegraded = 'degraded';
+  static const capacityTooHeavy = 'too_heavy';
+
   HlsSession({
     required this.sessionId,
     required this.masterUrl,
@@ -60,6 +78,9 @@ class HlsSession {
     this.subtitles,
     this.retainSeconds,
     this.standby = false,
+    this.quality,
+    this.requestedQuality,
+    this.capacityWarning,
   });
 
   /// True when the picture is reaching the viewer untouched.
@@ -80,11 +101,60 @@ class HlsSession {
       videoReason: json['video_reason'] as String? ?? '',
       retainSeconds: (json['retain_seconds'] as num?)?.toInt(),
       standby: json['standby'] as bool? ?? false,
+      quality: _nonEmpty(json['quality']),
+      requestedQuality: _nonEmpty(json['requested_quality']),
+      capacityWarning: _nonEmpty(json['capacity_warning']),
       subtitles: (json['subtitles'] as List?)
           ?.whereType<Map<String, dynamic>>()
           .map(LiveSubtitleSource.fromJson)
           .where((s) => s.typedIndex >= 0 && s.url.isNotEmpty)
           .toList(),
+    );
+  }
+
+  static String? _nonEmpty(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
+}
+
+/// Ce que le serveur dit de l'encodeur d'une session HLS (`/health`,
+/// ADR-0056) : ce qui distingue, vu du lecteur, une ligne trop lente d'un
+/// serveur trop lent.
+class HlsSessionHealth {
+  const HlsSessionHealth({
+    required this.aheadSeconds,
+    this.speed = 0,
+    this.suggestedQuality,
+  });
+
+  /// Ce que l'encodeur a produit au-delà du dernier segment demandé, en
+  /// secondes.
+  final int aheadSeconds;
+
+  /// Sa vitesse rapportée à celle de la lecture ; 0 tant qu'elle n'est pas
+  /// mesurable.
+  final double speed;
+
+  /// Le barreau que le serveur conseille d'ouvrir : plus bas quand la
+  /// session ne suit plus la lecture, plus haut quand la marge est revenue, ou
+  /// le barreau en cours quand une recette plus légère y tient. Une
+  /// suggestion : l'Auto décide, un choix manuel n'en fait qu'un message.
+  /// Null quand il n'y a rien à suggérer, ou d'un serveur qui ne sait pas le
+  /// dire.
+  final String? suggestedQuality;
+
+  /// Null quand la réponse ne dit pas l'avance : un serveur d'avant
+  /// l'ADR-0056, ou une réponse qui n'est pas la sienne.
+  static HlsSessionHealth? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final ahead = json['ahead_seconds'];
+    if (ahead is! num) return null;
+    final speed = json['speed'];
+    final suggested = json['suggested_quality'];
+    return HlsSessionHealth(
+      aheadSeconds: ahead.toInt(),
+      speed: speed is num ? speed.toDouble() : 0.0,
+      suggestedQuality:
+          suggested is String && suggested.isNotEmpty ? suggested : null,
     );
   }
 }

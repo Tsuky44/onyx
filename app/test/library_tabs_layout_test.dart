@@ -127,7 +127,7 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(1100), reason: '$type');
     }
     // Chaque bibliothèque a son onglet, sous son nom, et il se choisit.
-    expect(find.byType(GlassNavTab), findsNWidgets(1 + 12 + 2));
+    expect(find.byType(GlassNavTab), findsNWidgets(1 + 12 + 3));
     await tester.tap(find.text('Bibliothèque numéro 1'));
     expect(selected, [ShellTabs.library(libraries[0])]);
   });
@@ -226,7 +226,11 @@ void main() {
     expect(find.text('Kaamelott'), findsOneWidget);
 
     // Une série n'a pas de position de lecture à elle : pas de tri « En cours ».
-    await tester.tap(find.byTooltip('Trier'));
+    // Le tri est dans la feuille des filtres (visionnage replié : son
+    // « En cours » n'est pas à l'écran).
+    await tester.tap(find.byTooltip('Trier et filtrer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Trier par'));
     await tester.pumpAndSettle();
     expect(find.text('En cours'), findsNothing);
     expect(find.text('A → Z'), findsOneWidget);

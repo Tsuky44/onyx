@@ -1,7 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
+import '../../providers/retro_provider.dart';
+import '../../screens/retro/home/retro_ring.dart';
+import '../../screens/retro/retro_screen.dart';
 import '../../screens/auth/add_user_flow.dart';
+import '../../screens/auth/server_switcher_screen.dart';
 import '../../screens/auth/user_choice_screen.dart';
 import '../../screens/settings/settings_screen.dart';
 import '../../screens/settings/tv_link_scanner_screen.dart';
@@ -14,6 +20,7 @@ import 'account_menu_route.dart';
 import 'glass_chrome.dart';
 import 'interface_tour/tour_anchor.dart';
 import 'join_watch_party_dialog.dart';
+import 'onyx_dialog.dart';
 import 'profile_disc.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
@@ -59,6 +66,11 @@ class _AccountMenuState extends State<AccountMenu> {
     // desktop app (ADR-0020) — so it belongs on the device that holds a
     // camera, which is the phone and only the phone.
     final canLinkTv = AppPlatform.isMobile && !TvScope.of(context);
+    // Nul hors saison, sous le seuil, ou sans le provider (un test qui monte
+    // le menu seul).
+    final retro = Provider.of<RetroProvider?>(context, listen: false);
+    final retroYear =
+        retro != null && retro.available ? retro.status?.year : null;
 
     final choice = await showAccountMenu(
       context: context,
@@ -73,12 +85,9 @@ class _AccountMenuState extends State<AccountMenu> {
             ? null
             : '${active.displayName} · '
                 '${auth.permissions.isAdmin ? tr('Administrateur') : tr('Membre')}',
-        // Les autres personnes du même serveur sont dans la rangée
-        // (ADR-0078) : ce menu ne liste que les autres serveurs, une fois
-        // chacun, quel que soit le nombre de comptes qu'on y a.
-        otherServers: auth.apiClient.servers.otherServers(active),
         canAddProfile: active != null,
         canLinkDevice: canLinkTv,
+        retroYear: retroYear,
         scale: scale,
         onChoice: pick,
       ),
@@ -99,22 +108,19 @@ class _AccountMenuState extends State<AccountMenu> {
           content: Text(auth.errorMessage ?? tr('Bascule impossible.')),
           backgroundColor: AppColors.error,
         ));
-      case AccountMenuServer(:final account):
-        // Plusieurs personnes là-bas : on arrive sur « Qui regarde ? »
-        // plutôt que dans la session de la première venue.
-        if (auth.apiClient.servers.usersOf(account.id).length > 1) {
-          navigator.push(MaterialPageRoute(
-            builder: (_) => UserChoiceScreen(serverAccountId: account.id),
-          ));
-          return;
-        }
-        await auth.switchServer(account.id);
       case AccountMenuAction.addProfile:
         final server = auth.activeServer;
         if (server != null) await addUserAndSwitch(navigator, auth, server);
+      case AccountMenuAction.retro:
+        final year = context.read<RetroProvider>().status?.year;
+        if (year != null) await RetroScreen.open(navigator.context, year);
       case AccountMenuAction.manageProfiles:
         navigator.push(
           MaterialPageRoute(builder: (_) => const UserChoiceScreen()),
+        );
+      case AccountMenuAction.manageServers:
+        navigator.push(
+          MaterialPageRoute(builder: (_) => const ServerSwitcherScreen()),
         );
       case AccountMenuAction.watchParty:
         await showJoinWatchPartyDialog(context, authProvider: auth);
@@ -129,24 +135,32 @@ class _AccountMenuState extends State<AccountMenu> {
           MaterialPageRoute(builder: (_) => const TvLinkScannerScreen()),
         );
       case AccountMenuAction.signOut:
-        auth.logout();
+        if (!await confirmSignOut(context) || !mounted) return;
+        await auth.logout();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Tant que le Rétro n'a pas été ouvert, un anneau autour de l'avatar dit
+    // qu'il attend (ADR 2026-11-26-tsuky-retro-annuel).
+    final ringed = Provider.of<RetroProvider?>(context)?.showsRing ?? false;
     return TourTarget(
       anchor: TourAnchor.account,
       child: Tooltip(
-        message: tr('Menu'),
-        child: widget.plain
-            ? _buildPlain()
-            : GlassIconButton(
-                key: _anchorKey,
-                size: 34,
-                onTap: _open,
-                child: _avatarOrInitial(32),
-              ),
+        message: ringed ? tr('Menu · ton Rétro est prêt') : tr('Menu'),
+        child: RetroRing(
+          active: ringed,
+          diameter: (widget.plain ? AccountMenu.plainSize : 34) + 7,
+          child: widget.plain
+              ? _buildPlain()
+              : GlassIconButton(
+                  key: _anchorKey,
+                  size: 34,
+                  onTap: _open,
+                  child: _avatarOrInitial(32),
+                ),
+        ),
       ),
     );
   }

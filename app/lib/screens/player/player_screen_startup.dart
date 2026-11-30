@@ -152,13 +152,29 @@ extension _PlayerStartup on _PlayerScreenState {
     // the bytes are in the image cache too and it draws on the first frame.
     final cached = MediaDetailsCache.peek(detailsId);
     if (cached != null) {
-      _update(() => _mediaLogoUrl = logoImageUrl(cached.logoUrl));
+      _applyTitleCard(cached);
       return;
     }
 
-    final url = await MediaDetailsCache.resolveLogo(api, detailsId);
-    if (!mounted) return;
-    _update(() => _mediaLogoUrl = logoImageUrl(url));
+    try {
+      final details = await MediaDetailsCache.load(api, detailsId);
+      if (!mounted) return;
+      _applyTitleCard(details);
+    } catch (_) {
+      // Sans fiche, le bandeau garde ce qu'il sait déjà (le nom de la série
+      // porté par la rangée de l'accueil) : la lecture n'en dépend pas.
+    }
+  }
+
+  /// Le logo de la fiche, et le nom de la série quand le lecteur ne l'avait
+  /// pas (épisode ouvert depuis la liste d'une saison).
+  void _applyTitleCard(MediaDetails details) {
+    _update(() {
+      _mediaLogoUrl = logoImageUrl(details.logoUrl);
+      if (_info.isEpisode && details.title.isNotEmpty) {
+        _info.learnedShowTitle = details.title;
+      }
+    });
   }
 
   /// Verse la fiche rapatriée avec ce média dans le cache que lisent les

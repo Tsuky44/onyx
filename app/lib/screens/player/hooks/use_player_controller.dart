@@ -29,7 +29,7 @@ import 'playback_reporter.dart';
 import 'use_auto_quality.dart';
 import '../playback/timeline_previews.dart';
 import '../playback_profile.dart';
-import '../web_quality.dart';
+import '../playback/auto_source.dart';
 import '../../../services/api_client.dart';
 import '../../../services/client_log.dart';
 import '../../../services/playback_access.dart';
@@ -431,14 +431,13 @@ class PlayerController {
 
   PlayerPlaybackPreferences exportPreferences() {
     final exported = _exportCurrentSelection();
-    final audioLang = _carriedAudioLang;
-    if (audioLang == null || audioLang == exported.audioLang) return exported;
     return PlayerPlaybackPreferences(
       audioIndex: exported.audioIndex,
-      audioLang: audioLang,
+      audioLang: _carriedAudioLang ?? exported.audioLang,
       subtitle: exported.subtitle,
       internalSubId: exported.internalSubId,
       subtitlesOff: exported.subtitlesOff,
+      volume: session.volume,
     );
   }
 

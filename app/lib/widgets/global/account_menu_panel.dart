@@ -21,16 +21,12 @@ final class AccountMenuProfile extends AccountMenuChoice {
   final ServerAccount account;
 }
 
-/// Un autre serveur de cet appareil.
-final class AccountMenuServer extends AccountMenuChoice {
-  const AccountMenuServer(this.account);
-  final ServerAccount account;
-}
-
 /// Les lignes du menu qui ne portent pas de compte.
 enum AccountMenuAction implements AccountMenuChoice {
   addProfile,
+  retro,
   manageProfiles,
+  manageServers,
   watchParty,
   settings,
   linkDevice,
@@ -51,12 +47,16 @@ class AccountMenuPanel extends StatelessWidget {
     required this.profiles,
     required this.current,
     required this.serverLabel,
-    required this.otherServers,
     required this.canAddProfile,
     required this.canLinkDevice,
     required this.onChoice,
+    this.retroYear,
     this.scale = 1,
   });
+
+  /// L'année du Rétro quand il est visible (du 1er décembre au 15 janvier) :
+  /// une ligne « Mon Rétro » s'ajoute en tête des actions.
+  final int? retroYear;
 
   /// Les personnes de cet appareil sur le serveur actif, l'actif compris.
   final List<ServerAccount> profiles;
@@ -64,7 +64,6 @@ class AccountMenuPanel extends StatelessWidget {
 
   /// Le serveur actif et le rôle qu'on y a, sous la rangée.
   final String? serverLabel;
-  final List<ServerAccount> otherServers;
   final bool canAddProfile;
   final bool canLinkDevice;
   final ValueChanged<AccountMenuChoice> onChoice;
@@ -144,12 +143,26 @@ class AccountMenuPanel extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (retroYear case final year?)
+                  _MenuRow(
+                    icon: AppIcons.isNew,
+                    label: tr('Mon Rétro {0}', [year]),
+                    scale: s,
+                    first: !profileFocused,
+                    onSelect: () => onChoice(AccountMenuAction.retro),
+                  ),
                 _MenuRow(
                   icon: AppIcons.switchUser,
                   label: tr('Gérer les profils'),
                   scale: s,
-                  first: !profileFocused,
+                  first: !profileFocused && retroYear == null,
                   onSelect: () => onChoice(AccountMenuAction.manageProfiles),
+                ),
+                _MenuRow(
+                  icon: AppIcons.switchServer,
+                  label: tr('Gérer les serveurs'),
+                  scale: s,
+                  onSelect: () => onChoice(AccountMenuAction.manageServers),
                 ),
                 _MenuRow(
                   icon: AppIcons.watchParty,
@@ -157,15 +170,6 @@ class AccountMenuPanel extends StatelessWidget {
                   scale: s,
                   onSelect: () => onChoice(AccountMenuAction.watchParty),
                 ),
-                // Un seul serveur n'a pas besoin d'un sélecteur ; à partir
-                // de deux, chacun a sa ligne. Voir ADR-0013.
-                for (final server in otherServers)
-                  _MenuRow(
-                    icon: AppIcons.switchServer,
-                    label: tr('Passer sur {0}', [server.displayName]),
-                    scale: s,
-                    onSelect: () => onChoice(AccountMenuServer(server)),
-                  ),
                 _MenuRow(
                   icon: AppIcons.settings,
                   label: tr('Paramètres'),

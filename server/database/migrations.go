@@ -891,6 +891,79 @@ var migrations = []migration{
 				SELECT 'setup_completed', 'true' WHERE EXISTS (SELECT 1 FROM libraries);`,
 		},
 	},
+	{
+		id:   33,
+		name: "media genres",
+		// Voir l'ADR 2026-11-26-tsuky-statistiques-personnelles. Les genres TMDB
+		// d'un film ou d'une série, pour « Mes genres » dans les statistiques.
+		// On garde l'identifiant TMDB, qui ne dépend pas de la langue : l'app
+		// le traduit. genres_checked_at dit que la fiche a été lue, même sans
+		// genre, pour que la tâche de fond ne la redemande pas à chaque passe.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS media_genres (
+				media_id INTEGER NOT NULL,
+				genre_id INTEGER NOT NULL,
+				PRIMARY KEY (media_id, genre_id),
+				FOREIGN KEY (media_id) REFERENCES medias(id) ON DELETE CASCADE
+			);`,
+			`ALTER TABLE medias ADD COLUMN genres_checked_at TIMESTAMP;`,
+		},
+	},
+	{
+		id:   34,
+		name: "retro views",
+		// Voir l'ADR 2026-11-26-tsuky-retro-annuel. Qui a ouvert son Rétro
+		// de l'année : l'accueil retire alors la diapo et l'anneau, sur tous
+		// les appareils du compte. Une ligne par compte et par an.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS retro_views (
+				user_id INTEGER NOT NULL,
+				year INTEGER NOT NULL,
+				seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (user_id, year),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
+	{
+		id:   35,
+		name: "calendar follows",
+		// Voir l'ADR 2026-11-27-tsuky-calendrier-sorties-serveur. Les choix
+		// explicites d'un compte sur une série du calendrier « À venir » :
+		// followed = 1 la suit à la main, followed = 0 la retire même si on la
+		// regarde ou l'a demandée. Clé TMDB : une série demandée n'est pas
+		// encore dans la bibliothèque.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS calendar_follows (
+				user_id INTEGER NOT NULL,
+				tmdb_id INTEGER NOT NULL,
+				followed BOOLEAN NOT NULL,
+				updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (user_id, tmdb_id),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
+	{
+		id:   36,
+		name: "progress carryover",
+		// Voir l'ADR 2026-11-30-tsuky-progression-survit-au-remplacement-de-fichier.
+		// La progression d'un fichier disparu, mise de côté sous l'identité du
+		// média (série + numéro, ou film TMDB) jusqu'à ce que le fichier qui le
+		// remplace soit indexé. Pas de clé vers medias : la ligne n'existe plus.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS progress_carryover (
+				identity TEXT NOT NULL,
+				user_id INTEGER NOT NULL,
+				current_position_seconds INTEGER NOT NULL DEFAULT 0,
+				is_finished BOOLEAN NOT NULL DEFAULT 0,
+				updated_at TIMESTAMP,
+				removed_at INTEGER NOT NULL,
+				PRIMARY KEY (identity, user_id),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
 }
 
 // applyMigrations brings the database up to the latest schema version.
