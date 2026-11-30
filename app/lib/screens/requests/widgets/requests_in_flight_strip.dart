@@ -8,6 +8,7 @@ import '../../../theme/app_type.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../request_stage.dart';
+import 'request_journey_track.dart';
 
 /// « Vos demandes en cours », en tête du catalogue : ce qu'on a demandé et
 /// qui n'est pas encore là, avec son avancement.
@@ -111,7 +112,6 @@ class _InFlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final waiting = request.status == MyRequestStatus.pending;
-    final tint = waiting ? AppColors.warning : AppColors.progress;
     final label = RequestTimeline.shortLabel(request);
     return Material(
       color: AppColors.surface,
@@ -178,18 +178,15 @@ class _InFlightCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Le titre et le statut de la carte se lisent déjà : la barre
-                    // n'ajoute rien à l'oreille, et son avancement n'est pas
-                    // toujours un nombre.
+                    // Le même parcours que la carte de « Mes demandes », sans
+                    // les noms. Le titre et le statut de la carte se lisent
+                    // déjà : il n'ajoute rien à l'oreille.
                     ExcludeSemantics(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: RequestTimeline.fraction(request),
-                          minHeight: 4,
-                          color: tint,
-                          backgroundColor: AppColors.surfaceHover,
-                        ),
+                      child: RequestJourneyTrack(
+                        steps: RequestTimeline.steps(
+                            request.status, request.transfer),
+                        progress: RequestTimeline.stepProgress(request),
+                        labels: false,
                       ),
                     ),
                     const SizedBox(height: 8),

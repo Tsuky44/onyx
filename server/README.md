@@ -200,7 +200,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   l'import du titre, lus chez MediaHub (`GET /progress/:tmdbId`) : `{ "active", "downloading",
   "download": { "progress", "timeleft", "speed", "size", "sizeLeft", "releaseTitle" } | null,
   "imports": [{ "releaseName", "progress", "files", "filesDone", "size", "sizeDone", "sizeLeft",
-  "current", "failed", "message" }] }`. `501` chez OnyxHub ou un MediaHub sans la route.
+  "current", "failed", "message" }] }`. Avec sorraa, `"transfers"` détaille en plus chaque release
+  sur le parcours demandé, téléchargement, import, disponible (`stage`, `step`, `state`, `progress`,
+  `download`, `import` ; nombres bruts, voir `contract/requests_progress.json`) : la réponse de
+  MediaHub est rendue telle quelle. `501` chez OnyxHub ou un MediaHub sans la route.
 * `GET /api/requests/all` (`manage_settings`, ADR-0089) — même forme que `mine`, tous comptes,
   avec `requester`. MediaHub exige en plus `read MediaRequest`. `501` avec OnyxHub.
 * `POST /api/requests/moderation` (`manage_settings`, ADR-0089) — `{ "requestIds": [...],

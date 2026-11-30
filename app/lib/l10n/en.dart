@@ -4911,4 +4911,92 @@ const Map<String, String> kEnglish = <String, String>{
       'To approve',
   'Étape : {0}':
       'Step: {0}',
+  'Import':
+      'Import',
+  'Bloqué':
+      'Stalled',
+  'Import dans la bibliothèque':
+      'Importing into the library',
+  'Téléchargé, en attente d’import':
+      'Downloaded, waiting to be imported',
+  'Import bloqué':
+      'Import stuck',
+  '{0} téléchargements en cours':
+      '{0} downloads in progress',
+  'En file d’attente chez le client':
+      'Queued in the download client',
+  'Téléchargement bloqué':
+      'Download stalled',
+  'Téléchargement échoué':
+      'Download failed',
+  'Récupération des métadonnées':
+      'Fetching metadata',
+  'Vérification des fichiers':
+      'Checking files',
+  'Réservation de l’espace disque':
+      'Allocating disk space',
+  'Déplacement des fichiers':
+      'Moving files',
+  'Arrêté sur une erreur':
+      'Stopped on an error',
+  'Envoyé au client':
+      'Sent to the client',
+  'En file d’attente':
+      'Queued',
+  'En attente d’import':
+      'Waiting to be imported',
+  'Préparation de l’import':
+      'Preparing the import',
+  'Copie figée':
+      'Copy stuck',
+  'Copie':
+      'Copying',
+  'Écriture sur le disque':
+      'Writing to disk',
+  'Finalisation':
+      'Finishing',
+  'Import en cours':
+      'Importing',
+  'Nouvel essai d’import prévu':
+      'Import retry scheduled',
+  'Import non planifié':
+      'Import not scheduled',
+  'Disparu du client':
+      'Gone from the client',
+  'dans {0}':
+      'in {0}',
+  '{0}/s':
+      '{0}/s',
+  'durée inconnue':
+      'time left unknown',
+  '{0} source':
+      '{0} seed',
+  '{0} sources':
+      '{0} seeds',
+  'rien reçu depuis {0}':
+      'nothing received for {0}',
+  'aucune source':
+      'no seeds',
+  '{0} sur {1} sources connectées':
+      '{0} of {1} seeds connected',
+  '{0} % de la release chez les pairs':
+      '{0}% of the release held by peers',
+  'Le client a arrêté le téléchargement de lui-même (disque plein le plus souvent).':
+      'The client stopped the download on its own (most often a full disk).',
+  'le téléchargement est terminé':
+      'download complete',
+  'Copie de {0} ({1} %)':
+      'Copying {0} ({1}%)',
+  'essai n° {0}':
+      'attempt {0}',
+  'Le téléchargement est terminé mais rien ne l’importe.':
+      'The download is complete but nothing is importing it.',
+  '{0} s':
+      '{0} s',
+  '{0} min':
+      '{0} min',
+  '+ {0} autre release en route':
+      '+ {0} more release on its way',
+  '+ {0} autres releases en route':
+      '+ {0} more releases on their way',
 };

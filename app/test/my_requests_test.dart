@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/media_request.dart';
 import 'package:onyx/models/my_request.dart';
+import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/screens/requests/my_requests_screen.dart';
 import 'package:onyx/screens/requests/request_stage.dart';
 import 'package:onyx/screens/requests/widgets/request_stepper.dart';
@@ -124,15 +125,101 @@ void main() {
     const done = RequestStepState.done;
     const todo = RequestStepState.todo;
 
+    // Demandé, téléchargement, import, disponible : les mêmes quatre étapes
+    // que dans MediaHub et sorraa.
+    expect([
+      for (final step in RequestTimeline.steps(MyRequestStatus.processing))
+        step.label
+    ], [
+      'Demandé',
+      'Téléchargement',
+      'Import',
+      'Disponible'
+    ]);
+    // En attente d'une décision, la demande n'a pas encore passé la première.
     expect(states(MyRequestStatus.pending),
+        [RequestStepState.waiting, todo, todo, todo]);
+    // Approuvée : on attend une release à télécharger.
+    expect(states(MyRequestStatus.approved),
         [done, RequestStepState.waiting, todo, todo]);
-    // En attente, la deuxième étape s'appelle par ce qu'on attend.
-    expect(RequestTimeline.steps(MyRequestStatus.pending)[1].label,
-        'Approbation');
-    expect(states(MyRequestStatus.approved), [done, done, todo, todo]);
     expect(states(MyRequestStatus.processing),
-        [done, done, RequestStepState.active, todo]);
+        [done, RequestStepState.active, todo, todo]);
     expect(states(MyRequestStatus.available), [done, done, done, done]);
+  });
+
+  test('le parcours suit l’étape que le compagnon donne : téléchargement, import',
+      () {
+    List<RequestStepState> states(RequestTransferSummary transfer) => [
+          for (final step
+              in RequestTimeline.steps(MyRequestStatus.processing, transfer))
+            step.state
+        ];
+    const done = RequestStepState.done;
+    const todo = RequestStepState.todo;
+
+    // Le téléchargement est fini, la copie dans la bibliothèque tourne.
+    expect(
+        states(const RequestTransferSummary(
+          step: RequestTransferStep.importing,
+          state: RequestTransferState.active,
+          progress: 37.5,
+        )),
+        [done, done, RequestStepState.active, todo]);
+    // Un téléchargement sans source est bloqué, pas « en cours ».
+    expect(
+        states(const RequestTransferSummary(
+          step: RequestTransferStep.downloading,
+          state: RequestTransferState.stuck,
+          progress: 12,
+        )),
+        [done, RequestStepState.stuck, todo, todo]);
+    expect(
+        states(const RequestTransferSummary(
+          step: RequestTransferStep.importing,
+          state: RequestTransferState.failed,
+          progress: 0,
+        )),
+        [done, done, RequestStepState.failed, todo]);
+
+    // La barre chiffre l'étape en cours : ici l'import, pas le téléchargement.
+    const importing = MyRequest(
+      tmdbId: 603,
+      mediaType: RequestMediaType.movie,
+      title: 'Matrix',
+      posterPath: null,
+      seasons: [],
+      status: MyRequestStatus.processing,
+      requestedAt: null,
+      progress: 100,
+      transfer: RequestTransferSummary(
+        step: RequestTransferStep.importing,
+        state: RequestTransferState.active,
+        progress: 37.5,
+      ),
+    );
+    expect(RequestTimeline.stepProgress(importing), 0.375);
+    expect(RequestTimeline.shortLabel(importing), '38 %');
+    expect(RequestTimeline.sentence(importing), 'Import dans la bibliothèque');
+  });
+
+  test('une demande lit son parcours dans « transfer », absent sans sorraa', () {
+    final request = MyRequest.fromJson({
+      'tmdbId': 1399,
+      'mediaType': 'tv',
+      'status': 'processing',
+      'progress': 80.8,
+      'transfer': {
+        'step': 'download',
+        'state': 'active',
+        'progress': 80.8,
+        'count': 2
+      },
+    });
+    expect(request.transfer?.step, RequestTransferStep.downloading);
+    expect(request.transfer?.state, RequestTransferState.active);
+    expect(request.transfer?.count, 2);
+    expect(RequestTimeline.sentence(request), '2 téléchargements en cours');
+    expect(MyRequest.fromJson({'status': 'processing'}).transfer, isNull);
   });
 
   group('compteurs, familles et recherche', () {

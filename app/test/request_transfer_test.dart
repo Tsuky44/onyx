@@ -1,0 +1,242 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:onyx/models/media_request.dart';
+import 'package:onyx/models/request_progress.dart';
+import 'package:onyx/models/request_transfer.dart';
+import 'package:onyx/providers/media_requests_provider.dart';
+import 'package:onyx/screens/requests/request_stage.dart';
+import 'package:onyx/screens/requests/request_transfer_words.dart';
+import 'package:onyx/screens/requests/widgets/request_journey_track.dart';
+import 'package:onyx/screens/requests/widgets/request_progress_panel.dart';
+import 'package:onyx/services/api_client.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Le suivi par release : ce que MediaHub lit chez sorraa de chaque release
+/// arrive jusqu'à la fiche, sur le parcours demandé, téléchargement, import,
+/// disponible.
+///
+/// L'exemple lu ici est celui du contrat de MediaHub
+/// (`contract/mediahub/progress.json`), que le serveur relaie sans y toucher
+/// (`TestMediaHubContractProgressRelaysEachReleaseUntouched`) : une release
+/// qui s'importe, une autre qui se télécharge.
+RequestProgress _example() {
+  final file = File('../contract/mediahub/progress.json');
+  return RequestProgress.fromJson(
+      jsonDecode(file.readAsStringSync()) as Map<String, dynamic>);
+}
+
+class _Api extends ApiClient {
+  _Api(this.progress);
+
+  final RequestProgress? progress;
+
+  @override
+  Future<RequestProgress?> getRequestProgress(
+    int tmdbId,
+    RequestMediaType mediaType,
+  ) async =>
+      progress;
+}
+
+Future<void> _pumpPanel(WidgetTester tester, RequestProgress? progress,
+    {Size size = const Size(1000, 900)}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final api = _Api(progress);
+  await tester.pumpWidget(MultiProvider(
+    providers: [
+      Provider<ApiClient>.value(value: api),
+      ChangeNotifierProvider(create: (_) => MediaRequestsProvider(api)),
+    ],
+    child: const MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: RequestProgressPanel(
+            tmdbId: 1399,
+            mediaType: RequestMediaType.tv,
+          ),
+        ),
+      ),
+    ),
+  ));
+  // La première lecture part à l'ouverture : on la laisse revenir.
+  await tester.pump();
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('le suivi lit chaque release telle que MediaHub l’écrit', () {
+    final progress = _example();
+    expect(progress.isEmpty, isFalse);
+    expect(progress.transfers, hasLength(2));
+
+    final importing = progress.transfers.first;
+    expect(importing.step, RequestTransferStep.importing);
+    expect(importing.state, RequestTransferState.active);
+    expect(importing.stage, 'importing');
+    expect(importing.progress, 37.5);
+    expect((importing.season, importing.episode), (1, 1));
+    expect(importing.importJob?.current, 'Show - S01E01.mkv');
+    expect(importing.importJob?.currentProgress, 40.2);
+    expect(importing.importJob?.speed, 94371840);
+    expect(importing.importJob?.step, 'copying');
+
+    final downloading = progress.transfers.last;
+    expect(downloading.step, RequestTransferStep.downloading);
+    expect(downloading.progress, 42.5);
+    expect(downloading.importJob, isNull);
+    expect(downloading.download.etaSeconds, 236);
+    expect(downloading.download.seeds, 14);
+    expect(downloading.download.client, 'qBittorrent');
+    expect(downloading.download.lastActivityAt, isNotNull);
+  });
+
+  test('un état ou une étape inconnus ne cassent pas le parcours', () {
+    final transfer = RequestTransfer.fromJson({
+      'id': 9,
+      'releaseName': 'Film.2026',
+      'stage': 'étape-de-demain',
+      'step': 'import',
+      'state': 'état-de-demain',
+      'progress': 250,
+      'download': 'pas un objet',
+    });
+    expect(transfer.step, RequestTransferStep.importing);
+    expect(transfer.state, RequestTransferState.active);
+    // Un pourcentage hors bornes ne casse pas la barre.
+    expect(transfer.progress, 100);
+    expect(transfer.download.size, 0);
+    expect(RequestTransferWords.of(transfer).label, 'Import en cours');
+    expect(RequestTransferWords.unit(transfer), isNull);
+  });
+
+  test('une release dit où elle en est, ses chiffres et son fichier en cours',
+      () {
+    final progress = _example();
+
+    final importing = progress.transfers.first;
+    final copy = RequestTransferWords.of(importing);
+    expect(RequestTransferWords.unit(importing), 'S01E01');
+    expect(copy.label, 'Copie');
+    expect(copy.details.first, '38 %');
+    expect(copy.details, contains('0 sur 2 fichiers copiés'));
+    expect(copy.details, contains('28 s restant'));
+    expect(copy.note, 'Copie de Show - S01E01.mkv (40 %)');
+
+    final downloading = progress.transfers.last;
+    final download = RequestTransferWords.of(downloading);
+    expect(RequestTransferWords.unit(downloading), 'S01E02');
+    expect(download.label, 'Téléchargement');
+    expect(download.details.first, '43 %');
+    expect(download.details, contains('3 min restant'));
+    expect(download.details.last, '14 sources');
+    expect(download.note, isNull);
+    expect(RequestTransferWords.origin(downloading),
+        'Indexeur A • qBittorrent • torrent');
+  });
+
+  test('un téléchargement bloqué dit depuis quand et pourquoi', () {
+    final now = DateTime.utc(2026, 11, 30, 20, 15);
+    final stalled = RequestTransfer.fromJson({
+      'id': 5,
+      'releaseName': 'Show.S01E03',
+      'stage': 'stalled',
+      'step': 'download',
+      'state': 'stuck',
+      'progress': 12,
+      'download': {
+        'progress': 12,
+        'seeds': 0,
+        'swarmSeeds': 0,
+        'lastActivityAt': '2026-11-30T20:00:00Z',
+      },
+    });
+    final words = RequestTransferWords.of(stalled, now: now);
+    expect(words.label, 'Bloqué');
+    expect(words.details,
+        ['12 %', 'rien reçu depuis 15 min', 'aucune source']);
+
+    final failed = RequestTransfer.fromJson({
+      'id': 6,
+      'releaseName': 'Show.S01E04',
+      'stage': 'import_failed',
+      'step': 'import',
+      'state': 'failed',
+      'progress': 0,
+      'message': 'Dossier introuvable',
+    });
+    expect(RequestTransferWords.of(failed).label, 'Import échoué');
+    expect(RequestTransferWords.of(failed).note, 'Dossier introuvable');
+    expect([
+      for (final step
+          in RequestTimeline.transferSteps(failed.step, failed.state))
+        step.state
+    ], [
+      RequestStepState.done,
+      RequestStepState.done,
+      RequestStepState.failed,
+      RequestStepState.todo
+    ]);
+  });
+
+  testWidgets('la fiche montre une carte par release, sur son parcours',
+      (tester) async {
+    await _pumpPanel(tester, _example());
+
+    expect(find.byType(RequestJourneyTrack), findsNWidgets(2));
+    expect(find.text('S01E01'), findsOneWidget);
+    expect(find.text('S01E02'), findsOneWidget);
+    // Chaque parcours nomme ses quatre étapes sur un écran large.
+    expect(find.text('Demandé'), findsNWidgets(2));
+    expect(find.text('Disponible'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Étape : Copie'), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : Téléchargement'), findsOneWidget);
+    expect(find.text('Copie de Show - S01E01.mkv (40 %)'), findsOneWidget);
+    expect(find.text('Indexeur A • qBittorrent • torrent'), findsNWidgets(2));
+  });
+
+  testWidgets('sur un téléphone, le parcours ne garde que ses points',
+      (tester) async {
+    await _pumpPanel(tester, _example(), size: const Size(360, 800));
+
+    expect(find.byType(RequestJourneyTrack), findsNWidgets(2));
+    expect(find.text('Demandé'), findsNothing);
+    expect(find.text('Copie'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'un compagnon qui ne détaille pas ses releases garde le même parcours',
+      (tester) async {
+    await _pumpPanel(
+      tester,
+      RequestProgress.fromJson({
+        'active': true,
+        'download': {
+          'progress': 62,
+          'timeleft': '4m',
+          'speed': '3 MB/s',
+          'sizeLeft': '600 MB',
+          'releaseTitle': 'Matrix.1999.1080p',
+        },
+        'imports': [],
+      }),
+    );
+
+    expect(find.byType(RequestJourneyTrack), findsOneWidget);
+    expect(find.text('Matrix.1999.1080p'), findsOneWidget);
+    expect(find.text('62 % • 3 MB/s • reste 600 MB • 4m restant'),
+        findsOneWidget);
+  });
+
+  testWidgets('rien en route : la fiche ne dessine rien', (tester) async {
+    await _pumpPanel(tester, null);
+    expect(find.byType(RequestJourneyTrack), findsNothing);
+  });
+}

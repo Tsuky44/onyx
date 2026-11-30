@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/media_request.dart';
 import '../../../models/my_request.dart';
+import '../../../models/request_transfer.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
@@ -11,6 +12,7 @@ import '../../../utils/long_date.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/status_motion.dart';
+import '../request_stage.dart';
 import 'request_stepper.dart';
 
 /// Ce que la modération propose sur une carte, ou null pour aucune action.
@@ -292,11 +294,22 @@ class MyRequestCard extends StatelessWidget {
 
   /// Le parcours, la progression chiffrée et la raison d'attente ou de refus.
   List<Widget> _track({required bool labelledSteps}) {
-    final progress = request.progress;
+    // L'avancement de l'étape en cours, téléchargement ou import : le trait
+    // du parcours le dessine, la barre du dessous le chiffre.
+    final share = RequestTimeline.stepProgress(request);
+    final percent = RequestTimeline.stepPercent(request);
+    final transfer = request.transfer;
+    final importing = transfer?.step == RequestTransferStep.importing;
+    final failed = transfer?.state == RequestTransferState.failed;
     return [
       if (_showsSteps)
-        RequestStepper(status: request.status, labels: labelledSteps),
-      if (progress != null) ...[
+        RequestStepper(
+          status: request.status,
+          transfer: transfer,
+          progress: share,
+          labels: labelledSteps,
+        ),
+      if (share != null && percent != null) ...[
         const SizedBox(height: 10),
         Row(
           children: [
@@ -304,19 +317,20 @@ class MyRequestCard extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
-                  value: (progress / 100).clamp(0, 1),
+                  value: share,
                   minHeight: 5,
-                  color: AppColors.progress,
+                  color: failed ? AppColors.error : AppColors.warning,
                   backgroundColor: AppColors.surfaceHover,
-                  semanticsLabel: tr('Téléchargement'),
+                  semanticsLabel:
+                      importing ? tr('Import') : tr('Téléchargement'),
                   // Un nombre nu : l'arbre d'accessibilité refuse « 40 % ».
-                  semanticsValue: '${progress.round()}',
+                  semanticsValue: '$percent',
                 ),
               ),
             ),
             const SizedBox(width: 10),
             Text(
-              tr('{0} %', [progress.round()]),
+              tr('{0} %', [percent]),
               style: const TextStyle(
                 fontSize: AppType.footnote,
                 fontWeight: FontWeight.w700,

@@ -48,20 +48,23 @@ type batchResponse struct {
 // Request est une ligne de demande MediaHub : un film, ou une saison d'une
 // série (MediaHub écrit une ligne par saison).
 type Request struct {
-	ID              int      `json:"id"`
-	MediaType       string   `json:"mediaType"`
-	TMDBID          int      `json:"tmdbId"`
-	Title           string   `json:"title"`
-	PosterPath      *string  `json:"posterPath"`
-	Seasons         []int    `json:"seasons"`
-	Status          string   `json:"status"`
-	RequestedAt     string   `json:"requestedAt"`
-	UpdatedAt       string   `json:"updatedAt"`
-	Progress        *float64 `json:"progress"`
-	AwaitingRelease bool     `json:"awaitingRelease"`
-	Waiting         *Waiting `json:"waiting"`
-	Note            *string  `json:"note"`
-	Requester       string   `json:"requester,omitempty"`
+	ID          int      `json:"id"`
+	MediaType   string   `json:"mediaType"`
+	TMDBID      int      `json:"tmdbId"`
+	Title       string   `json:"title"`
+	PosterPath  *string  `json:"posterPath"`
+	Seasons     []int    `json:"seasons"`
+	Status      string   `json:"status"`
+	RequestedAt string   `json:"requestedAt"`
+	UpdatedAt   string   `json:"updatedAt"`
+	Progress    *float64 `json:"progress"`
+	// Transfer : l'étape en cours du titre sur le parcours (sorraa) ; nil
+	// hors sorraa, quand rien n'est en route, et dans les évènements.
+	Transfer        *TransferSummary `json:"transfer"`
+	AwaitingRelease bool             `json:"awaitingRelease"`
+	Waiting         *Waiting         `json:"waiting"`
+	Note            *string          `json:"note"`
+	Requester       string           `json:"requester,omitempty"`
 }
 
 type requestList struct {

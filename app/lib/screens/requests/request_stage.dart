@@ -1,16 +1,24 @@
 import '../../l10n/tr.dart';
 import '../../models/my_request.dart';
+import '../../models/request_transfer.dart';
 
 /// Où en est une étape du parcours d'une demande.
 enum RequestStepState {
   /// Franchie.
   done,
 
-  /// En train de se faire (le téléchargement).
+  /// En train de se faire : le téléchargement ou l'import avance.
   active,
 
-  /// On attend quelqu'un : la décision de qui modère.
+  /// On attend quelqu'un ou quelque chose : la décision de qui modère, une
+  /// release à télécharger, une place d'import.
   waiting,
+
+  /// Rien ne bouge : en pause, sans source, import à relancer.
+  stuck,
+
+  /// Elle a échoué.
+  failed,
 
   /// Pas encore atteinte.
   todo,
@@ -19,71 +27,149 @@ enum RequestStepState {
 /// Une étape du parcours, avec le nom qu'elle porte dans cet état.
 typedef RequestStep = ({String label, RequestStepState state});
 
-/// Le parcours d'une demande, lu de son statut : demandée, approuvée,
-/// téléchargée, disponible.
+/// Le parcours d'une demande en quatre étapes : demandé, téléchargement,
+/// import, disponible. Les mêmes qu'une release dans MediaHub et dans sorraa.
 ///
-/// Le statut seul (« Approuvée ») ne disait pas ce qui restait à venir : la
-/// carte montre les quatre étapes, et où la demande s'est arrêtée. Une
-/// fonction pure, pour que le bandeau de l'onglet et la carte de « Mes
-/// demandes » racontent la même chose.
+/// Le statut seul (« Approuvée ») ne disait pas ce qui restait à venir, et
+/// « téléchargée » cachait l'import, qui peut durer autant. Quand le compagnon
+/// dit où en est le titre ([MyRequest.transfer]), le parcours le suit à la
+/// lettre ; sinon il se lit du statut. Des fonctions pures, pour que le
+/// bandeau de l'onglet, la carte de « Mes demandes » et la fiche racontent la
+/// même chose.
 abstract final class RequestTimeline {
-  /// Les quatre étapes de [status]. Une demande refusée n'a pas de parcours :
-  /// la carte dit son motif à la place.
-  static List<RequestStep> steps(MyRequestStatus status) {
-    final reached = _reached(status);
-    RequestStepState at(int index) {
-      if (index < reached) return RequestStepState.done;
-      if (index > reached) return RequestStepState.todo;
-      return switch (status) {
-        MyRequestStatus.pending => RequestStepState.waiting,
-        MyRequestStatus.processing ||
-        MyRequestStatus.partial =>
-          RequestStepState.active,
-        MyRequestStatus.available => RequestStepState.done,
-        _ => RequestStepState.todo,
-      };
-    }
+  /// Les quatre étapes de [status]. [transfer] dit, quand le compagnon le
+  /// sait, si le titre en est au téléchargement ou à l'import, et comment
+  /// va cette étape. Une demande refusée n'a pas de parcours : la carte dit
+  /// son motif à la place.
+  static List<RequestStep> steps(MyRequestStatus status,
+      [RequestTransferSummary? transfer]) {
+    final (reached, state) = _place(status, transfer);
+    return _steps(reached, state);
+  }
 
+  /// Les quatre étapes d'une release en route : « demandé » est franchi,
+  /// son étape porte son état.
+  static List<RequestStep> transferSteps(
+          RequestTransferStep step, RequestTransferState state) =>
+      _steps(_index(step), _stateOf(state));
+
+  static List<RequestStep> _steps(int reached, RequestStepState state) {
+    final names = [
+      tr('Demandé'),
+      tr('Téléchargement'),
+      tr('Import'),
+      tr('Disponible'),
+    ];
     return [
-      (label: tr('Demandé'), state: at(0)),
-      (
-        label: status == MyRequestStatus.pending
-            ? tr('Approbation')
-            : tr('Approuvé'),
-        state: at(1),
-      ),
-      (label: tr('Téléchargement'), state: at(2)),
-      (label: tr('Disponible'), state: at(3)),
+      for (var i = 0; i < names.length; i++)
+        (
+          label: names[i],
+          state: i < reached
+              ? RequestStepState.done
+              : i > reached
+                  ? RequestStepState.todo
+                  : state,
+        ),
     ];
   }
 
-  /// L'étape où la demande se trouve, la première qui n'est pas franchie.
-  static int _reached(MyRequestStatus status) => switch (status) {
-        MyRequestStatus.pending => 1,
-        MyRequestStatus.approved => 2,
-        MyRequestStatus.processing || MyRequestStatus.partial => 2,
-        MyRequestStatus.available => 3,
-        MyRequestStatus.declined => 0,
+  static int _index(RequestTransferStep step) =>
+      step == RequestTransferStep.importing ? 2 : 1;
+
+  static RequestStepState _stateOf(RequestTransferState state) =>
+      switch (state) {
+        RequestTransferState.active => RequestStepState.active,
+        RequestTransferState.waiting => RequestStepState.waiting,
+        RequestTransferState.stuck => RequestStepState.stuck,
+        RequestTransferState.failed => RequestStepState.failed,
       };
 
-  /// La part du parcours déjà faite, de 0 à 1 : la progression chiffrée du
-  /// téléchargement quand le compagnon la donne, sinon l'étape atteinte.
-  static double fraction(MyRequest request) {
+  /// L'étape où la demande se trouve (la première qui n'est pas franchie) et
+  /// son état. Une demande disponible les a toutes franchies.
+  static (int, RequestStepState) _place(
+      MyRequestStatus status, RequestTransferSummary? transfer) {
+    switch (status) {
+      case MyRequestStatus.declined:
+        return (0, RequestStepState.todo);
+      case MyRequestStatus.pending:
+        return (0, RequestStepState.waiting);
+      case MyRequestStatus.available:
+        return (4, RequestStepState.done);
+      case MyRequestStatus.approved:
+      case MyRequestStatus.processing:
+      case MyRequestStatus.partial:
+        if (transfer != null) {
+          return (_index(transfer.step), _stateOf(transfer.state));
+        }
+        // Approuvée : partie chez le gestionnaire, qui cherche une release.
+        return (
+          1,
+          status == MyRequestStatus.approved
+              ? RequestStepState.waiting
+              : RequestStepState.active,
+        );
+    }
+  }
+
+  /// L'avancement de l'étape en cours, de 0 à 1 : celui que le compagnon
+  /// donne pour le téléchargement ou l'import, sinon la progression chiffrée
+  /// du téléchargement. Null quand rien n'est chiffré.
+  static double? stepProgress(MyRequest request) {
+    final transfer = request.transfer;
+    if (transfer != null) return (transfer.progress / 100).clamp(0.0, 1.0);
     final progress = request.progress;
-    if (progress != null) return (progress / 100).clamp(0.0, 1.0);
-    return switch (request.status) {
-      MyRequestStatus.pending => 0.2,
-      MyRequestStatus.approved => 0.4,
-      MyRequestStatus.processing || MyRequestStatus.partial => 0.6,
-      MyRequestStatus.available => 1,
-      MyRequestStatus.declined => 0,
-    };
+    if (progress == null) return null;
+    return (progress / 100).clamp(0.0, 1.0);
+  }
+
+  /// Le même avancement en pour cent entiers, arrondi une seule fois : la
+  /// carte et le bandeau disent le même nombre.
+  static int? stepPercent(MyRequest request) {
+    final raw = request.transfer?.progress ?? request.progress;
+    return raw?.clamp(0, 100).round();
+  }
+
+  /// La part du parcours déjà faite, de 0 à 1, pour ranger les demandes de
+  /// la plus avancée à la moins avancée : le téléchargement pèse 40 % du
+  /// chemin, l'import 30 %.
+  static double fraction(MyRequest request) {
+    final share = stepProgress(request) ?? 0.5;
+    switch (request.status) {
+      case MyRequestStatus.declined:
+        return 0;
+      case MyRequestStatus.pending:
+        return 0.1;
+      case MyRequestStatus.available:
+        return 1;
+      case MyRequestStatus.approved:
+      case MyRequestStatus.processing:
+      case MyRequestStatus.partial:
+        final transfer = request.transfer;
+        if (transfer?.step == RequestTransferStep.importing) {
+          return 0.65 + 0.3 * share;
+        }
+        if (transfer == null &&
+            request.progress == null &&
+            request.status == MyRequestStatus.approved) {
+          return 0.25;
+        }
+        return 0.25 + 0.4 * share;
+    }
   }
 
   /// Le statut en quelques mots, à droite du titre.
   static String shortLabel(MyRequest request) {
-    final progress = request.progress;
-    if (progress != null) return tr('{0} %', [progress.round()]);
+    final transfer = request.transfer;
+    final percent = stepPercent(request);
+    if (transfer != null) {
+      return switch (transfer.state) {
+        RequestTransferState.active => tr('{0} %', [percent]),
+        RequestTransferState.waiting => tr('En attente'),
+        RequestTransferState.stuck => tr('Bloqué'),
+        RequestTransferState.failed => tr('Échec'),
+      };
+    }
+    if (percent != null) return tr('{0} %', [percent]);
     return switch (request.status) {
       MyRequestStatus.pending => tr('En attente'),
       MyRequestStatus.approved => tr('Approuvée'),
@@ -95,16 +181,40 @@ abstract final class RequestTimeline {
   }
 
   /// Ce qui se passe, en une phrase : la raison d'attente du compagnon quand
-  /// il en donne une, sinon celle du statut.
-  static String sentence(MyRequest request) =>
-      request.waitingMessage ??
-      switch (request.status) {
-        MyRequestStatus.pending => tr('En attente d’approbation'),
-        MyRequestStatus.approved =>
-          tr('Approuvée, le téléchargement va partir'),
-        MyRequestStatus.processing => tr('Téléchargement en cours'),
-        MyRequestStatus.partial => tr('Une partie est déjà disponible'),
-        MyRequestStatus.available => tr('Disponible'),
-        MyRequestStatus.declined => tr('Refusée'),
+  /// il en donne une, sinon l'étape en cours, sinon celle du statut.
+  static String sentence(MyRequest request) {
+    final waiting = request.waitingMessage;
+    if (waiting != null) return waiting;
+    final transfer = request.transfer;
+    if (transfer != null && request.isInFlight) {
+      return _transferSentence(transfer);
+    }
+    return switch (request.status) {
+      MyRequestStatus.pending => tr('En attente d’approbation'),
+      MyRequestStatus.approved => tr('Approuvée, le téléchargement va partir'),
+      MyRequestStatus.processing => tr('Téléchargement en cours'),
+      MyRequestStatus.partial => tr('Une partie est déjà disponible'),
+      MyRequestStatus.available => tr('Disponible'),
+      MyRequestStatus.declined => tr('Refusée'),
+    };
+  }
+
+  static String _transferSentence(RequestTransferSummary transfer) {
+    if (transfer.step == RequestTransferStep.importing) {
+      return switch (transfer.state) {
+        RequestTransferState.active => tr('Import dans la bibliothèque'),
+        RequestTransferState.waiting => tr('Téléchargé, en attente d’import'),
+        RequestTransferState.stuck => tr('Import bloqué'),
+        RequestTransferState.failed => tr('Import échoué'),
       };
+    }
+    return switch (transfer.state) {
+      RequestTransferState.active => transfer.count > 1
+          ? tr('{0} téléchargements en cours', [transfer.count])
+          : tr('Téléchargement en cours'),
+      RequestTransferState.waiting => tr('En file d’attente chez le client'),
+      RequestTransferState.stuck => tr('Téléchargement bloqué'),
+      RequestTransferState.failed => tr('Téléchargement échoué'),
+    };
+  }
 }

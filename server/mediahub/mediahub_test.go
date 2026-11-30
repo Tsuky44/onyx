@@ -134,3 +134,24 @@ func TestDialectIsRecognisedByTheV1PingAndRemembered(t *testing.T) {
 	}
 	Reset()
 }
+
+// Le parcours d'un titre (demandé, téléchargement, import, disponible) vient
+// de MediaHub ligne par ligne : le lot garde celui de la première ligne qui en
+// porte un, et le lâche quand tout est arrivé.
+func TestGroupLotsKeepsTheJourneyOfATitleStillOnItsWay(t *testing.T) {
+	importing := &TransferSummary{Step: "import", State: "active", Progress: 37.5, Count: 1}
+	lots := GroupLots([]Request{
+		{ID: 3, MediaType: "tv", TMDBID: 1399, Seasons: []int{2}, Status: "processing", Requester: "lea", Transfer: importing},
+		{ID: 2, MediaType: "tv", TMDBID: 1399, Seasons: []int{1}, Status: "available", Requester: "lea"},
+		{ID: 1, MediaType: "movie", TMDBID: 603, Seasons: []int{}, Status: "available", Requester: "lea", Transfer: importing},
+	})
+	if len(lots) != 2 {
+		t.Fatalf("lots = %+v", lots)
+	}
+	if got := lots[0].Transfer; got == nil || got.Step != "import" || got.Progress != 37.5 {
+		t.Fatalf("parcours de la série encore en route = %+v", got)
+	}
+	if lots[1].Transfer != nil {
+		t.Fatalf("un lot disponible n'a plus de parcours : %+v", lots[1].Transfer)
+	}
+}
