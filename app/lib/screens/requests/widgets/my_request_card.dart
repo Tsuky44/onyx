@@ -11,6 +11,7 @@ import '../../../utils/long_date.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/status_motion.dart';
+import 'request_stepper.dart';
 
 /// Ce que la modération propose sur une carte, ou null pour aucune action.
 class MyRequestActions {
@@ -25,11 +26,16 @@ class MyRequestActions {
 }
 
 /// Une demande du compte, à la manière des cartes « Mes demandes » d'OnyxHub
-/// (`RequestCard`) : l'affiche à gauche, le type en surtitre, le titre, le
-/// statut en pastille, les saisons demandées et la date de la demande. Avec
-/// MediaHub (ADR-0089), la carte dit aussi le statut de chaque saison quand
-/// elles diffèrent, la raison d'attente ou le motif de refus, qui a demandé
-/// dans la liste de tous les comptes, et les décisions de qui modère.
+/// (`RequestCard`) : l'affiche à gauche, le type en surtitre, le titre, les
+/// saisons demandées et la date de la demande. Avec MediaHub (ADR-0089), la
+/// carte dit aussi le statut de chaque saison quand elles diffèrent, la raison
+/// d'attente ou le motif de refus, qui a demandé dans la liste de tous les
+/// comptes, et les décisions de qui modère.
+///
+/// Une demande encore en route montre son parcours ([RequestStepper]) au lieu
+/// d'une pastille : « Approuvée » ne disait pas ce qui restait à venir. Sur
+/// une carte large, le parcours prend la droite de la ligne et les décisions
+/// le bout ; sur une carte étroite, tout s'empile sous le titre.
 class MyRequestCard extends StatelessWidget {
   const MyRequestCard({
     super.key,
@@ -50,6 +56,19 @@ class MyRequestCard extends StatelessWidget {
   /// Une décision part : les boutons attendent la réponse.
   final bool busy;
 
+  /// La largeur à partir de laquelle le parcours passe à droite du titre.
+  static const double wideFrom = 900;
+
+  /// Les largeurs de carte à partir desquelles les quatre étapes ont leur
+  /// nom : empilée, large, et large avec les boutons de décision au bout.
+  static const double labelsFromStacked = 660;
+  static const double labelsFromWide = 1100;
+  static const double labelsFromModerated = 1500;
+
+  /// Le parcours ne se dessine que pour une demande en route dont les
+  /// saisons en sont au même point : sinon chaque saison a sa pastille.
+  bool get _showsSteps => request.isInFlight && !request.hasMixedSeasons;
+
   /// La ligne sous le statut : le motif d'un refus, ou pourquoi rien ne se
   /// télécharge encore.
   String? get _detail {
@@ -63,161 +82,276 @@ class MyRequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = AppLayout.isCompact(context);
-    final posterWidth = compact ? 76.0 : 112.0;
-    final requestedAt = request.requestedAt;
-    final progress = request.progress;
-    final isTv = request.mediaType == RequestMediaType.tv;
-
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: posterWidth,
-                child: AspectRatio(
-                  aspectRatio: 2 / 3,
-                  child: AppNetworkImage(
-                    url: request.posterUrl,
-                    width: posterWidth,
-                    errorWidget: const ColoredBox(
-                      color: AppColors.surfaceElevated,
-                      child: Center(
-                        child:
-                            Icon(AppIcons.poster, color: AppColors.textMuted),
-                      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= wideFrom;
+        final compact = AppLayout.isCompact(context);
+        // Quatre noms sous quatre points demandent 490 px : en dessous, le
+        // parcours ne garde que le nom de l'étape en cours. La place se
+        // calcule ici, d'après la carte : un LayoutBuilder plus bas ne
+        // saurait pas donner sa hauteur à l'IntrinsicHeight qui l'entoure.
+        final labelledSteps = constraints.maxWidth >=
+            (wide ? (actions.isEmpty ? labelsFromWide : labelsFromModerated)
+                : labelsFromStacked);
+        // Une demande finie n'a plus rien à suivre : sa carte se fait petite.
+        final posterWidth = !request.isInFlight
+            ? (compact ? 56.0 : 64.0)
+            : (compact ? 76.0 : 96.0);
+        return Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              // Une demande qui attend une décision se repère dans la liste.
+              color: request.awaitsDecision && !actions.isEmpty
+                  ? AppColors.warning.withValues(alpha: 0.35)
+                  : Colors.white.withValues(alpha: 0.06),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _poster(posterWidth),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          compact ? 14 : 20, 14, compact ? 14 : 20, 12),
+                      child: wide
+                          ? _wideBody(labelledSteps: labelledSteps)
+                          : _stackedBody(compact,
+                              labelledSteps: labelledSteps),
                     ),
                   ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      compact ? 14 : 20, 14, compact ? 14 : 20, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _TypeLabel(isTv: isTv),
-                      const SizedBox(height: 4),
-                      Text(
-                        request.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize:
-                              compact ? AppType.callout : AppType.headline,
-                          color: AppColors.textPrimary,
-                          height: 1.2,
-                        ),
-                      ),
-                      if (showRequester && request.requester != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          tr('Demandé par {0}', [request.requester!]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: AppType.caption,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: request.hasMixedSeasons
-                            ? [
-                                // Des saisons à des stades différents : une
-                                // pastille par saison dit lesquelles sont là.
-                                for (final season in request.seasonStatuses)
-                                  MyRequestStatusPill(
-                                    status: season.status,
-                                    prefix: tr('S{0}', ['${season.number}']),
-                                    showTrack: progress == null,
-                                  ),
-                              ]
-                            : [
-                                MyRequestStatusPill(
-                                  status: request.status,
-                                  // Une progression chiffrée remplace la
-                                  // barre indéterminée de la pastille.
-                                  showTrack: progress == null,
-                                ),
-                                if (isTv && request.seasons.isNotEmpty)
-                                  _SeasonsChip(seasons: request.seasons),
-                              ],
-                      ),
-                      if (progress != null) ...[
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            value: (progress / 100).clamp(0, 1),
-                            minHeight: 4,
-                            color: AppColors.progress,
-                            backgroundColor: AppColors.surfaceHover,
-                            semanticsLabel: tr('Téléchargement'),
-                            semanticsValue: '${progress.round()} %',
-                          ),
-                        ),
-                      ],
-                      if (_detail case final detail?) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          detail,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: AppType.caption,
-                            color: request.status == MyRequestStatus.declined
-                                ? AppColors.error
-                                : AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
-                      if (requestedAt != null) ...[
-                        const SizedBox(height: 10),
-                        Divider(
-                          height: 1,
-                          color: Colors.white.withValues(alpha: 0.06),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          tr('Ajouté le {0}',
-                              [formatLongDate(requestedAt.toLocal())]),
-                          style: const TextStyle(
-                            fontSize: AppType.micro,
-                            color: AppColors.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      if (!actions.isEmpty)
-                        _ModerationBar(actions: actions, busy: busy),
-                    ],
+                  const Padding(
+                    padding: EdgeInsets.only(right: 10),
+                    child:
+                        Icon(AppIcons.chevronRight, color: AppColors.textMuted),
                   ),
-                ),
+                ],
               ),
-              const Padding(
-                padding: EdgeInsets.only(right: 10),
-                child: Icon(AppIcons.chevronRight, color: AppColors.textMuted),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _poster(double width) => SizedBox(
+        width: width,
+        child: AspectRatio(
+          aspectRatio: 2 / 3,
+          child: AppNetworkImage(
+            url: request.posterUrl,
+            width: width,
+            errorWidget: const ColoredBox(
+              color: AppColors.surfaceElevated,
+              child: Center(
+                child: Icon(AppIcons.poster, color: AppColors.textMuted),
               ),
+            ),
+          ),
+        ),
+      );
+
+  /// Le titre à gauche, le parcours au milieu, les décisions au bout.
+  Widget _wideBody({required bool labelledSteps}) {
+    final track = _track(labelledSteps: labelledSteps);
+    return Row(
+      children: [
+        Expanded(
+          flex: 5,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ..._identity(compact: false),
+              if (_requestedLine case final line?) ...[
+                const SizedBox(height: 8),
+                line,
+              ],
             ],
           ),
         ),
+        if (track.isNotEmpty) ...[
+          const SizedBox(width: 24),
+          Expanded(
+            flex: 6,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              // Sur un très grand écran, le parcours ne s'étire pas d'un
+              // bord à l'autre : ses étapes restent à portée d'un regard.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: track,
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (!actions.isEmpty) ...[
+          const SizedBox(width: 16),
+          _ModerationBar(actions: actions, busy: busy),
+        ],
+      ],
+    );
+  }
+
+  Widget _stackedBody(bool compact, {required bool labelledSteps}) {
+    final track = _track(labelledSteps: labelledSteps);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ..._identity(compact: compact),
+        if (track.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ...track,
+        ],
+        const Spacer(),
+        if (_requestedLine case final line?) ...[
+          const SizedBox(height: 10),
+          Divider(height: 1, color: Colors.white.withValues(alpha: 0.06)),
+          const SizedBox(height: 8),
+          line,
+        ],
+        if (!actions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _ModerationBar(actions: actions, busy: busy),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Le type, le titre, qui a demandé, puis les saisons ou le statut.
+  List<Widget> _identity({required bool compact}) {
+    final isTv = request.mediaType == RequestMediaType.tv;
+    final marks = <Widget>[
+      if (request.hasMixedSeasons)
+        // Des saisons à des stades différents : une pastille par saison dit
+        // lesquelles sont là.
+        for (final season in request.seasonStatuses)
+          MyRequestStatusPill(
+            status: season.status,
+            prefix: tr('S{0}', ['${season.number}']),
+            showTrack: request.progress == null,
+          )
+      else ...[
+        // Le parcours dit déjà où en est une demande en route.
+        if (!_showsSteps) MyRequestStatusPill(status: request.status),
+        if (isTv && request.seasons.isNotEmpty)
+          _SeasonsChip(seasons: request.seasons),
+      ],
+    ];
+    return [
+      _TypeLabel(isTv: isTv),
+      const SizedBox(height: 4),
+      Text(
+        request.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: compact ? AppType.callout : AppType.headline,
+          color: AppColors.textPrimary,
+          height: 1.2,
+        ),
+      ),
+      if (showRequester && request.requester != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          tr('Demandé par {0}', [request.requester!]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: AppType.caption,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+      if (marks.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: marks,
+        ),
+      ],
+    ];
+  }
+
+  /// Le parcours, la progression chiffrée et la raison d'attente ou de refus.
+  List<Widget> _track({required bool labelledSteps}) {
+    final progress = request.progress;
+    return [
+      if (_showsSteps)
+        RequestStepper(status: request.status, labels: labelledSteps),
+      if (progress != null) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: (progress / 100).clamp(0, 1),
+                  minHeight: 5,
+                  color: AppColors.progress,
+                  backgroundColor: AppColors.surfaceHover,
+                  semanticsLabel: tr('Téléchargement'),
+                  // Un nombre nu : l'arbre d'accessibilité refuse « 40 % ».
+                  semanticsValue: '${progress.round()}',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              tr('{0} %', [progress.round()]),
+              style: const TextStyle(
+                fontSize: AppType.footnote,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ],
+      if (_detail case final detail?) ...[
+        const SizedBox(height: 10),
+        Text(
+          detail,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: AppType.caption,
+            color: request.status == MyRequestStatus.declined
+                ? AppColors.error
+                : AppColors.textSecondary,
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget? get _requestedLine {
+    final requestedAt = request.requestedAt;
+    if (requestedAt == null) return null;
+    return Text(
+      tr('Ajouté le {0}', [formatLongDate(requestedAt.toLocal())]),
+      style: const TextStyle(
+        fontSize: AppType.micro,
+        color: AppColors.textMuted,
+        fontWeight: FontWeight.w500,
       ),
     );
   }
@@ -289,35 +423,32 @@ class _ModerationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     VoidCallback? enabled(VoidCallback? action) => busy ? null : action;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        spacing: 4,
-        children: [
-          if (actions.onDelete != null)
-            TextButton.icon(
-              onPressed: enabled(actions.onDelete),
-              icon: const Icon(AppIcons.delete, size: 18),
-              label: Text(tr('Supprimer')),
-              style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textSecondary),
-            ),
-          if (actions.onDecline != null)
-            TextButton.icon(
-              onPressed: enabled(actions.onDecline),
-              icon: const Icon(AppIcons.close, size: 18),
-              label: Text(tr('Refuser')),
-              style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            ),
-          if (actions.onApprove != null)
-            FilledButton.icon(
-              onPressed: enabled(actions.onApprove),
-              icon: const Icon(AppIcons.check, size: 18),
-              label: Text(tr('Approuver')),
-            ),
-        ],
-      ),
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 4,
+      children: [
+        if (actions.onDelete != null)
+          TextButton.icon(
+            onPressed: enabled(actions.onDelete),
+            icon: const Icon(AppIcons.delete, size: 18),
+            label: Text(tr('Supprimer')),
+            style:
+                TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+          ),
+        if (actions.onDecline != null)
+          TextButton.icon(
+            onPressed: enabled(actions.onDecline),
+            icon: const Icon(AppIcons.close, size: 18),
+            label: Text(tr('Refuser')),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          ),
+        if (actions.onApprove != null)
+          FilledButton.icon(
+            onPressed: enabled(actions.onApprove),
+            icon: const Icon(AppIcons.check, size: 18),
+            label: Text(tr('Approuver')),
+          ),
+      ],
     );
   }
 }

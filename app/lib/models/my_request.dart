@@ -118,6 +118,10 @@ class MyRequest {
   /// Une demande en attente d'une décision : celles que la modération propose.
   bool get awaitsDecision => status == MyRequestStatus.pending;
 
+  /// Ni arrivée ni refusée : on attend encore quelque chose de cette demande.
+  bool get isInFlight =>
+      status != MyRequestStatus.available && status != MyRequestStatus.declined;
+
   /// Des saisons du lot n'en sont pas au même point : l'écran les détaille.
   bool get hasMixedSeasons =>
       seasonStatuses.length > 1 &&

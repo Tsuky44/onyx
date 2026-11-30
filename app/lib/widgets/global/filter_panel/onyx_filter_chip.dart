@@ -77,14 +77,18 @@ class _OnyxFilterChipState extends State<OnyxFilterChip> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            widget.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: foreground,
-              fontSize: AppType.subhead,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+          // Souple : dans une rangée plus étroite que son nom, la capsule
+          // l'abrège au lieu de déborder (l'ellipse ne servait à rien sans).
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground,
+                fontSize: AppType.subhead,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
           ),
           if (clear != null) ...[

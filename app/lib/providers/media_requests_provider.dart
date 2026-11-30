@@ -55,6 +55,9 @@ class MediaRequestsProvider extends ChangeNotifier {
     _loadGeneration++;
     _ahead.clear();
     _access = null;
+    _mineGeneration++;
+    _mineWatched = false;
+    _mine = const [];
     _companionGeneration++;
     _companionConfigured = null;
     _checkingCompanion = false;
@@ -211,6 +214,39 @@ class MediaRequestsProvider extends ChangeNotifier {
 
   Future<RequestAccess>? _access;
 
+  /// Les demandes du compte, pour le bandeau « Vos demandes en cours » et le
+  /// compte de l'onglet « Mes demandes ». Vide tant que [refreshMine] n'a pas
+  /// répondu, et sur un serveur qui ne relaie pas les demandes.
+  List<MyRequest> get mine => _mine;
+
+  /// Celles qui ne sont ni arrivées ni refusées : ce qu'on attend encore.
+  List<MyRequest> get inFlight => [
+        for (final request in _mine)
+          if (request.isInFlight) request
+      ];
+
+  List<MyRequest> _mine = const [];
+  int _mineGeneration = 0;
+
+  /// Un écran montre ces demandes : une demande envoyée les fait relire.
+  bool _mineWatched = false;
+
+  /// Relit les demandes du compte. Une panne garde la liste d'avant : le
+  /// bandeau est un rappel, « Mes demandes » dira l'erreur.
+  Future<void> refreshMine() async {
+    final generation = ++_mineGeneration;
+    _mineWatched = true;
+    try {
+      final requests = await apiClient.getMyRequests();
+      if (generation != _mineGeneration) return;
+      _mine = requests;
+      notifyListeners();
+    } catch (error) {
+      debugPrint('MediaRequestsProvider: demandes du compte illisibles '
+          '($error)');
+    }
+  }
+
   /// MediaHub (ou OnyxHub) est réglé sur ce serveur. Sans lui, rien de ce que
   /// montre l'onglet Demandes ne peut être demandé : la coquille le retire,
   /// comme sans le droit request_media.
@@ -264,6 +300,9 @@ class MediaRequestsProvider extends ChangeNotifier {
 
   Future<void> request(RequestMediaItem item, {List<int>? seasons}) async {
     await apiClient.requestMedia(item, seasons: seasons);
+    // Le bandeau « Vos demandes en cours » gagne la demande tout de suite,
+    // sur les écrans qui le montrent.
+    if (_mineWatched) unawaited(refreshMine());
     _items = [
       for (final current in _items)
         if (current.id == item.id && current.mediaType == item.mediaType)

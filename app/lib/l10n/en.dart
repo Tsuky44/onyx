@@ -3392,10 +3392,6 @@ const Map<String, String> kEnglish = <String, String>{
       'What you request from the Request tab shows up here, with its progress.',
   'Impossible de charger vos demandes.':
       'Could not load your requests.',
-  'Ouvrir MediaHub': 'Open MediaHub',
-  'Lien copié : ouvrez-le dans votre navigateur dans la minute.':
-      'Link copied: open it in your browser within a minute.',
-  'Impossible d’ouvrir MediaHub.': 'Could not open MediaHub.',
   'Saisons {0}':
       'Seasons {0}',
   'Approuvée':
@@ -4861,4 +4857,58 @@ const Map<String, String> kEnglish = <String, String>{
       'Couldn’t follow this show right now.',
   'Impossible de retirer cette série pour le moment.':
       'Couldn’t remove this show right now.',
+  '+ {0} autre demande en cours':
+      '+ {0} other request in progress',
+  '+ {0} autres demandes en cours':
+      '+ {0} other requests in progress',
+  'Afficher les {0}':
+      'Show all {0}',
+  'Approbation':
+      'Approval',
+  'Approuvé':
+      'Approved',
+  'Approuvée, le téléchargement va partir':
+      'Approved, the download is about to start',
+  'Aucune demande ne porte ce titre.':
+      'No request matches this title.',
+  'Aucune saison cochée':
+      'No season selected',
+  'Demander {0} saison':
+      'Request {0} season',
+  'Demander {0} saisons':
+      'Request {0} seasons',
+  'Disponibles':
+      'Available',
+  'Découvrir':
+      'Discover',
+  'En attente d’approbation':
+      'Awaiting approval',
+  'Partiel':
+      'Partial',
+  'Partielle':
+      'Partial',
+  'Populaires':
+      'Popular',
+  'Rechercher dans les demandes…':
+      'Search requests…',
+  'Refusées':
+      'Declined',
+  'Terminées':
+      'Finished',
+  'Tout ce qui manque':
+      'Everything missing',
+  'Une partie est déjà disponible':
+      'Part of it is already available',
+  'Vos demandes en cours':
+      'Your requests in progress',
+  'Vue des demandes':
+      'Requests view',
+  '{0} : {1}':
+      '{0}: {1}',
+  '{0}, {1} en cours':
+      '{0}, {1} in progress',
+  'À approuver':
+      'To approve',
+  'Étape : {0}':
+      'Step: {0}',
 };
