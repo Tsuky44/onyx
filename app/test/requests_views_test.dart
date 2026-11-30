@@ -18,10 +18,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// même en-tête : on voit qu'une demande avance sans quitter le catalogue.
 
 class _Api extends ApiClient {
-  _Api({this.mine = const [], this.supported = true});
+  _Api({this.mine = const [], this.supported = true, this.extra = 0});
 
   final List<MyRequest> mine;
   final bool supported;
+
+  /// Des affiches de plus, pour une grille plus haute que l'écran.
+  final int extra;
 
   @override
   Future<RequestCatalogPage> getRequestCatalog({
@@ -30,8 +33,20 @@ class _Api extends ApiClient {
     String? query,
     RequestCatalogFilters filters = RequestCatalogFilters.defaults,
   }) async =>
-      const RequestCatalogPage(page: 1, totalPages: 1, results: [
-        RequestMediaItem(
+      RequestCatalogPage(page: 1, totalPages: 1, results: [
+        for (var i = 0; i < extra; i++)
+          RequestMediaItem(
+            id: 10000 + i,
+            mediaType: RequestMediaType.movie,
+            title: 'Film $i',
+            overview: '',
+            posterPath: null,
+            backdropPath: null,
+            releaseDate: '2020-01-01',
+            rating: 7,
+            status: RequestMediaStatus.unknown,
+          ),
+        const RequestMediaItem(
           id: 603,
           mediaType: RequestMediaType.movie,
           title: 'Matrix',
@@ -42,7 +57,7 @@ class _Api extends ApiClient {
           rating: 8,
           status: RequestMediaStatus.processing,
         ),
-        RequestMediaItem(
+        const RequestMediaItem(
           id: 438631,
           mediaType: RequestMediaType.movie,
           title: 'Dune',
@@ -222,6 +237,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Dune'), findsOneWidget);
     expect(find.text('Matrix'), findsNothing);
+  });
+
+  for (final (name, size) in [
+    ('sur grand écran', const Size(1400, 900)),
+    ('sur téléphone', const Size(390, 844)),
+  ]) {
+    testWidgets(
+        '$name, l’en-tête reste en haut quand la grille défile, '
+        'le bandeau et la barre partent', (tester) async {
+      await _pump(tester, _Api(mine: const [_downloading], extra: 60),
+          size: size);
+      final search = find.byType(TextField);
+      final views = find.byType(RequestsViewSwitch);
+      final searchAtRest = tester.getTopLeft(search).dy;
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pumpAndSettle();
+      final searchTop = tester.getTopLeft(search).dy;
+      final viewsTop = tester.getTopLeft(views).dy;
+      // Sur téléphone, le titre est parti et l'en-tête est monté d'autant ;
+      // sur grand écran, rien n'a bougé.
+      expect(searchTop, lessThanOrEqualTo(searchAtRest));
+      expect(viewsTop, greaterThanOrEqualTo(0));
+
+      // Plus bas encore, l'en-tête ne bouge plus, et se touche toujours.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(search).dy, searchTop);
+      expect(tester.getTopLeft(views).dy, viewsTop);
+      await tester.tap(find.text('Mes demandes'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Toutes : 1'), findsOneWidget);
+    });
+  }
+
+  testWidgets('le bandeau et la barre défilent sous l’en-tête épinglé',
+      (tester) async {
+    await _pump(tester, _Api(mine: const [_downloading], extra: 60));
+    final strip = find.byType(RequestsInFlightStrip);
+    final stripTop = tester.getTopLeft(strip).dy;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(strip).dy, lessThan(stripTop));
   });
 
   testWidgets('sur téléphone, l’en-tête s’empile et le bandeau résume',

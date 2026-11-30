@@ -260,7 +260,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
   /// L'en-tête des deux vues, hors téléviseur : la recherche y est celle de
   /// la vue montrée.
-  Widget _buildHeader(MediaRequestsProvider provider) => RequestsHeader(
+  Widget _buildHeader(MediaRequestsProvider provider,
+          {bool showTitle = true}) =>
+      RequestsHeader(
+        showTitle: showTitle,
         view: _view,
         onViewChanged: _showView,
         showViews: _hasMyRequests,
@@ -463,33 +466,48 @@ class _RequestsScreenState extends State<RequestsScreen> {
               onPressed: _openFilters,
             ),
       body: _withFiltersPanel(PosterGridZoomRegion(
-        child: CustomScrollView(
-          scrollCacheExtent: AppLayout.imageCacheExtent(context),
-          controller: _scrollController,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPadding,
-                  topInset,
-                  horizontalPadding,
-                  tv ? 20 : 12,
-                ),
-                child: tv
-                    ? _buildTvHeader(provider, compact)
-                    : Column(
+        // Hors téléviseur, l'en-tête reste en haut pendant le défilement :
+        // la page commence sous la barre du shell ([topInset]) au lieu de
+        // passer dessous, comme le calendrier, pour que l'en-tête épinglé
+        // s'arrête au même endroit qu'au repos.
+        child: Padding(
+          padding: EdgeInsets.only(top: tv ? 0 : topInset),
+          child: LayoutBuilder(
+            builder: (context, constraints) => CustomScrollView(
+              scrollCacheExtent: AppLayout.imageCacheExtent(context),
+              controller: _scrollController,
+              slivers: [
+                if (tv)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          horizontalPadding, topInset, horizontalPadding, 20),
+                      child: _buildTvHeader(provider, compact),
+                    ),
+                  )
+                else
+                  ..._pinnedHeader(
+                    provider,
+                    horizontalPadding: horizontalPadding,
+                    width: constraints.maxWidth - horizontalPadding * 2,
+                  ),
+                if (!tv)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          horizontalPadding, 0, horizontalPadding, 12),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _buildHeader(provider),
                           if (showsInFlight) ...[
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 8),
                             RequestsInFlightStrip(
                               requests: provider.inFlight,
                               onOpen: _openRequest,
                               onSeeAll: () => _showView(RequestsView.mine),
                             ),
+                            const SizedBox(height: 24),
                           ],
-                          const SizedBox(height: 24),
                           _buildToolbar(compact),
                           const SizedBox(height: 24),
                           Semantics(
@@ -507,84 +525,120 @@ class _RequestsScreenState extends State<RequestsScreen> {
                           ),
                         ],
                       ),
-              ),
+                    ),
+                  ),
+                if (provider.isLoading)
+                  const SliverFillRemaining(child: LoadingView())
+                else if (provider.errorMessage != null &&
+                    provider.items.isEmpty)
+                  SliverFillRemaining(
+                    child: ErrorStateView(
+                        message: provider.errorMessage!,
+                        onRetry: _reloadCatalog),
+                  )
+                else if (provider.items.isEmpty)
+                  SliverFillRemaining(
+                    child: EmptyStateView(
+                      icon: AppIcons.search,
+                      title: tr('Aucun média trouvé'),
+                      message:
+                          tr('Essayez une autre recherche ou un autre filtre.'),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                        // Le bas dégage la dernière rangée du bouton flottant.
+                        horizontalPadding,
+                        8,
+                        horizontalPadding,
+                        SliverScrollEnd.extentOf(context, 96)),
+                    sliver: SliverLayoutBuilder(
+                      builder: (context, constraints) {
+                        final grid = AppLayout.posterGridDelegate(
+                          context,
+                          constraints.crossAxisExtent,
+                          compact: AppLayout.isCompact(context),
+                          withMeta: false,
+                        ) as SliverGridDelegateWithFixedCrossAxisCount;
+                        final columns = grid.crossAxisCount;
+                        _cellWidth = (constraints.crossAxisExtent -
+                                grid.crossAxisSpacing * (columns - 1)) /
+                            columns;
+                        _devicePixelRatio =
+                            MediaQuery.devicePixelRatioOf(context);
+                        // La grille est recréée à chaque nouveau résultat (le
+                        // chargement la remplace par LoadingView) : la cascade
+                        // rejoue alors, et pas aux pages ajoutées en bas.
+                        return StaggeredEntranceScope(
+                          playKey: provider.type,
+                          child: SliverGrid(
+                            gridDelegate: grid,
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final item = provider.items[index];
+                                return StaggeredEntrance(
+                                  index: index,
+                                  child: RequestMediaCard(
+                                    item: item,
+                                    labelledStatus: !tv,
+                                    progress: progressOf[
+                                        '${item.mediaType.name}:${item.id}'],
+                                  ),
+                                );
+                              },
+                              childCount: provider.items.length,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (provider.isLoadingMore)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                    ),
+                  ),
+              ],
             ),
-            if (provider.isLoading)
-              const SliverFillRemaining(child: LoadingView())
-            else if (provider.errorMessage != null && provider.items.isEmpty)
-              SliverFillRemaining(
-                child: ErrorStateView(
-                    message: provider.errorMessage!, onRetry: _reloadCatalog),
-              )
-            else if (provider.items.isEmpty)
-              SliverFillRemaining(
-                child: EmptyStateView(
-                  icon: AppIcons.search,
-                  title: tr('Aucun média trouvé'),
-                  message:
-                      tr('Essayez une autre recherche ou un autre filtre.'),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                    // Le bas dégage la dernière rangée du bouton flottant.
-                    horizontalPadding,
-                    8,
-                    horizontalPadding,
-                    SliverScrollEnd.extentOf(context, 96)),
-                sliver: SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    final grid = AppLayout.posterGridDelegate(
-                      context,
-                      constraints.crossAxisExtent,
-                      compact: AppLayout.isCompact(context),
-                      withMeta: false,
-                    ) as SliverGridDelegateWithFixedCrossAxisCount;
-                    final columns = grid.crossAxisCount;
-                    _cellWidth = (constraints.crossAxisExtent -
-                            grid.crossAxisSpacing * (columns - 1)) /
-                        columns;
-                    _devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-                    // La grille est recréée à chaque nouveau résultat (le
-                    // chargement la remplace par LoadingView) : la cascade
-                    // rejoue alors, et pas aux pages ajoutées en bas.
-                    return StaggeredEntranceScope(
-                      playKey: provider.type,
-                      child: SliverGrid(
-                        gridDelegate: grid,
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final item = provider.items[index];
-                            return StaggeredEntrance(
-                              index: index,
-                              child: RequestMediaCard(
-                                item: item,
-                                labelledStatus: !tv,
-                                progress: progressOf[
-                                    '${item.mediaType.name}:${item.id}'],
-                              ),
-                            );
-                          },
-                          childCount: provider.items.length,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            if (provider.isLoadingMore)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child:
-                      Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                ),
-              ),
-          ],
+          ),
         ),
       )),
     );
+  }
+
+  /// L'en-tête épinglé du catalogue : il reste en haut de la page pendant
+  /// tout le défilement, sur un fond qui cache les affiches qui passent
+  /// dessous. Quand il ne tient pas sur une ligne, le titre part au
+  /// défilement et seuls le sélecteur et la recherche restent.
+  List<Widget> _pinnedHeader(
+    MediaRequestsProvider provider, {
+    required double horizontalPadding,
+    required double width,
+  }) {
+    final oneLine = RequestsHeader.fitsOneLine(width);
+    return [
+      if (!oneLine)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                horizontalPadding, 0, horizontalPadding, 14),
+            child: RequestsHeader.titleOf(context),
+          ),
+        ),
+      PinnedHeaderSliver(
+        child: _PinnedHeaderBackdrop(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                horizontalPadding, 0, horizontalPadding, 16),
+            child: _buildHeader(provider, showTitle: oneLine),
+          ),
+        ),
+      ),
+    ];
   }
 
   /// L'en-tête d'un téléviseur, resté tel quel : le titre de la grille,
@@ -659,6 +713,34 @@ class _RequestsScreenState extends State<RequestsScreen> {
               onClose: close,
             )
           : null,
+    );
+  }
+}
+
+/// Le fond de l'en-tête épinglé : la couleur de la page, qui s'efface sur
+/// ses derniers pixels pour que les affiches passent dessous sans arête
+/// franche, comme la frise du calendrier.
+class _PinnedHeaderBackdrop extends StatelessWidget {
+  const _PinnedHeaderBackdrop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.background,
+            AppColors.background,
+            AppColors.background.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.86, 1],
+        ),
+      ),
+      child: child,
     );
   }
 }

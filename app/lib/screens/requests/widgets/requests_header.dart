@@ -7,8 +7,11 @@ import 'requests_view_switch.dart';
 /// L'en-tête de l'onglet Demandes, commun à ses deux vues : le titre, le
 /// sélecteur « Découvrir / Mes demandes » et la recherche de la vue montrée.
 ///
-/// Sur une ligne quand elle tient ; sinon le titre, le sélecteur et la
-/// recherche s'empilent, le sélecteur sur toute la largeur d'un téléphone.
+/// Sur une ligne quand elle tient ([fitsOneLine]) ; sinon le titre, le
+/// sélecteur et la recherche s'empilent, le sélecteur sur toute la largeur
+/// d'un téléphone. L'écran épingle l'en-tête en haut de la page : empilé, il
+/// le pose sans son titre ([showTitle]), qui part au défilement, sans quoi
+/// l'en-tête mangerait le quart d'un téléphone.
 class RequestsHeader extends StatelessWidget {
   const RequestsHeader({
     super.key,
@@ -17,7 +20,12 @@ class RequestsHeader extends StatelessWidget {
     required this.showViews,
     required this.inFlight,
     required this.search,
+    this.showTitle = true,
   });
+
+  /// Faux : l'en-tête ne garde que le sélecteur et la recherche, et l'écran
+  /// pose le titre ([titleOf]) au-dessus, dans ce qui défile.
+  final bool showTitle;
 
   final RequestsView view;
   final ValueChanged<RequestsView> onViewChanged;
@@ -36,18 +44,24 @@ class RequestsHeader extends StatelessWidget {
   /// une ligne.
   static const double _oneLineFrom = 820;
 
+  /// L'en-tête tient sur une ligne dans [width].
+  static bool fitsOneLine(double width) => width >= _oneLineFrom;
+
+  /// Le titre de l'onglet, seul.
+  static Widget titleOf(BuildContext context) => Text(
+        tr('Demandes'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.displaySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontSize: AppLayout.isCompact(context) ? 26 : 32,
+            ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final compact = AppLayout.isCompact(context);
-    final title = Text(
-      tr('Demandes'),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            fontSize: compact ? 26 : 32,
-          ),
-    );
+    final title = titleOf(context);
     RequestsViewSwitch views({bool expand = false}) => RequestsViewSwitch(
           selected: view,
           onChanged: onViewChanged,
@@ -57,7 +71,7 @@ class RequestsHeader extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= _oneLineFrom) {
+        if (fitsOneLine(constraints.maxWidth)) {
           return Row(
             children: [
               title,
@@ -78,12 +92,13 @@ class RequestsHeader extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            title,
+            if (showTitle) title,
             if (showViews) ...[
-              const SizedBox(height: 14),
+              if (showTitle) const SizedBox(height: 14),
               views(expand: compact),
-            ],
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ] else if (showTitle)
+              const SizedBox(height: 12),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: search,

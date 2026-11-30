@@ -36,7 +36,11 @@ saison 3 sans dire que les deux premières étaient là.
    « Découvrir / Mes demandes » (`RequestsViewSwitch`) et la recherche de la vue montrée. « Mes
    demandes » porte le nombre de demandes encore en route. Un serveur qui ne relaie pas les demandes
    du compte n'a qu'une vue, sans sélecteur. `MyRequestsScreen` prend un mode `embedded` : la même
-   classe sert la vue de l'onglet et la page d'un téléviseur.
+   classe sert la vue de l'onglet et la page d'un téléviseur. L'en-tête reste en haut pendant le
+   défilement (`PinnedHeaderSliver`, demandé le 2026-11-30) : la page commence sous la barre du
+   shell, comme le calendrier. Quand il ne tient pas sur une ligne (téléphone, tablette), le titre
+   part au défilement et seuls le sélecteur et la recherche restent ; le bandeau et la barre des
+   filtres défilent, le bouton flottant des filtres (ADR-0132) restant à l'écran.
 2. **Un bandeau « Vos demandes en cours »** (`RequestsInFlightStrip`) en tête du catalogue : les
    trois demandes les plus avancées, avec une barre et une phrase ; sur téléphone, la plus avancée
    et le compte des autres. Les demandes du compte vivent dans `MediaRequestsProvider`
