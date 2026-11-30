@@ -146,9 +146,14 @@ func queryRandomLibraryItems(mediaType models.MediaType, limit int) ([]models.Me
 
 // Home row sizes. They bound the SQL below, so they are not free-floating
 // magic numbers any more.
+//
+// A card has a fixed width in the app (150 px plus a 12 px gap on desktop), so
+// a row of fifteen stopped around 2,400 px and left the rest of a wide screen
+// empty. Forty cards cover about 6,500 px, wider than any real display, and
+// the row still scrolls when the screen is narrower.
 const (
-	homeRecentMovies   = 15
-	homeRecentShows    = 15
+	homeRecentMovies   = 40
+	homeRecentShows    = 40
 	homeDiscoveryItems = 40
 )
 
@@ -167,7 +172,7 @@ func movieCardKey(alias string) string {
 //
 // Both queries used to run unbounded — every film in the library was sorted,
 // hydrated into a struct and passed through groupMovieCards, and only then cut
-// down to the fifteen or forty the screen shows. The cost of opening the home
+// down to the forty the screen shows. The cost of opening the home
 // screen grew with the size of the library, on every request, for every user.
 //
 // The limit cannot simply move into the outer query: it counts cards, and the
