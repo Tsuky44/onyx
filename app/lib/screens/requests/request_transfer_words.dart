@@ -18,10 +18,12 @@ abstract final class RequestTransferWords {
   static const int copyStuckSeconds = 15;
 
   /// « S02E05 », « Saison 2 », ou rien pour un film.
-  static String? unit(RequestTransfer transfer) {
-    final season = transfer.season;
+  static String? unit(RequestTransfer transfer) =>
+      unitLabel(transfer.season, transfer.episode);
+
+  /// Le même libellé pour une release arrivée.
+  static String? unitLabel(int? season, int? episode) {
     if (season == null) return null;
-    final episode = transfer.episode;
     if (episode == null) return tr('Saison {0}', [season]);
     String two(int n) => n.toString().padLeft(2, '0');
     return 'S${two(season)}E${two(episode)}';
@@ -35,14 +37,68 @@ abstract final class RequestTransferWords {
     return tr('{0}h {1}min', [total ~/ 3600, (total % 3600) ~/ 60]);
   }
 
+  /// Une durée à la seconde près, pour un récap : « 42 s », « 1 min 32 s »,
+  /// « 2h 5min ».
+  static String exactSpan(int seconds) {
+    final total = seconds < 0 ? 0 : seconds;
+    if (total < 60) return tr('{0} s', [total]);
+    if (total < 3600) {
+      final rest = total % 60;
+      return rest == 0
+          ? tr('{0} min', [total ~/ 60])
+          : tr('{0} min {1} s', [total ~/ 60, rest]);
+    }
+    return tr('{0}h {1}min', [total ~/ 3600, (total % 3600) ~/ 60]);
+  }
+
   /// D'où vient la release et qui la télécharge : « Indexeur • client ».
-  static String? origin(RequestTransfer transfer) {
-    final parts = [
+  static String? origin(RequestTransfer transfer) => _origin(
       transfer.download.indexer,
       transfer.download.client,
-      transfer.download.protocol,
-    ].whereType<String>().toList();
+      transfer.download.protocol);
+
+  /// De même pour une release arrivée.
+  static String? finishedOrigin(RequestFinishedTransfer finished) =>
+      _origin(finished.indexer, finished.client, finished.protocol);
+
+  static String? _origin(String? indexer, String? client, String? protocol) {
+    final parts = [indexer, client, protocol].whereType<String>().toList();
     return parts.isEmpty ? null : parts.join(' • ');
+  }
+
+  /// Le récap d'une release arrivée : le temps mis à chaque étape, puis en
+  /// tout. Quand la fin du téléchargement n'a pas été vue passer,
+  /// téléchargement et import sont dits ensemble.
+  static List<String> recap(RequestFinishedTransfer finished) {
+    final times = finished.recap;
+    final wait = times.waitSeconds;
+    final download = times.downloadSeconds;
+    final importing = times.importSeconds;
+    return [
+      if (wait != null) tr('Attente {0}', [exactSpan(wait)]),
+      if (download != null && importing != null) ...[
+        tr('Téléchargement {0}', [exactSpan(download)]),
+        tr('Import {0}', [exactSpan(importing)]),
+      ] else
+        tr('Téléchargement et import {0}', [exactSpan(times.transferSeconds)]),
+      tr('Total {0}', [exactSpan(times.totalSeconds)]),
+    ];
+  }
+
+  /// « Arrivé à 00:22 », « hier » quand minuit est passé depuis, avec la
+  /// taille. Null quand l'heure d'arrivée manque.
+  static String? arrived(RequestFinishedTransfer finished, {DateTime? now}) {
+    final at = finished.importedAt?.toLocal();
+    if (at == null) return null;
+    final today = (now ?? DateTime.now()).toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final clock = '${two(at.hour)}:${two(at.minute)}';
+    final sameDay =
+        at.year == today.year && at.month == today.month && at.day == today.day;
+    return [
+      sameDay ? tr('Arrivé à {0}', [clock]) : tr('Arrivé hier à {0}', [clock]),
+      if (finished.size > 0) formatBytes(finished.size),
+    ].join(' • ');
   }
 
   static String? _clientDetail(String? detail) => switch (detail) {

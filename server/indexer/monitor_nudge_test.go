@@ -51,3 +51,33 @@ func TestNudgeWithoutMonitorDoesNothing(t *testing.T) {
 	})
 	NudgeLibraryMonitor("/films/Matrix (1999)/Matrix.mkv")
 }
+
+// sorraa n'annonce un import qu'une fois le fichier en place : son dossier est
+// regardé presque tout de suite, pas après le délai laissé à Radarr et Sonarr.
+func TestSettledImportIsLookedAtRightAway(t *testing.T) {
+	root := t.TempDir()
+	m := testMonitor(t, root)
+	monitorMu.Lock()
+	previous := monitor
+	monitor = m
+	monitorMu.Unlock()
+	t.Cleanup(func() {
+		monitorMu.Lock()
+		monitor = previous
+		monitorMu.Unlock()
+	})
+	lastNudgePoll.Store(time.Now().UnixNano())
+
+	film := filepath.Join(root, "Le Vertige (2026)", "Le.Vertige.2026.mkv")
+	NudgeSettledImport(film)
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	target, ok := m.targets[filepath.Dir(film)]
+	if !ok || !target.deep {
+		t.Fatalf("dossier du film non programmé en profondeur : %+v", m.targets)
+	}
+	if delay := time.Until(target.due); delay > settledNudgeDelay+time.Second {
+		t.Fatalf("parcours prévu dans %v, attendu ~%v : le fichier est déjà là", delay, settledNudgeDelay)
+	}
+}

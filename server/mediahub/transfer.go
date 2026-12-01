@@ -1,5 +1,11 @@
 package mediahub
 
+import (
+	"context"
+	"net/http"
+	"strconv"
+)
+
 // Le suivi d'une release, tel que MediaHub le lit chez sorraa et le range sur
 // le parcours à quatre étapes : demandé, téléchargement, import, disponible.
 //
@@ -92,4 +98,63 @@ type TransferSummary struct {
 	State    string  `json:"state"`
 	Progress float64 `json:"progress"`
 	Count    int     `json:"count"`
+}
+
+// FinishedTransfer est une release arrivée dans la bibliothèque depuis peu
+// (`finished` de GET /progress/:tmdbId). MediaHub la garde dix heures : la
+// fiche montre encore ses quatre étapes franchies et le temps mis à chacune,
+// au lieu de s'effacer dès que tout est là.
+type FinishedTransfer struct {
+	ID          int    `json:"id"`
+	ReleaseName string `json:"releaseName"`
+	Season      *int   `json:"season"`
+	Episode     *int   `json:"episode"`
+	// Size : en octets. Files : combien de fichiers l'import a placés.
+	Size     int64   `json:"size"`
+	Files    int     `json:"files"`
+	Client   *string `json:"client"`
+	Indexer  *string `json:"indexer"`
+	Protocol *string `json:"protocol"`
+	// Les quatre moments du parcours. RequestedAt manque sans demande connue,
+	// DownloadedAt quand MediaHub n'a pas vu passer la fin du téléchargement.
+	RequestedAt  *string       `json:"requestedAt"`
+	GrabbedAt    *string       `json:"grabbedAt"`
+	DownloadedAt *string       `json:"downloadedAt"`
+	ImportedAt   string        `json:"importedAt"`
+	Recap        TransferRecap `json:"recap"`
+}
+
+// TransferRecap est le temps mis à chaque étape, en secondes. MediaHub le
+// calcule : l'app ne fait que le mettre en forme.
+type TransferRecap struct {
+	// WaitSeconds : de la demande à la prise d'une release.
+	WaitSeconds *int `json:"waitSeconds"`
+	// DownloadSeconds et ImportSeconds : nil ensemble quand la fin du
+	// téléchargement n'est pas connue ; TransferSeconds les couvre alors.
+	DownloadSeconds *int `json:"downloadSeconds"`
+	ImportSeconds   *int `json:"importSeconds"`
+	TransferSeconds int  `json:"transferSeconds"`
+	// TotalSeconds : de la demande (à défaut, de la prise) à l'arrivée.
+	TotalSeconds int `json:"totalSeconds"`
+}
+
+// RetryImport relance l'import d'une release dont l'import a échoué, au nom
+// du compte : MediaHub le remet en file chez sorraa et répond tout de suite,
+// le suivi montre ensuite l'import tourner. transferID est l'ID d'un
+// Transfer. L'erreur de MediaHub (403, 409 quand il n'y a rien à relancer…)
+// remonte en *StatusError ; ErrUnsupported dit que le compagnon ne sait pas
+// faire (OnyxHub, Seerr, un MediaHub plus ancien).
+func (c Client) RetryImport(ctx context.Context, as Account, transferID int) error {
+	dialect, err := c.dialect(ctx)
+	if err != nil {
+		return err
+	}
+	if dialect != DialectV1 {
+		return ErrUnsupported
+	}
+	_, err = c.call(ctx, http.MethodPost, V1Path+"/transfers/"+strconv.Itoa(transferID)+"/import", as, nil, nil)
+	if isRouteMissing(err) {
+		return ErrUnsupported
+	}
+	return err
 }

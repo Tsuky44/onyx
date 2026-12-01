@@ -113,4 +113,12 @@ mixin _MyRequestEndpoints {
       'requestIds': requestIds,
     });
   }
+
+  /// Relance l'import d'une release dont l'import a échoué, par son
+  /// identifiant dans le suivi du titre. Le compagnon le remet en file et
+  /// répond tout de suite. Lève son erreur (403, 409 quand il n'y a rien à
+  /// relancer…), que l'écran affiche.
+  Future<void> retryRequestImport(int transferId) async {
+    await _dio.post('/api/requests/transfers/$transferId/import');
+  }
 }

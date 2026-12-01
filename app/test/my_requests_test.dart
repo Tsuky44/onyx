@@ -151,20 +151,34 @@ void main() {
     // En attente d'une décision, la demande n'a pas encore passé la première.
     expect(states(MyRequestStatus.pending),
         [RequestStepState.waiting, todo, todo, todo]);
-    // Approuvée : on attend une release à télécharger.
+    // Approuvée : aucune release n'est encore à télécharger. Le parcours
+    // s'arrête entre « Demandé » et « Téléchargement », sans allumer ce
+    // dernier : rien ne se télécharge.
     expect(states(MyRequestStatus.approved),
-        [done, RequestStepState.waiting, todo, todo]);
+        [done, RequestStepState.awaited, todo, todo]);
     expect(states(MyRequestStatus.processing),
         [done, RequestStepState.active, todo, todo]);
     expect(states(MyRequestStatus.available), [done, done, done, done]);
+    // Une raison d'attente du compagnon l'arrête au même endroit, quel que
+    // soit le statut.
+    expect([
+      for (final step
+          in RequestTimeline.steps(MyRequestStatus.processing, waiting: true))
+        step.state
+    ], [
+      done,
+      RequestStepState.awaited,
+      todo,
+      todo
+    ]);
   });
 
   test(
       'le parcours suit l’étape que le compagnon donne : téléchargement, import',
       () {
     List<RequestStepState> states(RequestTransferSummary transfer) => [
-          for (final step
-              in RequestTimeline.steps(MyRequestStatus.processing, transfer))
+          for (final step in RequestTimeline.steps(MyRequestStatus.processing,
+              transfer: transfer))
             step.state
         ];
     const done = RequestStepState.done;

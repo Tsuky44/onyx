@@ -74,6 +74,29 @@ qu'un import peut durer autant que le téléchargement.
      par son chargement (`_refreshQuietly`). Le statut et « Lire » suivent sans qu'on la rouvre ;
    - « Mes demandes » et le bandeau ne se relisaient qu'à l'ouverture : `LiveRefresh` les relit
      toutes les 5 secondes tant qu'une demande est en route et qu'on les regarde.
+9. **Ce qui est arrivé reste dix heures, avec le temps mis à chaque étape** (2026-12-01). La
+   carte s'effaçait dès l'import fini, et Onyx ne dit « disponible » qu'une fois le fichier
+   indexé par sa bibliothèque (ADR-0085) : entre les deux, plus rien à l'écran. MediaHub rend
+   maintenant les releases arrivées dans `finished`, à part de `transfers`, avec `recap` (attente,
+   téléchargement, import, total, en secondes). La fiche garde donc sa carte sur un titre
+   disponible. Sa dernière étape suit la bibliothèque d'Onyx : « Ajout à la bibliothèque » tant
+   qu'elle indexe, « Disponible » quand le titre est lisible, « Importé » si elle ne le voit
+   toujours pas dix minutes après.
+10. **Un import déjà fini se regarde tout de suite** (2026-12-01). Le moniteur attendait quinze
+    secondes après `media.imported`, le temps qu'un déplacement de Radarr ou Sonarr se termine.
+    sorraa n'annonce un import qu'une fois le fichier placé et vérifié : MediaHub le dit
+    (`settled`), et le moniteur regarde après deux secondes (`NudgeSettledImport`). Sa propre
+    garde reste : deux regards à cinq secondes d'écart qui voient la même taille.
+11. **Sans release à télécharger, le parcours s'arrête entre « Demandé » et
+    « Téléchargement »** (2026-12-01), dans « Mes demandes » comme dans la fiche, la raison du
+    compagnon dessous (`RequestStepState.awaited`). La carte allumait « Téléchargement » alors
+    que rien ne se téléchargeait, et la fiche écrivait la même raison dans un cadre
+    « Importation » : ce cadre (`RequestImportNotice`) est retiré.
+12. **Qui règle le serveur relance un import échoué depuis la carte** (2026-12-01) :
+    `POST /api/requests/transfers/:id/import`, réservé à `manage_settings` comme le choix d'une
+    release (ADR-0098), que MediaHub relaie à sorraa (`POST /grab-actions`, action `import`,
+    qui remet en file sans attendre la copie). MediaHub exige en plus que le compte gère les
+    téléchargements chez lui (`can.retryImport`).
 
 ## Écarté
 
@@ -91,6 +114,15 @@ qu'un import peut durer autant que le téléchargement.
 
 ## Conséquences
 
+- sorraa garde l'heure de fin d'un téléchargement mais ne la rend pas par son API. MediaHub la
+  note au passage et en mémoire : si personne ne regardait pendant l'import, ou après un
+  redémarrage de MediaHub, le récap dit « Téléchargement et import » ensemble. La rendre dans
+  l'API de sorraa (`downloadedAt`, que MediaHub lit déjà s'il arrive) lèverait cette limite.
+- La fiche d'un titre disponible sonde une fois son suivi, puis s'arrête s'il n'y a rien en
+  route : seul le récap d'une release arrivée y reste, il ne bouge plus.
+- Un compagnon d'avant le suivi par release comptait pour entier un téléchargement terminé qui
+  attendait son import : la fiche en tirait une seconde carte « Téléchargement 100 % » sans
+  titre, au-dessus de celle de l'import. À 100 %, le résumé n'est plus dessiné au téléchargement.
 - `RequestStepState` gagne `stuck` et `failed`. `RequestStepper` prend l'étape du compagnon et
   l'avancement de l'étape ; son dessin vit dans `RequestJourneyTrack`.
 - Un état ou une étape que l'app ne connaît pas encore se lit « en cours » : le parcours reste

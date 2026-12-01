@@ -20,6 +20,12 @@ import (
 // l'import est décidé, le déplacement ou le lien dur peut suivre de peu.
 const nudgeDelay = 15 * time.Second
 
+// settledNudgeDelay : sorraa n'annonce un import qu'une fois le fichier placé
+// et vérifié. Attendre quinze secondes de plus retardait d'autant le moment
+// où le titre devient lisible ; le moniteur garde de toute façon sa propre
+// garde (deux regards à settleTime d'écart qui voient la même taille).
+const settledNudgeDelay = 2 * time.Second
+
 // nudgePollGap : une saison importée d'un coup envoie un webhook par épisode ;
 // un seul passage du poll les couvre tous.
 const nudgePollGap = 30 * time.Second
@@ -32,6 +38,17 @@ var lastNudgePoll atomic.Int64
 // profondeur ; sinon, seul le poll anticipé le trouvera. Sans moniteur, rien
 // ne se passe.
 func NudgeLibraryMonitor(paths ...string) {
+	nudgeLibraryMonitor(nudgeDelay, paths...)
+}
+
+// NudgeSettledImport fait de même pour un import que le compagnon dit fini
+// (le fichier est en place, entier) : le moniteur regarde presque tout de
+// suite, au lieu de laisser le temps à un déplacement de se terminer.
+func NudgeSettledImport(paths ...string) {
+	nudgeLibraryMonitor(settledNudgeDelay, paths...)
+}
+
+func nudgeLibraryMonitor(delay time.Duration, paths ...string) {
 	m := activeMonitor()
 	if m == nil {
 		return
@@ -45,7 +62,7 @@ func NudgeLibraryMonitor(paths ...string) {
 			dir = filepath.Dir(dir)
 		}
 		if _, _, ok := m.rootFor(dir); ok {
-			m.enqueue(dir, true, nudgeDelay)
+			m.enqueue(dir, true, delay)
 		}
 	}
 
@@ -55,7 +72,7 @@ func NudgeLibraryMonitor(paths ...string) {
 		return
 	}
 	go safego.Run("indexer/monitor_nudge.go:poll", func() {
-		time.Sleep(nudgeDelay)
+		time.Sleep(delay)
 		m.pollOnce()
 	})
 }

@@ -31,6 +31,15 @@
       "import": null
     }
   ],
+  "finished": [
+    {
+      "id": 811, "releaseName": "Show.S01E03.MULTi.1080p.WEB.H264-GRP", "season": 1, "episode": 3,
+      "size": 2147483648, "files": 1, "client": "qBittorrent", "indexer": "Indexeur A", "protocol": "torrent",
+      "requestedAt": "2026-11-30T20:04:48.000Z", "grabbedAt": "2026-11-30T20:05:00.000Z",
+      "downloadedAt": "2026-11-30T20:06:32.000Z", "importedAt": "2026-11-30T20:06:46.000Z",
+      "recap": { "waitSeconds": 12, "downloadSeconds": 92, "importSeconds": 14, "transferSeconds": 106, "totalSeconds": 118 }
+    }
+  ],
   "download": {
     "progress": 42.5, "timeleft": "3m", "speed": "5 MB/s", "size": "2 GB", "sizeLeft": "1.15 GB",
     "releaseTitle": "Show.S01E02.MULTi.1080p.WEB.H264-GRP"

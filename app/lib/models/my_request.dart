@@ -174,6 +174,7 @@ class RequestAccess {
     required this.canModerate,
     required this.canDelete,
     this.canInteractiveSearch = false,
+    this.canRetryImport = false,
     this.seasonChoice = false,
   });
 
@@ -203,6 +204,9 @@ class RequestAccess {
   /// Choisir soi-même la release d'une saison ou d'un épisode (ADR-0098).
   final bool canInteractiveSearch;
 
+  /// Relancer un import échoué chez le gestionnaire de téléchargement.
+  final bool canRetryImport;
+
   /// MediaHub laisse choisir les saisons d'une série au moment de la demander
   /// (son réglage « Forcer la demande de toutes les saisons » est coupé) :
   /// « Demander » ouvre alors le choix des saisons au lieu de tout envoyer.
@@ -220,6 +224,7 @@ class RequestAccess {
       canModerate: can['moderate'] as bool? ?? false,
       canDelete: can['delete'] as bool? ?? false,
       canInteractiveSearch: can['interactiveSearch'] as bool? ?? false,
+      canRetryImport: can['retryImport'] as bool? ?? false,
       seasonChoice: json['seasonChoice'] as bool? ?? false,
     );
   }
