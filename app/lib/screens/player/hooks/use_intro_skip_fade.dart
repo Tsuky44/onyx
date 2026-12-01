@@ -11,6 +11,11 @@ import 'use_episode_navigation.dart';
 /// arrive. Dessiné par `IntroFadeVeil`.
 typedef IntroVeil = ({bool dark, Duration over});
 
+/// L'image d'arrivée du saut : [target] est la seconde dont l'image couvre
+/// l'écran, nul quand rien ne le couvre ; [over], le temps d'y arriver ou de
+/// s'effacer. Dessinée par `SkipArrivalFlight`.
+typedef IntroArrival = ({int? target, Duration over});
+
 enum _Phase {
   /// Rien en cours : l'image et le son sont à la personne.
   idle,
@@ -28,9 +33,14 @@ enum _Phase {
 /// L'intro (ou le récap) qui se passe s'éteint avant le saut : l'image au
 /// noir, le son au silence, sur la fin du compte à rebours ou, pastille
 /// pressée, en un fondu court. Le saut ne part que sur du noir complet, et
-/// tout revient sur la vraie image d'arrivée, quand la lecture y défile. Rien
-/// d'autre que ce noir ne couvre la vidéo.
+/// tout revient sur la vraie image d'arrivée, quand la lecture y défile.
 /// Voir `docs/adr/2026-12-01-fytroz-l-intro-s-eteint-avant-le-saut.md`.
+///
+/// Quand l'image exacte de l'arrivée est prête ([hasArrival]), c'est elle qui
+/// couvre la vidéo à la place du noir : elle s'ouvre de la pastille à tout
+/// l'écran, le saut part dessous, et elle s'efface sur la lecture qui défile.
+/// Seul le son s'éteint alors. Voir
+/// `docs/adr/2026-12-01-fytroz-l-image-d-arrivee-sort-de-la-pastille.md`.
 ///
 /// Le fondu suit le compte à rebours, il ne le tient pas : le saut reste celui
 /// d'[EpisodeNavigationController]. Ce qu'il doit à la personne, en revanche,
@@ -42,6 +52,7 @@ class IntroSkipFade {
     required this.setGain,
     required this.position,
     required this.mayFade,
+    this.hasArrival,
   }) {
     AppForeground.visible.addListener(_onForeground);
   }
@@ -55,6 +66,10 @@ class IntroSkipFade {
   /// Relu au moment d'éteindre : le film joue, il est à l'écran, et le système
   /// ne demande pas de réduire les animations.
   final bool Function() mayFade;
+
+  /// L'image exacte de cette cible est prête et la pastille la montre : le
+  /// saut se couvre d'elle au lieu du noir. Nul : toujours le noir.
+  final bool Function(Duration target)? hasArrival;
 
   /// La part du compte à rebours qui s'éteint : ses deux dernières secondes.
   static const Duration window = Duration(seconds: 2);
@@ -74,6 +89,10 @@ class IntroSkipFade {
   /// Le temps de s'éteindre quand le saut est demandé avant que l'image ne
   /// soit noire : la pastille pressée, ou un fondu interrompu en route.
   static const Duration closing = AppMotion.standard;
+
+  /// Le temps que l'image d'arrivée met à s'ouvrir, de la pastille à tout
+  /// l'écran. Le saut ne part qu'ensuite : la recherche ne se voit pas.
+  static const Duration opening = AppMotion.reveal;
 
   /// Ce qu'on laisse au voile, sa durée écoulée, pour que son dernier noir
   /// soit à l'écran. Son animation part à l'image qui suit la demande, donc
@@ -103,9 +122,14 @@ class IntroSkipFade {
   static const Duration _elsewhere = Duration(seconds: 2);
 
   static const IntroVeil _clear = (dark: false, over: Duration.zero);
+  static const IntroArrival _away = (target: null, over: Duration.zero);
 
   final ValueNotifier<IntroVeil> _veil = ValueNotifier<IntroVeil>(_clear);
   ValueListenable<IntroVeil> get veil => _veil;
+
+  final ValueNotifier<IntroArrival> _arrival =
+      ValueNotifier<IntroArrival>(_away);
+  ValueListenable<IntroArrival> get arrival => _arrival;
 
   /// Un saut est en cours derrière le noir : rien ne se propose tant que
   /// l'image d'arrivée n'est pas là. Sans cela l'intro qui suit un récap
@@ -126,8 +150,12 @@ class IntroSkipFade {
   /// qu'un autre ne commence pas.
   bool _spent = false;
 
-  /// Le voile a fini de se fermer, et ce noir est à l'écran.
+  /// Le voile a fini de se fermer, ou l'image d'arrivée de s'ouvrir : la
+  /// vidéo est couverte, et cela se voit à l'écran.
   bool _black = false;
+
+  /// L'image d'arrivée s'ouvre, ou couvre déjà l'écran.
+  bool _opened = false;
 
   Timer? _ramp;
   Timer? _guard;
@@ -166,6 +194,25 @@ class IntroSkipFade {
     if (_phase != _Phase.idle || _spent || !_canFade) return;
 
     final left = Duration(seconds: nav.introCountdownSeconds);
+    final target = Duration(seconds: nav.introSkipTarget);
+    final wait = left - opening - painted;
+    if (wait > Duration.zero && _arrivalFor(target)) {
+      // L'image garde sa lumière : seul le son s'éteint, et l'image d'arrivée
+      // finit de s'ouvrir à l'heure du saut.
+      _phase = _Phase.fading;
+      _rampTo(0, left - painted);
+      _dusk?.cancel();
+      _dusk = Timer(wait, () {
+        // La pastille a pu perdre sa pellicule entre-temps : le noir, alors.
+        if (_arrivalFor(target)) {
+          _open(target);
+        } else {
+          _darken(opening);
+        }
+      });
+      _arm(left + const Duration(seconds: 1));
+      return;
+    }
     final over = left - lead;
     if (over <= Duration.zero) return;
     _phase = _Phase.fading;
@@ -196,7 +243,15 @@ class IntroSkipFade {
     }
     _phase = _Phase.closing;
     _arm(landingLimit);
-    _darken(closing);
+    if (_opened) {
+      // L'image d'arrivée s'ouvre déjà : le saut part quand elle couvre
+      // l'écran.
+    } else if (!_veil.value.dark && _arrivalFor(target)) {
+      _rampTo(0, opening);
+      _open(target);
+    } else {
+      _darken(closing);
+    }
     final departure = Completer<bool>();
     _departure = departure;
     return departure.future;
@@ -254,6 +309,7 @@ class IntroSkipFade {
     _ramp?.cancel();
     _ramp = null;
     _veil.value = _clear;
+    _arrival.value = _away;
     if (_gain < 1) _apply(1);
   }
 
@@ -263,6 +319,7 @@ class IntroSkipFade {
     _disposed = true;
     AppForeground.visible.removeListener(_onForeground);
     _veil.dispose();
+    _arrival.dispose();
   }
 
   void _onForeground() {
@@ -278,13 +335,27 @@ class IntroSkipFade {
     _veil.value = (dark: true, over: over);
     _rampTo(0, over);
     _dusk?.cancel();
-    _dusk = Timer(over + painted, () {
-      _dusk = null;
-      _black = true;
-      if (_phase != _Phase.closing) return;
-      _takeOff();
-      _depart(true);
-    });
+    _dusk = Timer(over + painted, _onCovered);
+  }
+
+  bool _arrivalFor(Duration target) => hasArrival?.call(target) ?? false;
+
+  /// Ouvre l'image d'arrivée de [target], de la pastille à tout l'écran. Le
+  /// saut qui l'attend part dès qu'elle le couvre.
+  void _open(Duration target) {
+    _opened = true;
+    _arrival.value = (target: target.inSeconds, over: opening);
+    _dusk?.cancel();
+    _dusk = Timer(opening + painted, _onCovered);
+  }
+
+  /// La vidéo est couverte, par le noir ou par l'image d'arrivée.
+  void _onCovered() {
+    _dusk = null;
+    _black = true;
+    if (_phase != _Phase.closing) return;
+    _takeOff();
+    _depart(true);
   }
 
   /// Le saut part : à la lecture, maintenant, de dire où elle se pose.
@@ -305,6 +376,7 @@ class IntroSkipFade {
   void _giveBack() {
     _settle();
     _veil.value = (dark: false, over: back);
+    _arrival.value = (target: null, over: back);
     _rampTo(1, back);
   }
 
@@ -312,6 +384,7 @@ class IntroSkipFade {
   void _settle() {
     _phase = _Phase.idle;
     _black = false;
+    _opened = false;
     _guard?.cancel();
     _guard = null;
     _dusk?.cancel();

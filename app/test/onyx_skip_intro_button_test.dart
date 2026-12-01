@@ -255,6 +255,75 @@ void main() {
       expect(pressed, 1);
     });
 
+    group('avec l’image exacte de l’arrivée', () {
+      final arrivalFrame = find.byKey(const ValueKey('skip-intro-arrival-frame'));
+
+      Future<TimelinePreviews> previewsWithArrival(WidgetTester tester) async {
+        final previews = TimelinePreviews(
+          open: () async => manifest,
+          fetch: (index) async => _png,
+          fetchExact: (second) async => _png,
+        );
+        addTearDown(previews.dispose);
+        await previews.start();
+        // Le décodage d'une image est un vrai travail asynchrone.
+        await tester.runAsync(() => previews.arrival!.prepare(118));
+        return previews;
+      }
+
+      testWidgets('la dernière case la montre, à la place de l’image de la '
+          'barre', (tester) async {
+        final previews = await previewsWithArrival(tester);
+        await pumpPill(tester, previews);
+
+        expect(arrivalFrame, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SkipIntroStripWindow),
+            matching: find.byType(Image),
+          ),
+          findsNWidgets(SkipIntroStrip.maxFrames - 1),
+        );
+        expect(tester.getSize(arrivalFrame), SkipIntroStripWindow.frame);
+      });
+
+      testWidgets('elle part de sa case une fois la pellicule posée, de la '
+          'fenêtre entière avant', (tester) async {
+        final previews = await previewsWithArrival(tester);
+        await pumpPill(tester, previews);
+        final arrival = previews.arrival!;
+        final window = tester.getRect(find.byType(SkipIntroStripWindow));
+
+        expect(arrival.canFlyTo(118), isTrue);
+        expect(arrival.canFlyTo(60), isFalse, reason: 'une autre cible');
+        final early = arrival.origin()!;
+        expect(early.width, closeTo(window.width, 0.5));
+        expect(early.center.dx, closeTo(window.center.dx, 0.5));
+
+        await tester.pump(const Duration(seconds: 5));
+        final settled = arrival.origin()!;
+        expect(settled.width, closeTo(SkipIntroStripWindow.frame.width, 0.5));
+        expect(settled.height, closeTo(SkipIntroStripWindow.frame.height, 0.5));
+        expect(settled.center.dx, closeTo(window.center.dx, 0.5));
+        expect(
+          settled.center.dx,
+          closeTo(tester.getCenter(arrivalFrame).dx, 0.5),
+          reason: 'l’image s’ouvre de là où on la voit',
+        );
+      });
+
+      testWidgets('sans pellicule à l’écran, rien ne peut en sortir',
+          (tester) async {
+        final previews = await previewsWithArrival(tester);
+        await pumpPill(tester, previews, autoSkipIn: null);
+        expect(arrivalFrame, findsNothing);
+        expect(previews.arrival!.canFlyTo(118), isFalse);
+
+        await tester.pumpWidget(const SizedBox());
+        expect(previews.arrival!.origin(), isNull);
+      });
+    });
+
     testWidgets(
         'le récap sauté débouche sur l’intro : le remplissage et les secondes '
         'repartent du début', (tester) async {

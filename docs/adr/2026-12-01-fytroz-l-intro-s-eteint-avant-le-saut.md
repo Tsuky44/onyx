@@ -1,7 +1,9 @@
 # L'intro s'éteint avant de se passer
 
 - **Statut :** accepté, corrigé le même jour : rien d'autre que la vidéo et le noir ne se voit pendant
-  le saut (voir « Correction »). Demande de l'utilisateur du 2026-12-01 : au moment du saut
+  le saut (voir « Correction »). Complété par
+  `2026-12-01-fytroz-l-image-d-arrivee-sort-de-la-pastille.md` : quand l'image exacte de l'arrivée est
+  prête, c'est elle qui couvre la vidéo, et le noir décrit ici reste le repli. Demande de l'utilisateur du 2026-12-01 : au moment du saut
   automatique, l'image et le son ont déjà disparu en fondu. Écrit sans Flutter sur la machine :
   **ni compilé, ni joué, ni vu sur un appareil**.
 - **Date :** 2026-12-01

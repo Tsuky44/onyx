@@ -27,18 +27,22 @@ void main() {
         reason: 'Au-dessus du chrome, il éteint la pastille avec l’image.');
   });
 
-  test('rien d’autre que la vidéo et le noir ne se voit pendant le saut', () {
+  test('aucune image de la barre de lecture ne passe pour celle du film', () {
     for (final name in [
       'hooks/use_intro_skip_fade.dart',
       'widgets/intro_fade_veil.dart',
+      'widgets/skip_arrival_flight.dart',
       'widgets/onyx/onyx_skip_intro_button.dart',
       'widgets/onyx/onyx_skip_intro_strip.dart',
     ]) {
       expect(read(name), isNot(matches(RegExp(r'\bOverlay(Entry|Portal)?\b'))),
-          reason: 'Une image de la barre de lecture posée sur la page '
-              'recouvrait la vidéo au moment du saut : un autre plan, en '
-              'plein cadre ($name).');
+          reason: 'Posée sur la page, une image survivrait au lecteur et '
+              'couvrirait l’écran qu’on rejoint ($name).');
     }
+    expect(read('widgets/skip_arrival_flight.dart'),
+        isNot(contains('.imageFor(')),
+        reason: 'Ce qui s’ouvre sur l’écran est l’image exacte de l’arrivée '
+            '(`SkipArrival.imageAt`), jamais une vignette de la barre.');
 
     final shownBy = Directory('lib')
         .listSync(recursive: true)
@@ -54,6 +58,31 @@ void main() {
           'le pointeur et dans la pastille. Ailleurs, elles passeraient pour '
           'l’image du film, dont elles n’ont ni l’instant ni le cadrage.',
     );
+  });
+
+  test('l’image d’arrivée se charge pendant le compte à rebours et s’ouvre '
+      'par-dessus le chrome', () {
+    final screen = read('player_screen.dart');
+    final chrome = screen.indexOf('_buildChrome(isTv)');
+    final ring = screen.indexOf('_buildLoadingRing(isTv),');
+    final flight = screen.indexOf('_buildSkipArrival()');
+    final question = screen.indexOf('StillWatchingPrompt(');
+
+    expect(flight, greaterThan(chrome),
+        reason: 'Sous le chrome, elle sortirait de derrière la pastille.');
+    expect(flight, greaterThan(ring),
+        reason: 'Sous l’anneau, la recherche du saut se verrait tourner.');
+    expect(question, greaterThan(flight),
+        reason: 'Une question posée reste au-dessus de tout.');
+    expect(screen, contains('hasArrival: (target) =>'),
+        reason: 'Sans elle le fondu ne sait pas qu’une image est prête.');
+    expect(read('player_screen_overlays.dart'),
+        contains('?.prepare(nav.introSkipTarget)'),
+        reason: 'Demandée au moment du saut, elle arriverait après lui.');
+    expect(read('player_screen_chrome.dart'),
+        contains('fit: engineVideoFit(_displayMode.fit),'),
+        reason: 'À une autre place que l’image du film, elle sauterait en lui '
+            'rendant l’écran.');
   });
 
   test('le saut attend le noir, et rien ne se propose derrière', () {

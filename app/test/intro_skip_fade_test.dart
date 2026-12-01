@@ -33,6 +33,7 @@ class _Bench {
       setGain: (gain) async => gains.add(gain),
       position: () => position,
       mayFade: () => mayFade,
+      hasArrival: (_) => arrivalReady,
     );
     nav = EpisodeNavigationController(
       apiClient: apiClient ?? ApiClient(),
@@ -64,10 +65,16 @@ class _Bench {
   final List<double> gains = [];
   Duration position = const Duration(seconds: 20);
   bool mayFade = true;
+
+  /// L'image exacte de l'arrivée est chargée, et la pastille la montre.
+  bool arrivalReady = false;
   int skips = 0;
   int departures = 0;
 
   bool get dark => fade.veil.value.dark;
+
+  /// La seconde dont l'image couvre l'écran, nul quand rien ne le couvre.
+  int? get arrival => fade.arrival.value.target;
   double get gain => gains.isEmpty ? 1 : gains.last;
 
   /// La lecture est à la seconde [seconds] et le dit.
@@ -225,6 +232,120 @@ void main() {
       } finally {
         bench.close();
       }
+    });
+  });
+
+  group('l’image d’arrivée', () {
+    // Du début de la fenêtre du fondu à l'ouverture de l'image : elle finit de
+    // s'ouvrir, et d'être à l'écran, à l'heure du saut.
+    final untilOpening =
+        IntroSkipFade.window - IntroSkipFade.opening - IntroSkipFade.painted;
+
+    test('a le temps de s’ouvrir dans les deux dernières secondes', () {
+      expect(untilOpening, greaterThan(Duration.zero));
+    });
+
+    onBench('prête, c’est elle qui couvre la vidéo : pas de noir, et elle a '
+        'fini de s’ouvrir à l’heure du saut', (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 3));
+      expect(bench.dark, isFalse);
+      expect(bench.arrival, isNull, reason: 'l’intro se voit encore');
+
+      await tester.pump(untilOpening - _ms);
+      expect(bench.arrival, isNull);
+      await tester.pump(_ms);
+      expect(bench.arrival, bench.nav.introSkipTarget);
+      expect(bench.fade.arrival.value.over, IntroSkipFade.opening);
+      expect(bench.skips, 0, reason: 'elle s’ouvre avant le saut');
+
+      await tester.pump(IntroSkipFade.opening + IntroSkipFade.painted);
+      expect(bench.skips, 1);
+      expect(bench.departures, 1);
+      expect(bench.dark, isFalse, reason: 'jamais de noir avec elle');
+      expect(bench.gain, 0);
+      expect(bench.arrival, isNotNull, reason: 'elle tient pendant le saut');
+    });
+
+    onBench('tient l’écran jusqu’à ce que la lecture défile à l’arrivée, puis '
+        's’efface et rend le son', (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      bench.play(25);
+      await tester.pump(const Duration(seconds: 5));
+      expect(bench.departures, 1);
+
+      bench.play(100);
+      expect(bench.arrival, isNotNull, reason: 'annoncée, pas encore jouée');
+      bench.play(100.25);
+      expect(bench.arrival, isNull);
+      expect(bench.fade.arrival.value.over, IntroSkipFade.back);
+      await tester.pump(IntroSkipFade.back + IntroSkipFade.step);
+      expect(bench.gain, 1);
+    });
+
+    onBench('pressée, la pastille l’ouvre aussitôt, et le saut attend qu’elle '
+        'couvre l’écran', (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 1));
+
+      bench.press();
+      expect(bench.arrival, isNotNull);
+      expect(bench.dark, isFalse);
+      expect(bench.fade.awaitsBlack, isTrue);
+      await tester.pump(
+        IntroSkipFade.opening + IntroSkipFade.painted - _ms,
+      );
+      expect(bench.departures, 0, reason: 'la recherche se verrait');
+      await tester.pump(_ms);
+      expect(bench.departures, 1);
+      expect(bench.arrival, isNotNull);
+    });
+
+    onBench('interrompue, elle s’efface et le son revient',
+        (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 3) + untilOpening);
+      expect(bench.arrival, isNotNull);
+
+      bench.fade.interrupt();
+      expect(bench.arrival, isNull);
+      expect(bench.fade.arrival.value.over, IntroSkipFade.back);
+      await tester.pump(IntroSkipFade.back + IntroSkipFade.step);
+      expect(bench.gain, 1);
+    });
+
+    onBench('un saut qui n’arrive jamais la retire au bout de son délai',
+        (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 5));
+      expect(bench.departures, 1);
+      await tester.pump(IntroSkipFade.landingLimit - _ms);
+      expect(bench.arrival, isNotNull);
+      await tester.pump(_ms);
+      expect(bench.arrival, isNull);
+    });
+
+    onBench('pas prête, le noir comme avant', (tester, bench) async {
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 5));
+      expect(bench.dark, isTrue);
+      expect(bench.arrival, isNull);
+      expect(bench.departures, 1);
+    });
+
+    onBench('la sortie la retire d’un coup', (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 5));
+      expect(bench.arrival, isNotNull);
+      bench.fade.cut();
+      expect(bench.arrival, isNull);
+      expect(bench.fade.arrival.value.over, Duration.zero);
     });
   });
 

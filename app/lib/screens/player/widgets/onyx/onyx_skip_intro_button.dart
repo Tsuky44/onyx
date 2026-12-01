@@ -20,9 +20,12 @@ import 'onyx_skip_intro_strip.dart';
 ///
 /// Quand le fichier a les images de la barre de lecture ([previews]), ce
 /// compte à rebours se montre en pellicule : les images du passage filent
-/// dans une fenêtre de la pastille. Elles n'en sortent jamais : au saut, c'est
-/// l'image du film qui s'éteint et revient (`IntroSkipFade`). Voir
-/// `docs/adr/2026-12-01-fytroz-passer-l-intro-en-pellicule.md`.
+/// dans une fenêtre de la pastille. Elles n'en sortent jamais. Ce qui en sort
+/// au saut, c'est l'image exacte de l'arrivée, chargée pendant le compte à
+/// rebours et posée dans la dernière case (`SkipArrival`) ; sans elle, l'image
+/// du film s'éteint et revient (`IntroSkipFade`). Voir
+/// `docs/adr/2026-12-01-fytroz-passer-l-intro-en-pellicule.md` et
+/// `docs/adr/2026-12-01-fytroz-l-image-d-arrivee-sort-de-la-pastille.md`.
 class OnyxSkipIntroButton extends StatefulWidget {
   final VoidCallback onPressed;
   final OnyxChromeMetrics metrics;
@@ -88,10 +91,14 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
   /// sous le défilement à mesure que la lecture avance.
   SkipIntroStrip? _strip;
 
+  /// La fenêtre de la pellicule : c'est de là que l'image d'arrivée part.
+  final GlobalKey _windowKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     widget.previews?.addListener(_onPreviews);
+    widget.previews?.arrival?.attachOrigin(_arrivalOrigin);
     _syncFill();
   }
 
@@ -100,7 +107,9 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     super.didUpdateWidget(oldWidget);
     if (widget.previews != oldWidget.previews) {
       oldWidget.previews?.removeListener(_onPreviews);
+      oldWidget.previews?.arrival?.detachOrigin(_arrivalOrigin);
       widget.previews?.addListener(_onPreviews);
+      widget.previews?.arrival?.attachOrigin(_arrivalOrigin);
       _strip = null;
     }
     // Une autre cible, c'est un autre passage (le récap, puis l'intro).
@@ -136,6 +145,21 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     );
   }
 
+  /// Où la pellicule montre l'image d'arrivée, dans les coordonnées de
+  /// l'écran. Nul sans pellicule à l'écran : rien n'en sort.
+  Rect? _arrivalOrigin() {
+    final strip = _strip;
+    final box = _windowKey.currentContext?.findRenderObject();
+    if (strip == null || box is! RenderBox || !box.attached || !box.hasSize) {
+      return null;
+    }
+    final rect = SkipIntroStripWindow.arrivalRect(strip, _fill.value);
+    return Rect.fromPoints(
+      box.localToGlobal(rect.topLeft),
+      box.localToGlobal(rect.bottomRight),
+    );
+  }
+
   void _syncFill() {
     final duration = widget.autoSkipIn;
     if (duration == null) {
@@ -160,6 +184,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
   @override
   void dispose() {
     widget.previews?.removeListener(_onPreviews);
+    widget.previews?.arrival?.detachOrigin(_arrivalOrigin);
     _fill.dispose();
     super.dispose();
   }
@@ -274,7 +299,12 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
                     const SizedBox(width: 10),
                     _SecondsLeft(fill: _fill, seconds: seconds),
                     const SizedBox(width: 12),
-                    SkipIntroStripWindow(strip: strip, progress: _fill),
+                    SkipIntroStripWindow(
+                      key: _windowKey,
+                      strip: strip,
+                      progress: _fill,
+                      arrivalAt: widget.target?.inSeconds,
+                    ),
                   ],
                 ),
               ),

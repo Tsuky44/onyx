@@ -138,6 +138,22 @@ mixin _PlaybackEndpoints {
     return data is Uint8List ? data : Uint8List.fromList(data);
   }
 
+  /// L'image exacte de la seconde [second], en JPEG : celle où un saut
+  /// d'intro dépose la lecture (`SkipArrival`). Un serveur d'avant cette image
+  /// répond par une erreur, et le saut garde son fondu au noir.
+  Future<Uint8List> fetchSkipArrival(int mediaId, int second,
+      {required PlaybackAccess access}) async {
+    final response = await _dio.get<List<int>>(
+      access.protect(
+          "${access.origin}/api/v1/media/$mediaId/previews/at-$second.jpg"),
+      options: Options(
+          responseType: ResponseType.bytes, extra: {'playbackMedia': true}),
+    );
+    final data = response.data;
+    if (data == null || data.isEmpty) throw StateError('Empty arrival');
+    return data is Uint8List ? data : Uint8List.fromList(data);
+  }
+
   /// Download the raw WebVTT text for a subtitle. Fetching it ourselves and
   /// injecting via SubtitleTrack.data() is far more reliable than asking mpv to
   /// fetch a URL while it is already busy pulling an HLS stream.

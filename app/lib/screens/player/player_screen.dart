@@ -55,6 +55,7 @@ import 'hooks/use_pause_info.dart';
 import 'hooks/use_window_focus.dart';
 import 'widgets/desktop_pip_overlay.dart';
 import 'widgets/intro_fade_veil.dart';
+import 'widgets/skip_arrival_flight.dart';
 import 'widgets/seek_feedback_overlay.dart';
 import 'widgets/video_zoom_hint.dart';
 import 'widgets/next_episode_layout.dart';
@@ -418,6 +419,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           !_inPip &&
           !_inDesktopPip &&
           !MediaQuery.disableAnimationsOf(context),
+      hasArrival: (target) =>
+          _playerController.timelinePreviews?.arrival
+              ?.canFlyTo(target.inSeconds) ??
+          false,
     );
     _party = PlayerWatchParty(
       controller: _playerController,
@@ -723,6 +728,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     // posé : c'est lui qui s'efface quand l'attente cesse
                     // (`_awaitingPicture`, dans `_buildLoadingRing`).
                     _buildLoadingRing(isTv),
+                    // L'image d'arrivée d'un saut d'intro, sortie de la
+                    // pastille : au-dessus du chrome et de l'anneau, le temps
+                    // que la lecture se pose dessous.
+                    Positioned.fill(child: _buildSkipArrival()),
                     if (_stillWatchingAsked)
                       PlayerTvScale.layer(
                         isTv: isTv,

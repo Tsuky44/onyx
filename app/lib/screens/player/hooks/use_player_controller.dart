@@ -199,6 +199,8 @@ class PlayerController {
       open: () => api.openTimelinePreviews(media.id, access: current()),
       fetch: (index) =>
           api.fetchTimelinePreview(media.id, index, access: current()),
+      fetchExact: (second) =>
+          api.fetchSkipArrival(media.id, second, access: current()),
     );
     timelinePreviews = previews;
     unawaited(previews.start());

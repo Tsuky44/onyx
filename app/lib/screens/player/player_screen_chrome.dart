@@ -586,6 +586,18 @@ extension _PlayerChrome on _PlayerScreenState {
         centreAt: _handheld ? OnyxChromeTheme.handheldCentreAt : 0.5,
       );
 
+  /// L'image d'arrivée d'un saut d'intro, à la place exacte de l'image du
+  /// film : le cadrage que le moteur d'ici applique vraiment.
+  Widget _buildSkipArrival() => SkipArrivalFlight(
+        fade: _introFade,
+        arrival: _playerController.timelinePreviews?.arrival,
+        fit: engineVideoFit(_displayMode.fit),
+        aspectRatio: _playerController.videoAspectRatio,
+        activeArea: engineFramesActiveArea
+            ? _playerController.mediaTracks?.activeArea
+            : null,
+      );
+
   Widget _buildChrome(bool isTv) {
     final nav = _episodeNav;
     return OnyxControlsLayer(

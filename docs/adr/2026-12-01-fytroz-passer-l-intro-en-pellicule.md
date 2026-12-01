@@ -27,7 +27,9 @@ décompte, et a retenu celle où les images du passage défilent dans la pastill
 2. **Rien de neuf n'est demandé au serveur.** `SkipIntroStrip.between` choisit les images entre les
    deux positions et les demande d'avance par `TimelinePreviews.prefetch`, une file servie après
    l'image sous le pointeur. L'arrivée est demandée la première.
-3. **Retiré. Les images restent dans la pastille.** Au saut, l'image d'arrivée s'ouvrait de la pastille
+3. **Retiré, puis revenu autrement** (`2026-12-01-fytroz-l-image-d-arrivee-sort-de-la-pastille.md`) :
+   ce qui sort de la pastille est l'image exacte de l'arrivée, pas une image de la barre.
+   **Les images de la barre restent dans la pastille.** Au saut, l'image d'arrivée s'ouvrait de la pastille
    au plein écran (`SkipIntroArrival`, sur l'`Overlay`). Sur de vraies images, c'était une miniature
    floue, sans le cadrage de la vidéo, et un autre plan que celui où la lecture se posait : on la voyait
    sauter. C'est désormais l'image du film qui s'éteint et revient ; voir « Correction » dans
@@ -53,5 +55,6 @@ décompte, et a retenu celle où les images du passage défilent dans la pastill
 ## Conséquences
 
 - Les images de la barre de lecture ne se montrent qu'en vignette : sous le pointeur et dans la
-  pastille. `intro_skip_fade_guard_test.dart` refuse tout autre usage.
+  pastille. `intro_skip_fade_guard_test.dart` refuse tout autre usage. L'image qui s'ouvre sur
+  l'écran au saut vient d'ailleurs (`SkipArrival`).
 - La couleur de la capsule devient un jeton (`OnyxChromeTheme.skipIntroCapsule`).
