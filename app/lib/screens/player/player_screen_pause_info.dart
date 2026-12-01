@@ -83,6 +83,7 @@ extension _PlayerPauseInfo on _PlayerScreenState {
       logoUrl: _mediaLogoUrl,
       serverBaseUrl: _apiClient?.baseUrl,
     );
+    final fit = engineVideoFit(_displayMode.fit);
     return PlayerTvScale.layer(
       isTv: isTv,
       child: Positioned.fill(
@@ -90,6 +91,15 @@ extension _PlayerPauseInfo on _PlayerScreenState {
           content: content,
           visible: _pauseInfoShown,
           isTv: isTv,
+          // Les blocs se posent sur l'image, pas sur la fenêtre : ses bandes
+          // noires, incrustées ou non, n'en portent aucun.
+          pictureIn: (window) => NativeVideoFraming.pictureRect(
+            fit,
+            _playerController.videoAspectRatio,
+            window,
+            activeArea: _playerController.mediaTracks?.activeArea,
+            framesArea: engineFramesActiveArea,
+          ),
         ),
       ),
     );

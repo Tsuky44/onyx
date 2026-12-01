@@ -166,6 +166,10 @@ class PauseInfoContent {
   /// L'image de l'épisode suivant.
   final String? nextEpisodeStillUrl;
 
+  /// Le nom écrit quand le logo manque ou n'est pas encore là : la série d'un
+  /// épisode, dont le titre a sa propre ligne, ou le film.
+  String? get markName => _text(isEpisode ? showTitle : title);
+
   /// « 7.8 », écrite comme dans le reste de l'app (les téléchargements).
   String? get ratingLabel => rating?.toStringAsFixed(1);
 

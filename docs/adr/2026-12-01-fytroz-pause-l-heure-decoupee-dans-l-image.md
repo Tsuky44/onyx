@@ -1,5 +1,9 @@
 # En pause, l'heure se découpe dans l'image et la barre porte les chapitres
 
+> **Révisé le 2026-12-01**, après le premier essai sur de vrais écrans : voir
+> [la révision](#révision-du-2026-12-01--tout-se-pose-sur-limage-affichée) à la fin. L'heure n'est
+> plus découpée, et les points 1, 3 et 4 de la décision ne tiennent plus.
+
 - **Statut :** accepté. Maquette « Mix 2 · Horloge + Vous regardez » choisie par l'utilisateur le
   2026-12-01, qui a demandé d'ajouter les chapitres sur la barre du bas. Vérifié par les tests de
   widget et sur des captures rendues par les tests (1280 × 720 et 900 × 560, police Manrope) ;
@@ -58,3 +62,85 @@ secondes de calme, aucun geste pris, pas sur un téléphone, rien demandé au se
 - Les voiles `pauseInfoSideScrim` et `pauseInfoBottomScrim` disparaissent d'`OnyxChromeTheme`.
 - Le surtitre « Vous regardez » ne s’affiche plus sur cet écran ; la chaîne reste, le calendrier
   s’en sert.
+
+## Révision du 2026-12-01 : tout se pose sur l'image affichée
+
+- **Statut :** accepté. Géométrie vérifiée par calcul sur 22 tailles d'écran, quatre formats de film
+  et les trois modes d'affichage, et regardée sur une maquette rendue d'après elle ; **pas encore vue
+  dans l'app ni sur un appareil**.
+- **Portée :** `pause_info_layout.dart`, `pause_info_veil.dart`, `pause_clock.dart`,
+  `pause_info_sheet.dart`, `pause_info_footer.dart` (nouveaux), `pause_info_overlay.dart`,
+  `pause_info_content.dart` (`markName`), `player_screen_pause_info.dart`,
+  `native_video_framing.dart` (`pictureRect`), `playback_engine_mpv.dart`
+  (`engineFramesActiveArea`, `engineVideoFit`). `pause_clock_veil.dart` disparaît.
+
+### Ce qui n'allait pas
+
+Essayé sur un écran 21:9 et sur un 5:4. Tout se posait sur la **fenêtre**, en points fixes : sur le
+21:9 la fiche se tassait en haut et le bas de l'image restait vide ; sur le 5:4 l'heure et « En
+pause » tombaient dans la bande noire du haut, et une heure découpée sur du noir est noire. Et le
+voile à 93 % cachait l'image. Demandes de l'utilisateur : l'épisode suivant en bas à droite, la
+description en bas avec l'heure au-dessus, « sur la page du film et pas dans les bandes noires »,
+« En pause » en haut de l'image, un fond plus transparent, le logo de la série et non son nom.
+
+### Décision
+
+1. **Tout se place par rapport au rectangle de l'image affichée** (`NativeVideoFraming.pictureRect`) :
+   la vidéo cadrée par le mode d'affichage, sans ses bandes, incrustées comprises, coupée à la
+   fenêtre. Un moteur qui cadre le fichier entier (ExoPlayer, AetherEngine, LG) le dit par
+   `engineFramesActiveArea` : la part de l'image y est retrouvée dans le cadre.
+2. **La géométrie est une fonction pure** (`PauseInfoLayout.of` : fenêtre, image, blocs que le titre
+   possède -> rectangles et échelle), vérifiée sur la matrice des écrans. Les widgets n'y décident de
+   rien.
+3. **Les places.** En haut à droite de l'image : « En pause », la date, « Fin vers ». En bas à
+   gauche, de haut en bas : l'heure, le logo (le nom écrit tant qu'il charge, ou s'il n'y en a pas),
+   saison et épisode, titre de l'épisode, dates et genres, résumé. En bas à droite : l'épisode
+   suivant, sur le bas du résumé. La barre du temps dessous. La fiche est posée sur le bas : un
+   résumé court la fait descendre. Elle ne partage jamais sa colonne avec ce qui est à droite, donc
+   rien ne se croise, quelle que soit sa hauteur.
+4. **Les tailles suivent l'image** (`scaleFor`), de 0,85 à 2,2. Le seuil se mesure sur 540 de haut :
+   un film large sur un téléviseur n'a que 535, et ses bandes ne doivent pas rapetisser le texte.
+   La taille du texte du système entre dans cette échelle (jusqu'à 1,3) au lieu de s'appliquer aux
+   textes seuls, qui sortiraient de leur place.
+5. **Quand l'image est trop petite, les blocs s'effacent dans un ordre dit** : deuxième ligne du
+   titre et quatrième du résumé, puis la barre descend dans la bande noire du bas s'il y en a une
+   assez haute (c'est le seul bloc qui quitte l'image, jamais quand elle remplit l'écran), puis
+   l'accroche et le générique, le résumé, la ligne de dates, la taille de l'heure, la saison, le
+   titre, l'heure, et le logo en dernier. La carte de l'épisode suivant et les lignes d'« En pause »
+   partent dès que la fiche n'aurait plus 300 de colonne. Avant d'effacer, l'échelle cède jusqu'à un
+   dixième.
+6. **Le voile est à 60 %** (`pauseInfoVeil`, 62 % mesurés au centre), densifié par trois dégradés
+   plats : le coin bas gauche derrière la fiche, le bas, et un peu le haut. Sur une image toute
+   blanche, chaque texte garde un contraste d'au moins 4,5 (testé). La carte a son propre fond
+   sombre (`glassSurface`). Sans `saveLayer` : le calque plein écran disparaît.
+7. **L'heure est pleine** : de grands chiffres fins Manrope 300, d'un blanc à 85 %, hauts d'un
+   cinquième de l'image. Son dessin tient dans un seul fichier (`PauseClock` : l'heure, la taille),
+   pour que l'utilisateur en choisisse un autre sans toucher au reste.
+
+### Ce que cela contredit, et pourquoi
+
+- **Le point 1 (l'heure découpée dans un voile presque opaque).** Une découpe n'existe que par
+  l'opacité de ce qu'elle troue : le voile éclairci, l'image se voit partout et les chiffres
+  disparaîtraient. C'est le voile que l'utilisateur a refusé.
+- **Le point 3 (l'heure en haut, la fiche dessous, la série en surtitre écrit).** Un épisode se
+  présente maintenant par le logo de sa série, comme un film par le sien et comme ADR-0137 le
+  faisait.
+- **Le point 4 (la carte en haut, à droite de la fiche).**
+- Les points 2 et 5 tiennent : l'heure bat à la minute et seulement à l'image, et la barre porte les
+  chapitres. L'écart à ADR-0137 se réduit : l'image se voit de nouveau, partout. Le reste
+  d'ADR-0137 tient (cinq secondes, aucun geste pris, pas sur un téléphone, rien demandé au serveur).
+
+### Écarté
+
+- **Ajouter la place de l'image à `PlaybackSession`.** Le moteur est choisi à la compilation : deux
+  fonctions à côté d'`engineOpensFiles` disent la même chose sans toucher aux huit doublures de test.
+- **Mettre tout l'écran à l'échelle par un `FittedBox`**, comme `TvUiScale`. Les blocs ne grandissent
+  pas tous pareil (l'heure suit la hauteur de l'image, les textes l'échelle), et ce qui s'efface se
+  calcule aux vraies tailles.
+
+### À vérifier
+
+- Les sous-titres restés affichés au moment de la pause passent sous la fiche : le voile y est le
+  plus dense, mais il ne les cache plus.
+- Sur un téléviseur LG en mode « Remplir la hauteur », le `<video>` garde l'image entière
+  (`engineVideoFit`) : l'écran de pause s'y cale.

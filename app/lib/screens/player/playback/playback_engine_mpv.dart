@@ -1,3 +1,5 @@
+import 'package:flutter/painting.dart' show BoxFit;
+
 import '../../../utils/app_platform.dart';
 import 'aether_playback_session.dart';
 import 'exo_playback_session.dart';
@@ -45,3 +47,19 @@ bool get engineReadsEmbeddedSubtitles => !AppPlatform.isWeb;
 /// `selectAudioTrack` (« AVPlayer owns the audio selection on the remote-HLS
 /// bypass »). Changer de langue y rouvre la session avec la piste demandée.
 bool get engineSwitchesHlsAudio => !AppPlatform.isApple;
+
+/// Si le moteur d'ici cadre la zone utile de l'image, sans ses bandes
+/// incrustées (`activeArea`, ADR-0067).
+///
+/// Seul mpv le fait, dans une fenêtre comme dans un navigateur : ExoPlayer,
+/// AetherEngine et le `<video>` d'un téléviseur LG cadrent le fichier entier.
+/// À lire pour savoir où tombe l'image à l'écran, avec
+/// `NativeVideoFraming.pictureRect`.
+bool get engineFramesActiveArea =>
+    !AppPlatform.isAndroid && !AppPlatform.isApple && !AppPlatform.isWebOS;
+
+/// Le cadrage que le moteur d'ici applique vraiment quand on lui demande
+/// [fit] : le `<video>` d'un téléviseur LG ne sait pas remplir la hauteur, et
+/// garde l'image entière.
+BoxFit engineVideoFit(BoxFit fit) =>
+    AppPlatform.isWebOS && fit == BoxFit.fitHeight ? BoxFit.contain : fit;

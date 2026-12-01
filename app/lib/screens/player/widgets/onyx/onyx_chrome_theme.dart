@@ -99,10 +99,10 @@ abstract final class OnyxChromeTheme {
     stops: [0.0, 0.45, 1.0],
   );
 
-  /// Le voile de l'écran « Vous regardez » d'un titre en pause : presque
-  /// opaque, il ne laisse de l'image qu'un fantôme, et l'heure s'y découpe
-  /// pour la montrer nette. Plat, sans flou, comme le reste du chrome.
-  static const Color pauseInfoVeil = Color(0xEE000000); // noir 93 %
+  /// Le voile de l'écran de pause : on doit reconnaître l'image à travers.
+  /// `PauseInfoVeil` le densifie derrière chaque texte. Plat, sans flou, comme
+  /// le reste du chrome.
+  static const Color pauseInfoVeil = Color(0x99000000); // noir 60 %
 
   /// La page de l'épisode suivant, posée sur son image en plein cadre : un
   /// voile dense à gauche, où se lisent le titre et le résumé, qui laisse la

@@ -89,6 +89,37 @@ class NativeVideoFraming extends StatelessWidget {
     );
   }
 
+  /// Ce qu'on voit de l'image dans [box] : sa zone utile une fois cadrée, sans
+  /// aucune bande noire, coupée à [box] quand le cadrage rogne.
+  ///
+  /// [framesArea] faux : le moteur cadre le fichier entier, et les bandes
+  /// incrustées restent à l'écran. L'image est alors la part du cadre que dit
+  /// [activeArea], à sa place dans ce cadre. Sans image connue, [box] entier.
+  static Rect pictureRect(
+    BoxFit fit,
+    double aspectRatio,
+    Size box, {
+    Rect? activeArea,
+    bool framesArea = true,
+  }) {
+    final whole = Offset.zero & box;
+    if (box.isEmpty || aspectRatio <= 0) return whole;
+    final area = usableArea(activeArea) ?? wholeFrame;
+    final frame = frameRect(
+      fit,
+      aspectRatio,
+      box,
+      activeArea: framesArea ? activeArea : null,
+    );
+    final picture = Rect.fromLTWH(
+      frame.left + area.left * frame.width,
+      frame.top + area.top * frame.height,
+      area.width * frame.width,
+      area.height * frame.height,
+    ).intersect(whole);
+    return picture.isEmpty ? whole : picture;
+  }
+
   /// [area] s'il décrit vraiment une part du cadre, null sinon : un serveur
   /// ne doit pas pouvoir faire disparaître l'image par une mesure absurde.
   static Rect? usableArea(Rect? area) {
