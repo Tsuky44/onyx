@@ -18,6 +18,7 @@ import '../storage/storage_bulk_sheet.dart';
 import '../storage/storage_delete_dialog.dart';
 import '../storage/storage_detail_view.dart';
 import '../storage/storage_details_screen.dart';
+import '../storage/storage_dock.dart';
 import '../storage/storage_list.dart';
 import '../storage/storage_texts.dart';
 import '../widgets/settings_ui.dart' show settingsErrorText;
@@ -313,33 +314,26 @@ class _AccountStorageState extends State<_AccountStorage> {
             listenable: _browser,
             builder: (context, _) {
               final open = _canDock ? _open : null;
-              final docked = open != null;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: StorageListView(
-                      browser: _browser,
-                      width: docked ? width - panelWidth - _panelMargin : width,
-                      openId: open?.id,
-                      error: _error,
-                      search: _search,
-                      onOpen: (item) => unawaited(_openDetails(item)),
-                      onDelete: (item) => unawaited(_deleteOne(item)),
-                      onDeleteSelection: () => unawaited(_deleteSelection()),
-                      onLongPress: _longPress,
-                    ),
-                  ),
-                  if (open != null)
-                    SizedBox(
-                      width: panelWidth + _panelMargin,
-                      child: Padding(
+              return StorageDock(
+                list: StorageListView(
+                  browser: _browser,
+                  openId: open?.id,
+                  error: _error,
+                  search: _search,
+                  onOpen: (item) => unawaited(_openDetails(item)),
+                  onDelete: (item) => unawaited(_deleteOne(item)),
+                  onDeleteSelection: () => unawaited(_deleteSelection()),
+                  onLongPress: _longPress,
+                ),
+                panelWidth: panelWidth + _panelMargin,
+                instant: !_canDock,
+                panel: open == null
+                    ? null
+                    : Padding(
                         padding: const EdgeInsets.fromLTRB(
                             0, _panelMargin, _panelMargin, _panelMargin),
                         child: _panel(open),
                       ),
-                    ),
-                ],
               );
             },
           );
@@ -359,18 +353,20 @@ class _AccountStorageState extends State<_AccountStorage> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: StorageDetailView(
-              key: ValueKey(open.id),
-              item: open,
-              requestsAvailable: _browser.requestsAvailable,
-              trackingChoice: _browser.trackingChoice,
-              blocked: _browser.deletionBlockOf(open),
-              read: _read,
-              delete: _delete,
-              onDeleted: () => _forget(open.id),
-              onSeasonDeleted: _reload,
-              onFailed: _reload,
-              background: AppColors.surface,
+            child: StorageDockContent(
+              child: StorageDetailView(
+                key: ValueKey(open.id),
+                item: open,
+                requestsAvailable: _browser.requestsAvailable,
+                trackingChoice: _browser.trackingChoice,
+                blocked: _browser.deletionBlockOf(open),
+                read: _read,
+                delete: _delete,
+                onDeleted: () => _forget(open.id),
+                onSeasonDeleted: _reload,
+                onFailed: _reload,
+                background: AppColors.surface,
+              ),
             ),
           ),
           Positioned(

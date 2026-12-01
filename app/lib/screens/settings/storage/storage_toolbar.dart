@@ -52,6 +52,15 @@ class StorageColumns {
       };
 
   static const double gap = 16;
+
+  // Deux mesures égales donnent les mêmes lignes : la liste ne les refait pas
+  // quand seule sa largeur a changé.
+  @override
+  bool operator ==(Object other) =>
+      other is StorageColumns && other.form == form && other._scale == _scale;
+
+  @override
+  int get hashCode => Object.hash(form, _scale);
 }
 
 /// Un bouton de suppression : rouge pâle au repos, blanc sous la télécommande

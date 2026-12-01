@@ -12,20 +12,67 @@ import 'storage_balance.dart';
 import 'storage_browser.dart';
 import 'storage_filter_bar.dart';
 import 'storage_row.dart';
+import 'storage_scroll_anchor.dart';
 import 'storage_search_row.dart';
 import 'storage_target.dart';
 import 'storage_toolbar.dart';
+
+/// Comment la liste se présente dans la largeur qu'elle a : sa marge, ses
+/// lignes, sa barre. Deux largeurs qui donnent la même présentation n'ont rien à
+/// reconstruire, seulement à mettre en page.
+@immutable
+class _Frame {
+  const _Frame({
+    required this.inset,
+    required this.columns,
+    required this.compact,
+  });
+
+  factory _Frame.of(BuildContext context, double width, {required bool wide}) {
+    final inset = math.max(wide ? 32.0 : 16.0, (width - _maxContent) / 2);
+    final content = width - 2 * inset;
+    return _Frame(
+      inset: inset,
+      columns: StorageColumns.of(context, content),
+      compact: !wide && content < _compactUnder,
+    );
+  }
+
+  /// Au-delà, un tableau ne se lit plus d'un regard : le titre et son poids
+  /// seraient à un mètre l'un de l'autre sur un écran 21:9.
+  static const double _maxContent = 1240;
+
+  /// En dessous, sur un écran étroit, les puces défilent sur une ligne : elles
+  /// prendraient la moitié d'un téléphone. Dans une fenêtre, volet ouvert, elles
+  /// s'empilent : une souris n'atteint pas ce qui déborde.
+  static const double _compactUnder = 600;
+
+  final double inset;
+  final StorageColumns columns;
+  final bool compact;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Frame &&
+      other.inset == inset &&
+      other.columns == columns &&
+      other.compact == compact;
+
+  @override
+  int get hashCode => Object.hash(inset, columns, compact);
+}
 
 /// Ce que la page du stockage fait défiler : l'en-tête (le poids, la
 /// recherche), la barre épinglée (filtres, sélection, tri), puis les lignes.
 ///
 /// Les lignes sont paresseuses et de hauteur égale : une bibliothèque entière
-/// affichée ne construit que ce qui se voit.
-class StorageListView extends StatelessWidget {
+/// affichée ne construit que ce qui se voit. Le volet de droite change la
+/// largeur à chaque image de son ouverture : seule la mise en page de ce qui se
+/// voit se refait, les widgets restent les mêmes d'une image à l'autre.
+class StorageListView extends StatefulWidget {
   const StorageListView({
     super.key,
     required this.browser,
-    required this.width,
     required this.openId,
     required this.error,
     required this.search,
@@ -36,9 +83,6 @@ class StorageListView extends StatelessWidget {
   });
 
   final StorageBrowser browser;
-
-  /// La largeur de la liste, sans le volet de détail.
-  final double width;
 
   /// Le titre dont le détail est ouvert à côté.
   final int? openId;
@@ -51,37 +95,72 @@ class StorageListView extends StatelessWidget {
   final VoidCallback onDeleteSelection;
   final ValueChanged<StorageItem> onLongPress;
 
-  /// Au-delà, un tableau ne se lit plus d'un regard : le titre et son poids
-  /// seraient à un mètre l'un de l'autre sur un écran 21:9.
-  static const double _maxContent = 1240;
+  @override
+  State<StorageListView> createState() => _StorageListViewState();
+}
+
+class _StorageListViewState extends State<StorageListView> {
+  _Frame? _frame;
+  Widget? _scroll;
+
+  StorageColumns? _rowsColumns;
+  Widget? _rows;
+
+  /// Le dernier titre ouvert : la ligne qui ne bouge pas pendant que le volet
+  /// s'ouvre, puis pendant qu'il se ferme.
+  int? _anchorId;
 
   @override
   Widget build(BuildContext context) {
-    final layout = SettingsLayout.maybeOf(context);
-    final wide = layout?.isWide ?? false;
-    final inset = math.max(wide ? 32.0 : 16.0, (width - _maxContent) / 2);
-    final gutter = EdgeInsets.symmetric(horizontal: inset);
-    final columns = StorageColumns.of(context, width - 2 * inset);
-    final message = error;
+    // Construite parce que quelque chose a changé : rien de gardé ne vaut plus.
+    _scroll = null;
+    _rows = null;
+    _anchorId = widget.openId ?? _anchorId;
+    // Lus ici et non dans le LayoutBuilder : qu'ils changent refait tout.
+    final wide = SettingsLayout.maybeOf(context)?.isWide ?? false;
     // Un téléphone couché n'a pas la hauteur de garder aussi les filtres : seules
     // la sélection et les colonnes y restent en vue.
     final short = MediaQuery.sizeOf(context).height < 480;
+    final cacheExtent = AppLayout.imageCacheExtent(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final frame = _Frame.of(context, constraints.maxWidth, wide: wide);
+      final kept = _scroll;
+      if (kept != null && frame == _frame) return kept;
+      _frame = frame;
+      return _scroll = _scrollView(
+        frame,
+        wide: wide,
+        short: short,
+        cacheExtent: cacheExtent,
+      );
+    });
+  }
+
+  Widget _scrollView(
+    _Frame frame, {
+    required bool wide,
+    required bool short,
+    required ScrollCacheExtent? cacheExtent,
+  }) {
+    final browser = widget.browser;
+    final message = widget.error;
+    final gutter = EdgeInsets.symmetric(horizontal: frame.inset);
     final filters = StorageFilterBar(
       browser: browser,
-      compact: width - 2 * inset < 600,
+      compact: frame.compact,
     );
     return RefreshIndicator(
       onRefresh: browser.load,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        scrollCacheExtent: AppLayout.imageCacheExtent(context),
+        scrollCacheExtent: cacheExtent,
         slivers: [
           SliverPadding(
             padding: gutter,
             sliver: SliverToBoxAdapter(
               child: _Intro(
                 browser: browser,
-                search: search,
+                search: widget.search,
                 wide: wide,
                 error: message,
               ),
@@ -106,9 +185,10 @@ class StorageListView extends StatelessWidget {
                       if (!short) filters,
                       StorageSelectionBar(
                         browser: browser,
-                        onDelete: onDeleteSelection,
+                        onDelete: widget.onDeleteSelection,
                       ),
-                      StorageListHeader(browser: browser, columns: columns),
+                      StorageListHeader(
+                          browser: browser, columns: frame.columns),
                       Divider(
                         height: 1,
                         thickness: 1,
@@ -133,7 +213,7 @@ class StorageListView extends StatelessWidget {
             else
               SliverPadding(
                 padding: gutter,
-                sliver: _rows(columns),
+                sliver: _rowsFor(frame.columns),
               ),
             SliverPadding(
               padding: gutter.copyWith(top: 16, bottom: 48),
@@ -146,33 +226,49 @@ class StorageListView extends StatelessWidget {
     );
   }
 
-  Widget _rows(StorageColumns columns) {
+  /// Les lignes, gardées tant que leurs colonnes ne changent pas : la marge d'un
+  /// grand écran bouge à chaque image, elles non.
+  Widget _rowsFor(StorageColumns columns) {
+    final kept = _rows;
+    if (kept != null && columns == _rowsColumns) return kept;
+    _rowsColumns = columns;
+    return _rows = _buildRows(columns);
+  }
+
+  Widget _buildRows(StorageColumns columns) {
+    final browser = widget.browser;
     final items = browser.loaded;
-    return SliverPrototypeExtentList.builder(
-      prototypeItem: StorageRow.prototype(columns),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return StorageRow(
-          key: ValueKey(item.id),
-          item: item,
-          columns: columns,
-          selected: browser.isSelected(item.id),
-          open: item.id == openId,
-          blocked: browser.deletionBlockOf(item),
-          requestsAvailable: browser.requestsAvailable,
-          onOpen: () => onOpen(item),
-          onToggle: () => browser.toggle(item.id),
-          onDelete: () => onDelete(item),
-          onLongPress: () => onLongPress(item),
-        );
-      },
+    final anchor = items.indexWhere((item) => item.id == _anchorId);
+    return StorageScrollAnchor(
+      count: items.length,
+      index: anchor < 0 ? null : anchor,
+      open: widget.openId != null,
+      sliver: SliverPrototypeExtentList.builder(
+        prototypeItem: StorageRow.prototype(columns),
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return StorageRow(
+            key: ValueKey(item.id),
+            item: item,
+            columns: columns,
+            selected: browser.isSelected(item.id),
+            open: item.id == widget.openId,
+            blocked: browser.deletionBlockOf(item),
+            requestsAvailable: browser.requestsAvailable,
+            onOpen: () => widget.onOpen(item),
+            onToggle: () => browser.toggle(item.id),
+            onDelete: () => widget.onDelete(item),
+            onLongPress: () => widget.onLongPress(item),
+          );
+        },
+      ),
     );
   }
 }
 
 /// Ce qui défile avec la page : le titre et les onglets de la catégorie, le
-/// poids de la bibliothèque, la recherche.
+/// poids de la bibliothèque, ce qui empêche de s'en servir, et la recherche.
 class _Intro extends StatelessWidget {
   const _Intro({
     required this.browser,
