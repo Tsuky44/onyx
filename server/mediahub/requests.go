@@ -134,6 +134,7 @@ func (c Client) Feed(ctx context.Context, as Account, after *int) (Feed, error) 
 			return Feed{}, fmt.Errorf("mediahub: decode onyxhub feed: %w", err)
 		}
 		for i := range feed.Requests {
+			feed.Requests[i].PosterPath = usablePoster(feed.Requests[i].PosterPath)
 			if feed.Requests[i].Seasons == nil {
 				feed.Requests[i].Seasons = []int{}
 			}
@@ -179,7 +180,7 @@ func feedEntries(rows []Request, reader string) []FeedEntry {
 			MediaType:   row.MediaType,
 			TMDBID:      row.TMDBID,
 			Title:       row.Title,
-			PosterPath:  row.PosterPath,
+			PosterPath:  usablePoster(row.PosterPath),
 			Seasons:     seasons,
 			Requester:   row.Requester,
 			RequestedAt: row.RequestedAt,

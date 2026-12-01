@@ -97,6 +97,8 @@ func main() {
 	go safego.Forever("indexer.RunGenreFiller", func() { indexer.RunGenreFiller(playbackContext) })
 	// Les titres connus de TMDB, pour compléter la recherche des demandes (ADR-0135).
 	handlers.StartRequestTitleIndex(playbackContext, filepath.Dir(absDbPath))
+	// Les affiches qu'un compagnon ne donne pas avec ses demandes.
+	handlers.StartRequestPosters()
 
 	// Initialize router
 	router := httprouter.New()

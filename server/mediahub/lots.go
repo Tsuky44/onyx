@@ -107,7 +107,6 @@ func GroupLots(rows []Request) []Lot {
 				MediaType:      row.MediaType,
 				TMDBID:         row.TMDBID,
 				Title:          row.Title,
-				PosterPath:     row.PosterPath,
 				Seasons:        []int{},
 				SeasonStatuses: []SeasonStatus{},
 				RequestedAt:    row.RequestedAt,
@@ -127,8 +126,10 @@ func GroupLots(rows []Request) []Lot {
 		if row.UpdatedAt > lot.UpdatedAt {
 			lot.UpdatedAt = row.UpdatedAt
 		}
+		// La première ligne qui a une affiche affichable : une affiche vide ou
+		// de Radarr ne doit pas masquer celle d'une autre saison.
 		if lot.PosterPath == nil {
-			lot.PosterPath = row.PosterPath
+			lot.PosterPath = usablePoster(row.PosterPath)
 		}
 		if lot.Progress == nil {
 			lot.Progress = row.Progress
@@ -195,6 +196,7 @@ func containsInt(values []int, wanted int) bool {
 // déjà un par demande, pour qu'ils aient la forme d'Onyx.
 func normalizeLegacyLots(lots []Lot) []Lot {
 	for i := range lots {
+		lots[i].PosterPath = usablePoster(lots[i].PosterPath)
 		if lots[i].RequestIDs == nil {
 			lots[i].RequestIDs = []int{}
 		}

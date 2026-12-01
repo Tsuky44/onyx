@@ -1,5 +1,6 @@
 import '../l10n/tr.dart';
 import 'media_details.dart' show EpisodeAirRef;
+import 'tmdb_image_url.dart';
 
 enum RequestMediaType { movie, tv }
 
@@ -82,9 +83,7 @@ class RequestMediaItem {
     );
   }
 
-  String? get posterUrl => posterPath == null || posterPath!.isEmpty
-      ? null
-      : 'https://image.tmdb.org/t/p/w500$posterPath';
+  String? get posterUrl => tmdbImageUrl(posterPath, 'w500');
   String? get backdropUrl => backdropPath == null || backdropPath!.isEmpty
       ? null
       : 'https://image.tmdb.org/t/p/original$backdropPath';

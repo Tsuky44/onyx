@@ -191,6 +191,8 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "note"?, "requester"? }] }`. Un lot regroupe les lignes par saison d'une même série et d'un même
   compte ; `status` est `pending`, `approved`, `processing`, `partial`, `available` ou `declined`,
   `note` le motif d'un refus. Capacité `my_requests` (format en lots : `mediahub_requests`).
+  `posterPath` est un chemin TMDB, ou l'adresse complète d'un autre hôte. Quand le compagnon n'en
+  donne pas, Onyx le lit chez TMDB en tâche de fond : `null` à une première lecture, là ensuite.
   Avec sorraa, un lot en route porte `"transfer": { "step", "state", "progress", "count" }`, et un
   lot devenu disponible depuis moins de dix heures `"arrived": { "count", "importedAt", "recap":
   { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce

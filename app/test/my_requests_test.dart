@@ -84,6 +84,16 @@ void main() {
     expect(request.toRequestItem().status, RequestMediaStatus.processing);
   });
 
+  test('une affiche en adresse complète n’est pas préfixée une seconde fois',
+      () {
+    const full = 'https://artworks.thetvdb.com/banners/got.jpg';
+    final request = MyRequest.fromJson({'tmdbId': 1399, 'posterPath': full});
+    expect(request.posterUrl, full);
+    expect(request.toRequestItem().posterUrl, full);
+    expect(MyRequest.fromJson({'posterPath': ''}).posterUrl, isNull);
+    expect(MyRequest.fromJson({'posterPath': null}).posterUrl, isNull);
+  });
+
   test(
       'un statut inconnu d’OnyxHub se lit « en attente », pas comme une erreur',
       () {

@@ -1,4 +1,5 @@
 import 'media_request.dart';
+import 'tmdb_image_url.dart';
 
 /// Les demandes faites depuis le dernier passage, lues chez OnyxHub par
 /// `GET /api/requests/feed` (ADR-0077). Réservé à `manage_settings`.
@@ -65,7 +66,5 @@ class RequestFeedEntry {
 
   /// L'affiche de la notification. w342 : assez pour l'image dépliée
   /// d'Android, sans peser plus de quelques dizaines de Ko sur le forfait.
-  String? get posterUrl => posterPath == null || posterPath!.isEmpty
-      ? null
-      : 'https://image.tmdb.org/t/p/w342$posterPath';
+  String? get posterUrl => tmdbImageUrl(posterPath, 'w342');
 }

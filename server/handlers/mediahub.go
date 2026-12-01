@@ -126,6 +126,7 @@ func serveMediaHubLots(w http.ResponseWriter, r *http.Request, userID int, scope
 	if lots == nil {
 		lots = []mediahub.Lot{}
 	}
+	requestPosters.Complete(lots)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(myRequestsResponse{Requests: lots})
 }
@@ -153,6 +154,7 @@ func MediaHubRequestFeed(w http.ResponseWriter, r *http.Request, _ httprouter.Pa
 		writeMediaHubFailure(w, "MediaHubRequestFeed", err)
 		return
 	}
+	requestPosters.CompleteFeed(feed.Requests)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(feed)
 }

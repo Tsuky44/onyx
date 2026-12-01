@@ -1,5 +1,6 @@
 import 'media_request.dart';
 import 'request_transfer.dart';
+import 'tmdb_image_url.dart';
 
 /// Où en est une demande chez MediaHub (ou OnyxHub). `approved` n'existe pas
 /// dans [RequestMediaStatus] : la demande est partie vers Radarr/Sonarr, rien
@@ -146,9 +147,7 @@ class MyRequest {
       seasonStatuses.length > 1 &&
       seasonStatuses.any((s) => s.status != seasonStatuses.first.status);
 
-  String? get posterUrl => posterPath == null || posterPath!.isEmpty
-      ? null
-      : 'https://image.tmdb.org/t/p/w185$posterPath';
+  String? get posterUrl => tmdbImageUrl(posterPath, 'w185');
 
   /// La fiche de demande, rechargée depuis TMDB par son identifiant.
   RequestMediaItem toRequestItem() => RequestMediaItem(
