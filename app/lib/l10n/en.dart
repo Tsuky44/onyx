@@ -1636,6 +1636,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Link your accounts, even with different names: the servers send each other your progress, your servers follow you on all your devices, and playback resumes on an available server.',
   'Lire':
       'Play',
+  'Lire dans {0} s':
+      'Play in {0} s',
   'Lire le synopsis complet':
       'Read the full synopsis',
   'Lié · {0}':

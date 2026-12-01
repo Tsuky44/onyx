@@ -62,6 +62,7 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
                       onPressed: onSkipIntro!,
                       metrics: m,
                       autoSkipIn: skipIntroCountdown,
+                      onHoldChanged: onSkipIntroHold,
                       segment: skipSegment,
                       capsule: true,
                     ),

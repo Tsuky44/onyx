@@ -40,6 +40,7 @@ class OnyxCapsuleButton extends StatefulWidget {
     required this.onPressed,
     this.icon,
     this.leading,
+    this.leadingBuilder,
     this.primary = false,
     this.selected = false,
     this.large = false,
@@ -57,6 +58,10 @@ class OnyxCapsuleButton extends StatefulWidget {
   /// Ce qui précède le libellé quand ce n'est pas une icône (les visages des
   /// invités d'une liste, sur « Partager »). Exclusif avec [icon].
   final Widget? leading;
+
+  /// Comme [leading], dessiné à l'encre du bouton, qui change avec le focus :
+  /// l'anneau du compte à rebours autour du triangle de « Lire ».
+  final Widget Function(Color ink)? leadingBuilder;
 
   /// Le choix attendu d'une fenêtre : blanc hors téléviseur.
   final bool primary;
@@ -134,7 +139,10 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
                   curve: AppMotion.curve,
                   height: height,
                   padding: EdgeInsetsDirectional.only(
-                    start: widget.leading != null ? 6 : (widget.large ? 26 : 18),
+                    start: widget.leading != null ||
+                            widget.leadingBuilder != null
+                        ? 6
+                        : (widget.large ? 26 : 18),
                     end: widget.large ? 26 : 18,
                   ),
                   decoration: BoxDecoration(color: fill, borderRadius: radius),
@@ -155,6 +163,9 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
                         const SizedBox(width: 10),
                       ] else if (widget.leading != null) ...[
                         widget.leading!,
+                        const SizedBox(width: 8),
+                      ] else if (widget.leadingBuilder != null) ...[
+                        widget.leadingBuilder!(ink),
                         const SizedBox(width: 8),
                       ] else if (widget.icon != null) ...[
                         Icon(widget.icon, size: 18, color: ink),

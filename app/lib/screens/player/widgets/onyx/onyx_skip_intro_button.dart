@@ -21,6 +21,12 @@ class OnyxSkipIntroButton extends StatefulWidget {
   /// to ask for.
   final Duration? autoSkipIn;
 
+  /// Le pointeur entre sur la pastille (vrai) ou en sort (faux). Le compte à
+  /// rebours, qui est au lecteur, attend sous le pointeur et repart de zéro
+  /// quand il s'en va : la pastille arrête son remplissage et le reprend du
+  /// début en même temps.
+  final ValueChanged<bool>? onHoldChanged;
+
   /// Ce que la pastille saute : seul son libellé en dépend.
   final SkipSegment segment;
 
@@ -29,6 +35,7 @@ class OnyxSkipIntroButton extends StatefulWidget {
     required this.onPressed,
     required this.metrics,
     this.autoSkipIn,
+    this.onHoldChanged,
     this.segment = SkipSegment.intro,
     this.capsule = false,
   });
@@ -75,6 +82,16 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     _fill.forward(from: 0);
   }
 
+  void _hold(bool held) {
+    if (widget.autoSkipIn == null) return;
+    if (held) {
+      _fill.stop();
+    } else {
+      _fill.forward(from: 0);
+    }
+    widget.onHoldChanged?.call(held);
+  }
+
   @override
   void dispose() {
     _fill.dispose();
@@ -101,6 +118,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
         child: InkWell(
           borderRadius: _radius,
           onTap: widget.onPressed,
+          onHover: _hold,
           child: Stack(
             children: [
               if (widget.autoSkipIn != null)
@@ -148,6 +166,7 @@ class OnyxSkipIntroSlot extends StatelessWidget {
   final VoidCallback onPressed;
   final OnyxChromeMetrics metrics;
   final Duration? autoSkipIn;
+  final ValueChanged<bool>? onHoldChanged;
   final SkipSegment segment;
 
   /// Vrai sur le chrome télé : la pastille forme alors sa propre rangée pour
@@ -159,6 +178,7 @@ class OnyxSkipIntroSlot extends StatelessWidget {
     required this.onPressed,
     required this.metrics,
     this.autoSkipIn,
+    this.onHoldChanged,
     this.segment = SkipSegment.intro,
     this.focusRow = false,
     this.capsule = false,
@@ -173,6 +193,7 @@ class OnyxSkipIntroSlot extends StatelessWidget {
       onPressed: onPressed,
       metrics: metrics,
       autoSkipIn: autoSkipIn,
+      onHoldChanged: onHoldChanged,
       segment: segment,
       capsule: capsule,
     );

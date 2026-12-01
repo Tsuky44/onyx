@@ -5,8 +5,9 @@ import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/playback_preferences_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The intro that skips itself: same countdown, same freeze-on-any-input as the
-/// next episode, and nothing at all until the preference is turned on.
+/// The intro that skips itself: a key or a tap freezes it like the next
+/// episode, a mouse over the pill holds it and its leaving starts it over, and
+/// nothing at all until the preference is turned on.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -53,7 +54,7 @@ void main() {
     expect(nav.introSkipTarget, 100);
   });
 
-  testWidgets('a mouse move or a key press calls the skip off', (tester) async {
+  testWidgets('a key press or a tap calls the skip off', (tester) async {
     await PlaybackPreferencesStorage.setAutoSkipIntro(true);
     var skipped = 0;
     final nav = buildController(onAutoSkipIntro: () => skipped++);
@@ -68,6 +69,47 @@ void main() {
     expect(skipped, 0);
     // The offer itself stays: the button is still there to be pressed.
     expect(nav.showSkipIntro, isTrue);
+  });
+
+  testWidgets('une souris qui bouge ne gèle pas l’intro', (tester) async {
+    await PlaybackPreferencesStorage.setAutoSkipIntro(true);
+    var skipped = 0;
+    final nav = buildController(onAutoSkipIntro: () => skipped++);
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    await tester.pump(const Duration(seconds: 2));
+    nav.onUserActivity(pointer: true);
+
+    expect(nav.introAutoSkipFrozen, isFalse);
+    await tester.pump(const Duration(seconds: 3));
+    expect(skipped, 1);
+  });
+
+  testWidgets(
+      'sous le pointeur l’intro attend ; il s’en va, le compte à rebours '
+      'repart de zéro, puis elle se passe', (tester) async {
+    await PlaybackPreferencesStorage.setAutoSkipIntro(true);
+    var skipped = 0;
+    final nav = buildController(onAutoSkipIntro: () => skipped++);
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    await tester.pump(const Duration(seconds: 3));
+    nav.holdIntroAutoSkip(true);
+    await tester.pump(const Duration(seconds: 20));
+    expect(skipped, 0, reason: 'le pointeur est dessus');
+    // La pastille reste pleine de son compte à rebours, à l'arrêt.
+    expect(nav.introAutoSkipCountdown, isNotNull);
+
+    nav.holdIntroAutoSkip(false);
+    expect(nav.introCountdownSeconds,
+        EpisodeNavigationController.autoSkipIntroSeconds);
+    await tester.pump(const Duration(seconds: 4));
+    expect(skipped, 0, reason: 'repart du début, pas d’où il en était');
+    await tester.pump(const Duration(seconds: 1));
+    expect(skipped, 1);
+    expect(nav.showSkipIntro, isFalse);
   });
 
   testWidgets('does nothing at all while the preference is off',
