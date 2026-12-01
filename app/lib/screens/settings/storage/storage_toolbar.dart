@@ -259,6 +259,7 @@ class StorageSelectionBar extends StatelessWidget {
     final count = trPlural(browser.selectedCount, '{0} titre sélectionné',
         '{0} titres sélectionnés');
     final bytes = formatBytes(browser.selectedBytes);
+    final blocked = browser.selectionBlock;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
@@ -308,11 +309,14 @@ class StorageSelectionBar extends StatelessWidget {
                 onPressed: browser.clearSelection,
                 child: Text(tr('Tout désélectionner')),
               ),
-              FilledButton.icon(
-                style: storageDangerStyle(),
-                onPressed: onDelete,
-                icon: const Icon(AppIcons.delete, size: 18),
-                label: Text(tr('Supprimer la sélection')),
+              StorageBlockedTooltip(
+                reason: blocked,
+                child: FilledButton.icon(
+                  style: storageDangerStyle(),
+                  onPressed: blocked == null ? onDelete : null,
+                  icon: const Icon(AppIcons.delete, size: 18),
+                  label: Text(tr('Supprimer la sélection')),
+                ),
               ),
             ],
           ),

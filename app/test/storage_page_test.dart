@@ -623,7 +623,7 @@ void main() {
       final api = await pump(
         tester,
         prepare: (api) => api.failures[2] =
-            StorageFakeApi.refusal(502, 'Sonarr ne répond pas.'),
+            StorageFakeApi.refusal(424, 'Sonarr ne répond pas.'),
       );
       await selectAll(tester);
       await tester.tap(inSheet('Supprimer (3)'));

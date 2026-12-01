@@ -122,9 +122,15 @@ class StorageList {
     required this.items,
     required this.requestsAvailable,
     this.trackingChoice = false,
+    this.deletionBlocked = '',
   });
 
   final List<StorageItem> items;
+
+  /// Pourquoi aucune suppression n'aboutira, dit par le serveur et prêt à
+  /// afficher (un MediaHub trop ancien). Vide : rien ne s'y oppose, ou le
+  /// serveur est plus ancien et ne le sait pas d'avance.
+  final String deletionBlocked;
 
   /// Le serveur sait supprimer sans arrêter le suivi (`stop_tracking=false`).
   /// Faux, la case « Arrêter le suivi » ne se montre pas : elle ne servirait
@@ -142,6 +148,7 @@ class StorageList {
         ],
         requestsAvailable: json['requests_available'] == true,
         trackingChoice: json['tracking_choice'] == true,
+        deletionBlocked: json['deletion_blocked']?.toString() ?? '',
       );
 }
 

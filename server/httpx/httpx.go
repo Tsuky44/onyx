@@ -112,12 +112,37 @@ var (
 	// answering.
 	Long = newClient(30 * time.Second)
 
+	// Unhurried attend aussi longtemps que son appelant : le retrait d'un titre,
+	// dont MediaHub efface les fichiers avant de répondre. Pas d'échéance
+	// globale : les 30 s de Long coupaient la suppression bien avant les 60 s
+	// que son appelant lui donnait. L'appelant borne par le contexte.
+	//
+	// Une redirection qui change la méthode n'est pas suivie : un POST de
+	// retrait devenait un GET, dont la réponse se lisait comme la sienne.
+	Unhurried = keepingMethod(newClient(0))
+
 	// Download rapatrie un fichier de plusieurs dizaines de Mo (les installeurs
 	// d'une Release GitHub, ADR-0062). Pas d'échéance globale : elle couperait
 	// le transfert d'un hôte sur une liaison lente. L'appelant borne par le
 	// contexte de la requête qui attend le fichier.
 	Download = newClient(0)
 )
+
+// keepingMethod arrête client à la première redirection qui change la méthode
+// (301, 302 et 303 d'un POST) : sa réponse est rendue telle quelle. 307 et 308,
+// qui la gardent, sont suivies.
+func keepingMethod(client *http.Client) *http.Client {
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("httpx: trop de redirections")
+		}
+		if req.Method != via[0].Method {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	return client
+}
 
 // UserDirected sert les appels vers une adresse qu'un utilisateur a saisie
 // lui-même : le serveur Emby de son compte.

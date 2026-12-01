@@ -286,13 +286,17 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   saison) demande d'abord à MediaHub (`POST /library/removals`) de retirer le titre de sorraa ou de
   Radarr/Sonarr et d'en supprimer les demandes, puis efface les fichiers → `{ "files_removed",
   "bytes_freed", "mediahub": { "manager", "managerRemoved", "requestsRemoved" } | null }` (`null` sans
-  MediaHub configuré ou sans TMDB). `502` si MediaHub échoue, est trop ancien ou refuse : rien n'est
-  supprimé. `409` (fichier hors bibliothèque, ou titre que quelqu'un regarde) est rendu avant tout
-  appel à MediaHub. La liste dit aussi qui regarde chaque titre (`"playing_by": [noms]`) et si la case
+  MediaHub configuré ou sans TMDB). `424` `{ "error", "uncertain"? }` si MediaHub échoue, est trop ancien ou
+  refuse : Onyx n'efface rien. `uncertain` : le retrait est parti sans qu'on en sache l'issue (pas de réponse à
+  temps, page d'un proxy), et ce n'est pas un échec. Jamais `502` ni `504`, dont un proxy remplace le corps.
+  `409` (fichier hors bibliothèque, film ou série que quelqu'un regarde, toutes versions comprises, titre déjà en
+  cours de suppression : `uncertain`) est rendu avant tout appel à MediaHub. Une suppression partie va à son terme même si l'app raccroche. La liste porte
+  `"deletion_blocked"?`, prêt à afficher : pourquoi aucun titre ayant un TMDB ne pourra être supprimé (MediaHub
+  sans la route du retrait, OnyxHub, clé absente ou refusée, compte sans le droit). L'app grise alors ses boutons. La liste dit aussi qui regarde chaque titre (`"playing_by": [noms]`) et si la case
   « Arrêter le suivi » a un sens (`"tracking_choice"`, la fonction `removal-keep-tracking` du ping de
   MediaHub). `DELETE …?stop_tracking=false` garde le titre chez le gestionnaire : MediaHub n'oublie que
   les demandes (`POST /library/removals/requests`) et Onyx efface les fichiers, après avoir vérifié
-  qu'il peut écrire ; `502` avec un MediaHub qui ne connaît pas cette route.
+  qu'il peut écrire ; `424` avec un MediaHub qui ne connaît pas cette route.
 * `POST /api/integrations/onyxhub/imported` (sans compte, `Authorization: Bearer <mediahub_api_key>`,
   ADR-0074) — l'équivalent pour OnyxHub : `{ "tmdbId", "mediaType", "paths": [...] }` (100 au plus)
   → `202 { "status": "queued" }`. Capacité `onyxhub_import_signal`.

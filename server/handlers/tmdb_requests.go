@@ -150,7 +150,7 @@ func TmdbRequestCatalog(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 	}
 
 	if err != nil {
-		writeJSONError(w, http.StatusBadGateway, "La requête TMDB a échoué")
+		writeJSONError(w, statusDependencyFailed, "La requête TMDB a échoué")
 		return
 	}
 
@@ -577,7 +577,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 	)
 	resp, err := tmdb.Get(client, reqURL)
 	if err != nil {
-		writeJSONError(w, http.StatusBadGateway, "Impossible de récupérer la saison sur TMDB")
+		writeJSONError(w, statusDependencyFailed, "Impossible de récupérer la saison sur TMDB")
 		return
 	}
 	defer resp.Body.Close()
@@ -586,7 +586,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 	if resp.StatusCode != http.StatusOK {
-		writeJSONError(w, http.StatusBadGateway, "TMDB a renvoyé une erreur")
+		writeJSONError(w, statusDependencyFailed, "TMDB a renvoyé une erreur")
 		return
 	}
 
@@ -603,7 +603,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		} `json:"episodes"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&tmdbResp); err != nil {
-		writeJSONError(w, http.StatusBadGateway, "Réponse TMDB illisible")
+		writeJSONError(w, statusDependencyFailed, "Réponse TMDB illisible")
 		return
 	}
 

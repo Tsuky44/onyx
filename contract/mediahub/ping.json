@@ -11,6 +11,6 @@
     "id": 12,
     "name": "lea",
     "role": "Membre",
-    "can": { "read": true, "request": true, "readAllRequests": false, "moderate": false, "delete": false, "interactiveSearch": false, "retryImport": false }
+    "can": { "read": true, "request": true, "readAllRequests": false, "moderate": false, "delete": false, "interactiveSearch": false, "retryImport": false, "deleteMedia": false }
   }
 }

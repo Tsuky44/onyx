@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,63 @@ import 'test_doubles.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Les fichiers de contract/ sont ce que le serveur écrit vraiment
+  // (server/handlers/contract_test.go) : une clé renommée d'un côté se voit ici.
+  group('le contrat avec le serveur', () {
+    Map<String, dynamic> contract(String name) =>
+        jsonDecode(File('../contract/$name.json').readAsStringSync())
+            as Map<String, dynamic>;
+
+    test('la liste', () {
+      final list = StorageList.fromJson(contract('admin_storage'));
+      expect(list.requestsAvailable, isTrue);
+      expect(list.trackingChoice, isTrue);
+      expect(list.deletionBlocked, 'deletion_blocked-value');
+      final item = list.items.single;
+      expect(item.id, greaterThan(0));
+      expect(item.isShow, isTrue);
+      expect(item.title, 'title-value');
+      expect(item.tmdbId, greaterThan(0));
+      expect(item.path, 'path-value');
+      expect(item.size, greaterThan(0));
+      expect(item.episodeCount, greaterThan(0));
+      expect(item.posterUrl, 'poster_url-value');
+      expect(item.addedAt, DateTime.utc(2026, 1, 2, 3, 4, 5).toLocal());
+      expect(item.lastPlayedAt, DateTime.utc(2026, 1, 3, 3, 4, 5).toLocal());
+      expect(item.playingBy, ['playing_by-value']);
+      final request = item.requests.single;
+      expect(request.requester, 'requester-value');
+      expect(request.status, 'available');
+      expect(request.seasons, hasLength(1));
+      expect(request.requestedAt, DateTime.utc(2026, 1, 1, 3, 4, 5).toLocal());
+    });
+
+    test('une suppression réussie', () {
+      final report =
+          StorageDeleteReport.fromJson(contract('admin_storage_delete'));
+      expect(report.filesRemoved, greaterThan(0));
+      expect(report.bytesFreed, greaterThan(0));
+      expect(report.mediaHub!.manager, 'sorraa');
+      expect(report.mediaHub!.managerRemoved, isTrue);
+      expect(report.mediaHub!.requestsRemoved, greaterThan(0));
+    });
+
+    test('une suppression dont l’issue est inconnue', () {
+      final options = RequestOptions(path: '/api/admin/storage/1');
+      final error = DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<Object?>(
+          requestOptions: options,
+          statusCode: 424,
+          data: contract('admin_storage_failed'),
+        ),
+      );
+      expect(storageDeleteError(error), 'error-value');
+      expect(storageDeleteUncertain(error), isTrue);
+    });
+  });
 
   group('la liste', () {
     test('se lit avec ses demandes et ses lectures en cours', () {
@@ -61,6 +119,14 @@ void main() {
       expect(dark.isPlaying, isTrue);
     });
 
+    test('dit pourquoi rien ne pourra être supprimé', () {
+      final list = StorageList.fromJson({
+        'items': <Object?>[],
+        'deletion_blocked': 'Mettez MediaHub à jour.',
+      });
+      expect(list.deletionBlocked, 'Mettez MediaHub à jour.');
+    });
+
     test('d’un serveur plus ancien se lit sans les champs ajoutés', () {
       final list = StorageList.fromJson({
         'items': [
@@ -68,6 +134,7 @@ void main() {
         ],
       });
       expect(list.trackingChoice, isFalse);
+      expect(list.deletionBlocked, isEmpty);
       expect(list.items.single.isPlaying, isFalse);
       expect(list.items.single.requestedAt, isNull);
     });
@@ -153,6 +220,24 @@ void main() {
     test('garde le suivi quand la case est décochée', () async {
       final sent = await delete(stopTracking: false);
       expect(sent.uri.query, 'stop_tracking=false');
+    });
+
+    test('une réponse qui n’est pas un rapport n’est pas une réussite',
+        () async {
+      final api = ApiClient(
+        httpClient: Dio()
+          ..httpClientAdapter = Adapter((options) => ResponseBody.fromString(
+                jsonEncode({'status': 'ok'}),
+                200,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              )),
+      );
+      await expectLater(
+        api.deleteAdminStorage(7),
+        throwsA(predicate<Object>(storageDeleteUncertain)),
+      );
     });
 
     test('laisse 90 s au serveur, que l’intercepteur ne lui reprend pas',
@@ -294,6 +379,96 @@ void main() {
           contains('Le serveur actif a changé'));
       expect(storageDeleteError(StateError('x')), 'La suppression a échoué.');
     });
+
+    test('un serveur qui ne sait pas si le titre est parti n’a pas échoué', () {
+      DioException refusal(Object body) {
+        final options = RequestOptions(path: '/api/admin/storage/1');
+        return DioException(
+          requestOptions: options,
+          type: DioExceptionType.badResponse,
+          response: Response<Object?>(
+              requestOptions: options, statusCode: 424, data: body),
+        );
+      }
+
+      final lost = refusal(
+          {'error': 'MediaHub n’a pas répondu à temps.', 'uncertain': true});
+      expect(storageDeleteUncertain(lost), isTrue);
+      expect(storageDeleteError(lost), 'MediaHub n’a pas répondu à temps.');
+      for (final certain in [
+        refusal({'error': 'sorraa refuse.'}),
+        refusal({'error': 'sorraa refuse.', 'uncertain': false}),
+      ]) {
+        expect(storageDeleteUncertain(certain), isFalse);
+        expect(storageDeleteError(certain), 'sorraa refuse.');
+      }
+    });
+
+    test('un serveur d’avant, qui répond 502 à tout, dit sa raison et le doute',
+        () {
+      final options = RequestOptions(path: '/api/admin/storage/1');
+      final error = DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<Object?>(
+            requestOptions: options,
+            statusCode: 502,
+            data: {'error': 'MediaHub ne répond pas.'}),
+      );
+      expect(storageDeleteError(error), 'MediaHub ne répond pas.');
+      expect(storageDeleteUncertain(error), isTrue);
+    });
+
+    // Le code, ce que l'app doit en dire, et si le titre a pu partir.
+    for (final (status, says, uncertain) in [
+      (502, 'Un proxy a répondu 502 à la place du serveur', true),
+      (504, 'Un proxy a répondu 504 à la place du serveur', true),
+      (500, 'Un proxy a répondu 500 à la place du serveur', true),
+      (503, 'Un proxy a répondu 503 à la place du serveur', true),
+      (520, 'Un proxy a répondu 520 à la place du serveur', true),
+      (522, 'Un proxy a répondu 522 à la place du serveur', true),
+      (524, 'Un proxy a répondu 524 à la place du serveur', true),
+      (408, 'Un proxy a répondu 408 à la place du serveur', true),
+      (521, 'n’arrive pas à le joindre (code 521)', false),
+      (523, 'n’arrive pas à le joindre (code 523)', false),
+      (525, 'n’arrive pas à le joindre (code 525)', false),
+      (526, 'n’arrive pas à le joindre (code 526)', false),
+      (530, 'n’arrive pas à le joindre (code 530)', false),
+      (403, 'refusée sans explication (code 403)', false),
+      (405, 'refusée sans explication (code 405)', false),
+      (429, 'refusée sans explication (code 429)', false),
+      (404, 'Ce serveur est trop ancien', false),
+    ]) {
+      test('une réponse $status qui n’est pas du serveur dit ce qu’on en sait',
+          () {
+        for (final body in <Object?>[
+          '<html>une page</html>',
+          null,
+          // Cloudflare peut répondre en JSON, sans la phrase du serveur ; une
+          // passerelle met parfois un objet à sa place.
+          {'status': status, 'title': 'Error'},
+          {
+            'error': {'code': status},
+          },
+        ]) {
+          final options = RequestOptions(path: '/api/admin/storage/1');
+          final error = DioException(
+            requestOptions: options,
+            type: DioExceptionType.badResponse,
+            response: Response<Object?>(
+                requestOptions: options, statusCode: status, data: body),
+          );
+          final text = storageDeleteError(error);
+          expect(text, contains(says), reason: '$body');
+          expect(storageDeleteUncertain(error), uncertain, reason: '$body');
+          if (uncertain) {
+            expect(text, isNot(contains('rien n’a été supprimé')),
+                reason: 'le titre est peut-être parti');
+            expect(text, contains('Actualisez'));
+          }
+        }
+      });
+    }
 
     test('« Ajouté » n’explique que les modes qu’il propose', () {
       expect(storageAddedHint(StorageDateMode.olderThan, 6),

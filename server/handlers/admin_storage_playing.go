@@ -65,10 +65,12 @@ func sortedNames(set map[string]bool) []string {
 }
 
 // storageFamily rend le média, ses saisons et ses épisodes : ce qui partirait
-// avec lui.
+// avec lui. Pour un film, ses autres versions aussi : MediaHub le retire par son
+// TMDB, et le gestionnaire efface tous les fichiers de ce film.
 func storageFamily(id int) (map[int]bool, error) {
 	rows, err := database.DB.Query(`SELECT id FROM medias
-		WHERE id = ?1 OR parent_id = ?1 OR parent_id IN (SELECT id FROM medias WHERE parent_id = ?1)`, id)
+		WHERE id = ?1 OR parent_id = ?1 OR parent_id IN (SELECT id FROM medias WHERE parent_id = ?1)
+			OR (type = 'movie' AND tmdb_id > 0 AND tmdb_id = (SELECT tmdb_id FROM medias WHERE id = ?1 AND type = 'movie'))`, id)
 	if err != nil {
 		return nil, err
 	}

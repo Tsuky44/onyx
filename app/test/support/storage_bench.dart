@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/models/storage_admin.dart';
+import 'package:onyx/screens/settings/pages/storage_page.dart';
 import 'package:onyx/screens/settings/storage/storage_row.dart';
 import 'package:onyx/screens/settings/storage/storage_target.dart';
+import 'package:onyx/screens/settings/widgets/settings_ui.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:provider/provider.dart';
 
 /// Le banc des tests du gestionnaire de stockage : un serveur en mémoire et de
 /// quoi désigner une ligne, sa case et sa suppression.
@@ -82,7 +85,14 @@ class StorageFakeApi extends ApiClient {
   }
 
   /// Le refus du serveur : son code et son message prêt à afficher.
-  static DioException refusal(int status, String message) {
+  /// [uncertain] : il ne sait pas si le titre est parti.
+  static DioException refusal(int status, String message,
+          {bool uncertain = false}) =>
+      answer(status, {'error': message, if (uncertain) 'uncertain': true});
+
+  /// Une réponse d'erreur et son corps, quel qu'il soit : la page d'un proxy
+  /// posé devant le serveur est un texte.
+  static DioException answer(int status, Object? body) {
     final options = RequestOptions(path: '/api/admin/storage');
     return DioException(
       requestOptions: options,
@@ -90,11 +100,15 @@ class StorageFakeApi extends ApiClient {
       response: Response<Object?>(
         requestOptions: options,
         statusCode: status,
-        data: {'error': message},
+        data: body,
       ),
     );
   }
 }
+
+/// La page d'erreur que Cloudflare met à la place d'un 502 ou d'un 504.
+const String storageProxyPage =
+    '<!DOCTYPE html><title>502: Bad gateway</title>';
 
 const int storageGo = 1000 * 1000 * 1000;
 
@@ -107,6 +121,7 @@ List<StorageItem> storageLibrary({List<String> playing = const []}) {
       id: 1,
       isShow: false,
       title: 'Alien',
+      tmdbId: 348,
       size: 12 * storageGo,
       addedAt: now.subtract(const Duration(days: 900)),
       lastPlayedAt: now.subtract(const Duration(days: 800)),
@@ -123,6 +138,7 @@ List<StorageItem> storageLibrary({List<String> playing = const []}) {
       id: 2,
       isShow: false,
       title: 'Brazil',
+      tmdbId: 68,
       size: 4 * storageGo,
       addedAt: now.subtract(const Duration(days: 20)),
       lastPlayedAt: now.subtract(const Duration(days: 1, hours: 1)),
@@ -131,6 +147,7 @@ List<StorageItem> storageLibrary({List<String> playing = const []}) {
       id: 3,
       isShow: false,
       title: 'Chinatown',
+      tmdbId: 829,
       size: 2 * storageGo,
       addedAt: now.subtract(const Duration(days: 10)),
     ),
@@ -138,6 +155,7 @@ List<StorageItem> storageLibrary({List<String> playing = const []}) {
       id: 4,
       isShow: true,
       title: 'Dark',
+      tmdbId: 70523,
       size: 80 * storageGo,
       episodeCount: 18,
     ),
@@ -148,12 +166,65 @@ StorageList storageList({
   List<StorageItem>? items,
   bool requests = true,
   bool tracking = true,
+  String blocked = '',
 }) =>
     StorageList(
       items: items ?? storageLibrary(),
       requestsAvailable: requests,
       trackingChoice: tracking,
+      deletionBlocked: blocked,
     );
+
+/// [count] films, du plus lourd au plus léger : une liste qui défile.
+List<StorageItem> storageFilms(int count) => [
+      for (var i = 0; i < count; i++)
+        StorageItem(
+          id: i + 1,
+          isShow: false,
+          title: 'Film ${i + 1}',
+          size: (count - i) * storageGo,
+        ),
+    ];
+
+/// Monte la page comme dans les réglages, dans une fenêtre de [size].
+Future<StorageFakeApi> pumpStoragePage(
+  WidgetTester tester, {
+  Size size = const Size(1280, 900),
+  StorageList? list,
+  double textScale = 1,
+  bool reducedMotion = false,
+  void Function(StorageFakeApi api)? prepare,
+}) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = size;
+  addTearDown(tester.view.reset);
+  final platform = tester.platformDispatcher;
+  platform.textScaleFactorTestValue = textScale;
+  addTearDown(platform.clearTextScaleFactorTestValue);
+  if (reducedMotion) {
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+  }
+
+  final api = StorageFakeApi(list ?? storageList());
+  prepare?.call(api);
+  await tester.pumpWidget(Provider<ApiClient>.value(
+    value: api,
+    child: MaterialApp(
+      home: Scaffold(
+        body: SettingsLayout(
+          isWide: size.width >= 840,
+          openSection: (_) {},
+          child: const StoragePage(),
+        ),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  return api;
+}
 
 /// Les titres des lignes à l'écran, de haut en bas.
 List<String> shownTitles(WidgetTester tester) => [

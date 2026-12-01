@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "type": "show",
+      "title": "title-value",
+      "tmdb_id": 2,
+      "path": "path-value",
+      "size": 3,
+      "episode_count": 4,
+      "added_at": "2026-01-02T03:04:05Z",
+      "last_played_at": "2026-01-03T03:04:05Z",
+      "poster_url": "poster_url-value",
+      "requests": [
+        {
+          "requester": "requester-value",
+          "requested_at": "2026-01-01T03:04:05Z",
+          "status": "available",
+          "seasons": [
+            1
+          ]
+        }
+      ],
+      "playing_by": [
+        "playing_by-value"
+      ]
+    }
+  ],
+  "requests_available": true,
+  "tracking_choice": true,
+  "deletion_blocked": "deletion_blocked-value"
+}

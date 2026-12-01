@@ -13,6 +13,7 @@ import 'storage_browser.dart';
 import 'storage_filter_bar.dart';
 import 'storage_row.dart';
 import 'storage_search_row.dart';
+import 'storage_target.dart';
 import 'storage_toolbar.dart';
 
 /// Ce que la page du stockage fait défiler : l'en-tête (le poids, la
@@ -158,6 +159,7 @@ class StorageListView extends StatelessWidget {
           columns: columns,
           selected: browser.isSelected(item.id),
           open: item.id == openId,
+          blocked: browser.deletionBlockOf(item),
           requestsAvailable: browser.requestsAvailable,
           onOpen: () => onOpen(item),
           onToggle: () => browser.toggle(item.id),
@@ -234,6 +236,14 @@ class _Intro extends StatelessWidget {
               ),
           ],
           if (browser.hasList) ...[
+            // Avant tout le reste : on le lit avant de choisir quoi supprimer.
+            if (browser.deletionBlocked.isNotEmpty)
+              StorageReadable(
+                child: SettingsBanner(
+                  browser.deletionBlocked,
+                  tone: BannerTone.error,
+                ),
+              ),
             StorageBalance(browser: browser),
             const SizedBox(height: 16),
             if (!browser.requestsAvailable)

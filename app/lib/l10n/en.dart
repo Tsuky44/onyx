@@ -5318,4 +5318,12 @@ const Map<String, String> kEnglish = <String, String>{
       'Deleted account',
   'La réponse du serveur est illisible : le titre est peut-être déjà supprimé. Actualisez dans un instant.':
       'The server’s answer could not be read: the title may already be deleted. Refresh in a moment.',
+  'Le proxy devant le serveur n’arrive pas à le joindre (code {0}) : rien n’a été supprimé.':
+      'The proxy in front of the server can’t reach it (code {0}): nothing was deleted.',
+  'Un proxy a répondu 502 à la place du serveur, et son explication s’est perdue : la suppression a été refusée, ou se termine encore. Actualisez dans un instant, et mettez le serveur Onyx à jour pour lire la raison.':
+      'A proxy answered 502 instead of the server, and its explanation was lost: the deletion was refused, or is still finishing. Refresh in a moment, and update the Onyx server to read the reason.',
+  'Un proxy a répondu {0} à la place du serveur, sans explication : la suppression se termine peut-être encore. Actualisez dans un instant.':
+      'A proxy answered {0} instead of the server, without saying why: the deletion may still be finishing. Refresh in a moment.',
+  'La demande a été refusée sans explication (code {0}), sans doute par un proxy devant le serveur : rien n’a été supprimé.':
+      'The request was refused without saying why (code {0}), probably by a proxy in front of the server: nothing was deleted.',
 };

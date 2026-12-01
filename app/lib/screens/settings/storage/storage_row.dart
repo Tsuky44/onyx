@@ -29,6 +29,7 @@ class StorageRow extends StatelessWidget {
     required this.onToggle,
     required this.onDelete,
     this.onLongPress,
+    this.blocked,
   });
 
   final StorageItem item;
@@ -42,6 +43,9 @@ class StorageRow extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onDelete;
   final VoidCallback? onLongPress;
+
+  /// Pourquoi le titre ne peut pas être supprimé ; nul, il le peut.
+  final String? blocked;
 
   /// Une ligne dont chaque texte est rempli : la liste y mesure la hauteur de
   /// toutes les autres (`SliverPrototypeExtentList`), à la taille de texte du
@@ -123,8 +127,8 @@ class StorageRow extends StatelessWidget {
           SizedBox(
             width: StorageCheckbox.extentOf(context),
             child: IconButton(
-              tooltip: tr('Supprimer {0}', [item.title]),
-              onPressed: onDelete,
+              tooltip: storageDeleteLabel(item.title, blocked: blocked),
+              onPressed: blocked == null ? onDelete : null,
               icon: const Icon(AppIcons.delete, size: 20),
             ),
           ),

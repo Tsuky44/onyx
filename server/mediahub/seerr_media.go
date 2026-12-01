@@ -423,21 +423,33 @@ func (c Client) seerrForget(ctx context.Context, as Account, tmdbID int, mediaTy
 
 	// Seerr répond 404 quand Radarr ou Sonarr n'a pas le titre comme quand
 	// la route n'existe pas (un Overseerr ancien) : dans les deux cas il n'y
-	// a rien à retirer de plus, et la fiche part quand même.
-	_, err = c.seerr(ctx, http.MethodDelete, media+"/file", identity.user.ID, nil, nil)
+	// a rien à retirer de plus, et la fiche part quand même. Tout autre refus
+	// arrête là : le titre, encore suivi, serait retéléchargé.
+	traced, sent := traceRemoval(ctx)
+	_, err = c.seerr(traced, http.MethodDelete, media+"/file", identity.user.ID, nil, nil)
 	switch {
 	case err == nil:
 		removal.ManagerRemoved = true
-	case errors.As(err, &refused) && refused.Status == http.StatusForbidden:
-		return Removal{}, err
-	case !errors.As(err, &refused):
-		return Removal{}, err
+	case errors.As(err, &refused) && refused.Status == http.StatusNotFound:
+	default:
+		return Removal{}, seerrRemovalFailure(err, sent(), false)
 	}
 
-	if _, err := c.seerr(ctx, http.MethodDelete, media, identity.user.ID, nil, nil); err != nil {
-		return Removal{}, err
+	if _, err := c.seerr(traced, http.MethodDelete, media, identity.user.ID, nil, nil); err != nil {
+		return Removal{}, seerrRemovalFailure(err, sent(), removal.ManagerRemoved)
 	}
 	removal.RequestsRemoved = len(info.Requests)
 	c.forgetSeerrDetails(mediaType, tmdbID)
 	return removal, nil
+}
+
+// seerrRemovalFailure : le corps d'un refus de Seerr est toujours réécrit par
+// Onyx, celui d'un proxy aussi. Une panne (5xx) ne prouve donc pas que rien
+// n'est parti, et erased dit que les fichiers le sont déjà.
+func seerrRemovalFailure(err error, sent, erased bool) error {
+	var refused *StatusError
+	if erased || errors.As(err, &refused) && refused.Status >= http.StatusInternalServerError {
+		return fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+	}
+	return removalFailure(err, sent)
 }

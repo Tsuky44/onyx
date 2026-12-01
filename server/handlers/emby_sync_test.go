@@ -107,7 +107,7 @@ func TestEmbySyncBothWays(t *testing.T) {
 		LinkEmby(w, httptest.NewRequest(http.MethodPut, "/api/me/emby", bytes.NewReader(body)), nil, 1)
 		return w.Code
 	}
-	if code := link("wrong"); code != http.StatusBadGateway {
+	if code := link("wrong"); code != http.StatusFailedDependency {
 		t.Fatalf("bad password accepted: %d", code)
 	}
 	if code := link("secret"); code != http.StatusOK {

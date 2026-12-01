@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart' show DioException, DioExceptionType;
+import 'package:dio/dio.dart' show DioException, DioExceptionType, Response;
 
 import '../../../l10n/locale_formats.dart';
 import '../../../l10n/tr.dart';
@@ -215,6 +215,12 @@ String storageRequestStatus(String status) => switch (status) {
 
 // La suppression
 
+/// Le nom du bouton qui supprime [name], avec ce qui l'en empêche.
+String storageDeleteLabel(String name, {String? blocked}) {
+  final label = tr('Supprimer {0}', [name]);
+  return blocked == null ? label : tr('{0} : {1}', [label, blocked]);
+}
+
 /// « 12,4 Go libérés · retiré de sorraa · 2 demande(s) supprimée(s) ».
 String storageDeletedText(StorageDeleteReport report) {
   final parts = [tr('{0} libérés', [formatBytes(report.bytesFreed)])];
@@ -232,12 +238,43 @@ String storageDeletedText(StorageDeleteReport report) {
   return '${parts.join(' · ')}.';
 }
 
+/// Le refus que le serveur a écrit lui-même ({error}) ; nul quand le corps est
+/// celui d'un autre : la page d'erreur d'un proxy posé devant lui, en HTML ou
+/// en JSON.
+Map<Object?, Object?>? _refusalOf(Response<Object?> response) {
+  final data = response.data;
+  if (data is! Map || data['error'] is! String) return null;
+  // Le serveur n'a jamais répondu ces codes : c'est un proxy qui parle.
+  final status = response.statusCode ?? 0;
+  return status == 408 || status == 504 || status >= 520 ? null : data;
+}
+
+/// Les codes par lesquels Cloudflare dit qu'il n'a pas joint le serveur : la
+/// requête n'a pas pu y arriver. 520, 522 et 524 n'en sont pas.
+const _neverReached = {521, 523, 525, 526, 530};
+
+/// Un proxy a répondu à la place du serveur, qui a pu recevoir la demande et y
+/// travaille peut-être encore.
+bool _maybeReached(int status) =>
+    status == 408 || (status >= 500 && !_neverReached.contains(status));
+
 /// La suppression est partie et on ne sait pas comment elle a fini : pas de
-/// réponse (une analyse de bibliothèque fait attendre le serveur), ou une
-/// réponse illisible.
+/// réponse (une analyse de bibliothèque fait attendre le serveur), une réponse
+/// illisible, celle d'un proxy, ou un serveur qui le dit lui-même (MediaHub ne
+/// lui a pas répondu à temps).
 bool storageDeleteUncertain(Object error) {
   if (error is TypeError) return true;
-  if (error is! DioException || error.response != null) return false;
+  if (error is! DioException) return false;
+  final response = error.response;
+  if (response != null) {
+    final refusal = _refusalOf(response);
+    // Un serveur d'avant « uncertain » répondait 502 à tout, y compris à un
+    // MediaHub resté muet pendant qu'il effaçait.
+    if (refusal != null) {
+      return refusal['uncertain'] == true || response.statusCode == 502;
+    }
+    return _maybeReached(response.statusCode ?? 0);
+  }
   return switch (error.type) {
     DioExceptionType.receiveTimeout ||
     DioExceptionType.sendTimeout ||
@@ -258,20 +295,53 @@ String storageDeleteError(Object error) {
     return tr('La réponse du serveur est illisible : le titre est peut-être '
         'déjà supprimé. Actualisez dans un instant.');
   }
-  if (error is DioException && error.response == null) {
-    return switch (error.type) {
-      // Le serveur travaille peut-être encore : dire « échec » tout court
-      // ferait croire que le titre est intact.
-      DioExceptionType.receiveTimeout ||
-      DioExceptionType.sendTimeout =>
-        tr('Le serveur met trop de temps à répondre : la suppression se '
-            'termine peut-être encore. Actualisez dans un instant.'),
-      DioExceptionType.connectionError ||
-      DioExceptionType.unknown =>
-        tr('La connexion au serveur s’est coupée : la suppression se termine '
-            'peut-être encore. Actualisez dans un instant.'),
-      _ => tr('Le serveur ne répond pas.'),
-    };
+  if (error is DioException) {
+    final response = error.response;
+    if (response == null) {
+      return switch (error.type) {
+        // Le serveur travaille peut-être encore : dire « échec » tout court
+        // ferait croire que le titre est intact.
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.sendTimeout =>
+          tr('Le serveur met trop de temps à répondre : la suppression se '
+              'termine peut-être encore. Actualisez dans un instant.'),
+        DioExceptionType.connectionError ||
+        DioExceptionType.unknown =>
+          tr('La connexion au serveur s’est coupée : la suppression se termine '
+              'peut-être encore. Actualisez dans un instant.'),
+        _ => tr('Le serveur ne répond pas.'),
+      };
+    }
+    final status = response.statusCode ?? 0;
+    if (_refusalOf(response) == null) {
+      return status == 404
+          ? tr('Ce serveur est trop ancien pour cette fonction. Mettez-le à jour.')
+          : _proxyError(status);
+    }
   }
   return settingsErrorText(error, tr('La suppression a échoué.'));
+}
+
+/// Ce qu'on sait d'une réponse qui n'est pas celle du serveur : son code, et si
+/// la demande a pu arriver.
+String _proxyError(int status) {
+  if (_neverReached.contains(status)) {
+    return tr('Le proxy devant le serveur n’arrive pas à le joindre (code '
+        '{0}) : rien n’a été supprimé.', [status]);
+  }
+  // Un serveur d'avant ce correctif répond 502 à tout refus, et Cloudflare en
+  // remplace l'explication par sa page.
+  if (status == 502) {
+    return tr('Un proxy a répondu 502 à la place du serveur, et son '
+        'explication s’est perdue : la suppression a été refusée, ou se '
+        'termine encore. Actualisez dans un instant, et mettez le serveur Onyx '
+        'à jour pour lire la raison.');
+  }
+  if (_maybeReached(status)) {
+    return tr('Un proxy a répondu {0} à la place du serveur, sans explication : '
+        'la suppression se termine peut-être encore. Actualisez dans un '
+        'instant.', [status]);
+  }
+  return tr('La demande a été refusée sans explication (code {0}), sans doute '
+      'par un proxy devant le serveur : rien n’a été supprimé.', [status]);
 }

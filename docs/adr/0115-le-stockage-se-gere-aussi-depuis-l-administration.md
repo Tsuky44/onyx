@@ -2,6 +2,7 @@
 
 - **Statut :** accepté
 - **Date :** 2026-11-12
+- **Amendé par** [2026-12-01-fytroz-une-dependance-en-panne-repond-424](2026-12-01-fytroz-une-dependance-en-panne-repond-424.md) : un refus de MediaHub répond `424`, plus `502`.
 - **Portée :** `server/handlers/admin_storage.go`, `server/handlers/mediahub_storage_details.go`
   (`current_episode`), les routes `GET /api/admin/storage`, `GET|DELETE /api/admin/storage/:id`,
   `app/lib/screens/settings/pages/storage_*.dart`, l'onglet Paramètres → Bibliothèque → Stockage.

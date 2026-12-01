@@ -9,6 +9,7 @@ package mediahub
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -48,6 +49,19 @@ type StatusError struct {
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("mediahub: HTTP %d", e.Status)
+}
+
+// Refusal rend ce que le compagnon lui-même a répondu : { error, code }. Faux
+// quand le corps n'est pas le sien : la page d'un proxy posé devant lui.
+func (e *StatusError) Refusal() (message, code string, ok bool) {
+	var body struct {
+		Error string `json:"error"`
+		Code  string `json:"code"`
+	}
+	if json.Unmarshal(e.Body, &body) != nil || body.Error == "" {
+		return "", "", false
+	}
+	return body.Error, body.Code, true
 }
 
 // Account est le compte Onyx au nom duquel un appel est fait. Le zéro est un
@@ -119,12 +133,12 @@ func (c Client) roundTrip(ctx context.Context, method, path string, header http.
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
+		return 0, nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
 	if err != nil {
-		return 0, nil, fmt.Errorf("%w: read body: %v", ErrUnreachable, err)
+		return 0, nil, fmt.Errorf("%w: read body: %w", ErrUnreachable, err)
 	}
 	return resp.StatusCode, raw, nil
 }

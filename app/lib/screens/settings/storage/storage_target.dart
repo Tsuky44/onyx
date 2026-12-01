@@ -33,6 +33,8 @@ class StorageTarget extends StatefulWidget {
     this.onLongPress,
     this.focusNode,
     this.autofocus = false,
+    this.showRing = true,
+    this.onFocusChange,
     this.borderRadius = const BorderRadius.all(Radius.circular(10)),
   });
 
@@ -62,6 +64,10 @@ class StorageTarget extends StatefulWidget {
 
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Faux quand l'anneau de focus se dessine ailleurs ([onFocusChange]).
+  final bool showRing;
+  final ValueChanged<bool>? onFocusChange;
   final BorderRadius borderRadius;
   final Widget Function(BuildContext context, StorageTargetState state) builder;
 
@@ -97,12 +103,13 @@ class _StorageTargetState extends State<StorageTarget> {
         // ferait mordre sur leurs voisines.
         focusScale: 1,
         borderRadius: widget.borderRadius,
+        showRing: widget.showRing,
         onSelect: widget.onTap,
         onContextMenu: widget.onLongPress,
         onFocusChange: (focused) {
-          if (mounted && _focused != focused) {
-            setState(() => _focused = focused);
-          }
+          if (!mounted) return;
+          if (_focused != focused) setState(() => _focused = focused);
+          widget.onFocusChange?.call(focused);
         },
         child: MouseRegion(
           cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -204,6 +211,25 @@ class StorageCheckMark extends StatelessWidget {
         false => null,
       },
     );
+  }
+}
+
+/// Dit pourquoi le bouton qu'elle enveloppe est grisé. Sans raison, rien.
+class StorageBlockedTooltip extends StatelessWidget {
+  const StorageBlockedTooltip({
+    super.key,
+    required this.reason,
+    required this.child,
+  });
+
+  final String? reason;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = this.reason;
+    if (reason == null) return child;
+    return Tooltip(message: reason, child: child);
   }
 }
 

@@ -68,6 +68,10 @@ func parseSeasonNumberFromTitle(title string) int {
 	return n
 }
 
+// SeasonNumberFromTitle lit le numéro de « Saison 4 » ; 0 quand le titre n'en
+// porte pas.
+func SeasonNumberFromTitle(title string) int { return parseSeasonNumberFromTitle(title) }
+
 func stillURLFromPath(path string) string {
 	if path == "" {
 		return ""

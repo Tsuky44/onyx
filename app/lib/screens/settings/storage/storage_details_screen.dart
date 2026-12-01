@@ -24,7 +24,10 @@ class StorageDetailsScreen extends StatefulWidget {
     required this.onDeleted,
     required this.onSeasonDeleted,
     required this.onFailed,
+    this.blocked,
   });
+
+  final String? blocked;
 
   final StorageItem item;
   final bool requestsAvailable;
@@ -82,6 +85,7 @@ class _StorageDetailsScreenState extends State<StorageDetailsScreen> {
                 onDeleted: _deleted,
                 onSeasonDeleted: widget.onSeasonDeleted,
                 onFailed: widget.onFailed,
+                blocked: widget.blocked,
                 background: AppColors.background,
               ),
             ),

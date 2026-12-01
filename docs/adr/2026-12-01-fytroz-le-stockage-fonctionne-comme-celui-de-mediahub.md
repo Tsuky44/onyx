@@ -96,6 +96,37 @@ le même fonctionnement des deux côtés, sélection multiple comprise, avec une
 - **Le `409` d'un titre en lecture tombe avant tout appel à MediaHub.** Une saison n'est protégée que par ses
   propres épisodes. Une lecture passée sur un autre appareil, ou muette depuis trop longtemps, ne compte pas.
 
+**Pourquoi la suppression ne marchait pas (2026-12-01) :**
+
+- **L'explication n'arrivait pas** : toute réponse d'échec était un `502`, dont Cloudflare remplace le corps. Elle
+  est désormais un `424` (voir l'ADR
+  [2026-12-01-fytroz-une-dependance-en-panne-repond-424](2026-12-01-fytroz-une-dependance-en-panne-repond-424.md)).
+- **Un MediaHub sans `POST /library/removals` se dit avant l'appui** : la liste porte `deletion_blocked`, la page
+  montre un bandeau et grise chaque suppression d'un titre qui a un TMDB. Le ping (`library-removals`) le dit ;
+  muet là-dessus, un `GET` sur la route tranche (`405` : elle existe ; `404` : elle manque), parce que la branche
+  `tsuky` a la route sans l'annoncer. Une clé absente ou refusée et un compte sans le droit se disent de même ; un
+  proxy qui répond à la place de MediaHub ne bloque rien, l'essai tranche. Rien d'autre n'est sûr avec un tel MediaHub : sa suppression de demandes ne
+  retire pas le titre de sorraa, qui le retéléchargerait (ADR-0128).
+- **L'échéance de 60 s d'Onyx n'avait jamais servi non plus** : le client HTTP commun coupait à 30 s. La
+  suppression a le sien (`httpx.Unhurried`), borné à 80 s, entre ce que MediaHub laisse à sorraa (60 s) et les 90 s
+  de l'app.
+- **MediaHub coupait sorraa à 15 s**, et sorraa s'arrêtait alors au milieu : des fichiers effacés, le titre toujours
+  suivi. Corrigé dans MediaHub (60 s) et dans sorraa (un retrait commencé va à son terme).
+- **Une issue inconnue n'est plus un échec** (`uncertain`) : MediaHub qui ne répond pas à temps, la page d'un proxy,
+  une réponse qui ne nomme aucun gestionnaire. « Rien n'a été supprimé » ne s'écrit que quand c'est certain.
+- **Une suppression confirmée va à son terme** même si l'app ou un proxy raccroche, et un titre ne se supprime
+  qu'une fois à la fois (`409`). Un titre que le moniteur a oublié pendant que sorraa l'effaçait compte comme
+  supprimé ; sans retrait chez le gestionnaire, il ne prouve rien (disque démonté) et reste un `404`.
+- **Un retrait ne suit pas une redirection qui change sa méthode** (`301` d'un `POST`) : il devenait un `GET`, dont
+  la réponse pouvait se lire comme un retrait.
+- **Une adresse MediaHub sans clé n'efface rien** : ce n'est pas « pas de MediaHub ».
+- **Qui regarde une version d'un film protège les autres** : MediaHub retire le film par son TMDB, et le
+  gestionnaire en efface tous les fichiers.
+- **Une saison gardée avec le numéro 0** prend celui de son titre, sans quoi sorraa effaçait les épisodes spéciaux
+  à la place de « Saison 4 ».
+- **Seerr** : une panne (autre qu'un `404`) au moment d'effacer arrête tout, au lieu d'effacer un titre que Radarr
+  ou Sonarr suit encore.
+
 **L'échéance de 90 s de la suppression n'avait jamais servi** : l'intercepteur d'`ApiClient` repose 30 s sur
 chaque appel, quoi que dise `Options.receiveTimeout`. La suppression la demande désormais par
 `extra[ApiClient.receiveTimeoutKey]`. Les autres appels qui écrivent une échéance dans `Options` (affiches

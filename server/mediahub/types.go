@@ -120,13 +120,21 @@ type Abilities struct {
 	RetryImport bool `json:"retryImport"`
 }
 
+// pingAbilities est ce que le ping dit de plus, et qu'Onyx garde pour lui :
+// DeleteMedia, retirer un titre de son gestionnaire (POST /library/removals).
+// Absent chez un MediaHub qui ne le dit pas : nil, et on ne sait pas.
+type pingAbilities struct {
+	Abilities
+	DeleteMedia *bool `json:"deleteMedia"`
+}
+
 // PingUser est le compte MediaHub retrouvé par X-Player-Username.
 type PingUser struct {
-	Linked bool      `json:"linked"`
-	ID     int       `json:"id"`
-	Name   string    `json:"name"`
-	Role   string    `json:"role"`
-	Can    Abilities `json:"can"`
+	Linked bool          `json:"linked"`
+	ID     int           `json:"id"`
+	Name   string        `json:"name"`
+	Role   string        `json:"role"`
+	Can    pingAbilities `json:"can"`
 }
 
 // Ping est la réponse de GET /ping, qui vérifie la clé.

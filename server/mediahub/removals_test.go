@@ -2,7 +2,6 @@ package mediahub
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -62,25 +61,5 @@ func TestForgetMediaKeepsItsOwnRoute(t *testing.T) {
 	want := "POST " + V1Path + `/library/removals {"tmdbId":27205,"mediaType":"movie"}`
 	if len(*calls) != 1 || (*calls)[0] != want {
 		t.Fatalf("appels = %v, attendu %s", *calls, want)
-	}
-}
-
-// La case ne s'offre que si MediaHub l'annonce : dans le doute, elle n'existe pas.
-func TestKeepsTrackingOnlyWhenMediaHubSaysSo(t *testing.T) {
-	ctx := context.Background()
-	if client, _ := removalHub(t, contractFile(t, "ping.json"), http.StatusOK); !client.KeepsTracking(ctx, Account{}) {
-		t.Error("le ping du contrat annonce removal-keep-tracking")
-	}
-	older := []byte(`{"status":"ok","service":"mediahub","apiVersion":1,"features":["library-removals"]}`)
-	if client, _ := removalHub(t, older, http.StatusOK); client.KeepsTracking(ctx, Account{}) {
-		t.Error("un MediaHub plus ancien ne sait pas garder le suivi")
-	}
-	client, _ := removalHub(t, nil, http.StatusOK)
-	client.BaseURL = "http://127.0.0.1:1"
-	if client.KeepsTracking(ctx, Account{}) {
-		t.Error("MediaHub injoignable : pas de case")
-	}
-	if _, err := client.ForgetRequests(ctx, Account{}, 1, "movie", nil); err == nil || errors.Is(err, ErrUnsupported) {
-		t.Errorf("injoignable n'est pas « ne sait pas faire » : %v", err)
 	}
 }

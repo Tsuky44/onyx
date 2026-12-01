@@ -8,6 +8,17 @@ import (
 	"project-player/server/i18n"
 )
 
+// statusDependencyFailed est le code d'une réponse dont la cause est un service
+// qu'Onyx appelle : MediaHub, Emby, TMDB, un autre serveur Onyx.
+//
+// Le code attendu serait 502, mais un proxy le réserve à ses propres pannes :
+// Cloudflare remplace le corps de tout 502 et 504 venu du serveur par sa page
+// (seule l'offre Enterprise le laisse passer), et nginx le fait dès qu'on lui
+// donne une page d'erreur. L'explication n'arrivait jamais à l'app. 424 (« une
+// dépendance a échoué », RFC 4918) passe partout. Gardé par
+// codeguard/gateway_status_test.go.
+const statusDependencyFailed = http.StatusFailedDependency
+
 // writeJSONError répond une erreur sous la seule forme que l'app sait lire :
 // {"error": "…"}, avec un Content-Type JSON.
 //

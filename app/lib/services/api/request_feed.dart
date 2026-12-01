@@ -6,7 +6,7 @@ mixin _RequestFeedEndpoints {
 
   /// Les réponses qui veulent dire « ce compte n'a pas de flux » : pas
   /// administrateur (403), serveur d'avant la route (404, 405), OnyxHub non
-  /// réglé (503). Un OnyxHub injoignable (502) n'en fait pas partie : il
+  /// réglé (503). Un OnyxHub injoignable (424) n'en fait pas partie : il
   /// répondra au passage suivant.
   static const Set<int> _noFeed = {403, 404, 405, 503};
 

@@ -7,7 +7,7 @@ mixin _RequestReleaseEndpoints {
   Dio get _dio;
 
   /// Les releases de la cible. Lève l'erreur du serveur : 403 sans le droit,
-  /// 501 chez un compagnon qui n'a pas la recherche, 502 quand MediaHub ne
+  /// 501 chez un compagnon qui n'a pas la recherche, 424 quand MediaHub ne
   /// répond pas à temps (Prowlarr interroge tous les indexeurs).
   Future<List<RequestRelease>> getRequestReleases(
     RequestReleaseTarget target,

@@ -47,6 +47,36 @@ void main() {
   List<int> ids(StorageBrowser browser) =>
       [for (final item in browser.loaded) item.id];
 
+  test('un titre que MediaHub ne saura pas retirer ne peut pas être supprimé',
+      () async {
+    const known = StorageItem(
+        id: 1, isShow: false, title: 'Alien', size: 3, tmdbId: 348);
+    const unknown = StorageItem(id: 2, isShow: false, title: 'Vacances', size: 2);
+    final browser = await open(const StorageList(
+      items: [known, unknown],
+      requestsAvailable: true,
+      deletionBlocked: 'Mettez MediaHub à jour.',
+    ));
+    expect(browser.deletionBlocked, 'Mettez MediaHub à jour.');
+    expect(browser.deletionBlockOf(known), 'Mettez MediaHub à jour.');
+    expect(browser.deletionBlockOf(unknown), isNull,
+        reason: 'sans TMDB, la suppression ne passe pas par MediaHub');
+
+    browser.toggle(2);
+    expect(browser.selectionBlock, isNull);
+    browser.toggle(1);
+    expect(browser.selectionBlock, 'Mettez MediaHub à jour.',
+        reason: 'un titre bloqué bloque la sélection entière');
+
+    browser.remove({2});
+    expect(browser.deletionBlocked, 'Mettez MediaHub à jour.',
+        reason: 'une ligne retirée ne débloque pas les autres');
+
+    served = _list([known]);
+    await browser.load();
+    expect(browser.deletionBlockOf(known), isNull, reason: 'MediaHub à jour');
+  });
+
   test('les totaux comptent toute la bibliothèque, quels que soient les filtres',
       () async {
     final browser = await open(_list([

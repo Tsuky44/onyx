@@ -96,6 +96,10 @@ func MediaHubRequest(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 		writeMediaHubFailure(w, "MediaHubRequest", err)
 		return
 	}
+	if status < 200 || status > 299 {
+		writeMediaHubFailure(w, "MediaHubRequest", &mediahub.StatusError{Status: status, Body: answer})
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(answer)
@@ -192,14 +196,15 @@ func mediaHubAccountOrFail(w http.ResponseWriter, userID int) (mediahub.Account,
 
 // writeMediaHubFailure traduit une erreur du client pour l'app : la réponse
 // du compagnon passe telle quelle (MediaHub y met { error, code }), le reste
-// devient un message court. L'app lit 503 comme « pas de compagnon » et 502
-// comme une panne passagère (ADR-0077).
+// devient un message court. L'app lit 503 comme « pas de compagnon » : lui seul
+// le dit, par son code et non par son corps. Tout autre échec du compagnon est
+// une panne passagère (ADR-0077).
 func writeMediaHubFailure(w http.ResponseWriter, where string, err error) {
 	var status *mediahub.StatusError
 	switch {
 	case errors.As(err, &status):
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status.Status)
+		w.WriteHeader(relayedStatus(status.Status))
 		if json.Valid(status.Body) {
 			_, _ = w.Write(status.Body)
 		} else {
@@ -211,7 +216,23 @@ func writeMediaHubFailure(w http.ResponseWriter, where string, err error) {
 		writeMediaHubError(w, http.StatusNotImplemented, "Le compagnon de demandes de ce serveur ne le permet pas")
 	default:
 		log.Printf("%s: %v", where, err)
-		writeMediaHubError(w, http.StatusBadGateway, "{0} ne répond pas", companionLabel())
+		writeMediaHubError(w, statusDependencyFailed, "{0} ne répond pas", companionLabel())
+	}
+}
+
+// relayedStatus est le code sous lequel l'app reçoit la réponse du compagnon.
+// Une panne (5xx) perdrait son explication en route (statusDependencyFailed),
+// et son 503 se lirait « pas de compagnon » ; son 401, une clé refusée, se
+// lirait comme une session expirée. Seul 501 (« ne sait pas faire ») garde son
+// sens pour l'app.
+func relayedStatus(status int) int {
+	switch {
+	case status == http.StatusNotImplemented:
+		return status
+	case status >= http.StatusInternalServerError, status == http.StatusUnauthorized:
+		return statusDependencyFailed
+	default:
+		return status
 	}
 }
 

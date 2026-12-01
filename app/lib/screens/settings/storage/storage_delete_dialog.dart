@@ -24,7 +24,8 @@ typedef StorageDelete = Future<StorageDeleteReport> Function(
 
 /// Demande confirmation, puis supprime [item], ou sa seule saison [season].
 /// Rend ce que le serveur a fait, ou nul si rien n'a été supprimé (annulé,
-/// titre en cours de lecture, échec).
+/// titre en cours de lecture, suppression bloquée, échec). [blocked] : pourquoi
+/// le serveur ne pourra pas supprimer ce titre, dit d'avance.
 ///
 /// Le résultat ne passe pas par la fenêtre : elle peut être refermée de force
 /// pendant que le serveur efface (déconnexion, lien de lecture), et ce qui a
@@ -39,8 +40,14 @@ Future<StorageDeleteReport?> confirmStorageDelete(
   required int size,
   required bool trackingChoice,
   required StorageDelete delete,
+  String? blocked,
   VoidCallback? onFailed,
 }) {
+  // Les boutons sont déjà grisés : ceci vaut pour qui arriverait autrement.
+  if (blocked != null) {
+    showOnyxToast(context, blocked, error: true);
+    return Future.value();
+  }
   // Une saison n'est protégée que par ses propres épisodes, et la liste ne sait
   // pas laquelle est regardée : c'est le serveur qui le dit.
   if (season == null && item.isPlaying) {

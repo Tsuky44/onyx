@@ -68,6 +68,23 @@ class StorageBrowser extends ChangeNotifier {
   bool get requestsAvailable => _list?.requestsAvailable ?? false;
   bool get trackingChoice => _list?.trackingChoice ?? false;
 
+  /// Pourquoi le serveur ne pourra rien supprimer ; vide, il le peut.
+  String get deletionBlocked => _list?.deletionBlocked ?? '';
+
+  /// Pourquoi [item] ne peut pas être supprimé ; nul, il le peut. Un titre sans
+  /// TMDB ne passe pas par MediaHub : rien ne le bloque.
+  String? deletionBlockOf(StorageItem item) =>
+      deletionBlocked.isEmpty || item.tmdbId <= 0 ? null : deletionBlocked;
+
+  /// Pourquoi la sélection ne peut pas partir : un titre bloqué y suffit.
+  String? get selectionBlock {
+    for (final item in selectedItems) {
+      final reason = deletionBlockOf(item);
+      if (reason != null) return reason;
+    }
+    return null;
+  }
+
   /// Le titre [id] tel que la dernière lecture l'a rendu ; nul s'il n'est
   /// plus là.
   StorageItem? itemById(int id) {
@@ -238,6 +255,7 @@ class StorageBrowser extends ChangeNotifier {
       items: kept,
       requestsAvailable: list.requestsAvailable,
       trackingChoice: list.trackingChoice,
+      deletionBlocked: list.deletionBlocked,
     );
     // Une lecture partie avant la suppression rendrait le titre supprimé.
     _request++;

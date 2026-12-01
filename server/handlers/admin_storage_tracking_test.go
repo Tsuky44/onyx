@@ -122,7 +122,7 @@ func TestAdminDeleteRefusesToKeepTrackingWithAnOlderMediaHub(t *testing.T) {
 	calls := trackingHub(t, false)
 
 	rec := callAdminDeleteKeepingTracking(show, admin)
-	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "garder le suivi") {
+	if rec.Code != http.StatusFailedDependency || !strings.Contains(rec.Body.String(), "garder le suivi") {
 		t.Fatalf("HTTP %d %s", rec.Code, rec.Body.String())
 	}
 	if len(*calls) != 0 {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"slices"
 )
 
 // Removal dit ce que MediaHub a oublié d'un titre qu'Onyx va supprimer du
@@ -22,13 +21,11 @@ type removalBody struct {
 	Season    *int   `json:"season,omitempty"`
 }
 
-// keepTrackingFeature est la fonction du ping qui annonce ForgetRequests.
-const keepTrackingFeature = "removal-keep-tracking"
-
 // ForgetMedia demande à MediaHub de retirer le titre (ou la saison season) de
 // son gestionnaire de téléchargement, qui en efface les fichiers, et d'en
 // supprimer les demandes. mediaType est « movie » ou « tv ». OnyxHub n'a pas
-// cette fonction : ErrUnsupported.
+// cette fonction : ErrUnsupported. Un échec dont on ignore l'issue est une
+// ErrUnconfirmed.
 func (c Client) ForgetMedia(ctx context.Context, as Account, tmdbID int, mediaType string, season *int) (Removal, error) {
 	dialect, err := c.dialect(ctx)
 	if err != nil {
@@ -60,25 +57,21 @@ func (c Client) postRemoval(ctx context.Context, dialect Dialect, as Account, pa
 	if err != nil {
 		return Removal{}, fmt.Errorf("mediahub: encode removal: %w", err)
 	}
-	raw, err := c.call(ctx, http.MethodPost, V1Path+path, as, nil, body)
+	traced, sent := traceRemoval(ctx)
+	raw, err := c.call(traced, http.MethodPost, V1Path+path, as, nil, body)
 	if err != nil {
-		return Removal{}, err
+		return Removal{}, removalFailure(err, sent())
 	}
 	var removal Removal
 	if err := json.Unmarshal(raw, &removal); err != nil {
-		return Removal{}, fmt.Errorf("mediahub: decode removal: %w", err)
+		// Une réponse 2xx illisible : le titre est sans doute retiré.
+		return Removal{}, fmt.Errorf("%w: decode removal: %w", ErrUnconfirmed, err)
+	}
+	// MediaHub nomme toujours le gestionnaire. Une réponse qui ne le fait pas
+	// n'est pas la sienne (page d'accueil d'un proxy, autre service) : y lire un
+	// retrait ferait effacer un titre encore suivi.
+	if removal.Manager == "" {
+		return Removal{}, fmt.Errorf("%w: removal names no manager", ErrUnconfirmed)
 	}
 	return removal, nil
-}
-
-// KeepsTracking dit si le compagnon sait supprimer les demandes d'un titre
-// sans le retirer de son gestionnaire (ForgetRequests). Faux dans le doute :
-// la suppression ordinaire marche avec tous.
-func (c Client) KeepsTracking(ctx context.Context, as Account) bool {
-	dialect, err := c.dialect(ctx)
-	if err != nil || dialect != DialectV1 {
-		return false
-	}
-	ping, err := c.Ping(ctx, as)
-	return err == nil && slices.Contains(ping.Features, keepTrackingFeature)
 }

@@ -296,7 +296,7 @@ func (c Client) Access(ctx context.Context, as Account) (Access, error) {
 	access := Access{Service: DialectV1.String(), Version: ping.Version, SeasonChoice: seasonChoice}
 	if ping.User != nil {
 		access.Linked = ping.User.Linked
-		access.Can = ping.User.Can
+		access.Can = ping.User.Can.Abilities
 	}
 	return access, nil
 }

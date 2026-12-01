@@ -177,6 +177,7 @@ class _AccountStorageState extends State<_AccountStorage> {
         item: item,
         requestsAvailable: _browser.requestsAvailable,
         trackingChoice: _browser.trackingChoice,
+        blocked: _browser.deletionBlockOf(item),
         read: _read,
         delete: _delete,
         onDeleted: () => _forget(item.id),
@@ -193,6 +194,7 @@ class _AccountStorageState extends State<_AccountStorage> {
       item: item,
       size: item.size,
       trackingChoice: _browser.trackingChoice,
+      blocked: _browser.deletionBlockOf(item),
       delete: _delete,
       onFailed: _reload,
     );
@@ -206,6 +208,12 @@ class _AccountStorageState extends State<_AccountStorage> {
   Future<void> _deleteSelection() async {
     final targets = _browser.selectedItems;
     if (targets.isEmpty) return;
+    // Le bouton est déjà grisé : ceci vaut pour qui arriverait autrement.
+    final blocked = _browser.selectionBlock;
+    if (blocked != null) {
+      showOnyxToast(context, blocked, error: true);
+      return;
+    }
     await showStorageBulkDelete(
       context,
       targets: targets,
@@ -237,16 +245,18 @@ class _AccountStorageState extends State<_AccountStorage> {
       context: context,
       builder: (context) {
         OnyxDialogAction choice(String label, _RowAction action,
-                {bool autofocus = false}) =>
+                {bool autofocus = false, bool enabled = true}) =>
             OnyxDialogAction(
               label: label,
               autofocus: autofocus,
-              onPressed: () => Navigator.of(context).pop(action),
+              onPressed:
+                  enabled ? () => Navigator.of(context).pop(action) : null,
             );
         final selected = _browser.selectedCount;
+        final blocked = _browser.deletionBlockOf(item);
         return OnyxDialog(
           title: item.title,
-          message: storageWatchedSentence(item),
+          message: blocked ?? storageWatchedSentence(item),
           actions: [
             choice(
               _browser.isSelected(item.id)
@@ -255,10 +265,12 @@ class _AccountStorageState extends State<_AccountStorage> {
               _RowAction.toggle,
               autofocus: true,
             ),
-            choice(tr('Supprimer'), _RowAction.delete),
+            choice(tr('Supprimer'), _RowAction.delete,
+                enabled: blocked == null),
             if (selected > 0) ...[
               choice(tr('Supprimer la sélection ({0})', [selected]),
-                  _RowAction.deleteSelection),
+                  _RowAction.deleteSelection,
+                  enabled: _browser.selectionBlock == null),
               choice(tr('Tout désélectionner'), _RowAction.clear),
             ],
           ],
@@ -352,6 +364,7 @@ class _AccountStorageState extends State<_AccountStorage> {
               item: open,
               requestsAvailable: _browser.requestsAvailable,
               trackingChoice: _browser.trackingChoice,
+              blocked: _browser.deletionBlockOf(open),
               read: _read,
               delete: _delete,
               onDeleted: () => _forget(open.id),

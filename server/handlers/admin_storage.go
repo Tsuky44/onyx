@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/i18n"
 	"project-player/server/mediahub"
 	"project-player/server/safego"
 
@@ -41,11 +42,14 @@ type adminStorageItem struct {
 // adminStorageList : RequestsAvailable dit si MediaHub a répondu. Faux,
 // « aucune demande » ne veut rien dire et l'app n'affiche pas la colonne.
 // TrackingChoice dit si MediaHub sait garder le suivi d'un titre supprimé :
-// faux, l'app ne propose pas la case « Arrêter le suivi ».
+// faux, l'app ne propose pas la case « Arrêter le suivi ». DeletionBlocked dit,
+// prêt à afficher, pourquoi aucun titre connu de MediaHub (TMDBID) ne pourra
+// être supprimé : l'app grise ses boutons au lieu de laisser essayer.
 type adminStorageList struct {
 	Items             []adminStorageItem `json:"items"`
 	RequestsAvailable bool               `json:"requests_available"`
 	TrackingChoice    bool               `json:"tracking_choice"`
+	DeletionBlocked   string             `json:"deletion_blocked,omitempty"`
 }
 
 // adminStorageRequestsTimeout : la liste vient du disque et ne doit pas
@@ -80,7 +84,12 @@ func AdminStorage(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(adminStorageList{Items: items, RequestsAvailable: hub.available, TrackingChoice: hub.keepsTracking})
+	_ = json.NewEncoder(w).Encode(adminStorageList{
+		Items:             items,
+		RequestsAvailable: hub.available,
+		TrackingChoice:    hub.removals.KeepsTracking,
+		DeletionBlocked:   storageBlockText(i18n.FromRequest(r), hub.removals),
+	})
 }
 
 func loadStoragePosters() (map[int]string, error) {
@@ -103,12 +112,11 @@ func loadStoragePosters() (map[int]string, error) {
 }
 
 // storageHub : ce que MediaHub dit au gestionnaire de stockage. available dit
-// si lots est sa réponse, keepsTracking s'il sait garder le suivi d'un titre
-// dont les fichiers partent.
+// si lots est sa réponse, removals ce qu'il saura faire d'une suppression.
 type storageHub struct {
-	lots          []mediahub.Lot
-	available     bool
-	keepsTracking bool
+	lots      []mediahub.Lot
+	available bool
+	removals  mediahub.RemovalSupport
 }
 
 // loadStorageHub lit toutes les demandes au nom de l'administrateur. Un
@@ -123,12 +131,12 @@ func loadStorageHub(parent context.Context, userID int) storageHub {
 	client := mediaHubClient(mediaHubHTTPClient)
 	// La case du suivi a sa propre échéance : une longue liste de demandes ne
 	// doit pas la faire disparaître, la suppression arrêterait alors le suivi.
-	keeps := make(chan bool, 1)
-	go safego.Run("admin storage tracking choice", func() {
-		defer close(keeps)
+	removals := make(chan mediahub.RemovalSupport, 1)
+	go safego.Run("admin storage removal support", func() {
+		defer close(removals)
 		ctx, cancel := context.WithTimeout(parent, adminStorageRequestsTimeout)
 		defer cancel()
-		keeps <- client.KeepsTracking(ctx, account)
+		removals <- client.RemovalSupport(ctx, account)
 	})
 
 	ctx, cancel := context.WithTimeout(parent, adminStorageRequestsTimeout)
@@ -146,7 +154,7 @@ func loadStorageHub(parent context.Context, userID int) storageHub {
 	if !available {
 		lots = nil
 	}
-	return storageHub{lots: lots, available: available, keepsTracking: <-keeps}
+	return storageHub{lots: lots, available: available, removals: <-removals}
 }
 
 // storageRequestKey rapproche une ligne du disque d'une demande MediaHub :

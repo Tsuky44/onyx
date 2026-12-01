@@ -25,10 +25,11 @@ mixin _StorageAdminEndpoints {
   /// le retélécharger. À ne passer qu'à un serveur qui annonce
   /// [StorageList.trackingChoice].
   ///
-  /// Le serveur attend MediaHub jusqu'à 60 s (Sonarr relit toutes ses
-  /// séries) : l'échéance de 30 s par défaut couperait avant lui. Elle passe
-  /// par [ApiClient.receiveTimeoutKey] : l'intercepteur repose la sienne sur
-  /// chaque appel, et les 90 s écrites dans `Options` n'ont jamais servi.
+  /// Le serveur attend MediaHub jusqu'à 80 s (sorraa efface avant de répondre,
+  /// Sonarr relit toutes ses séries) : l'échéance de 30 s par défaut couperait
+  /// avant lui. Elle passe par [ApiClient.receiveTimeoutKey] : l'intercepteur
+  /// repose la sienne sur chaque appel, et les 90 s écrites dans `Options`
+  /// n'ont jamais servi.
   Future<StorageDeleteReport> deleteAdminStorage(
     int mediaId, {
     bool stopTracking = true,
@@ -40,7 +41,10 @@ mixin _StorageAdminEndpoints {
         ApiClient.receiveTimeoutKey: Duration(seconds: 90),
       }),
     );
-    return StorageDeleteReport.fromJson(
-        Map<String, dynamic>.from(response.data as Map));
+    final report = Map<String, dynamic>.from(response.data as Map);
+    // Un 200 qui n'est pas celui du serveur (page d'un proxy) n'est pas une
+    // suppression réussie : illisible, il se dit incertain.
+    if (report['files_removed'] is! num) throw TypeError();
+    return StorageDeleteReport.fromJson(report);
   }
 }

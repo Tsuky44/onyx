@@ -18,6 +18,7 @@ import '../widgets/settings_ui.dart'
 import 'storage_delete_dialog.dart';
 import 'storage_detail_header.dart';
 import 'storage_detail_sections.dart';
+import 'storage_target.dart';
 import 'storage_texts.dart';
 import 'storage_toolbar.dart' show storageDangerStyle;
 
@@ -39,8 +40,11 @@ class StorageDetailView extends StatefulWidget {
     required this.onSeasonDeleted,
     required this.onFailed,
     required this.background,
+    this.blocked,
   });
 
+  /// Pourquoi ce titre ne peut pas être supprimé ; nul, il le peut.
+  final String? blocked;
   final StorageItem item;
   final bool requestsAvailable;
   final bool trackingChoice;
@@ -148,6 +152,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
       size: season?.size ?? _size,
       trackingChoice: widget.trackingChoice,
       delete: widget.delete,
+      blocked: widget.blocked,
       onFailed: widget.onFailed,
     );
     if (report == null) return;
@@ -168,6 +173,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
     final item = widget.item;
     final details = _details;
     final error = _error;
+    final blocked = widget.blocked;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -182,6 +188,15 @@ class StorageDetailViewState extends State<StorageDetailView> {
                 media: _media,
                 background: widget.background,
               ),
+              // Le volet et l'écran poussé cachent le bandeau de la page, et une
+              // infobulle ne se lit ni au doigt ni à la télécommande.
+              if (blocked != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                  child: StorageReadable(
+                    child: SettingsBanner(blocked, tone: BannerTone.error),
+                  ),
+                ),
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -202,6 +217,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
                 if (details.isShow)
                   StorageSeasons(
                     seasons: details.seasons,
+                    blocked: blocked,
                     onDelete: (season) => unawaited(_delete(season: season)),
                   ),
                 StorageViewers(details: details),
@@ -220,13 +236,16 @@ class StorageDetailViewState extends State<StorageDetailView> {
             child: Align(
               alignment: Alignment.centerRight,
               heightFactor: 1,
-              child: FilledButton.icon(
-                style: storageDangerStyle(),
-                onPressed: () => unawaited(_delete()),
-                icon: const Icon(AppIcons.delete, size: 18),
-                label: Text(item.isShow
-                    ? tr('Supprimer toute la série')
-                    : tr('Supprimer le film')),
+              child: StorageBlockedTooltip(
+                reason: blocked,
+                child: FilledButton.icon(
+                  style: storageDangerStyle(),
+                  onPressed: blocked == null ? () => unawaited(_delete()) : null,
+                  icon: const Icon(AppIcons.delete, size: 18),
+                  label: Text(item.isShow
+                      ? tr('Supprimer toute la série')
+                      : tr('Supprimer le film')),
+                ),
               ),
             ),
           ),

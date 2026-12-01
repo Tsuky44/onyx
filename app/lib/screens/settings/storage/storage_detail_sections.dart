@@ -92,9 +92,13 @@ class StorageSeasons extends StatelessWidget {
     super.key,
     required this.seasons,
     required this.onDelete,
+    this.blocked,
   });
 
   final List<StorageSeason> seasons;
+
+  /// Pourquoi aucune saison ne peut être supprimée ; nul, elles le peuvent.
+  final String? blocked;
   final ValueChanged<StorageSeason> onDelete;
 
   @override
@@ -110,7 +114,11 @@ class StorageSeasons extends StatelessWidget {
           SettingsEmptyNote(tr('Aucune saison sur le disque.')),
         for (var i = 0; i < seasons.length; i++) ...[
           if (i > 0) const SizedBox(height: 6),
-          _SeasonRow(season: seasons[i], onDelete: () => onDelete(seasons[i])),
+          _SeasonRow(
+            season: seasons[i],
+            blocked: blocked,
+            onDelete: () => onDelete(seasons[i]),
+          ),
         ],
       ],
     );
@@ -118,9 +126,14 @@ class StorageSeasons extends StatelessWidget {
 }
 
 class _SeasonRow extends StatelessWidget {
-  const _SeasonRow({required this.season, required this.onDelete});
+  const _SeasonRow({
+    required this.season,
+    required this.blocked,
+    required this.onDelete,
+  });
 
   final StorageSeason season;
+  final String? blocked;
   final VoidCallback onDelete;
 
   @override
@@ -158,8 +171,8 @@ class _SeasonRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: tr('Supprimer {0}', [name]),
-            onPressed: onDelete,
+            tooltip: storageDeleteLabel(name, blocked: blocked),
+            onPressed: blocked == null ? onDelete : null,
             icon: const Icon(AppIcons.delete, size: 20),
           ),
         ],
