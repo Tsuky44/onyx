@@ -183,6 +183,85 @@ func TestAdminDeleteAllowsAnotherSeasonOfAShowSomeoneIsWatching(t *testing.T) {
 	}
 }
 
+func adminStorageNow(t *testing.T, admin int) adminStorageList {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	AdminStorage(rec, httptest.NewRequest(http.MethodGet, "/api/admin/storage", nil), nil, admin)
+	var list adminStorageList
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("HTTP %d %s", rec.Code, rec.Body.String())
+	}
+	return list
+}
+
+// Plus de trois cents demandes : celles d'avant comptent, sans quoi leur titre
+// passerait pour « jamais demandé ».
+func TestAdminStorageReadsRequestsToTheLastOne(t *testing.T) {
+	setupDirectory(t)
+	quietPlayback(t)
+	admin := createTestUser(t, "admin", true, models.DefaultPermissions())
+	heat := insertMediaRow(t, "movie", "Heat", "/films/heat.mkv", 0)
+	setStorageRow(t, heat, 8_000, 949, 0)
+	endless := false
+	companionStub(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/ping") {
+			_, _ = w.Write([]byte(`{"status":"ok","service":"mediahub","apiVersion":1}`))
+			return
+		}
+		before, _ := strconv.Atoi(r.URL.Query().Get("before"))
+		if before == 0 {
+			before = 6
+		}
+		if endless {
+			_, _ = w.Write([]byte(`{"requests":[],"nextBefore":5}`))
+			return
+		}
+		next, tmdb := strconv.Itoa(before-1), 1000+before
+		if before == 2 {
+			// La cinquième page, la dernière : la demande de Heat.
+			next, tmdb = "null", 949
+		}
+		_, _ = w.Write([]byte(`{"requests":[{"id":` + strconv.Itoa(before) + `,"mediaType":"movie","tmdbId":` + strconv.Itoa(tmdb) +
+			`,"title":"x","status":"available","requester":"lea","requestedAt":"2026-01-01T10:00:00Z"}],"nextBefore":` + next + `}`))
+	})
+
+	list := adminStorageNow(t, admin)
+	if !list.RequestsAvailable || len(list.Items) != 1 || len(list.Items[0].Requests) != 1 {
+		t.Fatalf("la demande la plus ancienne manque : %+v", list)
+	}
+
+	// Une liste dont on ne voit pas la fin ne prouve rien.
+	endless = true
+	if list := adminStorageNow(t, admin); list.RequestsAvailable || len(list.Items[0].Requests) != 0 {
+		t.Fatalf("une liste tronquée passe pour complète : %+v", list)
+	}
+}
+
+// La case du suivi a sa propre échéance : des demandes trop longues à lire ne
+// la font pas disparaître.
+func TestAdminStorageOffersTheTrackingChoiceEvenWhenRequestsAreSlow(t *testing.T) {
+	setupDirectory(t)
+	quietPlayback(t)
+	admin := createTestUser(t, "admin", true, models.DefaultPermissions())
+	before := adminStorageRequestsTimeout
+	adminStorageRequestsTimeout = 400 * time.Millisecond
+	t.Cleanup(func() { adminStorageRequestsTimeout = before })
+	companionStub(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/ping") {
+			_, _ = w.Write([]byte(`{"status":"ok","service":"mediahub","apiVersion":1,"features":["removal-keep-tracking"]}`))
+			return
+		}
+		select {
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+		}
+	})
+	list := adminStorageNow(t, admin)
+	if list.RequestsAvailable || !list.TrackingChoice {
+		t.Fatalf("demandes = %v, case = %v", list.RequestsAvailable, list.TrackingChoice)
+	}
+}
+
 func TestAdminStorageSaysWhoIsWatchingAndWhetherTrackingIsAChoice(t *testing.T) {
 	setupDirectory(t)
 	quietPlayback(t)
@@ -197,19 +276,8 @@ func TestAdminStorageSaysWhoIsWatchingAndWhetherTrackingIsAChoice(t *testing.T) 
 	// Muette depuis trop longtemps : la lecture est finie.
 	playing(t, "zoe", dune, 0, playbackStaleAfter+time.Minute)
 
-	read := func() adminStorageList {
-		t.Helper()
-		rec := httptest.NewRecorder()
-		AdminStorage(rec, httptest.NewRequest(http.MethodGet, "/api/admin/storage", nil), nil, admin)
-		var list adminStorageList
-		if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || rec.Code != http.StatusOK {
-			t.Fatalf("HTTP %d %s", rec.Code, rec.Body.String())
-		}
-		return list
-	}
-
 	trackingHub(t, true)
-	list := read()
+	list := adminStorageNow(t, admin)
 	if !list.TrackingChoice {
 		t.Error("MediaHub sait garder le suivi : la case doit être proposée")
 	}
@@ -221,7 +289,7 @@ func TestAdminStorageSaysWhoIsWatchingAndWhetherTrackingIsAChoice(t *testing.T) 
 	}
 
 	trackingHub(t, false)
-	if read().TrackingChoice {
+	if adminStorageNow(t, admin).TrackingChoice {
 		t.Error("un MediaHub plus ancien ne sait pas garder le suivi : pas de case")
 	}
 }

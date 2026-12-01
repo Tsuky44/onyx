@@ -63,8 +63,12 @@ func TestAdminStorageMatchesMediaHubRequestsByTMDBAndType(t *testing.T) {
 		t.Fatalf("film = %+v", items[0])
 	}
 	// MediaHub écrit « tv », Onyx « show » : même titre, même demande.
-	if len(items[1].Requests) != 1 || items[1].Requests[0].Requester != "max" || len(items[1].Requests[0].Seasons) != 2 {
+	if len(items[1].Requests) != 2 || items[1].Requests[0].Requester != "max" || len(items[1].Requests[0].Seasons) != 2 {
 		t.Fatalf("série = %+v", items[1])
+	}
+	// Un demandeur dont le compte a disparu : la demande, elle, a eu lieu.
+	if items[1].Requests[1].Requester != "" {
+		t.Fatalf("demande sans demandeur = %+v", items[1].Requests[1])
 	}
 	if items[2].Requests == nil || len(items[2].Requests) != 0 {
 		t.Fatalf("sans tmdb_id, aucune demande (et une liste vide, pas null) : %+v", items[2])

@@ -11,6 +11,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/mediahub"
+	"project-player/server/safego"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -49,7 +50,8 @@ type adminStorageList struct {
 
 // adminStorageRequestsTimeout : la liste vient du disque et ne doit pas
 // attendre un MediaHub lent ; sans réponse, elle part sans les demandes.
-const adminStorageRequestsTimeout = 6 * time.Second
+// Variable pour les tests seulement.
+var adminStorageRequestsTimeout = 6 * time.Second
 
 // AdminStorage rend films et séries avec taille, dernière lecture, affiche et
 // demandeurs (GET /api/admin/storage).
@@ -118,19 +120,33 @@ func loadStorageHub(parent context.Context, userID int) storageHub {
 		log.Printf("AdminStorage: account %d: %v", userID, err)
 		return storageHub{}
 	}
+	client := mediaHubClient(mediaHubHTTPClient)
+	// La case du suivi a sa propre échéance : une longue liste de demandes ne
+	// doit pas la faire disparaître, la suppression arrêterait alors le suivi.
+	keeps := make(chan bool, 1)
+	go safego.Run("admin storage tracking choice", func() {
+		defer close(keeps)
+		ctx, cancel := context.WithTimeout(parent, adminStorageRequestsTimeout)
+		defer cancel()
+		keeps <- client.KeepsTracking(ctx, account)
+	})
+
 	ctx, cancel := context.WithTimeout(parent, adminStorageRequestsTimeout)
 	defer cancel()
-	client := mediaHubClient(mediaHubHTTPClient)
-	lots, err := client.Requests(ctx, account, mediahub.ScopeAll)
-	if err != nil {
-		if !errors.Is(err, mediahub.ErrNotConfigured) && !errors.Is(err, mediahub.ErrUnsupported) {
-			log.Printf("AdminStorage: requests: %v", err)
-		}
-		// Le compte peut supprimer sans lire toutes les demandes : la case du
-		// suivi ne dépend pas d'elles.
+	// Toutes, jusqu'à la dernière : un titre dont la demande manque passerait
+	// pour « jamais demandé », et c'est là-dessus qu'on choisit ce qui part.
+	lots, complete, err := client.AllRequests(ctx, account)
+	switch {
+	case err == nil && !complete:
+		log.Printf("AdminStorage: requests: %d lots read, more remain", len(lots))
+	case err != nil && !errors.Is(err, mediahub.ErrNotConfigured) && !errors.Is(err, mediahub.ErrUnsupported):
+		log.Printf("AdminStorage: requests: %v", err)
+	}
+	available := err == nil && complete
+	if !available {
 		lots = nil
 	}
-	return storageHub{lots: lots, available: err == nil, keepsTracking: client.KeepsTracking(ctx, account)}
+	return storageHub{lots: lots, available: available, keepsTracking: <-keeps}
 }
 
 // storageRequestKey rapproche une ligne du disque d'une demande MediaHub :
@@ -147,12 +163,14 @@ func storageRequestKey(mediaType string, tmdbID int) string {
 func attachStorageRequests(rows []mediaHubStorageItem, posters map[int]string, lots []mediahub.Lot) []adminStorageItem {
 	byKey := map[string][]adminStorageRequest{}
 	for _, lot := range lots {
-		if lot.TMDBID <= 0 || strings.TrimSpace(lot.Requester) == "" {
+		// Une demande sans demandeur (compte supprimé) compte quand même : le
+		// titre a été demandé.
+		if lot.TMDBID <= 0 {
 			continue
 		}
 		key := storageRequestKey(lot.MediaType, lot.TMDBID)
 		byKey[key] = append(byKey[key], adminStorageRequest{
-			Requester:   lot.Requester,
+			Requester:   strings.TrimSpace(lot.Requester),
 			RequestedAt: lot.RequestedAt,
 			Status:      lot.Status,
 			Seasons:     lot.Seasons,

@@ -43,52 +43,67 @@ const (
 const (
 	requestPageSize = 100
 	requestPages    = 3
+	// allRequestPages : AllRequests lit jusqu'au bout. La vraie borne est
+	// l'échéance de l'appelant, celle-ci n'arrête qu'un curseur qui tournerait.
+	allRequestPages = 100
 )
 
 // Requests rend les demandes en lots, les plus récentes d'abord.
 func (c Client) Requests(ctx context.Context, as Account, scope Scope) ([]Lot, error) {
+	lots, _, err := c.requestLots(ctx, as, scope, requestPages)
+	return lots, err
+}
+
+// AllRequests rend les demandes de tous les comptes, jusqu'à la dernière.
+// complete est faux quand la liste s'arrête avant la fin : « aucune demande »
+// ne prouve alors rien, et rien ne doit s'en déduire.
+func (c Client) AllRequests(ctx context.Context, as Account) (lots []Lot, complete bool, err error) {
+	return c.requestLots(ctx, as, ScopeAll, allRequestPages)
+}
+
+func (c Client) requestLots(ctx context.Context, as Account, scope Scope, pages int) ([]Lot, bool, error) {
 	dialect, err := c.dialect(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if dialect == DialectSeerr {
 		return c.seerrRequests(ctx, as, scope)
 	}
 	if dialect == DialectOnyxHub {
 		if scope != ScopeMine {
-			return nil, ErrUnsupported
+			return nil, false, ErrUnsupported
 		}
 		raw, err := c.call(ctx, http.MethodGet, "/api/request", as, nil, nil)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		var legacy struct {
 			Requests []Lot `json:"requests"`
 		}
 		if err := json.Unmarshal(raw, &legacy); err != nil {
-			return nil, fmt.Errorf("mediahub: decode onyxhub requests: %w", err)
+			return nil, false, fmt.Errorf("mediahub: decode onyxhub requests: %w", err)
 		}
-		return normalizeLegacyLots(legacy.Requests), nil
+		return normalizeLegacyLots(legacy.Requests), true, nil
 	}
 
 	var rows []Request
 	query := url.Values{"scope": {string(scope)}, "limit": {strconv.Itoa(requestPageSize)}}
-	for page := 0; page < requestPages; page++ {
+	for page := 0; page < pages; page++ {
 		raw, err := c.call(ctx, http.MethodGet, V1Path+"/requests", as, query, nil)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		var list requestList
 		if err := json.Unmarshal(raw, &list); err != nil {
-			return nil, fmt.Errorf("mediahub: decode requests: %w", err)
+			return nil, false, fmt.Errorf("mediahub: decode requests: %w", err)
 		}
 		rows = append(rows, list.Requests...)
 		if list.NextBefore == nil {
-			break
+			return GroupLots(rows), true, nil
 		}
 		query.Set("before", strconv.Itoa(*list.NextBefore))
 	}
-	return GroupLots(rows), nil
+	return GroupLots(rows), false, nil
 }
 
 // FeedEntry est une nouvelle demande pour la notification d'un administrateur

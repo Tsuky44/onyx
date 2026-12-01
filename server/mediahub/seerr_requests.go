@@ -219,8 +219,9 @@ func (c Client) seerrFillTitles(ctx context.Context, requests []seerrRequest) ma
 }
 
 // seerrList lit les demandes les plus récentes, au nom du compte Seerr actAs.
-// requestedBy > 0 ne garde que celles de ce compte.
-func (c Client) seerrList(ctx context.Context, actAs, requestedBy, pages int) ([]seerrRequest, error) {
+// requestedBy > 0 ne garde que celles de ce compte. complete est faux quand il
+// en reste au-delà de pages.
+func (c Client) seerrList(ctx context.Context, actAs, requestedBy, pages int) (requests []seerrRequest, complete bool, err error) {
 	query := url.Values{
 		"take":   {strconv.Itoa(requestPageSize)},
 		"sort":   {"added"},
@@ -229,41 +230,42 @@ func (c Client) seerrList(ctx context.Context, actAs, requestedBy, pages int) ([
 	if requestedBy > 0 {
 		query.Set("requestedBy", strconv.Itoa(requestedBy))
 	}
-	var requests []seerrRequest
 	for page := 0; page < pages; page++ {
 		query.Set("skip", strconv.Itoa(page*requestPageSize))
 		raw, err := c.seerr(ctx, http.MethodGet, "/request", actAs, query, nil)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		var list seerrRequestList
 		if err := json.Unmarshal(raw, &list); err != nil {
-			return nil, fmt.Errorf("mediahub: decode seerr requests: %w", err)
+			return nil, false, fmt.Errorf("mediahub: decode seerr requests: %w", err)
 		}
 		requests = append(requests, list.Results...)
 		if len(list.Results) < requestPageSize || len(requests) >= list.PageInfo.Results {
-			break
+			return requests, true, nil
 		}
 	}
-	return requests, nil
+	return requests, false, nil
 }
 
 // seerrRequests rend les demandes en lots. Seerr juge du droit de lire celles
-// des autres : sans lui, « toutes » ne rend que celles du compte.
-func (c Client) seerrRequests(ctx context.Context, as Account, scope Scope) ([]Lot, error) {
+// des autres : sans lui, « toutes » ne rend que celles du compte. Chaque titre
+// coûte une lecture de sa fiche : la liste reste bornée, et dit si elle est
+// complète.
+func (c Client) seerrRequests(ctx context.Context, as Account, scope Scope) ([]Lot, bool, error) {
 	identity, err := c.seerrIdentity(ctx, as)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	requestedBy := 0
 	if scope == ScopeMine {
 		requestedBy = identity.user.ID
 	}
-	requests, err := c.seerrList(ctx, identity.user.ID, requestedBy, requestPages)
+	requests, complete, err := c.seerrList(ctx, identity.user.ID, requestedBy, requestPages)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return GroupLots(seerrRows(requests, c.seerrFillTitles(ctx, requests))), nil
+	return GroupLots(seerrRows(requests, c.seerrFillTitles(ctx, requests))), complete, nil
 }
 
 // seerrFeed rend les demandes faites depuis after par les autres comptes, les
@@ -274,7 +276,7 @@ func (c Client) seerrFeed(ctx context.Context, as Account, after *int) (Feed, er
 	if err != nil {
 		return Feed{}, err
 	}
-	requests, err := c.seerrList(ctx, identity.user.ID, 0, 1)
+	requests, _, err := c.seerrList(ctx, identity.user.ID, 0, 1)
 	if err != nil {
 		return Feed{}, err
 	}
