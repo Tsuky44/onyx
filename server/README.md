@@ -182,6 +182,9 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
 * Le catalogue de demandes lit les disponibilités d'une page en un appel (`POST …/availability`,
   `{ "items": [{ "tmdbId", "mediaType" }] }`) ; un OnyxHub ancien qui répond `404`/`405` fait
   retomber sur l'appel par carte, et le lot n'est retenté qu'au bout de 10 minutes.
+* `GET /api/requests/media/:id` porte `resendable` (titre et saison) quand le titre est demandé chez
+  MediaHub sans que le gestionnaire de téléchargement le suive : la fiche propose de le redemander.
+  Ce `pending`-là ne pèse rien face à un fichier de la bibliothèque.
 * `POST /api/requests` (`request_media`) — relaie le corps `{ "tmdbId", "mediaType", "title",
   "posterPath", "seasons" }` au nom du compte ; statut et corps de la réponse reviennent tels quels.
 * `GET /api/requests/mine` (`request_media`, ADR-0073, ADR-0089) — les demandes du compte en lots,

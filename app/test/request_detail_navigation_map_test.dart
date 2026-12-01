@@ -71,6 +71,8 @@ RequestMediaItem _item(int id, String title) => RequestMediaItem(
 
 RequestMediaDetails _show({
   RequestMediaStatus status = RequestMediaStatus.unknown,
+  bool resendable = false,
+  String? waitingMessage,
 }) =>
     RequestMediaDetails(
       id: 1,
@@ -93,8 +95,11 @@ RequestMediaDetails _show({
             episodeCount: 6,
             posterPath: null,
             status: status,
+            resendable: resendable,
           ),
       ],
+      resendable: resendable,
+      waitingMessage: waitingMessage,
       recommendations: [for (var i = 0; i < 5; i++) _item(10 + i, 'Reco $i')],
     );
 
@@ -168,6 +173,23 @@ void main() {
         'bande-annonce, pas sur le bouton retour', (tester) async {
       await pump(tester, _show(status: RequestMediaStatus.processing));
       expect(_focused(), 'Bande-annonce');
+    });
+
+    testWidgets(
+        'une demande jamais partie au téléchargement dit sa raison, et le '
+        'focus s’ouvre sur « Redemander »', (tester) async {
+      await pump(
+        tester,
+        _show(
+          status: RequestMediaStatus.pending,
+          resendable: true,
+          waitingMessage: 'Pas encore partie au téléchargement.',
+        ),
+      );
+      expect(_focused(), 'Redemander');
+      expect(find.text('Demander'), findsNothing);
+      expect(find.text('En cours de traitement'), findsNothing);
+      expect(find.text('Pas encore partie au téléchargement.'), findsOneWidget);
     });
 
     testWidgets('les actions se parcourent de gauche à droite', (tester) async {

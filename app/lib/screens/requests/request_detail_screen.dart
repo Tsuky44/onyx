@@ -197,11 +197,16 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   /// ([RequestSeasonPickerSheet]) et n'envoie que celles qu'on coche, puis
   /// recharge la fiche pour que « Lire » reste là. Une saison seule se
   /// demande aussi en la dépliant ([RequestSeasonList]).
+  /// « Redemander » renvoie ce qui est demandé et n'est jamais parti chez le
+  /// gestionnaire : ces saisons-là, ou le titre entier.
   Future<void> _request(RequestMediaDetails details,
-      {bool complete = false}) async {
+      {bool complete = false, bool resend = false}) async {
     if (_submitting) return;
     List<int>? seasons;
-    if (complete) {
+    if (resend) {
+      final unsent = [for (final s in details.resendableSeasons) s.number];
+      seasons = unsent.isEmpty ? null : unsent;
+    } else if (complete) {
       seasons = await RequestSeasonPickerSheet.show(context, details);
       if (seasons == null || seasons.isEmpty || !mounted) return;
     } else if (details.mediaType == RequestMediaType.tv) {
@@ -378,6 +383,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                   launching: _launching,
                   onRequest: () => _request(details),
                   onComplete: () => _request(details, complete: true),
+                  onResend: () => _request(details, resend: true),
                   onPlay: () => _play(details),
                   onTrailer: () => _openTrailer(details.trailerKey!),
                 ),

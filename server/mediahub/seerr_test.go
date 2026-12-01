@@ -362,7 +362,7 @@ func TestSeerrCatalogPageReadsEachCardOnceThenRemembers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AvailabilityBatch: %v", err)
 		}
-		if statuses["movie:603"] != "processing" || statuses["tv:1399"] != "partial" || statuses["movie:999"] != "unknown" {
+		if statuses["movie:603"].Status != "processing" || statuses["tv:1399"].Status != "partial" || statuses["movie:999"].Status != "unknown" {
 			t.Fatalf("statuts = %v", statuses)
 		}
 	}

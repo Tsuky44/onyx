@@ -5100,4 +5100,6 @@ const Map<String, String> kEnglish = <String, String>{
       'Partial',
   'Une partie est là, le reste attend':
       'Part of it is here, the rest is waiting',
+  'Redemander':
+      'Request again',
 };

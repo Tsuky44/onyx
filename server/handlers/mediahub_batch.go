@@ -32,7 +32,7 @@ func contextBackground() context.Context { return context.Background() }
 // availabilityKey. supported est faux quand la route n'existe pas en face :
 // l'appelant retombe alors sur l'appel par carte. Une autre panne rend
 // (nil, true) : les cartes restent sans pastille, comme avec l'appel unitaire.
-func fetchMediaHubAvailabilityBatch(items []mediahub.BatchItem, client *http.Client) (statuses map[string]string, supported bool) {
+func fetchMediaHubAvailabilityBatch(items []mediahub.BatchItem, client *http.Client) (statuses map[string]mediahub.BatchStatus, supported bool) {
 	hub := mediaHubClient(client)
 	if !hub.Configured() || len(items) == 0 {
 		return nil, true

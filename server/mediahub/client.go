@@ -21,6 +21,11 @@ import (
 // V1Path est la base de l'API d'intégration v1 de MediaHub.
 const V1Path = "/api/integrations/player/v1"
 
+// playerFeatures annonce à MediaHub ce que ce serveur sait lire
+// (X-Player-Features, séparé par des virgules) : `request-state` pour
+// Availability.RequestState.
+const playerFeatures = "request-state"
+
 // maxResponseSize borne ce qu'on lit d'une réponse : une page de demandes
 // tient en quelques dizaines de Ko.
 const maxResponseSize = 8 << 20
@@ -75,6 +80,10 @@ func (c Client) Configured() bool { return c.base() != "" && c.key() != "" }
 func (c Client) do(ctx context.Context, method, path string, as Account, query url.Values, body []byte) (int, []byte, error) {
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+c.key())
+	// Ce que ce serveur sait lire. Sans cette annonce, MediaHub ne dit pas
+	// « en attente » d'un titre qui n'a qu'une demande : un Onyx qui ignore
+	// requestState en ferait perdre « Lire » à un titre de sa bibliothèque.
+	header.Set("X-Player-Features", playerFeatures)
 	if as.Username != "" {
 		header.Set("X-Player-Username", as.Username)
 	}

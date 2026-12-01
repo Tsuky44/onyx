@@ -60,7 +60,7 @@ func AvailabilityKey(mediaType string, tmdbID int) string {
 // AvailabilityBatch rend le statut de chaque titre, indexé par
 // AvailabilityKey, en un appel. ErrUnsupported dit qu'il faut retomber sur
 // l'appel par titre (un OnyxHub ancien).
-func (c Client) AvailabilityBatch(ctx context.Context, items []BatchItem) (map[string]string, error) {
+func (c Client) AvailabilityBatch(ctx context.Context, items []BatchItem) (map[string]BatchStatus, error) {
 	dialect, err := c.dialect(ctx)
 	if err != nil {
 		return nil, err
@@ -96,10 +96,10 @@ func (c Client) AvailabilityBatch(ctx context.Context, items []BatchItem) (map[s
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		return nil, fmt.Errorf("mediahub: decode batch: %w", err)
 	}
-	statuses := make(map[string]string, len(decoded.Results))
+	statuses := make(map[string]BatchStatus, len(decoded.Results))
 	for _, result := range decoded.Results {
 		if result.Status != "" {
-			statuses[AvailabilityKey(result.MediaType, result.TMDBID)] = result.Status
+			statuses[AvailabilityKey(result.MediaType, result.TMDBID)] = BatchStatus{Status: result.Status, RequestState: result.RequestState}
 		}
 	}
 	return statuses, nil

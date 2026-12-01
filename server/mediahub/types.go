@@ -12,11 +12,28 @@ type Waiting struct {
 	NextAttemptAt string `json:"nextAttemptAt,omitempty"`
 }
 
+// RequestState dit d'où vient le « pending » d'un titre (ou d'une saison) que
+// le gestionnaire de téléchargement ne suit pas : MediaHub en a une demande,
+// rien de plus. Vide quand le statut est celui du gestionnaire, chez un
+// MediaHub d'avant le champ, chez OnyxHub et chez Seerr.
+type RequestState string
+
+const (
+	// RequestNotSent : la demande n'est pas partie chez le gestionnaire ; la
+	// refaire l'y envoie.
+	RequestNotSent RequestState = "not_sent"
+	// RequestUnconfirmed : le gestionnaire n'a pas répondu.
+	RequestUnconfirmed RequestState = "unconfirmed"
+	// RequestAwaitingApproval : la demande attend une décision.
+	RequestAwaitingApproval RequestState = "awaiting_approval"
+)
+
 // SeasonAvailability est l'état d'une saison d'une série.
 type SeasonAvailability struct {
-	SeasonNumber  int    `json:"seasonNumber"`
-	Status        string `json:"status"`
-	TotalEpisodes int    `json:"totalEpisodes,omitempty"`
+	SeasonNumber  int          `json:"seasonNumber"`
+	Status        string       `json:"status"`
+	TotalEpisodes int          `json:"totalEpisodes,omitempty"`
+	RequestState  RequestState `json:"requestState,omitempty"`
 }
 
 // Availability est la disponibilité d'un titre (GET /availability/:id).
@@ -24,7 +41,14 @@ type Availability struct {
 	Status          string               `json:"status"`
 	AwaitingRelease bool                 `json:"awaitingRelease"`
 	Waiting         *Waiting             `json:"waiting,omitempty"`
+	RequestState    RequestState         `json:"requestState,omitempty"`
 	Seasons         []SeasonAvailability `json:"seasons"`
+}
+
+// BatchStatus est le statut d'un titre dans un lot de disponibilités.
+type BatchStatus struct {
+	Status       string
+	RequestState RequestState
 }
 
 // BatchItem désigne un titre dans un lot de disponibilités.
@@ -39,9 +63,10 @@ type batchRequest struct {
 
 type batchResponse struct {
 	Results []struct {
-		TMDBID    int    `json:"tmdbId"`
-		MediaType string `json:"mediaType"`
-		Status    string `json:"status"`
+		TMDBID       int          `json:"tmdbId"`
+		MediaType    string       `json:"mediaType"`
+		Status       string       `json:"status"`
+		RequestState RequestState `json:"requestState"`
 	} `json:"results"`
 }
 

@@ -245,7 +245,7 @@ func (c Client) seerrAvailability(ctx context.Context, tmdbID int, mediaType str
 
 // seerrAvailabilityBatch lit les fiches de la page, quelques-unes à la fois.
 // Une fiche qui échoue laisse sa carte sans pastille, comme avec MediaHub.
-func (c Client) seerrAvailabilityBatch(ctx context.Context, items []BatchItem) (map[string]string, error) {
+func (c Client) seerrAvailabilityBatch(ctx context.Context, items []BatchItem) (map[string]BatchStatus, error) {
 	if !c.Configured() {
 		return nil, ErrNotConfigured
 	}
@@ -255,7 +255,7 @@ func (c Client) seerrAvailabilityBatch(ctx context.Context, items []BatchItem) (
 	var (
 		mu       sync.Mutex
 		wg       sync.WaitGroup
-		statuses = make(map[string]string, len(items))
+		statuses = make(map[string]BatchStatus, len(items))
 		muted    error
 		slots    = make(chan struct{}, seerrFanOut)
 	)
@@ -275,7 +275,7 @@ func (c Client) seerrAvailabilityBatch(ctx context.Context, items []BatchItem) (
 				}
 				return
 			}
-			statuses[AvailabilityKey(item.MediaType, item.TMDBID)] = availability.Status
+			statuses[AvailabilityKey(item.MediaType, item.TMDBID)] = BatchStatus{Status: availability.Status}
 		}(item)
 	}
 	wg.Wait()

@@ -221,7 +221,8 @@ func enrichFromMediaHub(items []catalogItem) {
 	if statuses, supported := fetchMediaHubAvailabilityBatch(batch, mediaHubHTTPClient); supported {
 		for i := range items {
 			if status, ok := statuses[availabilityKey(items[i].MediaType, items[i].ID)]; ok {
-				items[i].Status = status
+				items[i].Status = status.Status
+				items[i].requestState = status.RequestState
 			}
 		}
 		return
@@ -238,6 +239,7 @@ func enrichFromMediaHub(items []catalogItem) {
 			defer func() { <-sem }()
 			if av := fetchMediaHubAvailability(items[i].ID, items[i].MediaType, mediaHubHTTPClient); av != nil && av.Status != "" {
 				items[i].Status = av.Status
+				items[i].requestState = av.RequestState
 			}
 		}(i)
 	}
@@ -255,6 +257,9 @@ type catalogItem struct {
 	ReleaseDate  string  `json:"releaseDate"`
 	Rating       float64 `json:"rating"`
 	Status       string  `json:"status"`
+
+	// requestState : Status ne vient que d'une demande (library_presence.go).
+	requestState mediahub.RequestState
 }
 
 // TmdbRequestDetails handles GET /api/requests/media/:id.
@@ -309,6 +314,12 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		// reste à demander : une saison qui sort, dont les épisodes à venir
 		// arrivent d'eux-mêmes.
 		Requested bool `json:"requested,omitempty"`
+
+		// Resendable : la saison est demandée mais n'est jamais partie chez le
+		// gestionnaire ; la redemander l'y envoie.
+		Resendable bool `json:"resendable,omitempty"`
+
+		requestState mediahub.RequestState
 	}
 
 	// Fetch seasons for TV shows
@@ -406,23 +417,26 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 	// Enrich with MediaHub/Sonarr availability (same logic as MediaHub badges).
 	status := "unknown"
 	var waiting *mediaHubWaiting
+	var requestState mediahub.RequestState
 	if availability := fetchMediaHubAvailability(tmdbID, mtStr, mediaHubHTTPClient); availability != nil {
 		waiting = availability.Waiting
+		requestState = availability.RequestState
 		if availability.Status != "" {
 			status = availability.Status
 		}
 		if mediaType == models.TypeShow && len(availability.Seasons) > 0 {
-			byNumber := make(map[int]string, len(availability.Seasons))
+			byNumber := make(map[int]mediahub.SeasonAvailability, len(availability.Seasons))
 			for _, s := range availability.Seasons {
 				if s.Status == "" {
 					continue
 				}
-				byNumber[s.SeasonNumber] = s.Status
+				byNumber[s.SeasonNumber] = s
 			}
 			for i := range seasons {
-				if st, ok := byNumber[seasons[i].Number]; ok {
-					seasons[i].Status = st
-					seasons[i].Requested = hubFollowsSeason(st)
+				if s, ok := byNumber[seasons[i].Number]; ok {
+					seasons[i].Status = s.Status
+					seasons[i].Requested = hubFollowsSeason(s.Status)
+					seasons[i].requestState = s.RequestState
 				}
 			}
 		}
@@ -434,14 +448,26 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		if heldEpisodes := heldShowSeasonEpisodes(tmdbID); heldEpisodes != nil {
 			seasonStatuses := make([]string, len(seasons))
 			for i := range seasons {
-				seasons[i].Status = seasonPresence(seasons[i].Status, heldEpisodes[seasons[i].Number], seasons[i].EpisodeCount)
-				seasons[i].AvailableEpisodes = heldEpisodes[seasons[i].Number]
+				heldCount := heldEpisodes[seasons[i].Number]
+				hub := hubStatusBesideLibrary(seasons[i].Status, seasons[i].requestState, heldCount > 0)
+				seasons[i].Status = seasonPresence(hub, heldCount, seasons[i].EpisodeCount)
+				seasons[i].AvailableEpisodes = heldCount
 				seasonStatuses[i] = seasons[i].Status
 			}
-			status = showStatusFor(status, len(heldEpisodes) > 0, seasonStatuses)
+			held := len(heldEpisodes) > 0
+			status = showStatusFor(hubStatusBesideLibrary(status, requestState, held), held, seasonStatuses)
 		}
 	} else if held := libraryHeldTMDB([]catalogItem{{ID: tmdbID, MediaType: mtStr}}); held != nil {
-		status = withLibraryPresence(status, held[availabilityKey(mtStr, tmdbID)])
+		inLibrary := held[availabilityKey(mtStr, tmdbID)]
+		status = withLibraryPresence(hubStatusBesideLibrary(status, requestState, inLibrary), inLibrary)
+	}
+
+	// Ce qui est là n'attend plus rien, même si la demande n'est jamais partie.
+	for i := range seasons {
+		seasons[i].Resendable = resendable(seasons[i].requestState, seasons[i].Status)
+	}
+	if requestState != "" && status == requestStatusAvailable {
+		waiting = nil
 	}
 
 	json.NewEncoder(w).Encode(struct {
@@ -479,8 +505,12 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		Recommendations  []requestRelatedItem  `json:"recommendations"`
 		Similar          []requestRelatedItem  `json:"similar"`
 		Waiting          *mediaHubWaiting      `json:"waiting,omitempty"`
+		// Resendable : le titre est demandé mais n'est jamais parti chez le
+		// gestionnaire ; la fiche propose alors de le redemander.
+		Resendable bool `json:"resendable,omitempty"`
 	}{
 		Waiting:          waiting,
+		Resendable:       resendable(requestState, status),
 		ID:               tmdbID,
 		MediaType:        mtStr,
 		Title:            details.Title,

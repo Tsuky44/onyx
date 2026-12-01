@@ -11,6 +11,8 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 |---|---|---|
 | `ping.json` | MediaHub → Onyx | `GET /ping` (test de liaison, dialecte, droits du compte) |
 | `availability.json` | MediaHub → Onyx | `GET /availability/:tmdbId?type=` |
+| `availability_not_sent.json` | MediaHub → Onyx | la même route pour un titre demandé que le gestionnaire ne suit pas : `pending`, sa raison, et `requestState` (titre et saisons). Absent d'un MediaHub plus ancien |
+| `requests_list_not_sent.json` | MediaHub → Onyx | `GET /requests` pour la même demande : `waiting` dit la même raison que la fiche |
 | `availability_batch_request.json` | Onyx → MediaHub | `POST /availability` |
 | `availability_batch.json` | MediaHub → Onyx | réponse de la précédente |
 | `request_create.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /requests` |
@@ -30,7 +32,8 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | `event_*.json` | MediaHub → Onyx | `POST {Onyx}/api/integrations/mediahub/events`. `media.imported` peut porter `settled: true` (sorraa) : le fichier est en place, le moniteur le regarde tout de suite |
 
 En-têtes de chaque appel d'Onyx : `Authorization: Bearer <clé d'intégration>` et, au nom d'un
-compte, `X-Player-Username` et `X-Player-Id` (l'id stable du compte Onyx, ADR-0090). Chaque évènement porte en plus
+compte, `X-Player-Username` et `X-Player-Id` (l'id stable du compte Onyx, ADR-0090). `X-Player-Features: request-state` annonce
+qu'Onyx lit `requestState` ; sans lui, MediaHub garde les statuts d'avant ce champ. Chaque évènement porte en plus
 `X-MediaHub-Event`, `X-MediaHub-Delivery` et `X-MediaHub-Signature: sha256=<HMAC-SHA256 du corps>`.
 
 Ce qu'Onyx rend à son app à partir de ces messages (les lots de demandes, le flux, les droits) est

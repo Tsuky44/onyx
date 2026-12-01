@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"project-player/server/database"
+	"project-player/server/mediahub"
 )
 
 // Ce que la bibliothèque détient pèse plus que ce qu'OnyxHub en sait (ADR-0084).
@@ -40,6 +41,25 @@ func withLibraryPresence(status string, held bool) string {
 	return status
 }
 
+// hubStatusBesideLibrary : le statut du compagnon, à confronter à la
+// bibliothèque. Un « demandé » qui ne vient que d'une demande (le gestionnaire
+// ne suit pas le titre, MediaHub le dit par requestState) ne pèse rien face à
+// un fichier : une vieille demande jamais partie ferait perdre « Lire » à un
+// titre que la bibliothèque détient (ADR-0084).
+func hubStatusBesideLibrary(status string, requestState mediahub.RequestState, held bool) string {
+	if held && requestState != "" {
+		return requestStatusUnknown
+	}
+	return status
+}
+
+// resendable dit si la fiche propose de redemander un titre ou une saison : la
+// demande n'est jamais partie chez le gestionnaire, et rien n'est arrivé en
+// entier d'ici là. MediaHub reprend alors la demande existante et l'y envoie.
+func resendable(requestState mediahub.RequestState, status string) bool {
+	return requestState == mediahub.RequestNotSent && status != requestStatusAvailable
+}
+
 // applyLibraryPresence corrige le statut de chaque carte d'après la
 // bibliothèque, en une seule requête pour la page.
 func applyLibraryPresence(items []catalogItem) {
@@ -51,7 +71,8 @@ func applyLibraryPresence(items []catalogItem) {
 		return
 	}
 	for i := range items {
-		items[i].Status = withLibraryPresence(items[i].Status, held[availabilityKey(items[i].MediaType, items[i].ID)])
+		inLibrary := held[availabilityKey(items[i].MediaType, items[i].ID)]
+		items[i].Status = withLibraryPresence(hubStatusBesideLibrary(items[i].Status, items[i].requestState, inLibrary), inLibrary)
 	}
 }
 
