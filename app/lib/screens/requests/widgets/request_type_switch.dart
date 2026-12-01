@@ -144,11 +144,14 @@ class _SegmentState extends State<_Segment> {
             child: AnimatedDefaultTextStyle(
               duration: AppMotion.fade(context, AppMotion.micro),
               curve: AppMotion.curve,
-              style: TextStyle(
-                color: selected ? AppColors.textPrimary : AppColors.textMuted,
-                fontWeight: FontWeight.w600,
-                fontSize: AppType.subhead,
-              ),
+              // Le style se remplace en entier : la police de l'app doit y
+              // être, sans quoi les libellés prenaient celle du système.
+              style: DefaultTextStyle.of(context).style.copyWith(
+                    color:
+                        selected ? AppColors.textPrimary : AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: AppType.subhead,
+                  ),
               child: Text(label),
             ),
           ),

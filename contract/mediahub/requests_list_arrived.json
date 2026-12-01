@@ -1,0 +1,16 @@
+{
+  "requests": [
+    {
+      "id": 43, "mediaType": "tv", "tmdbId": 1399, "title": "Game of Thrones", "posterPath": "/got.jpg",
+      "seasons": [1], "status": "available", "statusCode": 5,
+      "requestedAt": "2026-11-30T20:04:48.000Z", "updatedAt": "2026-11-30T20:06:47.000Z",
+      "progress": null, "transfer": null,
+      "arrived": {
+        "count": 1, "importedAt": "2026-11-30T20:06:46.000Z",
+        "recap": { "waitSeconds": 12, "downloadSeconds": 92, "importSeconds": 14, "transferSeconds": 106, "totalSeconds": 118 }
+      },
+      "awaitingRelease": false, "waiting": null, "note": null
+    }
+  ],
+  "nextBefore": null
+}

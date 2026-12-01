@@ -11,9 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/tv_nav_harness.dart';
 
-/// La page de l'épisode suivant, au générique (ADR-0130) : elle présente
-/// l'épisode qui vient, montre le compte à rebours du lecteur sans le tenir
-/// elle-même, et « Plus tard » la range pour de bon.
+/// La page de l'épisode suivant, au générique : l'épisode qui vient en plein
+/// cadre, le générique en vignette en haut à droite, le compte à rebours du
+/// lecteur dans l'anneau de « Lire » sans que la page le tienne elle-même, et
+/// « Plus tard » qui la range pour de bon.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -26,6 +27,7 @@ void main() {
           seasonNumber: 1,
           episodeNumber: 4,
           isAvailable: true,
+          overview: 'Une tempête coupe l’île du continent.',
           createdAt: DateTime(2026),
         ),
         currentPositionSeconds: 0,
@@ -70,8 +72,9 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('elle nomme l’épisode qui vient, à droite de l’image rangée',
-      (tester) async {
+  testWidgets(
+      'elle nomme l’épisode qui vient en bas à gauche, le générique rangé en '
+      'vignette en haut à droite', (tester) async {
     setScreen(tester, const Size(1280, 720));
     await tester.pumpWidget(MaterialApp(home: page()));
     await tester.pump();
@@ -80,36 +83,41 @@ void main() {
     expect(find.text('L’Île absente'), findsOneWidget);
     expect(find.text('Phare Nord · S01E04 · 51min'), findsOneWidget);
     expect(find.text('S1, E3 · Le Gardien'), findsOneWidget);
+    expect(find.text('Une tempête coupe l’île du continent.'), findsOneWidget);
 
-    final video = PlayerVideoStage.frameFor(
+    final video = PlayerVideoStage.visibleFrameFor(
       const Size(1280, 720),
       scale: PlayerVideoStage.nextEpisodeScale,
       alignment: PlayerVideoStage.nextEpisodeAlignment,
     );
-    // L'image du générique tombe là où la maquette la pose : marge de 53, sous
-    // le haut de l'écran.
-    expect(video.left, closeTo(53, 1.5));
-    expect(video.top, closeTo(96, 1.5));
-    expect(tester.getRect(find.text('L’Île absente')).left,
-        greaterThan(video.right));
-    expect(tester.getRect(find.text('S1, E3 · Le Gardien')).top,
-        greaterThanOrEqualTo(video.bottom));
+    // La vignette tombe là où la maquette la pose : 320 × 180, à 64 du bord
+    // droit et 56 du haut.
+    expect(video.width, closeTo(320, 1.5));
+    expect(video.right, closeTo(1216, 1.5));
+    expect(video.top, closeTo(56, 1.5));
+    final title = tester.getRect(find.text('L’Île absente'));
+    expect(title.left, closeTo(80, 0.5));
+    expect(title.top, greaterThan(video.bottom));
+    // Le nom de l'épisode qui finit est écrit au pied de sa vignette.
+    expect(video.contains(tester.getCenter(find.text('S1, E3 · Le Gardien'))),
+        isTrue);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('l’anneau porte les secondes du lecteur ; gelé, une pause',
-      (tester) async {
+  testWidgets(
+      '« Lire » porte les secondes du lecteur ; gelé, il ne dit plus que '
+      '« Lire »', (tester) async {
     setScreen(tester, const Size(1280, 720));
     await tester.pumpWidget(MaterialApp(home: page(countdown: 3)));
     await tester.pump();
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Lire dans 3 s'), findsOneWidget);
     expect(ring('Lecture dans 3 s'), findsOneWidget);
 
     await tester
         .pumpWidget(MaterialApp(home: page(countdown: 3, frozen: true)));
     await tester.pump();
-    expect(find.text('3'), findsNothing);
-    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+    expect(find.text('Lire dans 3 s'), findsNothing);
+    expect(find.text('Lire'), findsOneWidget);
     expect(ring('Lecture automatique en pause'), findsOneWidget);
   });
 
@@ -134,7 +142,7 @@ void main() {
     ));
     await tester.pump();
 
-    await tester.tap(find.text('Lire'));
+    await tester.tap(find.byKey(const ValueKey('next-episode-play')));
     await tester.tap(find.text('Plus tard'));
     expect((played, later), (1, 1));
   });
@@ -169,7 +177,7 @@ void main() {
             widget.decoration is BoxDecoration &&
             (widget.decoration as BoxDecoration).color == FocusFill.fill);
         expect(lit, findsOneWidget);
-        expect(find.descendant(of: lit, matching: find.text('Lire')),
+        expect(find.descendant(of: lit, matching: find.text('Lire dans 5 s')),
             findsOneWidget);
 
         await nav.press(TraversalDirection.right);
@@ -208,8 +216,13 @@ void main() {
       nav.checkPosition(2910, mediaDurationSeconds: 3000);
       expect(nav.showNextEpisodePage, isTrue);
       expect(nav.outroAutoPlayActive, isTrue);
+      expect(nav.outroCountdownSeconds,
+          EpisodeNavigationController.nextEpisodeCountdownSeconds);
 
-      await tester.pump(const Duration(seconds: 5));
+      // 13 s, pas 5 : le temps de lire le résumé et d'atteindre « Plus tard ».
+      await tester.pump(const Duration(seconds: 12));
+      expect(played, 0);
+      await tester.pump(const Duration(seconds: 1));
       expect(played, 1);
     });
 

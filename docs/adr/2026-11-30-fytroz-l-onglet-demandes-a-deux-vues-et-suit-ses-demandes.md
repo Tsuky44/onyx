@@ -48,8 +48,11 @@ saison 3 sans dire que les deux premières étaient là.
    comme la goutte des saisons (`DropEntrance`, ressort `SeasonSpring.grow`, ADR-0092) : étiré dans
    le sens de sa course, il dépasse sa place, revient et se pose rond ; il repart plus sec, sans
    rebond. 700 ms à l'arrivée, hors de la plage 180-280 ms comme la goutte qu'il reprend ; sous
-   « réduire les animations » et en mode léger, un fondu sur place. Sur téléphone, seule entrée des
-   filtres, il reste à l'écran.
+   « réduire les animations » et en mode léger, un fondu sur place. Le panneau des filtres ouvert se
+   referme (il glisse et s'efface) quand la barre revient sous l'en-tête. Sur téléphone en portrait,
+   où il n'y a pas de capsules, il reste à l'écran : un bouton des filtres dans la barre du haut a
+   été proposé et écarté par l'utilisateur (2026-12-01). En paysage, les capsules sont en haut et
+   la règle du bureau s'applique.
 2. **Un bandeau « Vos demandes en cours »** (`RequestsInFlightStrip`) en tête du catalogue : les
    trois demandes les plus avancées, avec une barre et une phrase ; sur téléphone, la plus avancée
    et le compte des autres. Les demandes du compte vivent dans `MediaRequestsProvider`

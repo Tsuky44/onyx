@@ -159,17 +159,29 @@ class EpisodeNavigationController extends ChangeNotifier {
   /// the preference is on and the skip button just came up.
   bool introAutoSkipActive = false;
 
-  /// Set the moment anything is touched during that countdown. Like the outro's
-  /// own freeze it never thaws: someone is watching, and the intro they are
-  /// watching is not one to jump over behind their back.
+  /// Set the moment a key, a remote button or a finger is used during that
+  /// countdown. Like the outro's own freeze it never thaws: someone is
+  /// watching, and the intro they are watching is not one to jump over behind
+  /// their back. Une souris qui bouge ne gèle pas : elle met en attente,
+  /// le temps de survoler la pastille ([holdIntroAutoSkip]).
   bool introAutoSkipFrozen = false;
+
+  /// Le pointeur est sur la pastille : le compte à rebours attend, et repart
+  /// de zéro quand il s'en va.
+  bool introAutoSkipHeld = false;
+
+  /// Le délai avant l'épisode suivant. 13 s plutôt que 5 : la page plein
+  /// cadre donne un résumé à lire, et 5 s ne laissaient pas le temps d'arriver
+  /// jusqu'au bouton « Plus tard ».
+  static const int nextEpisodeCountdownSeconds = 13;
 
   // Timer for outro auto-play
   Timer? _outroTimer;
-  int _outroCountdownSeconds = 10;
+  int _outroCountdownSeconds = nextEpisodeCountdownSeconds;
   int get outroCountdownSeconds => _outroCountdownSeconds;
 
-  /// Same delay as the next episode, so both countdowns read as one behaviour.
+  /// Plus court que l'épisode suivant : une intro dure rarement plus d'une
+  /// minute, et en passer 13 s à attendre reviendrait à la regarder.
   static const int autoSkipIntroSeconds = 5;
 
   Timer? _introTimer;
@@ -484,6 +496,12 @@ class EpisodeNavigationController extends ChangeNotifier {
     if (!enabled) return;
     introAutoSkipActive = true;
     introAutoSkipFrozen = false;
+    introAutoSkipHeld = false;
+    _runIntroCountdown();
+  }
+
+  /// Le compte à rebours de l'intro, depuis le début.
+  void _runIntroCountdown() {
     _introCountdownSeconds = autoSkipIntroSeconds;
     _introTimer?.cancel();
     _introTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -501,9 +519,23 @@ class EpisodeNavigationController extends ChangeNotifier {
     });
   }
 
+  /// Le pointeur entre sur la pastille « Passer l'intro » ([held] vrai) ou en
+  /// sort. Dessus, le compte à rebours s'arrête ; dehors, il repart du début,
+  /// puis l'intro se passe d'elle-même comme si rien n'était arrivé.
+  void holdIntroAutoSkip(bool held) {
+    if (!introAutoSkipActive || introAutoSkipFrozen) return;
+    if (held == introAutoSkipHeld) return;
+    introAutoSkipHeld = held;
+    _introTimer?.cancel();
+    _introTimer = null;
+    if (!held) _runIntroCountdown();
+    notifyListeners();
+  }
+
   void _cancelIntroAutoSkip() {
     introAutoSkipActive = false;
     introAutoSkipFrozen = false;
+    introAutoSkipHeld = false;
     _introTimer?.cancel();
     _introTimer = null;
     _introCountdownSeconds = autoSkipIntroSeconds;
@@ -512,7 +544,7 @@ class EpisodeNavigationController extends ChangeNotifier {
   void _startOutroAutoPlay() {
     outroAutoPlayActive = true;
     outroAutoPlayFrozen = false;
-    _outroCountdownSeconds = 5;
+    _outroCountdownSeconds = nextEpisodeCountdownSeconds;
     _outroTimer?.cancel();
     _outroTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _outroCountdownSeconds--;
@@ -654,13 +686,17 @@ class EpisodeNavigationController extends ChangeNotifier {
     outroAutoPlayActive = false;
     outroAutoPlayFrozen = false;
     _outroTimer?.cancel();
-    _outroCountdownSeconds = 5;
+    _outroCountdownSeconds = nextEpisodeCountdownSeconds;
   }
 
   /// Any sign of someone at the controls — a mouse moved, a key or a remote
   /// button pressed, the picture tapped. Both countdowns stop where they are:
   /// they exist for the viewer who has left the room, not the one watching.
-  void onUserActivity() {
+  ///
+  /// [pointer] : une souris qui bouge. Elle gèle l'épisode suivant, pas
+  /// l'intro : sans cela, aller survoler la pastille l'aurait gelée en route.
+  /// L'intro n'attend que sous le pointeur ([holdIntroAutoSkip]).
+  void onUserActivity({bool pointer = false}) {
     var changed = false;
 
     if (outroAutoPlayActive && !outroAutoPlayFrozen && nextEpisode != null) {
@@ -669,7 +705,7 @@ class EpisodeNavigationController extends ChangeNotifier {
       changed = true;
     }
 
-    if (introAutoSkipActive && !introAutoSkipFrozen) {
+    if (!pointer && introAutoSkipActive && !introAutoSkipFrozen) {
       introAutoSkipFrozen = true;
       _introTimer?.cancel();
       _introTimer = null;

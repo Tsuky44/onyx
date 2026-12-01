@@ -147,6 +147,14 @@ class OnyxControlsLayer extends StatelessWidget {
   /// that time.
   final Duration? skipIntroCountdown;
 
+  /// Le pointeur entre sur la pastille (vrai) ou en sort (faux) : le compte à
+  /// rebours attend, puis repart de zéro.
+  final ValueChanged<bool>? onSkipIntroHold;
+
+  /// Où le saut arrive : avec [position] et [previews], de quoi montrer le
+  /// compte à rebours en pellicule.
+  final Duration? skipIntroTarget;
+
   /// Le passage que [onSkipIntro] saute : le récap ou l'intro.
   final SkipSegment skipSegment;
 
@@ -292,6 +300,8 @@ class OnyxControlsLayer extends StatelessWidget {
     this.onTabChanged,
     this.onSkipIntro,
     this.skipIntroCountdown,
+    this.onSkipIntroHold,
+    this.skipIntroTarget,
     this.skipSegment = SkipSegment.intro,
     this.chapterMarks = const [],
     this.settingsButtonKey,

@@ -74,6 +74,11 @@ abstract final class OnyxChromeTheme {
   /// La même sous le pointeur, ou marquée comme le choix en cours.
   static const Color glassControlActive = Color(0x47FFFFFF); // blanc 28 %
 
+  /// La capsule « Passer l'intro » d'un téléviseur et d'un écran tenu en
+  /// main (ADR-0124) : plus dense qu'une commande, elle se pose sur le film
+  /// sans barre dessous.
+  static const Color skipIntroCapsule = Color(0x52FFFFFF); // blanc 32 %
+
   /// Une carte de volet au repos, plus discrète qu'une commande.
   static const Color glassCard = Color(0x14FFFFFF); // blanc 8 %
 
@@ -94,23 +99,39 @@ abstract final class OnyxChromeTheme {
     stops: [0.0, 0.45, 1.0],
   );
 
-  /// Le voile de l'écran « Vous regardez » d'un film en pause (ADR-0137) :
-  /// dense à gauche, où se lit le résumé, il laisse la droite de l'image
-  /// visible. Plat, sans flou, comme le reste du chrome.
-  static const LinearGradient pauseInfoSideScrim = LinearGradient(
+  /// Le voile de l'écran « Vous regardez » d'un titre en pause : presque
+  /// opaque, il ne laisse de l'image qu'un fantôme, et l'heure s'y découpe
+  /// pour la montrer nette. Plat, sans flou, comme le reste du chrome.
+  static const Color pauseInfoVeil = Color(0xEE000000); // noir 93 %
+
+  /// La page de l'épisode suivant, posée sur son image en plein cadre : un
+  /// voile dense à gauche, où se lisent le titre et le résumé, qui laisse la
+  /// droite de l'image visible.
+  static const LinearGradient nextEpisodeSideScrim = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [Color(0xE0000000), Color(0x9E000000), Color(0x00000000)],
-    stops: [0.0, 0.42, 0.75],
+    colors: [Color(0xF20A0A0A), Color(0xD10A0A0A), Color(0x400A0A0A), Color(0x000A0A0A)],
+    stops: [0.0, 0.36, 0.66, 1.0],
   );
 
-  /// Le même écran, en bas : la ligne du temps restant y garde son contraste
-  /// sur une image claire.
-  static const LinearGradient pauseInfoBottomScrim = LinearGradient(
+  /// La même page, en bas : les boutons gardent leur contraste sur une image
+  /// claire.
+  static const LinearGradient nextEpisodeBottomScrim = LinearGradient(
+    begin: Alignment.bottomCenter,
+    end: Alignment.topCenter,
+    colors: [Color(0xD90A0A0A), Color(0x000A0A0A)],
+    stops: [0.0, 0.42],
+  );
+
+  /// Le pied de la vignette du générique, sous son libellé.
+  static const LinearGradient shrunkVideoLabelScrim = LinearGradient(
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,
     colors: [Color(0xD9000000), Color(0x00000000)],
   );
+
+  /// Le fond de la page tant que l'image de l'épisode n'est pas là.
+  static const Color stage = Color(0xFF0A0A0A);
 
   // --- Metrics ------------------------------------------------------------
 

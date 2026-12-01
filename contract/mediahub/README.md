@@ -17,15 +17,17 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | `request_create_response.json` | MediaHub → app Onyx (relayé) | réponse de la précédente |
 | `requests_list.json` | MediaHub → Onyx | `GET /requests?scope=mine\|all` |
 | `requests_list_downloading.json` | MediaHub → Onyx | la même route pendant un téléchargement suivi par sorraa : `progress` et `transfer` (l'étape en cours du titre, son état, son avancement) |
+| `requests_list_arrived.json` | MediaHub → Onyx | la même route pour une demande passée disponible depuis moins de dix heures (sorraa) : `arrived` porte le nombre de releases arrivées, l'heure de la dernière et le temps mis (`recap`, en secondes). Onyx le garde sur le lot quand tout le lot est disponible |
 | `request_detail.json` | MediaHub → Onyx | `GET /requests/:id`, réponse de `PATCH /requests/:id` |
 | `request_moderate.json` | Onyx → MediaHub | `PATCH /requests/:id` |
 | `request_feed.json` | MediaHub → Onyx | `GET /requests/feed?after=` |
-| `progress.json` | MediaHub → Onyx | `GET /progress/:tmdbId?type=` : une entrée par release en route (`transfers`, sur le parcours demandé, téléchargement, import, disponible) et le résumé d'avant (`download`, `imports`). Onyx le rend tel quel à son app |
+| `progress.json` | MediaHub → Onyx | `GET /progress/:tmdbId?type=` : une entrée par release en route (`transfers`, sur le parcours demandé, téléchargement, import, disponible) et le résumé d'avant (`download`, `imports`). `finished` garde dix heures ce qui est arrivé, avec le temps mis à chaque étape (`recap`, en secondes). Onyx le rend tel quel à son app |
+| (pas de corps) | Onyx → MediaHub | `POST /transfers/:id/import` : relance l'import d'une release dont l'import a échoué (`can.retryImport` du ping). `{ "success": true }`, `409` quand il n'y a rien à relancer |
 | `releases.json` | MediaHub → Onyx | `GET /releases?tmdbId=&type=&season=&episode=` quand sorraa cherche (recherche interactive, ADR-0098) : jeton, verdict, aucune adresse |
 | `releases_arr.json` | MediaHub → Onyx | la même route quand Radarr/Sonarr cherchent : guid et adresse de téléchargement, pas de verdict |
 | `release_grab.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec sorraa : le jeton suffit |
 | `release_grab_arr.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec Radarr/Sonarr : la release en entier |
-| `event_*.json` | MediaHub → Onyx | `POST {Onyx}/api/integrations/mediahub/events` |
+| `event_*.json` | MediaHub → Onyx | `POST {Onyx}/api/integrations/mediahub/events`. `media.imported` peut porter `settled: true` (sorraa) : le fichier est en place, le moniteur le regarde tout de suite |
 
 En-têtes de chaque appel d'Onyx : `Authorization: Bearer <clé d'intégration>` et, au nom d'un
 compte, `X-Player-Username` et `X-Player-Id` (l'id stable du compte Onyx, ADR-0090). Chaque évènement porte en plus

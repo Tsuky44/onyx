@@ -28,16 +28,19 @@ func MediaHubRequestAccess(w http.ResponseWriter, r *http.Request, _ httprouter.
 		writeMediaHubFailure(w, "MediaHubRequestAccess", err)
 		return
 	}
-	// Lire toutes les demandes, les modérer et choisir une release passent
-	// par des routes qu'Onyx réserve à manage_settings (main.go) : l'app ne les
-	// propose qu'à qui l'a (ADR-0098). Avec Overseerr ou Jellyseerr, un compte
-	// sans homonyme hérite des droits du compte de la clé : sans cette borne,
-	// l'app lui montrerait des boutons qu'Onyx refuse (ADR-0136).
-	if access.Can.ReadAllRequests || access.Can.Moderate || access.Can.Delete || access.Can.InteractiveSearch {
+	// Lire toutes les demandes, les modérer, choisir une release et relancer
+	// un import passent par des routes qu'Onyx réserve à manage_settings
+	// (main.go) : l'app ne les propose qu'à qui l'a (ADR-0098). Avec Overseerr
+	// ou Jellyseerr, un compte sans homonyme hérite des droits du compte de la
+	// clé : sans cette borne, l'app lui montrerait des boutons qu'Onyx refuse
+	// (ADR-0136).
+	can := &access.Can
+	if can.ReadAllRequests || can.Moderate || can.Delete || can.InteractiveSearch || can.RetryImport {
 		user, err := LoadUser(userID)
 		if err != nil || !user.Permissions.Has(models.PermManageSettings) {
-			access.Can.ReadAllRequests, access.Can.Moderate = false, false
-			access.Can.Delete, access.Can.InteractiveSearch = false, false
+			can.ReadAllRequests, can.Moderate = false, false
+			can.Delete, can.InteractiveSearch = false, false
+			can.RetryImport = false
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")

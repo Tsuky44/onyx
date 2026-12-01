@@ -28,6 +28,9 @@ mixin _MyRequestEndpoints {
   Future<bool> supportsMediaHubSso() =>
       _serverSupports(ServerCapabilities.mediaHubSso);
 
+  Future<bool> supportsRequestWithdraw() =>
+      _serverSupports(ServerCapabilities.requestWithdraw);
+
   /// Le serveur sait brancher Overseerr et Jellyseerr : l'écran de réglages
   /// propose alors le choix du service.
   Future<bool> supportsRequestServices() =>
@@ -100,5 +103,22 @@ mixin _MyRequestEndpoints {
       'action': action.name,
       if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
     });
+  }
+
+  /// Supprime des lignes que le compte a lui-même demandées. Le serveur
+  /// refuse (403) une ligne d'un autre compte, et relaie le refus du
+  /// compagnon quand il ne laisse pas supprimer.
+  Future<void> withdrawRequests(List<int> requestIds) async {
+    await _dio.post('/api/requests/mine/withdraw', data: {
+      'requestIds': requestIds,
+    });
+  }
+
+  /// Relance l'import d'une release dont l'import a échoué, par son
+  /// identifiant dans le suivi du titre. Le compagnon le remet en file et
+  /// répond tout de suite. Lève son erreur (403, 409 quand il n'y a rien à
+  /// relancer…), que l'écran affiche.
+  Future<void> retryRequestImport(int transferId) async {
+    await _dio.post('/api/requests/transfers/$transferId/import');
   }
 }

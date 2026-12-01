@@ -1042,6 +1042,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Online for {0}',
   'En pause · {0} téléchargés':
       'Paused · {0} downloaded',
+  'Il est {0}':
+      'It is {0}',
   'En pause':
       'Paused',
   'En production':
@@ -1636,6 +1638,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Link your accounts, even with different names: the servers send each other your progress, your servers follow you on all your devices, and playback resumes on an available server.',
   'Lire':
       'Play',
+  'Lire dans {0} s':
+      'Play in {0} s',
   'Lire le synopsis complet':
       'Read the full synopsis',
   'Lié · {0}':
@@ -5052,4 +5056,40 @@ const Map<String, String> kEnglish = <String, String>{
       '+ {0} more release on its way',
   '+ {0} autres releases en route':
       '+ {0} more releases on their way',
+  '{0} min {1} s':
+      '{0} min {1} s',
+  'Attente {0}':
+      'Waiting {0}',
+  'Téléchargement {0}':
+      'Download {0}',
+  'Import {0}':
+      'Import {0}',
+  'Téléchargement et import {0}':
+      'Download and import {0}',
+  'Total {0}':
+      'Total {0}',
+  'Arrivé à {0}':
+      'Arrived at {0}',
+  'Arrivé hier à {0}':
+      'Arrived yesterday at {0}',
+  'Ajout à la bibliothèque':
+      'Adding to the library',
+  'Importé':
+      'Imported',
+  'Onyx ne voit pas encore le fichier dans sa bibliothèque.':
+      'Onyx does not see the file in its library yet.',
+  'Import relancé.':
+      'Import restarted.',
+  'L’import n’a pas pu être relancé.':
+      'The import could not be restarted.',
+  'Relancer l’import':
+      'Retry import',
+  '+ {0} autre release arrivée depuis peu':
+      '+ {0} more release arrived recently',
+  '+ {0} autres releases arrivées depuis peu':
+      '+ {0} more releases arrived recently',
+  '{0} release':
+      '{0} release',
+  '{0} releases':
+      '{0} releases',
 };

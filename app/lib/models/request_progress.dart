@@ -82,22 +82,29 @@ class RequestImport {
 /// [transfers] détaille chaque release sur le parcours à quatre étapes (sorraa
 /// par MediaHub). [download] et [imports] sont le résumé d'avant, seul rendu
 /// par Radarr, Sonarr, Seerr ou un MediaHub plus ancien : l'écran s'en sert
-/// quand [transfers] est vide.
+/// quand [transfers] est vide. [finished] garde dix heures ce qui est arrivé,
+/// avec le temps mis à chaque étape.
 class RequestProgress {
   const RequestProgress({
     this.transfers = const [],
+    this.finished = const [],
     this.download,
     this.imports = const [],
   });
 
   final List<RequestTransfer> transfers;
+  final List<RequestFinishedTransfer> finished;
   final RequestDownload? download;
   final List<RequestImport> imports;
 
-  bool get isEmpty => transfers.isEmpty && download == null && imports.isEmpty;
+  /// Rien n'est en route : ni release détaillée, ni résumé.
+  bool get isIdle => transfers.isEmpty && download == null && imports.isEmpty;
+
+  bool get isEmpty => isIdle && finished.isEmpty;
 
   factory RequestProgress.fromJson(Map<String, dynamic> json) {
     final transfers = json['transfers'];
+    final finished = json['finished'];
     final download = json['download'];
     final imports = json['imports'];
     return RequestProgress(
@@ -106,6 +113,14 @@ class RequestProgress {
               for (final item in transfers)
                 if (item is Map)
                   RequestTransfer.fromJson(Map<String, dynamic>.from(item)),
+            ]
+          : const [],
+      finished: finished is List
+          ? [
+              for (final item in finished)
+                if (item is Map)
+                  RequestFinishedTransfer.fromJson(
+                      Map<String, dynamic>.from(item)),
             ]
           : const [],
       download: download is Map

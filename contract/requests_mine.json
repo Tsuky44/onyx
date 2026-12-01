@@ -27,6 +27,17 @@
         "progress": 6.5,
         "count": 7
       },
+      "arrived": {
+        "count": 8,
+        "importedAt": "importedAt-value",
+        "recap": {
+          "waitSeconds": 9,
+          "downloadSeconds": 10,
+          "importSeconds": 11,
+          "transferSeconds": 12,
+          "totalSeconds": 13
+        }
+      },
       "waiting": {
         "message": "message-value",
         "releaseDate": "releaseDate-value",

@@ -13,10 +13,11 @@ extension _PlayerPauseInfo on _PlayerScreenState {
   bool get _pauseInfoShown =>
       _pauseInfo.visible && !_playerController.wantsPlay;
 
-  /// Quelqu'un est là : une souris qui bouge, un doigt, une touche. Les
-  /// comptes à rebours qui guettent une salle vide s'arrêtent tous ici.
-  void _noteUserActivity() {
-    _episodeNav?.onUserActivity();
+  /// Quelqu'un est là : une souris qui bouge ([pointer]), un doigt, une
+  /// touche. Les comptes à rebours qui guettent une salle vide s'arrêtent tous
+  /// ici.
+  void _noteUserActivity({bool pointer = false}) {
+    _episodeNav?.onUserActivity(pointer: pointer);
     _pauseInfo.noteActivity();
   }
 
@@ -78,6 +79,7 @@ extension _PlayerPauseInfo on _PlayerScreenState {
       nextEpisode: _episodeNav?.nextEpisode,
       positionSeconds: _playerController.position.inSeconds,
       durationSeconds: _playerController.duration.inSeconds,
+      chapterMarks: _chapterMarks,
       logoUrl: _mediaLogoUrl,
       serverBaseUrl: _apiClient?.baseUrl,
     );

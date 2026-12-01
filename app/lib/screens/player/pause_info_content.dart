@@ -27,6 +27,7 @@ class PauseInfoContent {
     this.remaining,
     this.endClock,
     this.progress = 0,
+    this.chapterMarks = const [],
     this.nextEpisodeTitle,
     this.nextEpisodeMeta,
     this.nextEpisodeStillUrl,
@@ -38,6 +39,7 @@ class PauseInfoContent {
     HomeMediaItem? nextEpisode,
     required int positionSeconds,
     required int durationSeconds,
+    List<double> chapterMarks = const [],
     String? logoUrl,
     String? serverBaseUrl,
     DateTime? now,
@@ -74,6 +76,7 @@ class PauseInfoContent {
         remaining: left > 0 ? formatRemaining(left) : null,
         endClock: left > 0 ? formatEndClock(left, now: now) : null,
         progress: _progress(positionSeconds, duration),
+        chapterMarks: chapterMarks,
         nextEpisodeTitle: nextEpisode == null
             ? null
             : nextEpisode.episodeTitle ?? nextEpisode.media.title,
@@ -114,6 +117,7 @@ class PauseInfoContent {
       remaining: left > 0 ? formatRemaining(left) : null,
       endClock: left > 0 ? formatEndClock(left, now: now) : null,
       progress: _progress(positionSeconds, duration),
+      chapterMarks: chapterMarks,
     );
   }
 
@@ -152,6 +156,10 @@ class PauseInfoContent {
 
   /// Entre 0 et 1.
   final double progress;
+
+  /// Le début de chaque chapitre, entre 0 et 1 : les mêmes repères que la
+  /// barre du lecteur. Vide quand le fichier n'a pas de chapitres.
+  final List<double> chapterMarks;
   final String? nextEpisodeTitle;
   final String? nextEpisodeMeta;
 

@@ -46,6 +46,7 @@ class MyRequest {
     this.requestIds = const [],
     this.seasonStatuses = const [],
     this.transfer,
+    this.arrived,
     this.updatedAt,
     this.waitingMessage,
     this.releaseDate,
@@ -69,6 +70,10 @@ class MyRequest {
   /// autre gestionnaire ou quand rien n'est en route : le parcours se lit
   /// alors de [status] et de [progress].
   final RequestTransferSummary? transfer;
+
+  /// Ce qui vient d'arriver du titre et le temps mis, dix heures durant
+  /// (MediaHub avec sorraa). Null sinon : la carte n'a que son statut.
+  final RequestArrival? arrived;
 
   /// Les lignes MediaHub du lot, que la modération traite ensemble. Vide avec
   /// OnyxHub.
@@ -108,6 +113,7 @@ class MyRequest {
       requestedAt: DateTime.tryParse(json['requestedAt'] as String? ?? ''),
       progress: (json['progress'] as num?)?.toDouble(),
       transfer: RequestTransferSummary.tryParse(json['transfer']),
+      arrived: RequestArrival.tryParse(json['arrived']),
       requestIds: (json['requestIds'] as List<dynamic>? ?? const [])
           .whereType<int>()
           .toList(),
@@ -129,6 +135,11 @@ class MyRequest {
   /// Ni arrivée ni refusée : on attend encore quelque chose de cette demande.
   bool get isInFlight =>
       status != MyRequestStatus.available && status != MyRequestStatus.declined;
+
+  /// Arrivée depuis peu, avec le temps mis : la carte garde son parcours
+  /// franchi et son récap au lieu de se réduire à « Disponible ».
+  bool get justArrived =>
+      arrived != null && status == MyRequestStatus.available;
 
   /// Des saisons du lot n'en sont pas au même point : l'écran les détaille.
   bool get hasMixedSeasons =>
@@ -174,6 +185,7 @@ class RequestAccess {
     required this.canModerate,
     required this.canDelete,
     this.canInteractiveSearch = false,
+    this.canRetryImport = false,
     this.seasonChoice = false,
   });
 
@@ -203,6 +215,9 @@ class RequestAccess {
   /// Choisir soi-même la release d'une saison ou d'un épisode (ADR-0098).
   final bool canInteractiveSearch;
 
+  /// Relancer un import échoué chez le gestionnaire de téléchargement.
+  final bool canRetryImport;
+
   /// MediaHub laisse choisir les saisons d'une série au moment de la demander
   /// (son réglage « Forcer la demande de toutes les saisons » est coupé) :
   /// « Demander » ouvre alors le choix des saisons au lieu de tout envoyer.
@@ -220,6 +235,7 @@ class RequestAccess {
       canModerate: can['moderate'] as bool? ?? false,
       canDelete: can['delete'] as bool? ?? false,
       canInteractiveSearch: can['interactiveSearch'] as bool? ?? false,
+      canRetryImport: can['retryImport'] as bool? ?? false,
       seasonChoice: json['seasonChoice'] as bool? ?? false,
     );
   }

@@ -183,8 +183,7 @@ class _InFlightCard extends StatelessWidget {
                     // déjà : il n'ajoute rien à l'oreille.
                     ExcludeSemantics(
                       child: RequestJourneyTrack(
-                        steps: RequestTimeline.steps(
-                            request.status, request.transfer),
+                        steps: RequestTimeline.stepsOf(request),
                         progress: RequestTimeline.stepProgress(request),
                         labels: false,
                       ),

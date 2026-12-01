@@ -280,7 +280,7 @@ extension _PlayerChrome on _PlayerScreenState {
   /// image 4K. Le compte à rebours dure quatre secondes — le décaler de deux
   /// dixièmes ne se voit pas, et c'est tout ce que coûte ce filtre.
   void _handlePointerHover() {
-    _noteUserActivity();
+    _noteUserActivity(pointer: true);
     if (_showControls) {
       final now = DateTime.now();
       final last = _lastHoverRearm;
@@ -293,7 +293,7 @@ extension _PlayerChrome on _PlayerScreenState {
       return;
     }
     _lastHoverRearm = DateTime.now();
-    _showControlsTransient();
+    _showControlsTransient(pointer: true);
   }
 
   /// Whether one of the end-of-episode pages — the season request or the
@@ -308,13 +308,13 @@ extension _PlayerChrome on _PlayerScreenState {
           ? 0.34
           : 1.0;
 
-  /// Le coin où l'image se range : en haut à gauche devant l'épisode suivant,
+  /// Le coin où l'image se range : en haut à droite devant l'épisode suivant,
   /// à mi-hauteur devant une carte de fin.
   Alignment get _videoAlignment => _nextEpisodePageVisible
       ? PlayerVideoStage.nextEpisodeAlignment
       : Alignment.centerLeft;
 
-  void _showControlsTransient({bool byUser = true}) {
+  void _showControlsTransient({bool byUser = true, bool pointer = false}) {
     // Nearly everything that raises the chrome does so because someone asked
     // for it — a seek, the volume, the remote entering the control bar. A
     // countdown started for an empty room has no business surviving that.
@@ -323,7 +323,7 @@ extension _PlayerChrome on _PlayerScreenState {
     // The first frame is one, and it used to count: an intro that opens the
     // episode had its countdown frozen before anyone could see it run, so the
     // intro never skipped itself.
-    if (byUser) _noteUserActivity();
+    if (byUser) _noteUserActivity(pointer: pointer);
     // The end card owns the screen: waking the HUD on every mouse move would
     // stack a progress bar and a play button over it.
     if (_pageOverImage || _stillWatchingAsked) return;
@@ -669,6 +669,10 @@ extension _PlayerChrome on _PlayerScreenState {
       onOpenInfo: () => _showTab(OnyxTab.info),
       onSkipIntro: (nav?.showSkipIntro ?? false) ? _skipIntroFromControl : null,
       skipIntroCountdown: nav?.introAutoSkipCountdown,
+      onSkipIntroHold: nav?.holdIntroAutoSkip,
+      skipIntroTarget: nav != null && nav.showSkipIntro
+          ? Duration(seconds: nav.introSkipTarget)
+          : null,
       skipSegment: nav?.skipSegment ?? SkipSegment.intro,
       chapterMarks: _chapterMarks,
       settingsButtonKey: _settingsButtonKey,

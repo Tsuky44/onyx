@@ -21,11 +21,19 @@ class PlayerVideoStage extends StatefulWidget {
   final Alignment alignment;
   final Widget child;
 
-  /// La page de l'épisode suivant (ADR-0130) : l'image du générique en haut à
-  /// gauche, sur un peu plus du tiers de l'écran, pour laisser à droite la
-  /// place de l'épisode qui vient.
-  static const double nextEpisodeScale = 0.39;
-  static const Alignment nextEpisodeAlignment = Alignment(-0.864, -0.563);
+  /// La page de l'épisode suivant : l'image du générique en vignette en haut
+  /// à droite (320 × 180 sur 1280, à 64 du bord et 56 du haut), pour laisser
+  /// l'image de l'épisode qui vient occuper l'écran. Voir
+  /// `docs/adr/2026-12-01-fytroz-episode-suivant-plein-cadre.md`.
+  static const double nextEpisodeScale = 0.26;
+  static const Alignment nextEpisodeAlignment = Alignment(0.878, -0.814);
+
+  /// L'arrondi de l'image rétrécie, tel qu'on le voit à l'écran.
+  static const double shrunkRadius = 16;
+
+  /// La marge posée autour de l'image avant qu'elle ne rétrécisse, en points
+  /// de l'image à pleine taille.
+  static const double _shrunkPadding = 26;
 
   /// Où tombe l'image rétrécie, dans un écran de [size].
   static Rect frameFor(Size size, {required double scale, required Alignment alignment}) {
@@ -38,6 +46,13 @@ class PlayerVideoStage extends StatefulWidget {
       height,
     );
   }
+
+  /// Ce qu'on voit de l'image rétrécie : [frameFor] moins la marge, rétrécie
+  /// avec elle. Une page qui se dessine autour de l'image s'y découpe.
+  static Rect visibleFrameFor(Size size, {required double scale, required Alignment alignment}) =>
+      frameFor(size, scale: scale, alignment: alignment)
+          .deflate(_shrunkPadding * scale);
+
 
   @override
   State<PlayerVideoStage> createState() => _PlayerVideoStageState();
@@ -62,7 +77,7 @@ class _PlayerVideoStageState extends State<PlayerVideoStage> {
     final scale = widget.scale;
     // Corner radius of the shrunk video, pre-divided by the scale so it looks
     // like 16pt on screen. Zero at full size, where rounding would just crop.
-    final cornerRadius = scale < 1 ? 16 / scale : 0.0;
+    final cornerRadius = scale < 1 ? PlayerVideoStage.shrunkRadius / scale : 0.0;
     return RepaintBoundary(
       child: AnimatedScale(
         scale: scale,
@@ -70,7 +85,7 @@ class _PlayerVideoStageState extends State<PlayerVideoStage> {
         duration: _duration,
         curve: Curves.easeOutCubic,
         child: AnimatedPadding(
-          padding: EdgeInsets.all(scale < 1 ? 26 : 0),
+          padding: EdgeInsets.all(scale < 1 ? PlayerVideoStage._shrunkPadding : 0),
           duration: _duration,
           curve: Curves.easeOutCubic,
           // Radius and shadow are divided by the scale so they read
