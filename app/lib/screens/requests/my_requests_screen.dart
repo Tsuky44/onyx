@@ -282,7 +282,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ),
         if (_access.canReadAll)
           Padding(
-            padding: EdgeInsets.fromLTRB(padding, 8, padding, 0),
+            padding: EdgeInsets.fromLTRB(padding, 8, padding, 4),
             child: Wrap(
               spacing: 8,
               children: [
@@ -307,7 +307,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               style: const TextStyle(color: AppColors.textMuted),
             ),
           ),
-        Expanded(child: _list(padding)),
+        Expanded(child: _TopFade(child: _list(padding))),
       ],
     );
     if (widget.embedded) return body;
@@ -524,6 +524,31 @@ class _GroupTitle extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Le haut de la liste s'efface sur ses premiers points : les demandes
+/// passent sous les boutons du compte sans arête franche, comme les affiches
+/// sous l'en-tête de « Découvrir » (`PinnedHeaderBackdrop`).
+class _TopFade extends StatelessWidget {
+  const _TopFade({required this.child});
+
+  final Widget child;
+
+  static const double _fade = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0x00000000), Color(0xFF000000)],
+        stops: [0, rect.height <= 0 ? 0 : (_fade / rect.height).clamp(0.0, 1.0)],
+      ).createShader(rect),
+      child: child,
     );
   }
 }
