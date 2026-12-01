@@ -9,33 +9,46 @@ import '../../../utils/format.dart';
 import '../../../utils/responsive.dart';
 import 'storage_browser.dart';
 import 'storage_filter_panel.dart';
+import 'storage_search.dart';
 import 'storage_target.dart';
 import 'storage_texts.dart';
+import 'storage_toolbar_flow.dart';
 
-/// Les quatre filtres en puces, leur remise à zéro, et ce qu'ils gardent : le
-/// nombre de résultats et leur poids, affichés en permanence.
+/// Les quatre filtres en puces, leur remise à zéro, la recherche à leur droite,
+/// « Actualiser », et ce qu'ils gardent : le nombre de résultats et leur poids,
+/// affichés en permanence.
 class StorageFilterBar extends StatelessWidget {
   const StorageFilterBar({
     super.key,
     required this.browser,
+    required this.search,
     required this.compact,
   });
 
   final StorageBrowser browser;
+  final TextEditingController search;
 
   /// Un écran étroit : les puces défilent sur une ligne au lieu de s'empiler,
-  /// qui prendraient la moitié d'un téléphone.
+  /// qui prendraient la moitié d'un téléphone, et la recherche passe dessous.
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final chips = _chips(context);
-    final results = StorageResultsLine(browser: browser);
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    final flow = StorageToolbarFlow(
+      scale: MediaQuery.textScalerOf(context).scale(AppType.body) / AppType.body,
+      filters: compact ? const [] : chips,
+      search: StorageSearchField(browser: browser, controller: search),
+      refresh: StorageRefreshButton(browser: browser),
+      results: StorageResultsLine(browser: browser),
+    );
+    // La même colonne dans les deux cas : une fenêtre qu'on rétrécit passe de
+    // l'un à l'autre, et le champ ne doit y perdre ni son focus ni son curseur.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (compact) ...[
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             // L'anneau de focus déborde des puces ; sans quoi il est coupé.
@@ -49,23 +62,9 @@ class StorageFilterBar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
-          results,
+          const SizedBox(height: 8),
         ],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: chips,
-          ),
-        ),
-        const SizedBox(width: 16),
-        results,
+        flow,
       ],
     );
   }

@@ -1,7 +1,7 @@
 # Le stockage d'Onyx fonctionne comme celui de MediaHub
 
 - **Statut :** accepté. Écrit sans Flutter sur la machine : ni compilé ni vu à l'écran, les tests sont à passer en CI.
-- **Date :** 2026-12-01
+- **Date :** 2026-12-01, complété le même jour (ligne d'outils, fond des lignes, volet, échecs de suppression)
 - **Auteur :** fytroz
 - **Portée :** `app/lib/screens/settings/storage/`, `app/lib/screens/settings/pages/storage_page.dart`,
   `app/lib/models/storage_admin.dart`, `app/lib/services/api/storage_admin.dart`, l'échéance par appel
@@ -66,10 +66,21 @@ le même fonctionnement des deux côtés, sélection multiple comprise, avec une
   porte son propre défilement : liste paresseuse, lignes de hauteur égale mesurées sur une ligne témoin.
   Elle ne peut donc pas être une section empilée sous une autre page.
 - Le poids total, sa barre de répartition et deux tuiles Films / Séries, qui sont les onglets.
-- Filtres en puces, sélection et tri restent épinglés en haut. Un tableau au-delà de 760 px, des lignes en
-  dessous, avec les mêmes trois boutons de tri.
+- Filtres en puces, recherche, sélection et tri restent épinglés en haut. Un tableau au-delà de 760 px, des
+  lignes en dessous, avec les mêmes trois boutons de tri.
+- **La ligne d'outils** porte les puces, la recherche à leur droite, « Actualiser », puis les résultats tout à
+  droite (`StorageToolbarFlow`). La recherche prend la place qui reste, de 236 à 360 px ; quand elle manque, la
+  ligne se replie au lieu de tronquer. Un rendu à part : ce qui reste dépend de la largeur réelle des puces.
+- **Une ligne n'a qu'un fond** (`StorageRowSurface`), arrondi, case et corbeille comprises : cochée l'emporte
+  sur ouverte, qui l'emporte sur survolée, sans jamais en superposer deux. Le trait de séparation est hors de
+  lui, et l'air entre deux fonds ouvre la ligne au lieu de perdre le clic.
 - Le détail se pose à droite dès 940 px de volet (une fenêtre de 1280 px), s'ouvre en écran sinon, et
   toujours sur un téléviseur.
+- **Le volet glisse et se montre en poussant la liste** (`StorageDock`, 260 ms, 200 ms à la fermeture ;
+  instantané sous « réduire les animations »). Il reste affiché, sans répondre, le temps de partir ; d'un titre
+  à l'autre, un fondu. La liste garde ses widgets d'une image à l'autre et ne refait que la mise en page de ce
+  qui se voit. La ligne ouverte ne bouge pas : le défilement se corrige pendant la mise en page
+  (`StorageScrollAnchor`), pas une image après.
 - La confirmation, l'avancement et le résultat d'une suppression groupée tiennent dans un seul volet.
 - **Une fenêtre qui supprime ne se referme pas.** Le refus passe par `popDisposition` de la route, que lisent
   `maybePop`, le geste d'iOS, Échap et `TvBack` : pas de `PopScope` de plus. Refermée de force (déconnexion),
@@ -111,7 +122,8 @@ le même fonctionnement des deux côtés, sélection multiple comprise, avec une
   suppression a le sien (`httpx.Unhurried`), borné à 80 s, entre ce que MediaHub laisse à sorraa (60 s) et les 90 s
   de l'app.
 - **MediaHub coupait sorraa à 15 s**, et sorraa s'arrêtait alors au milieu : des fichiers effacés, le titre toujours
-  suivi. Corrigé dans MediaHub (60 s) et dans sorraa (un retrait commencé va à son terme).
+  suivi. Le remède est chez eux, sur des branches à fusionner : 60 s pour sorraa dans MediaHub, et un retrait
+  commencé qui va à son terme, suivi arrêté d'abord, dans sorraa.
 - **Une issue inconnue n'est plus un échec** (`uncertain`) : MediaHub qui ne répond pas à temps, la page d'un proxy,
   une réponse qui ne nomme aucun gestionnaire. « Rien n'a été supprimé » ne s'écrit que quand c'est certain.
 - **Une suppression confirmée va à son terme** même si l'app ou un proxy raccroche, et un titre ne se supprime

@@ -13,7 +13,6 @@ import 'storage_browser.dart';
 import 'storage_filter_bar.dart';
 import 'storage_row.dart';
 import 'storage_scroll_anchor.dart';
-import 'storage_search_row.dart';
 import 'storage_target.dart';
 import 'storage_toolbar.dart';
 
@@ -62,8 +61,8 @@ class _Frame {
   int get hashCode => Object.hash(inset, columns, compact);
 }
 
-/// Ce que la page du stockage fait défiler : l'en-tête (le poids, la
-/// recherche), la barre épinglée (filtres, sélection, tri), puis les lignes.
+/// Ce que la page du stockage fait défiler : l'en-tête (le poids), la barre
+/// épinglée (filtres, recherche, sélection, tri), puis les lignes.
 ///
 /// Les lignes sont paresseuses et de hauteur égale : une bibliothèque entière
 /// affichée ne construit que ce qui se voit. Le volet de droite change la
@@ -147,6 +146,7 @@ class _StorageListViewState extends State<StorageListView> {
     final gutter = EdgeInsets.symmetric(horizontal: frame.inset);
     final filters = StorageFilterBar(
       browser: browser,
+      search: widget.search,
       compact: frame.compact,
     );
     return RefreshIndicator(
@@ -158,12 +158,7 @@ class _StorageListViewState extends State<StorageListView> {
           SliverPadding(
             padding: gutter,
             sliver: SliverToBoxAdapter(
-              child: _Intro(
-                browser: browser,
-                search: widget.search,
-                wide: wide,
-                error: message,
-              ),
+              child: _Intro(browser: browser, wide: wide, error: message),
             ),
           ),
           if (browser.hasList) ...[
@@ -268,17 +263,15 @@ class _StorageListViewState extends State<StorageListView> {
 }
 
 /// Ce qui défile avec la page : le titre et les onglets de la catégorie, le
-/// poids de la bibliothèque, ce qui empêche de s'en servir, et la recherche.
+/// poids de la bibliothèque, et ce qui empêche de s'en servir.
 class _Intro extends StatelessWidget {
   const _Intro({
     required this.browser,
-    required this.search,
     required this.wide,
     required this.error,
   });
 
   final StorageBrowser browser;
-  final TextEditingController search;
   final bool wide;
   final String? error;
 
@@ -341,11 +334,11 @@ class _Intro extends StatelessWidget {
                 ),
               ),
             StorageBalance(browser: browser),
-            const SizedBox(height: 16),
-            if (!browser.requestsAvailable)
+            if (!browser.requestsAvailable) ...[
+              const SizedBox(height: 16),
               SettingsBanner(tr('Le service de demandes n’a pas répondu : les '
                   'demandes ne s’affichent pas.')),
-            StorageSearchRow(browser: browser, controller: search),
+            ],
           ],
         ],
       ),

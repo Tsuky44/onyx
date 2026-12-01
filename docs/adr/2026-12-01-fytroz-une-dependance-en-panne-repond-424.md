@@ -44,4 +44,4 @@ Enterprise. nginx fait de même dès qu'une page d'erreur lui est donnée. Aucun
 - Une règle de page d'erreur posée à la main chez Cloudflare (« Custom Error Rules », offres payantes) peut
   remplacer n'importe quel code, `424` compris.
 - MediaHub a le même défaut sur `POST /library/removals` (`502`) et sur son propre gestionnaire de stockage :
-  le premier est corrigé côté MediaHub (`424`), le second reste à faire.
+  le premier a son correctif sur une branche de MediaHub (`424`), le second reste à faire.
