@@ -666,6 +666,10 @@ func libraryRootLooksMounted(root string) bool {
 	return err == nil && len(names) > 0
 }
 
+// LibraryRootMounted is the same question for the callers outside the indexer
+// that conclude something from an absence (handlers/mediahub_holdings.go).
+func LibraryRootMounted(root string) bool { return libraryRootLooksMounted(root) }
+
 // logScanSummary prints the file-vs-library accounting so a gap between "510
 // files on disk" and "489 items in the app" is explainable, not a mystery.
 func logScanSummary() {

@@ -253,6 +253,15 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   prend `{ "mediahub_url"?, "mediahub_api_key"? }` (`400` adresse non http(s) ou clé de moins de 32
   caractères) : présenter la clé actuelle suffit pour en poser une nouvelle. `401` sans la bonne clé.
   Capacité `mediahub_directory`.
+* `POST /api/integrations/mediahub/holdings` (sans compte, `Authorization: Bearer <mediahub_api_key>`,
+  ADR 2026-12-01-fytroz-ce-qu-onyx-detient-tout-ou-rien) : ce que la bibliothèque détient des titres
+  nommés, tout ou rien. Corps `{ "movies": [tmdb], "shows": [tmdb] }` (500 au plus en tout) → `{ "movies":
+  [{ "tmdb_id", "files" }], "shows": [{ "tmdb_id", "seasons": [{ "season_number", "episodes" }] }],
+  "unidentified": { "movies": [titres], "shows": [titres] }, "totals": { "movies", "episodes" } }`. Chaque
+  identifiant demandé a sa ligne ; `unidentified` liste les titres lisibles sans identifiant TMDB. MediaHub
+  supprime une demande sur cette réponse : `500` à la première ligne illisible, `503` pendant un parcours,
+  sans bibliothèque déclarée, ou si un dossier de bibliothèque est absent ou vide ; `400` sans titre, avec
+  un identifiant impossible ou trop de titres. Rien n'est écrit. Un serveur plus ancien répond `404`.
 * `GET /api/integrations/mediahub/storage`, `GET|DELETE /api/integrations/mediahub/storage/:id`
   (sans compte, `Authorization: Bearer <mediahub_api_key>`, ADR-0114) — le gestionnaire de stockage de
   MediaHub. La liste → `{ "movies": [...], "shows": [...] }`, chaque ligne `{ "id", "type", "title",

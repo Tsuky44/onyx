@@ -1,0 +1,43 @@
+{
+  "movies": [
+    {
+      "files": 2,
+      "tmdb_id": 603
+    },
+    {
+      "files": 0,
+      "tmdb_id": 2148
+    }
+  ],
+  "shows": [
+    {
+      "seasons": [
+        {
+          "episodes": 3,
+          "season_number": 1
+        },
+        {
+          "episodes": 1,
+          "season_number": 2
+        }
+      ],
+      "tmdb_id": 1399
+    },
+    {
+      "seasons": [],
+      "tmdb_id": 66732
+    }
+  ],
+  "totals": {
+    "episodes": 6,
+    "movies": 3
+  },
+  "unidentified": {
+    "movies": [
+      "Vacances 2019"
+    ],
+    "shows": [
+      "Série sans fiche"
+    ]
+  }
+}

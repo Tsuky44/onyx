@@ -293,6 +293,11 @@ func main() {
 	router.GET("/api/integrations/mediahub/counts", handlers.RateLimited(handlers.PollLimiter, handlers.RequireMediaHubKey(handlers.MediaHubLibraryCounts)))
 	router.GET("/api/integrations/mediahub/link", handlers.RateLimited(handlers.PollLimiter, handlers.RequireMediaHubKey(handlers.GetMediaHubLink)))
 	router.PUT("/api/integrations/mediahub/link", handlers.RateLimited(handlers.PollLimiter, handlers.RequireMediaHubKey(handlers.UpdateMediaHubLink)))
+	// Ce que la bibliothèque détient des titres que MediaHub nomme, tout ou
+	// rien : il supprime une demande sur cette réponse (ADR
+	// 2026-12-01-fytroz-ce-qu-onyx-detient-tout-ou-rien). Une lecture, en POST
+	// parce que la liste ne tient pas dans une adresse.
+	router.POST("/api/integrations/mediahub/holdings", handlers.RateLimited(handlers.PollLimiter, handlers.RequireMediaHubKey(handlers.MediaHubHoldings)))
 	// Le gestionnaire de stockage de MediaHub (ADR-0114) : tailles, dernière
 	// lecture et activité par compte, et la suppression du disque, comme
 	// MediaHub le fait avec Emby. La clé ouvre là une écriture : voir l'ADR.

@@ -237,6 +237,7 @@ var en = map[string]string{
 	"Ticket de lecture indisponible":                                  "Playback ticket unavailable",
 	"Ticket de lecture invalide":                                      "Invalid playback ticket",
 	"Titre invalide":                                                  "Invalid title",
+	"La bibliothèque n'est pas en état de répondre":                   "The library can't answer right now",
 	"Téléchargement invalide":                                         "Invalid download",
 	"Trop de demandes en attente sur ce serveur, réessayez plus tard": "Too many pending requests on this server, try again later",
 	"Trop de lectures en cours sur ce lien, réessaie dans un moment.": "Too many streams running on this link, try again in a moment.",

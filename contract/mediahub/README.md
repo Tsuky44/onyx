@@ -63,6 +63,8 @@ désigné par `user.id`, jamais réutilisé ; `username` ne change pas et sert d
 |---|---|---|
 | `onyx_integration_users.json` | Onyx → MediaHub | `GET /api/integrations/mediahub/users` (import des comptes) |
 | `onyx_integration_link.json` | Onyx → MediaHub | `GET` et `PUT /api/integrations/mediahub/link` `{mediahub_url?, mediahub_api_key?}` |
+| `onyx_integration_holdings_request.json` | MediaHub → Onyx | `POST /api/integrations/mediahub/holdings` (relu par `mediahub_holdings_test.go`) |
+| `onyx_integration_holdings.json` | Onyx → MediaHub | réponse `200` de la précédente : ce que la bibliothèque détient de chaque titre demandé, tout ou rien (`500` à la moindre ligne illisible, `503` pendant un parcours ou disque démonté) |
 
 `GET /api/integrations/mediahub/movies` et `/shows` rendent la forme de `/api/movies` et
 `/api/shows` (« Ma médiathèque »), avec la progression du compte d'`X-Player-Id`.
