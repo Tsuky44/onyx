@@ -117,8 +117,11 @@ class _RenderStorageToolbar extends RenderBox
     final room = besideResults
         ? width - lead - tail
         : width - lead - _gap - refreshWidth;
-    final searchWidth = room.clamp(
-        searchMin, math.max(searchMin, _searchMax * _scale));
+    // `clamp` rend un `num` : sans `toDouble`, la largeur ne passe pas le
+    // typage de `BoxConstraints`.
+    final searchWidth = room
+        .clamp(searchMin, math.max(searchMin, _searchMax * _scale))
+        .toDouble();
     sizes[searchAt] = layoutChild(
         children[searchAt], BoxConstraints.tightFor(width: searchWidth));
     left[searchAt] = lead;
