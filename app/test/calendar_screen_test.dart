@@ -10,6 +10,7 @@ import 'package:onyx/theme/app_theme.dart';
 import 'package:onyx/tv/tv_mode.dart';
 import 'package:onyx/widgets/global/follow_show_button.dart';
 import 'package:onyx/widgets/global/media_countdown.dart';
+import 'package:onyx/widgets/global/poster_card.dart';
 import 'package:provider/provider.dart';
 
 /// Un serveur qui rend le calendrier de la maquette, sans réseau. Les dates
@@ -402,6 +403,10 @@ void main() {
 
     expect(find.text('Cette semaine'), findsOneWidget);
     expect(find.text('Tout voir'), findsOneWidget);
+    // Les sorties de la semaine sont les affiches partagées de l'accueil
+    // (survol, focus, fiche au clic), le jour en pastille sur l'affiche.
+    expect(find.byType(PosterCard), findsWidgets);
+    expect(find.text('Aujourd’hui'), findsWidgets);
 
     await tester.tap(find.text('Suivre'));
     await tester.pump();

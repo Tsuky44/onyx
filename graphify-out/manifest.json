@@ -678,8 +678,8 @@
     "semantic_hash": ""
   },
   "app/lib/l10n/en.dart": {
-    "mtime": 1796118655.6053207,
-    "seen": 1796118760.4611351,
+    "mtime": 1796119465.9241598,
+    "seen": 1796119575.1458497,
     "ast_hash": "0939619b4347704a0d3d7c7853bf6325",
     "semantic_hash": ""
   },
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/library/season_detail_screen.dart": {
-    "mtime": 1795541464.6000662,
-    "seen": 1796118760.4611351,
-    "ast_hash": "107a000f29e8c1a012d44fc7254643e6",
+    "mtime": 1796119771.5878313,
+    "seen": 1796120165.1908488,
+    "ast_hash": "b3a30213543df627a8d224d62219c671",
     "semantic_hash": ""
   },
   "app/lib/screens/library/show_detail_screen.dart": {
@@ -16428,9 +16428,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/home/home_calendar_row.dart": {
-    "mtime": 1796035295.306769,
-    "seen": 1796118760.4611351,
-    "ast_hash": "d50f1bb9c250d2e239c86caf84f627f2",
+    "mtime": 1796119463.2345734,
+    "seen": 1796119575.1458497,
+    "ast_hash": "f679ea0865c80a86dd02a71ebefde270",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/follow_show_button.dart": {
@@ -16440,9 +16440,9 @@
     "semantic_hash": ""
   },
   "app/test/calendar_screen_test.dart": {
-    "mtime": 1796118170.999373,
-    "seen": 1796118760.4626343,
-    "ast_hash": "e0a5fc36a7a6412428cf7dba9bf34350",
+    "mtime": 1796119396.3027189,
+    "seen": 1796119575.1473498,
+    "ast_hash": "cab5e42609af635066d3e4ce09ee0c6c",
     "semantic_hash": ""
   },
   "design-plans/onyx-calendrier-maquette.html": {
@@ -16464,9 +16464,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/calendar/calendar_entry_launch.dart": {
-    "mtime": 1796035295.2880871,
-    "seen": 1796118760.4611351,
-    "ast_hash": "c979268526d0cb513a3eee1374124a99",
+    "mtime": 1796119790.9595816,
+    "seen": 1796120165.1908488,
+    "ast_hash": "301654da9bbc2ad75a7f5005cab56b0e",
     "semantic_hash": ""
   },
   "app/lib/services/api/calendar.dart": {
@@ -16854,9 +16854,21 @@
     "semantic_hash": ""
   },
   "docs/adr/2026-12-01-tsuky-calendrier-mois-panneau-du-jour.md": {
-    "mtime": 1796118205.5401592,
-    "seen": 1796118760.4646327,
-    "ast_hash": "e18fa16ff16ee2b25e4fce925c51d5d1",
+    "mtime": 1796120082.7486048,
+    "seen": 1796120165.1948473,
+    "ast_hash": "22ddd7c53418a9134e69b411fe4a1011",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/library/season_episode_focus.dart": {
+    "mtime": 1796120034.9333444,
+    "seen": 1796120165.1908488,
+    "ast_hash": "23fb3d01df422dcee6d6ad0352fb600b",
+    "semantic_hash": ""
+  },
+  "app/test/season_episode_focus_test.dart": {
+    "mtime": 1796119823.5112271,
+    "seen": 1796120165.192849,
+    "ast_hash": "63d97513953e26c2e7eb4364cf9b1514",
     "semantic_hash": ""
   }
 }

@@ -17,27 +17,35 @@ import '../requests/request_detail_launch.dart';
 
 /// Ouvre la fiche d'une sortie du calendrier.
 ///
-/// Un titre de la bibliothèque ouvre sa fiche du serveur, d'où l'épisode
-/// déjà là se lance ; un titre demandé que le serveur n'a pas encore ouvre
-/// sa fiche de demande, qui dit où il en est. Sans l'un ni l'autre, un
+/// L'épisode d'une série de la bibliothèque ouvre la page de sa saison,
+/// défilée jusqu'à lui et mis en évidence ; si la saison n'est pas encore sur
+/// le serveur, la fiche de la série. Un film de la bibliothèque ouvre sa
+/// fiche, d'où il se lance. Un titre demandé que le serveur n'a pas encore
+/// ouvre sa fiche de demande, qui dit où il en est. Sans l'un ni l'autre, un
 /// toast rappelle la sortie.
-Future<void> openCalendarEntry(BuildContext context, CalendarEntry entry) {
+Future<void> openCalendarEntry(BuildContext context, CalendarEntry entry) async {
   final movie = entry.kind == CalendarEntryKind.movie;
   final mediaId = entry.mediaId;
   if (mediaId != null) {
-    return openMediaDetail(
-      context,
-      Media(
-        id: mediaId,
-        type: movie ? MediaType.movie : MediaType.show,
-        title: entry.title,
-        duration: 0,
-        posterUrl: entry.posterUrl,
-        tmdbId: entry.tmdbId,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(0),
-      ),
-      measureCard: false,
-    );
+    final show = _libraryTitle(entry, mediaId);
+    final seasonNumber = entry.seasonNumber;
+    if (!movie && seasonNumber != null && seasonNumber > 0) {
+      final season = await _showSeason(context, mediaId, seasonNumber);
+      if (!context.mounted) return;
+      if (season != null) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SeasonDetailScreen(
+              show: show,
+              season: season,
+              focusEpisodeNumber: entry.episodeNumber,
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    return openMediaDetail(context, show, measureCard: false);
   }
   final tmdbId = entry.tmdbId;
   if (tmdbId != null) {
@@ -131,44 +139,61 @@ Future<void> openCalendarRewatchSeason(
       nextSeason <= 1) {
     return openCalendarEntry(context, entry);
   }
-  final targetSeason = nextSeason - 1;
-  final show = Media(
-    id: mediaId,
-    type: MediaType.show,
-    title: entry.title,
-    duration: 0,
-    posterUrl: entry.posterUrl,
-    tmdbId: entry.tmdbId,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(0),
-  );
+  final season = await _showSeason(context, mediaId, nextSeason - 1);
+  if (!context.mounted) return;
+  if (season != null) {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SeasonDetailScreen(
+          show: _libraryTitle(entry, mediaId),
+          season: season,
+        ),
+      ),
+    );
+    return;
+  }
+  return openCalendarEntry(context, entry);
+}
 
+/// Le titre de la bibliothèque derrière une sortie, tel que les fiches
+/// l'attendent.
+Media _libraryTitle(CalendarEntry entry, int mediaId) => Media(
+      id: mediaId,
+      type: entry.kind == CalendarEntryKind.movie
+          ? MediaType.movie
+          : MediaType.show,
+      title: entry.title,
+      duration: 0,
+      posterUrl: entry.posterUrl,
+      tmdbId: entry.tmdbId,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+    );
+
+/// La saison [seasonNumber] d'une série de la bibliothèque : celle que la
+/// fiche a déjà chargée, sinon celle du serveur. Null si le serveur ne l'a
+/// pas (une saison pas encore sortie) ou ne répond pas.
+Future<Media?> _showSeason(
+  BuildContext context,
+  int showId,
+  int seasonNumber,
+) async {
   List<Media>? seasons = Provider.of<LibraryProvider?>(context, listen: false)
-      ?.cachedSeasons(mediaId);
+      ?.cachedSeasons(showId);
   if (seasons == null) {
     final api = Provider.of<ApiClient?>(context, listen: false);
     if (api != null) {
       try {
-        seasons = await api.getShowSeasons(mediaId);
+        seasons = await api.getShowSeasons(showId);
       } catch (_) {
-        // Repli sur la fiche de la série si la liste des saisons échoue.
+        // L'appelant retombe sur la fiche de la série.
         seasons = null;
       }
     }
   }
-  if (!context.mounted) return;
-  if (seasons != null) {
-    for (final season in seasons) {
-      if (season.effectiveSeasonNumber == targetSeason) {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => SeasonDetailScreen(show: show, season: season),
-          ),
-        );
-        return;
-      }
-    }
+  for (final season in seasons ?? const <Media>[]) {
+    if (season.effectiveSeasonNumber == seasonNumber) return season;
   }
-  return openCalendarEntry(context, entry);
+  return null;
 }
 
 /// Le chemin TMDB d'une URL d'image TMDB (« …/t/p/w342/abc.jpg » →

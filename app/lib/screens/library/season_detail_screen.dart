@@ -19,6 +19,7 @@ import '../../widgets/global/episode_tile.dart';
 import '../../widgets/global/live_progress_state.dart';
 import '../../widgets/global/season_download_button.dart';
 import '../../widgets/global/season_watched_button.dart';
+import 'season_episode_focus.dart';
 import 'show_episode_actions.dart';
 import 'widgets/season_preview.dart';
 import 'widgets/season_tabs.dart';
@@ -34,10 +35,15 @@ class SeasonDetailScreen extends StatefulWidget {
   final Media show;
   final Media season;
 
+  /// Épisode vers lequel défiler et à mettre en évidence à l'ouverture
+  /// (depuis le calendrier, voir [SeasonEpisodeFocus]).
+  final int? focusEpisodeNumber;
+
   const SeasonDetailScreen({
     super.key,
     required this.show,
     required this.season,
+    this.focusEpisodeNumber,
   });
 
   @override
@@ -51,6 +57,15 @@ class _SeasonDetailScreenState extends State<SeasonDetailScreen>
   bool _loadingEpisodes = false;
   bool _failed = false;
   bool _updatingWatched = false;
+  final ScrollController _scroll = ScrollController();
+  late final SeasonEpisodeFocus _focus =
+      SeasonEpisodeFocus(widget.focusEpisodeNumber);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Media get _show => widget.show;
   Media get _season => widget.season;
@@ -185,11 +200,13 @@ class _SeasonDetailScreenState extends State<SeasonDetailScreen>
         resumeEp.currentPositionSeconds > 0 &&
         !resumeEp.isFinished;
     final seasonPoster = _season.posterUrl;
+    if (episodes.isNotEmpty) _focus.reveal(context, _scroll);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: TvRegion.sections(
         child: CustomScrollView(
+          controller: _scroll,
           scrollCacheExtent: AppLayout.imageCacheExtent(context),
           slivers: [
             SliverToBoxAdapter(
@@ -313,7 +330,7 @@ class _SeasonDetailScreenState extends State<SeasonDetailScreen>
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           final episode = episodes[index];
-                          return EpisodeTile(
+                          final tile = EpisodeTile(
                             episode: episode,
                             episodeNumber: episode.media.episodeNumber ?? index + 1,
                             showTitle: _show.title,
@@ -328,6 +345,11 @@ class _SeasonDetailScreenState extends State<SeasonDetailScreen>
                             onTap: episode.isAvailable
                                 ? () => _play(episode, episodes)
                                 : null,
+                          );
+                          if (!_focus.matches(episode)) return tile;
+                          return KeyedSubtree(
+                            key: _focus.targetKey,
+                            child: SeasonEpisodeHighlight(child: tile),
                           );
                         },
                         childCount: episodes.length,

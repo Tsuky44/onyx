@@ -2,7 +2,7 @@
 
 - **Statut :** accepté
 - **Date :** 2026-12-01
-- **Portée :** `app/lib/screens/calendar/widgets/calendar_month_view.dart`, `calendar_month_cell.dart`, `calendar_month_day_panel.dart`, `calendar_month_day_hero.dart`, `calendar_month_navigation.dart`, `app/lib/l10n/en.dart`, `app/test/calendar_month_navigation_test.dart`, `app/test/calendar_screen_test.dart`.
+- **Portée :** `app/lib/screens/calendar/widgets/calendar_month_view.dart`, `calendar_month_cell.dart`, `calendar_month_day_panel.dart`, `calendar_month_day_hero.dart`, `calendar_month_navigation.dart`, `app/lib/l10n/en.dart`, `app/test/calendar_month_navigation_test.dart`, `app/test/calendar_screen_test.dart`, `app/lib/screens/calendar/calendar_entry_launch.dart`, `app/lib/screens/library/season_detail_screen.dart`, `app/lib/screens/library/season_episode_focus.dart`, `app/lib/screens/home/home_calendar_row.dart`.
 - **Amende :** `2026-11-30-tsuky-calendrier-refonte-programme.md` (§3, vue Mois avec bulle au survol).
 
 ## Contexte
@@ -24,6 +24,8 @@ Contredit le §3 de `2026-11-30-tsuky-calendrier-refonte-programme.md` parce que
 3. **Navigation :** la souris qui reste 180 ms (`MonthDayCell.hoverSelectDelay`) sur une case du mois sélectionne son jour (`CalendarProvider.selectDate`), comme un clic ou un toucher. Le délai évite que chaque jour traversé en allant vers le panneau ne le remplace. Un jour du mois voisin ne se choisit qu'au clic : le survol changeait de mois, la grille se redessinait sous la souris et un autre jour se sélectionnait. À côté du panneau, les cases descendent jusqu'à 80 px pour qu'un mois de six semaines tienne sans défiler en 1280 × 800. Changer de mois sélectionne aujourd'hui si le mois visé le contient, sinon son 1er (`monthJumpTarget`). Avant, la sélection restait dans l'ancien mois.
 4. **Fenêtre étroite :** sous 980 px de largeur utile, le panneau passe sous la grille et la page entière défile. Sur le côté, la grille tombait à des cases d'environ 60 px.
 5. La bulle (`calendar_month_popover.dart`, `OverlayPortal` et minuteries de survol) est supprimée.
+6. **Ouvrir une sortie mène à l'épisode :** `openCalendarEntry` ouvre la page de la saison de l'épisode (`SeasonDetailScreen.focusEpisodeNumber`), défilée jusqu'à lui et mise en évidence (`SeasonEpisodeFocus`), au lieu de la fiche de la série. Sans la saison sur le serveur (saison pas encore sortie), la fiche de la série reste le repli. Le défilement passe par le contrôleur de la page, pas par `ensureVisible` (`no_parallel_focus_system_test`).
+7. **Accueil, « Cette semaine » :** les cartes sont les affiches partagées (`PosterCard`), avec survol, détail et focus télécommande. Le jour est une pastille sur l'affiche, et le clic ouvre la sortie comme dans le calendrier, au lieu de changer d'onglet.
 
 ## Conséquences
 
