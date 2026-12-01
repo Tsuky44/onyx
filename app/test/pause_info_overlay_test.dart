@@ -270,6 +270,22 @@ void main() {
     expect(clockOf(tester).time, '22:17');
   });
 
+  testWidgets('les heures en blanc, les minutes en gris, sans deux-points',
+      (tester) async {
+    await pump(tester);
+    Finder digits(String text) => find.descendant(
+        of: find.byType(PauseClock), matching: find.text(text));
+    expect(digits('22:16'), findsNothing);
+    expect(tester.widget<Text>(digits('22')).style?.color, Colors.white);
+    expect(tester.widget<Text>(digits('16')).style?.color,
+        PauseClock.minutesColor);
+    // Sur une même ligne, les heures à gauche.
+    final hours = tester.getRect(digits('22'));
+    final minutes = tester.getRect(digits('16'));
+    expect(hours.top, closeTo(minutes.top, 0.5));
+    expect(hours.right, lessThanOrEqualTo(minutes.left));
+  });
+
   testWidgets('un lecteur d’écran entend l’heure en toutes lettres',
       (tester) async {
     await pump(tester);

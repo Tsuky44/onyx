@@ -113,9 +113,12 @@ description en bas avec l'heure au-dessus, « sur la page du film et pas dans le
    plats : le coin bas gauche derrière la fiche, le bas, et un peu le haut. Sur une image toute
    blanche, chaque texte garde un contraste d'au moins 4,5 (testé). La carte a son propre fond
    sombre (`glassSurface`). Sans `saveLayer` : le calque plein écran disparaît.
-7. **L'heure est pleine** : de grands chiffres fins Manrope 300, d'un blanc à 85 %, hauts d'un
-   cinquième de l'image. Son dessin tient dans un seul fichier (`PauseClock` : l'heure, la taille),
-   pour que l'utilisateur en choisisse un autre sans toucher au reste.
+7. **L'heure est pleine, en chiffres gras sur une ligne** : les heures en blanc, les minutes en gris
+   (blanc à 60 %), Manrope 800 serrée, sans deux-points, haute d'un cinquième de l'image. Choisi par
+   l'utilisateur sur maquettes le 2026-12-01 : la disposition de la maquette « Heure 1 », le style de
+   la « Heure 4 » ramené sur une ligne. Son dessin tient dans un seul fichier (`PauseClock` :
+   l'heure, la taille). Le gris de la maquette (46 %) est éclairci : il descendait à 2,5 de contraste
+   sur une image toute blanche, 60 % garde plus de 3, le seuil d'un texte de cette taille (testé).
 
 ### Ce que cela contredit, et pourquoi
 

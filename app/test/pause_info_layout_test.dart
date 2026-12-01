@@ -352,6 +352,30 @@ void main() {
       });
     });
 
+    test('garde les minutes, en gris, lisibles sur une image blanche', () {
+      final alpha = PauseClock.minutesColor.a;
+      everywhere((name, window, picture, layout) {
+        for (final slot in layout.slots) {
+          if (slot.block != PauseInfoBlock.clock) continue;
+          // 3 : le seuil d'un grand texte gras.
+          for (final point in [
+            slot.rect.topLeft,
+            slot.rect.bottomLeft,
+            slot.rect.topLeft +
+                Offset(PauseClock.widthFor(layout.clockSize), 0),
+            slot.rect.bottomLeft +
+                Offset(PauseClock.widthFor(layout.clockSize), 0),
+          ]) {
+            expect(
+              contrastOnWhite(PauseInfoVeil.opacityAt(picture, point), alpha),
+              greaterThanOrEqualTo(3),
+              reason: name,
+            );
+          }
+        }
+      });
+    });
+
     test('garde le contraste de chaque texte sur une image blanche', () {
       final alpha = OnyxChromeTheme.icon.a;
       everywhere((name, window, picture, layout) {
