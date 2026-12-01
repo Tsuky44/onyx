@@ -14,7 +14,9 @@ import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/status_motion.dart';
 import '../request_stage.dart';
 import '../request_transfer_words.dart';
+import 'request_journey_track.dart';
 import 'request_stepper.dart';
+import 'request_waiting_note.dart';
 
 /// Ce que la modération propose sur une carte, ou null pour aucune action.
 class MyRequestActions {
@@ -372,17 +374,24 @@ class MyRequestCard extends StatelessWidget {
       ],
       if (_detail case final detail?) ...[
         const SizedBox(height: 10),
-        Text(
-          detail,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: AppType.caption,
-            color: request.status == MyRequestStatus.declined
-                ? AppColors.error
-                : AppColors.textSecondary,
-          ),
-        ),
+        if (request.status == MyRequestStatus.declined)
+          Text(
+            detail,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: AppType.caption,
+              color: AppColors.error,
+            ),
+          )
+        else if (_showsSteps)
+          RequestWaitingNote(
+            message: detail,
+            dotCenter:
+                RequestJourneyTrack.firstDotCenter(labels: labelledSteps),
+          )
+        else
+          RequestWaitingNote(message: detail),
       ],
     ];
   }

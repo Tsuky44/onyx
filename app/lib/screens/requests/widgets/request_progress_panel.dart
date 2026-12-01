@@ -15,6 +15,7 @@ import '../../../utils/on_screen.dart';
 import '../request_stage.dart';
 import '../request_transfer_words.dart';
 import 'request_journey_track.dart';
+import 'request_waiting_note.dart';
 
 /// Ce qui est en route pour un titre, sous les boutons d'une demande : une
 /// carte par release, sur le parcours demandé, téléchargement, import,
@@ -278,7 +279,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
               steps: RequestTimeline.waitingSteps(),
               progress: 0,
               details: const [],
-              note: message,
+              waiting: message,
               labels: labels,
             ),
           ...inFlight,
@@ -495,6 +496,7 @@ class _JourneyCard extends StatelessWidget {
     required this.labels,
     this.unit,
     this.title,
+    this.waiting,
     this.note,
     this.origin,
     this.failed = false,
@@ -516,6 +518,9 @@ class _JourneyCard extends StatelessWidget {
   /// De 0 à 1 : l'avancement de l'étape en cours.
   final double progress;
   final List<String> details;
+
+  /// Pourquoi rien ne se télécharge encore, sous le parcours arrêté.
+  final String? waiting;
 
   /// Le fichier en cours de copie, ou la raison d'un blocage ou d'un échec.
   final String? note;
@@ -609,6 +614,13 @@ class _JourneyCard extends StatelessWidget {
                 color: AppColors.textMuted,
                 fontSize: AppType.footnote,
               ),
+            ),
+          ],
+          if (waiting case final reason?) ...[
+            const SizedBox(height: 10),
+            RequestWaitingNote(
+              message: reason,
+              dotCenter: RequestJourneyTrack.firstDotCenter(labels: labels),
             ),
           ],
           if (note case final noteText?) ...[
