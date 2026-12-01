@@ -3,10 +3,11 @@
 - **Statut :** accepté. Proposition A des maquettes « Épisode suivant » (fondu cinéma) choisie par
   l'utilisateur le 2026-12-01, avec un délai allongé de 8 s et un compte à rebours de l'intro qui
   attend sous la souris. La disposition de la page est **remplacée le même jour par la proposition C
-  (« face à face »)**, au dernier complément ; le délai, l'intro et la vignette restent. Vérifié par
+  (« face à face »)**, et ses tailles plafonnées au dernier complément ; le délai, l'intro et la vignette restent. Vérifié par
   les tests de widget et du contrôleur ; **pas encore vu sur un appareil**.
 - **Date :** 2026-12-01
 - **Portée :** `app/lib/screens/player/widgets/next_episode_page.dart`, `next_episode_layout.dart`,
+  `next_episode_sizes.dart`,
   `player_video_stage.dart`, `video_thumbnail.dart`, `playback/visible_part.dart`,
   `playback/mpv_native_surface.dart`, `playback/mpv_window_host_io.dart`,
   `widgets/onyx/onyx_capsule_button.dart`, `onyx_skip_intro_button.dart`, `onyx_controls_layer.dart`,
@@ -166,3 +167,60 @@ délai de 13 s, « Plus tard » par la vignette, et l'intro sous la souris.
   et le texte. Le lecteur y est rarement : un écran tenu en main est verrouillé couché.
 - À vérifier sur l'appareil : le disque et l'anneau sur une image claire, la page sur un téléphone à
   encoche, et le D-pad sur les deux boutons.
+
+## Complément (2026-12-01) : les images suivent la fenêtre, les textes ont un plafond
+
+Retour d'essai à 1918 × 1550 : un titre de 115, des boutons de 141 de haut et 1714 de large à eux
+deux, et le logo de la série à 38, perdu en haut. Deux règles se contredisaient. Toute la page était
+la maquette agrandie d'un facteur (1,6 ici), sans plafond, textes et boutons compris, et le format
+haut partait de tailles déjà plus fortes que le large (titre 72 contre 50). Le logo, lui, gardait la
+taille fixe du lecteur : plus la fenêtre grandissait, plus l'écart se creusait.
+
+Remplace les points 3 et 5 de « face à face » pour ce qui se lit et se presse. Les deux formats et
+la place des blocs ne changent pas, ni la taille des deux images, sauf au format haut là où le texte
+les rétrécissait : elles y reprennent leur taille (iPad 13 pouces : image 730 → 763, vignette
+492 → 460).
+
+1. **Deux échelles** (`NextEpisodeSizes`). Les images et les marges suivent la fenêtre
+   (`NextEpisodeLayout.scale`). Les textes, les boutons, le disque et le logo suivent l'échelle de
+   lecture : la même jusqu'à la taille de la maquette, puis trois fois moins vite, jamais plus de
+   1,5. Un téléviseur, mis en page sur 1280, est toujours à 1.
+2. **Les mêmes tailles dans les deux formats**, titre excepté (50 au large, 58 au haut, qui a toute la
+   largeur) : boutons 60, libellés 20 et 18, surtitre 15, résumé 18, une ligne de résumé de 46 corps
+   au plus.
+3. **Au format haut, la page est un seul bloc au milieu de la hauteur.** Le texte était calé en bas
+   avec ses boutons, loin des images. « Lire » a la largeur de la vignette et « Plus tard » commence
+   sous l'image. Au format large, ils gardent ensemble la largeur de l'image.
+4. **Au format large, les images gardent la place que la maquette comptait aux boutons** (84), même
+   s'ils sont plus petits : en 21:9 l'image y aurait grandi, et la page perdu sa forme.
+5. **Le logo a sa taille à lui** : 64 dans une fenêtre de 720, à l'échelle de lecture du petit côté,
+   jamais moins de 40 ni du logo du lecteur agrandi d'un cinquième (72 sur un téléviseur). Retour est
+   à sa mi-hauteur, au même bord qu'avant. Un logo tout en longueur s'arrête à cinq fois sa hauteur ;
+   le nom de la série qui le remplace suit sa taille.
+
+| Fenêtre | Titre | Résumé | Boutons (haut ; Lire + Plus tard) | Logo |
+|---|---|---|---|---|
+| 1918 × 1550 | 115 → 70 | 30 → 22 | 141 ; 1142 + 571 → 72 ; 639 + 320 | 38 → 89 |
+| 1280 × 720 | 50 → 50 | 17 → 18 | 84 → 60 ; 461 + 231 | 38 → 64 |
+| 1920 × 1080 | 75 → 58 | 26 → 21 | 126 → 70 ; 692 + 346 | 38 → 75 |
+| 2560 × 1080 | 75 → 58 | 26 → 21 | 126 → 70 ; 773 + 387 | 38 → 75 |
+| 1024 × 768 | 57 → 46 | 15 → 14 | 70 ; 615 + 308 → 48 ; 344 + 172 | 38 → 65 |
+| 800 × 600 | 45 → 36 | 13 → 13 | 54 ; 481 + 240 → 48 ; 269 + 135 | 38 → 53 |
+| 640 × 360 | 25 → 25 | 13 → 13 | 48 → 48 ; 231 + 115 | 28 → 40 |
+| Téléviseur | 50 → 50 | 17 → 18 | 84 → 60 ; 461 + 231 | 60 → 72 |
+
+### Écarté
+
+- **Baisser les cotes de la maquette et garder une seule échelle** : la page aurait été juste à une
+  taille de fenêtre et trop grosse ou trop petite aux autres.
+- **Un plafond net, sans pente** : à 2560 × 1440, un titre de la taille de celui de 1280 × 720 sous
+  une image deux fois plus grande se lit comme une légende.
+- **Grandir le logo autour de la flèche restée à sa place** : il touchait le haut de la fenêtre.
+
+### Conséquences de ce complément
+
+- La flèche de Retour est plus basse que dans le chrome (22 points à 1918 × 1550, 26 au plus) : elle
+  suit le milieu du logo. Les deux ne sont jamais affichés ensemble.
+- Le vide entre les images et le texte, noté à « face à face » pour les fenêtres hautes, a disparu.
+- Vérifié par une simulation des mesures et un rendu HTML dans la police de l'app ; **pas vu dans
+  l'app**, qui ne se compile pas sur cette machine.

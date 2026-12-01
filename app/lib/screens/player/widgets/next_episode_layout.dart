@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../theme/app_type.dart';
+import 'next_episode_sizes.dart';
 import 'onyx/onyx_chrome_theme.dart';
 
 /// La géométrie de la page de l'épisode suivant, « face à face » : la vignette
@@ -14,13 +14,14 @@ import 'onyx/onyx_chrome_theme.dart';
 /// « plus tard » : trois calculs séparés, et l'image ne tombe plus dans son
 /// trou.
 ///
-/// Deux formats, aux cotes des maquettes retenues, mises à l'échelle de
-/// l'écran :
+/// Deux formats, aux cotes des maquettes retenues. Les images et les marges
+/// suivent l'écran ; ce qui se lit et ce qui se presse a ses tailles à lui
+/// ([NextEpisodeSizes]) :
 /// - **large** (16:9 et plus) : à gauche la vignette et le texte dessous, à
 ///   droite la grande image et les boutons dessous ;
 /// - **haut** (5:4, 4:3, et 16:10 quand le texte manque de place) : les deux
-///   images en haut, alignées par le bas, puis le texte et les boutons sur
-///   toute la largeur.
+///   images en haut, alignées par le bas, puis le texte et les boutons, calés
+///   sur les deux colonnes des images.
 ///
 /// Pur, en unités de mise en page : sur un téléviseur, celles de
 /// `PlayerTvScale` (1280 de large), que [videoAt] ramène à l'écran. Voir
@@ -31,6 +32,7 @@ class NextEpisodeLayout {
     required this.size,
     required this.tall,
     required this.scale,
+    required this.sizes,
     required this.backButton,
     required this.logo,
     required this.video,
@@ -42,7 +44,7 @@ class NextEpisodeLayout {
   });
 
   /// [insets] : l'encoche et la barre de gestes. [chrome] : les tailles du
-  /// lecteur sur cet écran, d'où viennent la place et la taille du logo.
+  /// lecteur sur cet écran, d'où vient la place du logo et de Retour.
   /// [backButton] : faux sur un téléviseur, où Retour est une touche.
   /// [windowInset] : ce que les feux de la fenêtre prennent en haut sur Mac.
   factory NextEpisodeLayout(
@@ -66,7 +68,8 @@ class NextEpisodeLayout {
     if (aspect >= _wideFrom) return wide;
     // Entre les deux (16:10, 3:2), la colonne de gauche doit porter le titre
     // sur deux lignes et deux lignes de résumé.
-    return wide.text.height >= wide._textNeed(textScaler, titleLines: 2)
+    return wide.text.height >=
+            wide.sizes.textHeight(textScaler, titleLines: 2)
         ? wide
         : _tall(size, insets, textScaler, head);
   }
@@ -76,13 +79,19 @@ class NextEpisodeLayout {
   /// Le format haut : les deux images en haut, le texte et les boutons dessous.
   final bool tall;
 
-  /// La taille de l'écran rapportée à celle de la maquette du format.
+  /// La taille de l'écran rapportée à celle de la maquette du format : celle
+  /// des images et des marges, pas celle des textes.
   final double scale;
 
-  /// Retour, là où le lecteur le met. Nul sur un téléviseur.
+  /// Les tailles des textes, des boutons et du disque.
+  final NextEpisodeSizes sizes;
+
+  /// Retour, au bord où le lecteur le met, au milieu de la hauteur du logo.
+  /// Nul sur un téléviseur.
   final Rect? backButton;
 
-  /// Le logo de la série, à la place et à la taille du lecteur.
+  /// Le logo de la série, en haut à gauche comme dans le lecteur, en plus
+  /// grand : ici rien ne lui dispute la place.
   final Rect logo;
 
   /// La vignette de l'épisode qui finit.
@@ -122,40 +131,23 @@ class NextEpisodeLayout {
   /// jamais lui disputer la page.
   static const double _tallRatioMax = 0.72;
 
-  /// Ce qu'un doigt demande : un écran de 390 de haut réduirait les boutons à
-  /// 45.
-  static const double _minButton = 48;
+  /// La place comptée aux boutons du format large dans la maquette. Les images
+  /// s'arrêtent là même si les boutons sont plus petits : un écran 21:9 y
+  /// gagnerait une image plus grande, et perdrait la forme de la page.
+  static const double _wideButtonRoom = 84;
 
-  /// L'interligne des textes, dit ici parce que leur place se calcule avec.
-  static const double labelLine = 1.3;
-  double get titleLine => tall ? 1.02 : 1.04;
-  double get overviewLine => tall ? 1.55 : 1.5;
+  /// Au format haut, « Lire » dit son compte à rebours : il ne descend pas à
+  /// la largeur d'une vignette de fenêtre étroite.
+  static const double _minPlayWidth = 240;
 
-  double get labelSize =>
-      math.max(AppType.caption, (tall ? 16 : 15) * scale);
-  double get titleSize =>
-      math.max(AppType.title2, (tall ? 72 : 50) * scale);
-  double get overviewSize =>
-      math.max(AppType.subhead, (tall ? 19 : 17) * scale);
-
-  /// Entre deux blocs de texte.
-  double get textGap => math.max(6, (tall ? 14 : 12) * scale);
-
-  /// Au-delà, une ligne de résumé ne se suit plus de l'œil.
-  double get overviewWidth =>
-      tall ? math.min(text.width, math.max(320, 900 * scale)) : text.width;
-
-  double get playLabelSize =>
-      math.max(AppType.headline, (tall ? 26 : 24) * scale);
-  double get laterLabelSize =>
-      math.max(AppType.callout, (tall ? 22 : 20) * scale);
+  /// La largeur du résumé.
+  double get overviewWidth => math.min(text.width, sizes.overviewMeasure);
 
   double get videoRadius => math.max(10, 16 * scale);
   double get imageRadius => math.max(12, 20 * scale);
 
   /// Le disque de lecture, au milieu de la grande image.
-  double get discSize =>
-      math.min(math.max(64, 120 * scale), image.height * 0.5);
+  double get discSize => math.min(sizes.disc, image.height * 0.5);
 
   /// Un téléphone couché : le résumé s'y efface avant que le titre ne
   /// rapetisse.
@@ -170,15 +162,6 @@ class NextEpisodeLayout {
         video.bottom * unit,
       );
 
-  /// La hauteur du texte avec un titre de [titleLines] lignes et deux lignes
-  /// de résumé.
-  double _textNeed(TextScaler scaler, {required int titleLines}) =>
-      scaler.scale(labelSize) * labelLine +
-      textGap +
-      scaler.scale(titleSize) * titleLine * titleLines +
-      textGap +
-      scaler.scale(overviewSize) * overviewLine * 2;
-
   // --- Format large --------------------------------------------------------
 
   static NextEpisodeLayout _wide(Size size, EdgeInsets insets, _Head head) {
@@ -186,10 +169,13 @@ class NextEpisodeLayout {
       size.width / _wideModel.width,
       size.height / _wideModel.height,
     );
+    final sizes = NextEpisodeSizes(s, tall: false);
     final area = _area(size, insets, head, side: 56 * s, top: 124 * s, bottom: 44 * s, scale: s);
     final gap = 40 * s;
-    final button = math.max(_minButton, 84 * s);
+    final button = sizes.button;
     final between = math.max(12.0, 24 * s);
+    final room =
+        math.max(NextEpisodeSizes.minButton, _wideButtonRoom * s) + between;
     // La largeur commande en 16:9, la hauteur au-delà : un écran 21:9 ou 32:9
     // garde une page de la même forme, centrée, au lieu d'une image qui en
     // chasserait les boutons.
@@ -197,29 +183,36 @@ class NextEpisodeLayout {
       0.0,
       math.min(
         (area.width - gap) / (1 + _wideRatio),
-        (area.height - button - between) * pictureAspect,
+        (area.height - room) * pictureAspect,
       ),
     );
     final videoWidth = width * _wideRatio;
     final left = area.left + (area.width - videoWidth - gap - width) / 2;
     final height = width / pictureAspect;
-    // Un écran plus haut que la maquette (16:10) : l'air en trop va au-dessus
-    // et en dessous, plutôt qu'entre l'image et ses boutons.
+    // L'air en trop (un écran plus haut que la maquette, ou des boutons qui
+    // ne grandissent plus avec lui) va au-dessus et en dessous, plutôt
+    // qu'entre l'image et ses boutons.
     final free = math.max(0.0, area.height - height - button);
-    final shift = math.max(0.0, free - 96 * s) / 2;
+    final air = math.max(between, 64 * sizes.scale);
+    final shift = math.max(0.0, free - air) / 2;
     final top = area.top + shift;
     final bottom = area.bottom - shift;
     final video = Rect.fromLTWH(left, top, videoWidth, videoWidth / pictureAspect);
     final image = Rect.fromLTWH(video.right + gap, top, width, height);
     final textTop = video.bottom + math.max(10.0, 22 * s);
+    // « Lire » et « Plus tard » ont ensemble la largeur de l'image.
+    final buttonGap = 16 * s;
     final (play, later) = _buttons(
-      Rect.fromLTRB(image.left, bottom - button, image.right, bottom),
-      16 * s,
+      Offset(image.left, bottom - button),
+      play: math.max(0.0, (width - buttonGap) * 2 / 3),
+      gap: buttonGap,
+      height: button,
     );
     return NextEpisodeLayout._(
       size: size,
       tall: false,
       scale: s,
+      sizes: sizes,
       backButton: head.back,
       logo: head.logo,
       video: video,
@@ -244,11 +237,16 @@ class NextEpisodeLayout {
       size.width / _tallModel.width,
       size.height / _tallModel.height,
     );
-    final area = _area(size, insets, head, side: 56 * s, top: 160 * s, bottom: 56 * s, scale: s);
+    final sizes = NextEpisodeSizes(s, tall: true);
+    final area = _area(size, insets, head, side: 56 * s, top: 120 * s, bottom: 56 * s, scale: s);
     final gap = 24 * s;
-    final button = math.max(_minButton, 88 * s);
-    final overButtons = math.max(12.0, 30 * s);
-    final underImages = math.max(12.0, 24 * s);
+    final button = sizes.button;
+    final overButtons = math.max(12.0, 28 * sizes.scale);
+    final underImages = math.max(12.0, 36 * sizes.scale);
+    final labelHeight = NextEpisodeSizes.lineHeight(
+        scaler, sizes.label, NextEpisodeSizes.labelLine);
+    // Un titre sur deux lignes et deux lignes de résumé, ou une et quatre.
+    final fullText = sizes.textHeight(scaler, titleLines: 2);
 
     NextEpisodeLayout at(double width) {
       final height = width / pictureAspect;
@@ -256,35 +254,50 @@ class NextEpisodeLayout {
         0.0,
         math.min(area.width - gap - width, width * _tallRatioMax),
       );
-      final row = area.top + height;
+      // La page est un seul bloc, au milieu de la hauteur : une fenêtre
+      // presque carrée laissait un trou entre les images et le texte, resté
+      // en bas avec ses boutons.
+      final room = math.max(0.0,
+          area.height - height - underImages - overButtons - button);
+      final shift = math.max(0.0, room - fullText) / 2;
+      final row = area.top + shift + height;
+      final bottom = area.bottom - shift;
       final video = Rect.fromLTWH(
         area.left,
         row - videoWidth / pictureAspect,
         videoWidth,
         videoWidth / pictureAspect,
       );
-      final labelHeight =
-          scaler.scale(math.max(AppType.caption, 16 * s)) * labelLine;
       final textTop = row + underImages;
-      final textBottom = area.bottom - button - overButtons;
+      final textBottom = bottom - button - overButtons;
+      // « Lire » a la largeur de la vignette, et « Plus tard » commence sous
+      // l'image : sur toute la page, ils faisaient 1143 et 571 de large à
+      // 1918 × 1550.
       final (play, later) = _buttons(
-        Rect.fromLTRB(area.left, area.bottom - button, area.right, area.bottom),
-        16 * s,
+        Offset(area.left, bottom - button),
+        play: math.max(
+          videoWidth,
+          math.max(
+              0.0, math.min((area.width - gap) * 2 / 3, _minPlayWidth)),
+        ),
+        gap: gap,
+        height: button,
       );
       return NextEpisodeLayout._(
         size: size,
         tall: true,
         scale: s,
+        sizes: sizes,
         backButton: head.back,
         logo: head.logo,
         video: video,
         videoLabel: Rect.fromLTWH(
           video.left,
-          video.top - math.max(6, 14 * s) - labelHeight,
+          video.top - math.max(6, 14 * sizes.scale) - labelHeight,
           videoWidth,
           labelHeight,
         ),
-        image: Rect.fromLTWH(area.right - width, area.top, width, height),
+        image: Rect.fromLTWH(area.right - width, row - height, width, height),
         text: Rect.fromLTRB(
             area.left, textTop, area.right, math.max(textTop, textBottom)),
         play: play,
@@ -298,7 +311,7 @@ class NextEpisodeLayout {
     // toute la sienne. Pas en dessous de la moitié : avec un texte système
     // très agrandi, c'est le texte qui se réduit (`NextEpisodeTextFit`).
     final missing =
-        full._textNeed(scaler, titleLines: 1) - full.text.height;
+        sizes.textHeight(scaler, titleLines: 1) - full.text.height;
     if (missing <= 0) return full;
     return at(math.max(widest / 2, widest - missing * pictureAspect));
   }
@@ -325,18 +338,23 @@ class NextEpisodeLayout {
     );
   }
 
-  /// « Lire » aux deux tiers, « Plus tard » au tiers.
-  static (Rect, Rect) _buttons(Rect row, double gap) {
-    final third = math.max(0.0, (row.width - gap) / 3);
-    return (
-      Rect.fromLTWH(row.left, row.top, third * 2, row.height),
-      Rect.fromLTWH(row.right - third, row.top, third, row.height),
-    );
-  }
+  /// « Lire », de [play] de large, et « Plus tard », moitié moins.
+  static (Rect, Rect) _buttons(
+    Offset at, {
+    required double play,
+    required double gap,
+    required double height,
+  }) =>
+      (
+        Rect.fromLTWH(at.dx, at.dy, play, height),
+        Rect.fromLTWH(at.dx + play + gap, at.dy, play / 2, height),
+      );
 }
 
-/// Le haut de la page : Retour et le logo, là où le lecteur les met, sans ce
-/// qu'il a à droite.
+/// Le haut de la page : Retour et le logo, au coin où le lecteur les met, sans
+/// ce qu'il a à droite. Le logo est plus grand que le sien, et Retour à sa
+/// mi-hauteur : c'est le seul endroit de la page qui nomme la série, et à la
+/// taille fixe du lecteur (38) il s'y perdait dès que le reste grandissait.
 @immutable
 class _Head {
   const _Head({required this.back, required this.logo, required this.bottom});
@@ -349,15 +367,27 @@ class _Head {
     required double windowInset,
   }) {
     final top = insets.top + windowInset + chrome.topInset;
-    final height = backButton
-        ? math.max(chrome.logoHeight, chrome.hitSize)
-        : chrome.logoHeight;
+    // Sur le petit côté : c'est lui qui dit si la fenêtre est grande, pas son
+    // format. Comme les textes, il ne grossit plus guère dans une grande.
+    final logoHeight = [
+      _minLogo,
+      chrome.logoHeight * _overChrome,
+      _modelLogo *
+          NextEpisodeSizes.readingScale(
+              size.shortestSide / NextEpisodeLayout._wideModel.height),
+    ].reduce(math.max);
+    final height =
+        backButton ? math.max(logoHeight, chrome.hitSize) : logoHeight;
     final left = insets.left + chrome.gutter;
     final logoLeft = backButton ? left + chrome.hitSize + _backGap : left;
     final right = math.max(
       logoLeft,
-      math.min(size.width - insets.right - chrome.gutter,
-          logoLeft + size.width * 0.5),
+      math.min(
+        size.width - insets.right - chrome.gutter,
+        logoLeft +
+            math.min(size.width * 0.5,
+                math.max(_minLogoWidth, logoHeight * _logoAspect)),
+      ),
     );
     return _Head(
       back: backButton
@@ -369,18 +399,30 @@ class _Head {
           : null,
       logo: Rect.fromLTWH(
         logoLeft,
-        top + (height - chrome.logoHeight) / 2,
+        top + (height - logoHeight) / 2,
         right - logoLeft,
-        chrome.logoHeight,
+        logoHeight,
       ),
       bottom: top + height,
     );
   }
 
-  /// Le disque de `PlayerBackButton`, et ce qui le sépare du logo dans le
-  /// chrome du lecteur.
+  /// Le disque de `PlayerBackButton`, et ce qui sépare sa cible du logo.
   static const double _backSize = 40;
-  static const double _backGap = 8;
+  static const double _backGap = 14;
+
+  /// La hauteur du logo dans une fenêtre de 720 ; jamais moins que [_minLogo],
+  /// qui tient dans la rangée de Retour d'un téléphone, ni que le logo du
+  /// lecteur agrandi d'un cinquième (un téléviseur : 72).
+  static const double _modelLogo = 64;
+  static const double _minLogo = 40;
+  static const double _overChrome = 1.2;
+
+  /// Un logo tout en longueur s'arrête là, au lieu de traverser la page ; le
+  /// nom de la série, là où le logo manque, garde [_minLogoWidth] pour rester
+  /// lisible.
+  static const double _logoAspect = 5;
+  static const double _minLogoWidth = 320;
 
   final Rect? back;
   final Rect logo;

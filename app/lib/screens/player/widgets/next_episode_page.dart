@@ -14,6 +14,7 @@ import '../../../utils/poster_url.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../hooks/use_episode_navigation.dart';
 import 'next_episode_layout.dart';
+import 'next_episode_sizes.dart';
 import 'onyx/onyx_capsule_button.dart';
 import 'onyx/onyx_chrome_theme.dart';
 
@@ -184,7 +185,7 @@ class _NextEpisodePageState extends State<NextEpisodePage> {
                             primary: true,
                             expanded: true,
                             height: layout.play.height,
-                            labelSize: layout.playLabelSize,
+                            labelSize: layout.sizes.playLabel,
                             focusNode: _play,
                             onPressed: widget.onPlayNext,
                           ),
@@ -198,7 +199,7 @@ class _NextEpisodePageState extends State<NextEpisodePage> {
                           label: tr('Plus tard'),
                           expanded: true,
                           height: layout.later.height,
-                          labelSize: layout.laterLabelSize,
+                          labelSize: layout.sizes.laterLabel,
                           onPressed: widget.onLater,
                         ),
                       ),
@@ -302,7 +303,8 @@ class _VideoLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = layout.scale;
+    final sizes = layout.sizes;
+    final scale = sizes.scale;
     if (layout.tall) {
       return Text(
         label.toUpperCase(),
@@ -311,10 +313,10 @@ class _VideoLabel extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: OnyxChromeTheme.time,
-          fontSize: layout.labelSize,
+          fontSize: sizes.label,
           fontWeight: FontWeight.w700,
-          letterSpacing: layout.labelSize * 0.13,
-          height: NextEpisodeLayout.labelLine,
+          letterSpacing: sizes.label * 0.13,
+          height: NextEpisodeSizes.labelLine,
         ),
       );
     }
@@ -342,9 +344,9 @@ class _VideoLabel extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: OnyxChromeTheme.title,
-                  fontSize: layout.labelSize,
+                  fontSize: sizes.label,
                   fontWeight: FontWeight.w600,
-                  height: NextEpisodeLayout.labelLine,
+                  height: NextEpisodeSizes.labelLine,
                 ),
               ),
             ),
@@ -518,24 +520,25 @@ class _EpisodeText extends StatelessWidget {
       if (seconds >= 60) _length(seconds),
     ].join(' · ').toUpperCase();
 
+    final sizes = layout.sizes;
     final labelStyle = TextStyle(
       color: OnyxChromeTheme.time,
-      fontSize: layout.labelSize,
+      fontSize: sizes.label,
       fontWeight: FontWeight.w700,
-      letterSpacing: layout.labelSize * 0.13,
-      height: NextEpisodeLayout.labelLine,
+      letterSpacing: sizes.label * 0.13,
+      height: NextEpisodeSizes.labelLine,
     );
     TextStyle titleStyle(double size) => TextStyle(
           color: OnyxChromeTheme.title,
           fontSize: size,
           fontWeight: FontWeight.w800,
           letterSpacing: size * -0.031,
-          height: layout.titleLine,
+          height: NextEpisodeSizes.titleLine,
         );
     final overviewStyle = TextStyle(
       color: OnyxChromeTheme.icon,
-      fontSize: layout.overviewSize,
-      height: layout.overviewLine,
+      fontSize: sizes.overview,
+      height: NextEpisodeSizes.overviewLine,
     );
 
     final scaler = MediaQuery.textScalerOf(context);
@@ -557,18 +560,16 @@ class _EpisodeText extends StatelessWidget {
 
     final fit = NextEpisodeTextFit.of(
       height: layout.text.height,
-      titleSize: layout.titleSize,
-      // Le moteur de texte arrondit chaque ligne au pixel : comptées à la
-      // fraction, huit lignes de résumé en dépassaient de deux pixels.
-      label: (scaler.scale(layout.labelSize) * NextEpisodeLayout.labelLine)
-          .ceilToDouble(),
-      gap: layout.textGap,
-      overviewLine: (scaler.scale(layout.overviewSize) * layout.overviewLine)
-          .ceilToDouble(),
+      titleSize: sizes.title,
+      label: NextEpisodeSizes.lineHeight(
+          scaler, sizes.label, NextEpisodeSizes.labelLine),
+      gap: sizes.gap,
+      overviewLine: NextEpisodeSizes.lineHeight(
+          scaler, sizes.overview, NextEpisodeSizes.overviewLine),
       overviewLines: linesOf(overview, overviewStyle, layout.overviewWidth),
       linesAt: (size) => linesOf(title, titleStyle(size), layout.text.width),
-      lineAt: (size) =>
-          (scaler.scale(size) * layout.titleLine).ceilToDouble(),
+      lineAt: (size) => NextEpisodeSizes.lineHeight(
+          scaler, size, NextEpisodeSizes.titleLine),
       keepOverview: !layout.compact,
     );
 
@@ -590,7 +591,7 @@ class _EpisodeText extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: labelStyle,
             ),
-            SizedBox(height: layout.textGap),
+            SizedBox(height: sizes.gap),
             Text(
               title,
               key: const ValueKey('next-episode-title'),
@@ -599,7 +600,7 @@ class _EpisodeText extends StatelessWidget {
               style: titleStyle(fit.titleSize),
             ),
             if (fit.overviewLines > 0) ...[
-              SizedBox(height: layout.textGap),
+              SizedBox(height: sizes.gap),
               SizedBox(
                 width: layout.overviewWidth,
                 child: Text(

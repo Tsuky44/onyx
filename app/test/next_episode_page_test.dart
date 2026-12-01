@@ -105,7 +105,7 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('next-episode-play')));
     expect(play.top, greaterThan(layout.image.bottom));
     expect(play.left, closeTo(layout.image.left, 0.5));
-    expect(play.height, closeTo(84, 0.5));
+    expect(play.height, closeTo(60, 0.5));
     final later =
         tester.getRect(find.byKey(const ValueKey('next-episode-later')));
     expect(later.right, closeTo(layout.image.right, 0.5));
@@ -114,8 +114,8 @@ void main() {
   });
 
   testWidgets(
-      'en 5:4, les deux images en haut, le texte et les boutons sur toute la '
-      'largeur', (tester) async {
+      'en 5:4, les deux images en haut, le texte et les boutons dessous, dans '
+      'leurs colonnes', (tester) async {
     setScreen(tester, const Size(1200, 970));
     final layout = NextEpisodeLayout(const Size(1200, 970));
     await tester.pumpWidget(MaterialApp(home: page(layout: layout)));
@@ -128,9 +128,41 @@ void main() {
     final title = tester.getRect(find.text('L’Île absente'));
     expect(title.top, greaterThan(layout.image.bottom));
     expect(title.left, closeTo(56, 0.5));
+    final play =
+        tester.getRect(find.byKey(const ValueKey('next-episode-play')));
+    expect(play.left, closeTo(layout.video.left, 0.5));
+    expect(play.right, closeTo(layout.video.right, 0.5));
     final later =
         tester.getRect(find.byKey(const ValueKey('next-episode-later')));
-    expect(later.right, closeTo(1144, 0.5));
+    expect(later.left, closeTo(layout.image.left, 0.5));
+    expect(tester.takeException(), isNull);
+  });
+
+  // La fenêtre de l'essai : titre de 115, boutons de 141, nom de la série
+  // de 17.
+  testWidgets(
+      'à 1918 × 1550, le titre et les boutons ne s’emballent pas, et le nom de '
+      'la série suit le logo', (tester) async {
+    const size = Size(1918, 1550);
+    setScreen(tester, size);
+    final layout = NextEpisodeLayout(size);
+    await tester.pumpWidget(MaterialApp(home: page(layout: layout)));
+    await tester.pump();
+
+    double sizeOf(Finder text) => tester.widget<Text>(text).style!.fontSize!;
+    expect(sizeOf(find.byKey(const ValueKey('next-episode-title'))),
+        closeTo(69.6, 0.1));
+    expect(sizeOf(find.byKey(const ValueKey('next-episode-overview'))),
+        closeTo(21.6, 0.1));
+    expect(sizeOf(find.byKey(const ValueKey('next-episode-show'))),
+        closeTo(layout.logo.height * 0.46, 0.01));
+    expect(sizeOf(find.byKey(const ValueKey('next-episode-show'))),
+        greaterThan(40));
+    expect(sizeOf(find.text('Lire dans 5 s')), closeTo(24, 0.1));
+    for (final key in ['next-episode-play', 'next-episode-later']) {
+      expect(tester.getSize(find.byKey(ValueKey(key))).height,
+          closeTo(72, 0.5));
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -211,13 +243,17 @@ void main() {
 
   // Le titre et le résumé les plus longs, et le texte du système agrandi.
   for (final size in const [
+    Size(1918, 1550),
     Size(1280, 1024),
     Size(1024, 768),
+    Size(800, 600),
     Size(1280, 800),
+    Size(1920, 1080),
     Size(1280, 720),
     Size(960, 540),
     Size(2560, 1080),
     Size(740, 360),
+    Size(640, 360),
     Size(568, 320),
   ]) {
     for (final textScale in const [1.0, 1.6]) {
