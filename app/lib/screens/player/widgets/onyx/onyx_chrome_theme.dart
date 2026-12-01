@@ -104,24 +104,13 @@ abstract final class OnyxChromeTheme {
   /// le reste du chrome.
   static const Color pauseInfoVeil = Color(0x99000000); // noir 60 %
 
-  /// La page de l'épisode suivant, posée sur son image en plein cadre : un
-  /// voile dense à gauche, où se lisent le titre et le résumé, qui laisse la
-  /// droite de l'image visible.
-  static const LinearGradient nextEpisodeSideScrim = LinearGradient(
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
-    colors: [Color(0xF20A0A0A), Color(0xD10A0A0A), Color(0x400A0A0A), Color(0x000A0A0A)],
-    stops: [0.0, 0.36, 0.66, 1.0],
-  );
+  /// Le fond uni de la page de l'épisode suivant.
+  static const Color nextEpisodeStage = Color(0xFF0D0D0F);
 
-  /// La même page, en bas : les boutons gardent leur contraste sur une image
-  /// claire.
-  static const LinearGradient nextEpisodeBottomScrim = LinearGradient(
-    begin: Alignment.bottomCenter,
-    end: Alignment.topCenter,
-    colors: [Color(0xD90A0A0A), Color(0x000A0A0A)],
-    stops: [0.0, 0.42],
-  );
+  /// Sur son image, sous le disque de lecture, et le disque lui-même : il se
+  /// lit sur une image claire.
+  static const Color nextEpisodeImageVeil = Color(0x2E0A0A0A); // 18 %
+  static const Color nextEpisodeDisc = Color(0x9E0A0A0A); // 62 %
 
   /// Le pied de la vignette du générique, sous son libellé.
   static const LinearGradient shrunkVideoLabelScrim = LinearGradient(
@@ -130,7 +119,8 @@ abstract final class OnyxChromeTheme {
     colors: [Color(0xD9000000), Color(0x00000000)],
   );
 
-  /// Le fond de la page tant que l'image de l'épisode n'est pas là.
+  /// Le fond d'une image qui n'est pas encore là (la pellicule de « Passer
+  /// l'intro »).
   static const Color stage = Color(0xFF0A0A0A);
 
   // --- Metrics ------------------------------------------------------------

@@ -40,10 +40,11 @@ class OnyxCapsuleButton extends StatefulWidget {
     required this.onPressed,
     this.icon,
     this.leading,
-    this.leadingBuilder,
     this.primary = false,
     this.selected = false,
     this.large = false,
+    this.height,
+    this.labelSize,
     this.expanded = false,
     this.busy = false,
     this.focusNode,
@@ -59,10 +60,6 @@ class OnyxCapsuleButton extends StatefulWidget {
   /// invités d'une liste, sur « Partager »). Exclusif avec [icon].
   final Widget? leading;
 
-  /// Comme [leading], dessiné à l'encre du bouton, qui change avec le focus :
-  /// l'anneau du compte à rebours autour du triangle de « Lire ».
-  final Widget Function(Color ink)? leadingBuilder;
-
   /// Le choix attendu d'une fenêtre : blanc hors téléviseur.
   final bool primary;
 
@@ -71,6 +68,14 @@ class OnyxCapsuleButton extends StatefulWidget {
 
   /// La taille des pages et des fenêtres, plus haute que celle des volets.
   final bool large;
+
+  /// Une hauteur dite par la page, pour les boutons géants de l'épisode
+  /// suivant, calculés depuis l'écran. Le libellé s'y réduit plutôt que de se
+  /// couper : c'est la réponse qu'on cherche des yeux, pas une étiquette.
+  final double? height;
+
+  /// La taille du libellé qui va avec [height].
+  final double? labelSize;
 
   /// Toute la largeur offerte, le texte au milieu : les réponses empilées
   /// d'une fenêtre de question.
@@ -102,7 +107,8 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
   @override
   Widget build(BuildContext context) {
     final tv = TvMode.isTv;
-    final height = widget.large ? 48.0 : 40.0;
+    final given = widget.height;
+    final height = given ?? (widget.large ? 48.0 : 40.0);
     final radius = BorderRadius.circular(height / 2);
     final enabled = widget.onPressed != null && !widget.busy;
     return TvFocusable(
@@ -112,7 +118,8 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
       borderRadius: radius,
       // La capsule dit le focus d'une télécommande ; un clavier garde l'anneau.
       showRing: !tv,
-      focusScale: tv ? 1.04 : 1.0,
+      // Un bouton géant grossirait de vingt points : jusque sur son voisin.
+      focusScale: tv ? (given == null ? 1.04 : 1.02) : 1.0,
       child: MouseRegion(
         cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onEnter: (_) => setState(() => _hovered = true),
@@ -131,6 +138,19 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
                   : widget.selected || (_hovered && enabled)
                       ? OnyxChromeTheme.glassControlActive
                       : OnyxChromeTheme.glassControl;
+              final label = Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: ink,
+                  fontSize: widget.labelSize ??
+                      (widget.large ? AppType.headline : AppType.callout),
+                  fontWeight: white || widget.selected
+                      ? FontWeight.w700
+                      : FontWeight.w600,
+                ),
+              );
               return AnimatedOpacity(
                 duration: AppMotion.move(context, AppMotion.focus),
                 opacity: enabled ? 1 : 0.5,
@@ -139,8 +159,7 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
                   curve: AppMotion.curve,
                   height: height,
                   padding: EdgeInsetsDirectional.only(
-                    start: widget.leading != null ||
-                            widget.leadingBuilder != null
+                    start: widget.leading != null
                         ? 6
                         : (widget.large ? 26 : 18),
                     end: widget.large ? 26 : 18,
@@ -164,28 +183,14 @@ class _OnyxCapsuleButtonState extends State<OnyxCapsuleButton> {
                       ] else if (widget.leading != null) ...[
                         widget.leading!,
                         const SizedBox(width: 8),
-                      ] else if (widget.leadingBuilder != null) ...[
-                        widget.leadingBuilder!(ink),
-                        const SizedBox(width: 8),
                       ] else if (widget.icon != null) ...[
                         Icon(widget.icon, size: 18, color: ink),
                         const SizedBox(width: 8),
                       ],
                       Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: ink,
-                            fontSize: widget.large
-                                ? AppType.headline
-                                : AppType.callout,
-                            fontWeight: white || widget.selected
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                          ),
-                        ),
+                        child: given == null
+                            ? label
+                            : FittedBox(fit: BoxFit.scaleDown, child: label),
                       ),
                     ],
                   ),

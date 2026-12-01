@@ -29,7 +29,7 @@ void main() {
     Rect? activeArea,
   }) =>
       VideoThumbnail(
-        frame: NextEpisodeLayout(screen).videoFrame,
+        frame: NextEpisodeLayout(screen).video,
         picture: VideoThumbnail.pictureIn(
           screen,
           fit: fit,

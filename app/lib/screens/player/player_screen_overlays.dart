@@ -161,25 +161,61 @@ extension _PlayerOverlays on _PlayerScreenState {
     _safeSetState(() {});
   }
 
-  /// Où tombe la vignette de l'épisode qui finit, en pixels de l'écran. La
-  /// page la calcule de la même façon, dans ses unités (`PlayerTvScale`).
-  Rect _nextEpisodeFrame(bool isTv) {
+  /// Les places de la page de l'épisode suivant, dans ses unités de mise en
+  /// page (`PlayerTvScale`) : une seule mesure pour la page, pour l'image qui
+  /// se range dans sa vignette et pour ce qui se pose par-dessus.
+  NextEpisodeLayout _nextEpisodeLayout(bool isTv) {
     final screen = MediaQuery.sizeOf(context);
     final unit = PlayerTvScale.factorFor(screen.width, isTv: isTv);
+    final size = screen / unit;
     return NextEpisodeLayout(
-      screen / unit,
+      size,
       insets: MediaQuery.paddingOf(context) / unit,
       textScaler: MediaQuery.textScalerOf(context),
-    ).videoFrameAt(unit);
+      chrome: OnyxChromeTheme.metricsFor(
+        size.width,
+        scale: _chromeScale,
+        tv: isTv,
+        handheld: _handheld,
+      ),
+      // Un téléviseur n'a pas de bouton Retour : la télécommande en a un.
+      backButton: !isTv,
+      windowInset: isTv ? 0 : macOSWindowControlsTopInset,
+    );
+  }
+
+  /// Le logo de la série, tel que le chrome l'affiche. La fiche en cache le
+  /// porte même quand le lecteur ne l'a pas encore appliquée ; sans elle, le
+  /// nom de la série suffit, sans requête de plus.
+  String? get _nextEpisodeLogoUrl {
+    final known = _mediaLogoUrl;
+    if (known != null) return known;
+    final detailsId = _info.logoDetailsId;
+    return detailsId == null
+        ? null
+        : logoImageUrl(MediaDetailsCache.peek(detailsId)?.logoUrl);
+  }
+
+  /// « S2 E2 Saint-Paul » : l'épisode qui finit, contre sa vignette.
+  String? get _currentEpisodeLabel {
+    if (!_info.isEpisode) return _info.overline;
+    final media = _info.media;
+    final code = NextEpisodePage.codeOf(media);
+    return [
+      if (code != null && code.isNotEmpty) code,
+      _info.item?.episodeTitle ?? media.title,
+    ].join(' ');
   }
 
   /// La vignette où l'image se range devant l'épisode suivant. Pas dans la
   /// petite fenêtre du système : la page n'y est pas, l'image la remplit.
   VideoThumbnail? _videoThumbnail(bool isTv) {
     if (!_nextEpisodePageVisible || _inPip || _inDesktopPip) return null;
-    final frame = _nextEpisodeFrame(isTv);
-    if (frame.isEmpty) return null;
+    final layout = _nextEpisodeLayout(isTv);
     final screen = MediaQuery.sizeOf(context);
+    final unit = PlayerTvScale.factorFor(screen.width, isTv: isTv);
+    final frame = layout.videoAt(unit);
+    if (frame.isEmpty) return null;
     return VideoThumbnail(
       frame: frame,
       picture: VideoThumbnail.pictureIn(
@@ -188,8 +224,7 @@ extension _PlayerOverlays on _PlayerScreenState {
         aspectRatio: _playerController.videoAspectRatio,
         activeArea: _playerController.mediaTracks?.activeArea,
       ),
-      radius: PlayerVideoStage.shrunkRadius *
-          PlayerTvScale.factorFor(screen.width, isTv: isTv),
+      radius: layout.videoRadius * unit,
     );
   }
 
@@ -204,6 +239,9 @@ extension _PlayerOverlays on _PlayerScreenState {
     final layoutWidth = isTv ? PlayerTvScale.designWidth : screen.width;
     final videoInset = layoutWidth * _videoScale;
     Widget page(Widget child) => PlayerTvScale.layer(isTv: isTv, child: child);
+    final nextLayout =
+        _nextEpisodePageVisible ? _nextEpisodeLayout(isTv) : null;
+    final back = nextLayout?.backButton;
 
     return [
       // Regarder ensemble : les annonces (« alex a mis en pause ») et l'attente
@@ -225,10 +263,15 @@ extension _PlayerOverlays on _PlayerScreenState {
         ),
       // Les pages viennent APRÈS le chrome dans la pile, pour se dessiner
       // dessus.
-      if (nav != null && _nextEpisodePageVisible) ...[
+      if (nav != null && nextLayout != null) ...[
         page(NextEpisodePage(
+          layout: nextLayout,
           nextEpisode: nav.nextEpisode!,
-          currentLabel: _info.overline,
+          showTitle: _info.showTitle.isNotEmpty
+              ? _info.showTitle
+              : nav.nextEpisode!.showTitle,
+          logoUrl: _nextEpisodeLogoUrl,
+          currentLabel: _currentEpisodeLabel,
           // Pas de compte à rebours vers un épisode que la minuterie de veille
           // ne laissera pas démarrer.
           countdownSeconds: nav.outroAutoPlayActive &&
@@ -242,7 +285,9 @@ extension _PlayerOverlays on _PlayerScreenState {
         // Toucher l'image rétrécie, c'est dire « plus tard » : elle reprend
         // l'écran.
         Positioned.fromRect(
-          rect: _nextEpisodeFrame(isTv),
+          rect: nextLayout.videoAt(
+            PlayerTvScale.factorFor(screen.width, isTv: isTv),
+          ),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
@@ -271,11 +316,13 @@ extension _PlayerOverlays on _PlayerScreenState {
           ),
         ),
       // The only chrome that survives an end card: without it the page would
-      // be a dead end, since every other way out is hidden.
-      if (_pageOverImage)
+      // be a dead end, since every other way out is hidden. Devant l'épisode
+      // suivant, il est à sa place du lecteur, à gauche du logo ; un téléviseur
+      // n'en a pas, sa télécommande suffit.
+      if (_endCardVisible || back != null)
         Positioned(
-          top: macOSWindowControlsTopInset + 12,
-          left: 20,
+          top: back?.top ?? macOSWindowControlsTopInset + 12,
+          left: back?.left ?? 20,
           child: CaptionPeekInset(
             child: PlayerBackButton(onTap: _leavePlayer),
           ),

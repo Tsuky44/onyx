@@ -2,8 +2,9 @@
 
 - **Statut :** accepté. Proposition A des maquettes « Épisode suivant » (fondu cinéma) choisie par
   l'utilisateur le 2026-12-01, avec un délai allongé de 8 s et un compte à rebours de l'intro qui
-  attend sous la souris. Vérifié par les tests de widget et du contrôleur ; **pas encore vu sur un
-  appareil**.
+  attend sous la souris. La disposition de la page est **remplacée le même jour par la proposition C
+  (« face à face »)**, au dernier complément ; le délai, l'intro et la vignette restent. Vérifié par
+  les tests de widget et du contrôleur ; **pas encore vu sur un appareil**.
 - **Date :** 2026-12-01
 - **Portée :** `app/lib/screens/player/widgets/next_episode_page.dart`, `next_episode_layout.dart`,
   `player_video_stage.dart`, `video_thumbnail.dart`, `playback/visible_part.dart`,
@@ -72,12 +73,9 @@ Retour d'essai dans une fenêtre 5:4 : la vignette était presque carrée, et l'
 noires en haut et en bas. `PlayerVideoStage` mettait à l'échelle l'écran entier (0,26 dans les deux
 sens), donc la vignette prenait la forme de la fenêtre et rangeait les bandes avec l'image.
 
-1. **Toujours 16:9, un tiers de la largeur.** `NextEpisodeLayout.videoFrame` (pur, testé sur seize
-   formats) donne la place de la vignette : 33 % de la largeur, au plus 42 % de la hauteur, ancrée en
-   haut à droite, coins de 16. Elle recule avant de toucher le bloc de texte, mesuré tous blocs pleins
-   et à la taille de texte du système : sa taille ne dépend pas de l'épisode. La page, l'image et le
-   tap lisent cette même place. L'ancrage, les marges et les parts sont des valeurs de cette classe :
-   une autre disposition ne change qu'elles.
+1. **Toujours 16:9, un tiers de la largeur.** `NextEpisodeLayout` (pur, testé sur toutes les formes
+   d'écran) donne la place de la vignette, dont la taille ne dépend pas de l'épisode. La page, l'image
+   et le tap lisent cette même place. (Sa place et sa règle de taille : complément « face à face ».)
 2. **L'image remplit la vignette par mise à l'échelle et découpage** (`VideoThumbnail`). Le facteur
    est celui qui fait couvrir la vignette par la part de l'écran que l'image occupe vraiment, calculée
    du mode d'affichage, du rapport de l'image et des bandes mesurées dans le fichier. Le moteur ne
@@ -117,9 +115,54 @@ sens), donc la vignette prenait la forme de la fenêtre et rangeait les bandes a
 - Sous un mode qui rogne déjà, la vignette rogne ce qu'on voyait, pas le fichier : le générique y est
   un peu plus serré.
 - Un sous-titre posé dans les bandes noires est coupé avec elles dans la vignette.
-- Sur une fenêtre de 960 × 540 et sur un téléphone à encoche, le bloc de texte (62 % de la largeur)
-  borne la vignette à 25 % et 23 % : seule une autre disposition peut l'agrandir.
 - « Réduire les animations » et le mode léger rangent l'image d'un coup, comme tout ce qui est
   géométrique (`AppMotion.move`).
 - À vérifier sur l'appareil : ExoPlayer (téléphone et Android TV), webOS, AetherEngine (tvOS
   surtout), mpv sur macOS, et la fenêtre mpv sous Windows avec un film en Dolby Vision profil 5.
+
+## Complément (2026-12-01) : « face à face », la proposition C
+
+Validée par l'utilisateur sur maquettes (16:9 à 1280 × 720, 5:4 à 1200 × 970). L'image en plein cadre
+laissait le titre, le résumé et des boutons ordinaires serrés dans un coin, au-dessous d'une image que
+le voile assombrissait : la page était grande et presque rien n'y servait.
+
+Remplace les points 1, 2, 3 et 5 de la décision : l'image en plein cadre et ses deux voiles, la
+vignette en haut à droite, l'anneau dans « Lire », la recomposition du téléphone couché. Restent le
+délai de 13 s, « Plus tard » par la vignette, et l'intro sous la souris.
+
+1. **Deux images 16:9 face à face, sur un fond uni** (`OnyxChromeTheme.nextEpisodeStage`). À gauche
+   l'épisode qui finit, en lecture dans sa vignette ; à droite l'image de celui qui vient, plus grande,
+   avec le disque de lecture et l'anneau du compte à rebours. La toucher lance l'épisode.
+2. **Deux formats** (`NextEpisodeLayout`). Large, en 16:9 et plus : la vignette et le texte à gauche,
+   la grande image et les boutons à droite. Haut, en 5:4 et 4:3 : les deux images en haut, alignées
+   par le bas, puis le texte et les boutons sur toute la largeur. Entre 1,5 et 1,7 (3:2, 16:10), le
+   format large tant que sa colonne porte le titre sur deux lignes et deux lignes de résumé.
+3. **Les cotes sont celles des maquettes, à l'échelle de l'écran** : la vignette fait 33 % de la
+   largeur dans les deux. Au-delà du 16:9, la hauteur commande : la page garde sa forme, centrée. Les
+   boutons font 84 et 88, jamais moins de 48 ; « Lire » prend deux tiers, « Plus tard » un tiers
+   (`OnyxCapsuleButton.height`, sans changer les autres).
+4. **Le texte tient dans sa place** (`NextEpisodeTextFit`) : le titre sur deux lignes au plus, puis
+   réduit jusqu'à 68 %, puis coupé ; le résumé coupé à ce qui reste. Sur un téléphone couché, le
+   résumé s'efface avant que le titre ne rapetisse.
+5. **Le logo et Retour sont à la place et à la taille du lecteur** (`OnyxChromeMetrics`), le nom de la
+   série là où le logo manque, sans requête de plus. Sur un téléviseur, plus de bouton Retour : le
+   chrome n'en a pas, et il tombait sur le logo.
+6. **Le fond reste percé à la place de la vignette**, peint d'un trait (`_StagePainter`) au lieu d'être
+   découpé : sur les surfaces natives, la vidéo est sous la page.
+7. **L'image n'est ni une cible de la télécommande, ni un second bouton pour un lecteur d'écran** :
+   « Lire » dit déjà la même chose. Sans image d'épisode, le serveur donne l'affiche de la série (2:3),
+   recadrée en couvrant, calée sur le haut.
+
+`nextEpisodeSideScrim`, `nextEpisodeBottomScrim`, `OnyxCapsuleButton.leadingBuilder` et
+`AppType.stageTitle` n'ont plus d'usage et sont retirés.
+
+### Conséquences de « face à face »
+
+- Les tailles de texte de la page sont calculées depuis l'écran, hors de l'échelle `AppType`, qui n'en
+  donne que les planchers.
+- En 32:9, la page n'occupe que la moitié de la largeur : c'est le prix d'une image qui laisse leur
+  place aux boutons.
+- Une fenêtre ou une tablette plus haute que large garde le format haut, avec un vide entre les images
+  et le texte. Le lecteur y est rarement : un écran tenu en main est verrouillé couché.
+- À vérifier sur l'appareil : le disque et l'anneau sur une image claire, la page sur un téléphone à
+  encoche, et le D-pad sur les deux boutons.
