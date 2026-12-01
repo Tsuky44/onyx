@@ -46,6 +46,11 @@ class RequestDetailScreen extends StatefulWidget {
 
 class _RequestDetailScreenState extends State<RequestDetailScreen> {
   late Future<RequestMediaDetails> _details;
+
+  /// La fiche relue en silence ([_refreshQuietly]) : elle prend le pas sur le
+  /// chargement d'origine, sans que l'écran repasse par son attente.
+  RequestMediaDetails? _latest;
+  bool _refreshing = false;
   bool _submitting = false;
   bool _launching = false;
   EpisodeAirRef? _fallbackNextEpisode;
@@ -160,8 +165,29 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
 
   void _retry() {
     setState(() {
+      _latest = null;
       _details = context.read<MediaRequestsProvider>().loadDetails(widget.item);
     });
+  }
+
+  /// Relit la fiche sans repasser par le chargement, quand le suivi dit que
+  /// quelque chose a changé (une release est partie, a changé d'étape, est
+  /// arrivée) : le statut et le bouton « Lire » suivent sans qu'on rouvre la
+  /// fiche. Un échec la laisse telle qu'elle est.
+  Future<void> _refreshQuietly() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    final provider = context.read<MediaRequestsProvider>();
+    try {
+      final details = await provider.loadDetails(widget.item);
+      if (!mounted) return;
+      setState(() => _latest = details);
+    } catch (error) {
+      // La fiche garde ce qu'elle montre : le prochain changement réessaiera.
+      debugPrint('RequestDetailScreen: relecture ratée ($error)');
+    } finally {
+      _refreshing = false;
+    }
   }
 
   /// « Demander » envoie le titre entier (un film, ou toutes les saisons d'une
@@ -268,6 +294,8 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
       body: FutureBuilder<RequestMediaDetails>(
         future: _details,
         builder: (context, snapshot) {
+          final latest = _latest;
+          if (latest != null) return _content(latest);
           if (snapshot.connectionState != ConnectionState.done) {
             return _loading();
           }
@@ -381,7 +409,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                       // est ouvert.
                       if (tracked)
                         RequestProgressPanel(
-                            tmdbId: details.id, mediaType: details.mediaType),
+                          tmdbId: details.id,
+                          mediaType: details.mediaType,
+                          onChanged: _refreshQuietly,
+                        ),
                     ],
                   ),
                 ),

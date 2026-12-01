@@ -58,6 +58,7 @@ class MediaRequestsProvider extends ChangeNotifier {
     _mineGeneration++;
     _mineWatched = false;
     _mine = const [];
+    _mineShown = '';
     _companionGeneration++;
     _companionConfigured = null;
     _checkingCompanion = false;
@@ -228,6 +229,33 @@ class MediaRequestsProvider extends ChangeNotifier {
   List<MyRequest> _mine = const [];
   int _mineGeneration = 0;
 
+  /// Ce que les écrans montrent de [_mine] ([_shownOf]), pour ne les prévenir
+  /// que d'un vrai changement.
+  String _mineShown = '';
+
+  /// Ce que le bandeau, le compte de l'onglet et les pastilles des affiches
+  /// lisent d'une liste de demandes : statut, avancement, étape en cours.
+  static String _shownOf(List<MyRequest> requests) {
+    final buffer = StringBuffer();
+    for (final request in requests) {
+      final transfer = request.transfer;
+      buffer
+        ..write(request.mediaType.name)
+        ..write(request.tmdbId)
+        ..write(request.status.name)
+        ..write(request.progress)
+        ..write(transfer?.step.name)
+        ..write(transfer?.state.name)
+        ..write(transfer?.progress)
+        ..write(transfer?.count)
+        ..write(request.waitingMessage)
+        ..write(request.seasons)
+        ..write(request.title)
+        ..write('|');
+    }
+    return buffer.toString();
+  }
+
   /// Un écran montre ces demandes : une demande envoyée les fait relire.
   bool _mineWatched = false;
 
@@ -239,8 +267,13 @@ class MediaRequestsProvider extends ChangeNotifier {
     try {
       final requests = await apiClient.getMyRequests();
       if (generation != _mineGeneration) return;
+      // L'onglet relit ses demandes toutes les quelques secondes tant qu'une
+      // d'elles est en route : sans changement, rien n'est à redessiner.
+      final shown = _shownOf(requests);
+      final changed = shown != _mineShown;
       _mine = requests;
-      notifyListeners();
+      _mineShown = shown;
+      if (changed) notifyListeners();
     } catch (error) {
       debugPrint('MediaRequestsProvider: demandes du compte illisibles '
           '($error)');

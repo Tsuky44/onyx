@@ -219,6 +219,20 @@ void main() {
     expect(find.byType(RequestsInFlightStrip), findsNothing);
   });
 
+  // Le bandeau se relit toutes les quelques secondes tant qu'une demande est
+  // en route : une relecture qui ne change rien ne redessine pas l'onglet.
+  test('relire des demandes inchangées ne prévient pas les écrans', () async {
+    final provider = MediaRequestsProvider(_Api(mine: const [_downloading]));
+    var notified = 0;
+    provider.addListener(() => notified++);
+
+    await provider.refreshMine();
+    await provider.refreshMine();
+
+    expect(provider.inFlight, hasLength(1));
+    expect(notified, 1);
+  });
+
   testWidgets(
       'le type, les filtres et le tri tiennent sur une barre, et la pastille '
       'd’une affiche dit son statut', (tester) async {

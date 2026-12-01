@@ -30,16 +30,33 @@ class RequestProgressPanel extends StatefulWidget {
     required this.tmdbId,
     required this.mediaType,
     this.interval = const Duration(seconds: 5),
+    this.activeInterval = const Duration(seconds: 3),
     this.importInterval = const Duration(seconds: 2),
+    this.onChanged,
   });
 
   final int tmdbId;
   final RequestMediaType mediaType;
+
+  /// Le pas du sondage quand rien n'est en route.
   final Duration interval;
+
+  /// Le pas tant qu'une release est en route : sorraa relit son client toutes
+  /// les cinq secondes quand on la regarde.
+  final Duration activeInterval;
 
   /// Le pas du sondage pendant qu'un import tourne : une copie avance en
   /// quelques secondes, c'est aussi le pas de l'interface de sorraa.
   final Duration importInterval;
+
+  /// Ce qui est en route a changé de nature : une release est partie, a
+  /// changé d'étape ou est arrivée. La fiche relit alors son état (statut,
+  /// bouton « Lire ») sans qu'on la rouvre.
+  final VoidCallback? onChanged;
+
+  /// Après la fin du suivi, combien de sondages redemandent encore à la fiche
+  /// de se relire : le compagnon met quelques secondes à dire « disponible ».
+  static const int settleChecks = 6;
 
   /// Au-delà, le reste est compté : une saison entière fait vingt releases.
   static const int maxShown = 8;
@@ -57,6 +74,20 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
   Timer? _timer;
   Duration? _pace;
 
+  /// Une lecture est partie et n'est pas revenue : la suivante attend.
+  bool _busy = false;
+
+  /// La première lecture est revenue : les suivantes peuvent dire qu'elles
+  /// changent quelque chose.
+  bool _loaded = false;
+
+  /// Ce qui était en route à la dernière lecture ([_shapeOf]).
+  String _shape = '';
+
+  /// Les sondages qui redemandent encore à la fiche de se relire après la
+  /// fin du suivi.
+  int _settling = 0;
+
   @override
   void initState() {
     super.initState();
@@ -64,7 +95,12 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
   }
 
   @override
-  void didChangeOnScreen(bool onScreen) => _schedule();
+  void didChangeOnScreen(bool onScreen) {
+    // De retour sur l'écran, on relit tout de suite : attendre un pas de
+    // minuterie laissait la carte figée sur ce qu'elle montrait en partant.
+    if (onScreen && _loaded) unawaited(_refresh());
+    _schedule();
+  }
 
   @override
   void dispose() {
@@ -72,31 +108,74 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     super.dispose();
   }
 
-  bool get _importing =>
-      _progress?.transfers.any((transfer) =>
-          transfer.step == RequestTransferStep.importing &&
-          transfer.state == RequestTransferState.active) ??
-      false;
+  /// Le pas voulu : de près pendant un import, un peu moins tant qu'une
+  /// release est en route, tranquille sinon.
+  Duration get _wanted {
+    final transfers = _progress?.transfers ?? const <RequestTransfer>[];
+    if (transfers.any((transfer) =>
+        transfer.step == RequestTransferStep.importing &&
+        transfer.state == RequestTransferState.active)) {
+      return widget.importInterval;
+    }
+    if (transfers
+        .any((transfer) => transfer.state != RequestTransferState.failed)) {
+      return widget.activeInterval;
+    }
+    return widget.interval;
+  }
 
   /// Règle la minuterie sur le pas voulu, ou l'arrête quand l'écran n'est
   /// plus vu. Ne la relance pas si le pas n'a pas changé.
   void _schedule() {
-    final pace = !isOnScreen
-        ? null
-        : (_importing ? widget.importInterval : widget.interval);
+    final pace = isOnScreen ? _wanted : null;
     if (pace == _pace) return;
     _pace = pace;
     _timer?.cancel();
     _timer = pace == null ? null : Timer.periodic(pace, (_) => _refresh());
   }
 
+  /// Ce qui est en route, sans les chiffres : les releases et leur étape. Tant
+  /// qu'il ne change pas, seule la carte bouge ; quand il change, la fiche
+  /// entière a peut-être changé d'état.
+  static String _shapeOf(RequestProgress? progress) {
+    if (progress == null) return '';
+    if (progress.transfers.isNotEmpty) {
+      return [
+        for (final transfer in progress.transfers)
+          '${transfer.id}:${transfer.stage}'
+      ].join(',');
+    }
+    return '${progress.download == null ? 0 : 1}:${progress.imports.length}';
+  }
+
   Future<void> _refresh() async {
-    final progress = await context
-        .read<MediaRequestsProvider>()
-        .loadProgress(widget.tmdbId, widget.mediaType);
+    if (_busy) return;
+    _busy = true;
+    RequestProgress? progress;
+    try {
+      progress = await context
+          .read<MediaRequestsProvider>()
+          .loadProgress(widget.tmdbId, widget.mediaType);
+    } finally {
+      _busy = false;
+    }
     if (!mounted) return;
+    final shape = _shapeOf(progress);
+    final changed = _loaded && shape != _shape;
+    // Tout vient d'arriver : la fiche se relit maintenant, puis encore
+    // quelques fois, le temps que le compagnon la dise disponible.
+    if (changed && shape.isEmpty) {
+      _settling = RequestProgressPanel.settleChecks;
+    } else if (shape.isNotEmpty) {
+      _settling = 0;
+    }
+    final settling = !changed && shape.isEmpty && _settling > 0;
+    if (settling) _settling--;
+    _shape = shape;
+    _loaded = true;
     setState(() => _progress = progress);
     _schedule();
+    if (changed || settling) widget.onChanged?.call();
   }
 
   @override

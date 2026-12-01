@@ -11,6 +11,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/empty_state.dart';
+import '../../widgets/global/live_refresh.dart';
 import '../../widgets/global/sliver_scroll_end.dart';
 import '../../widgets/global/staggered_entrance.dart';
 import 'request_detail_screen.dart';
@@ -83,6 +84,18 @@ class _ShowAllDoneRow extends _Row {
 
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
   late Future<List<MyRequest>> _requests;
+
+  /// Les demandes relues en silence ([_refreshQuietly]) : elles prennent le
+  /// pas sur le dernier chargement, sans que la liste repasse par son attente.
+  List<MyRequest>? _latest;
+
+  /// Change à chaque rechargement demandé : une relecture silencieuse partie
+  /// avant ne l'écrase pas.
+  int _generation = 0;
+
+  /// Rejoue la cascade d'arrivée : à un rechargement, pas à une relecture
+  /// silencieuse, où les cartes resteraient à clignoter toutes les 5 secondes.
+  Object _entrance = Object();
   RequestAccess _access = RequestAccess.basic;
   _Scope _scope = _Scope.mine;
   RequestBucket _bucket = RequestBucket.all;
@@ -133,6 +146,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     // Un bloc, pas une flèche : la flèche rendrait le Future affecté, et
     // setState refuse une fonction qui rend un Future.
     setState(() {
+      _generation++;
+      _latest = null;
+      _entrance = Object();
       _requests = next;
     });
     try {
@@ -140,6 +156,18 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     } catch (_) {
       // L'échec s'affiche par le FutureBuilder, avec « Réessayer ».
     }
+  }
+
+  /// Relit les demandes sans repasser par le chargement ni rejouer la
+  /// cascade : le parcours d'une demande en route avance sous les yeux. Un
+  /// échec remonte à [LiveRefresh], qui garde la liste montrée.
+  Future<void> _refreshQuietly() async {
+    final generation = _generation;
+    final requests = await _load();
+    // Un rechargement est parti entre-temps (décision, autre périmètre) :
+    // c'est lui qui dit vrai.
+    if (!mounted || generation != _generation) return;
+    setState(() => _latest = requests);
   }
 
   void _switchScope(_Scope scope) {
@@ -338,16 +366,19 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     return FutureBuilder<List<MyRequest>>(
       future: _requests,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const LoadingView();
+        final latest = _latest;
+        if (latest == null) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const LoadingView();
+          }
+          if (snapshot.hasError) {
+            return ErrorStateView(
+                message: _errorText(
+                    snapshot.error, tr('Impossible de charger vos demandes.')),
+                onRetry: _reload);
+          }
         }
-        if (snapshot.hasError) {
-          return ErrorStateView(
-              message: _errorText(
-                  snapshot.error, tr('Impossible de charger vos demandes.')),
-              onRetry: _reload);
-        }
-        final requests = snapshot.data ?? const [];
+        final requests = latest ?? snapshot.data ?? const <MyRequest>[];
         if (requests.isEmpty) {
           return EmptyStateView(
             icon: AppIcons.request,
@@ -363,10 +394,15 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           _bucket = RequestBucket.all;
         }
         final rows = _rows(requests);
-        return RefreshIndicator(
+        // Tant qu'une demande est en route, la liste se relit seule : son
+        // parcours suit le téléchargement et l'import sans qu'on la rouvre.
+        return LiveRefresh(
+          active: requests.any((request) => request.isInFlight),
+          onRefresh: _refreshQuietly,
+          child: RefreshIndicator(
           onRefresh: _reload,
           child: StaggeredEntranceScope(
-            playKey: requests,
+            playKey: _entrance,
             maxAnimated: 8,
             child: ListView.builder(
               scrollCacheExtent: AppLayout.imageCacheExtent(context),
@@ -427,6 +463,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 };
               },
             ),
+          ),
           ),
         );
       },
