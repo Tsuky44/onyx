@@ -112,7 +112,10 @@ class _InFlightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = request.status == MyRequestStatus.pending;
+    // Une raison d'attente se lit dans la couleur de l'attente, l'étiquette
+    // aussi.
+    final waiting = request.status == MyRequestStatus.pending ||
+        request.waitingMessage != null;
     final label = RequestTimeline.shortLabel(request);
     return Material(
       color: AppColors.surface,

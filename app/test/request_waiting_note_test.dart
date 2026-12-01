@@ -7,6 +7,7 @@ import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/screens/requests/widgets/my_request_card.dart';
+import 'package:onyx/screens/requests/widgets/request_journey_track.dart';
 import 'package:onyx/screens/requests/widgets/request_progress_panel.dart';
 import 'package:onyx/screens/requests/widgets/request_stepper.dart';
 import 'package:onyx/screens/requests/widgets/request_waiting_note.dart';
@@ -189,8 +190,8 @@ void main() {
     expect(find.byIcon(AppIcons.schedule), findsNothing);
   });
 
-  testWidgets('des saisons inégales n’ont pas de parcours : la raison part du '
-      'bord', (tester) async {
+  testWidgets('des saisons inégales ont leur parcours : la raison s’aligne sur '
+      'son premier point', (tester) async {
     const lot = MyRequest(
       tmdbId: 1399,
       mediaType: RequestMediaType.tv,
@@ -208,10 +209,12 @@ void main() {
     );
     await _pump(tester, MyRequestCard(request: lot, onTap: () {}));
 
-    expect(find.byType(RequestStepper), findsNothing);
+    final stepper =
+        tester.widget<RequestStepper>(find.byType(RequestStepper));
     final note =
         tester.widget<RequestWaitingNote>(find.byType(RequestWaitingNote));
-    expect(note.dotCenter, RequestWaitingNote.iconSize / 2);
+    expect(note.dotCenter,
+        RequestJourneyTrack.firstDotCenter(labels: stepper.labels));
   });
 
   testWidgets('le motif d’un refus reste rouge, et n’est pas une attente',

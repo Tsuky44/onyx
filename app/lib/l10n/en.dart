@@ -5092,4 +5092,12 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} release',
   '{0} releases':
       '{0} releases',
+  '{0} à {1}':
+      '{0} to {1}',
+  'Approuvées':
+      'Approved',
+  'Partielles':
+      'Partial',
+  'Une partie est là, le reste attend':
+      'Part of it is here, the rest is waiting',
 };

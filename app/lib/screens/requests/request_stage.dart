@@ -60,10 +60,35 @@ abstract final class RequestTimeline {
   /// Les quatre étapes d'une demande : son statut, l'étape que le compagnon
   /// donne, et sa raison d'attente s'il en a une.
   static List<RequestStep> stepsOf(MyRequest request) => steps(
-        request.status,
+        journeyStatus(request),
         transfer: request.transfer,
         waiting: request.waitingMessage != null,
       );
+
+  /// Le statut que le parcours dessine. C'est celui de la demande, sauf pour
+  /// un lot dont il cache ce qui se passe : un lot prend le statut de sa
+  /// saison la plus en retard, ou « partiel » dès qu'une saison est là.
+  ///
+  /// - Quelque chose avance (le compagnon donne son étape, ou un avancement
+  ///   chiffré) : le parcours le suit, même si une autre saison attend encore.
+  ///   Une demande dont rien n'est décidé reste à sa première étape : ce qui
+  ///   avance est la demande d'un autre compte.
+  /// - Rien n'avance et tout ce qui n'est pas là a été refusé : le parcours
+  ///   est fini, il ne reste rien à attendre.
+  static MyRequestStatus journeyStatus(MyRequest request) {
+    final status = request.status;
+    if (!request.isInFlight) return status;
+    if (request.transfer != null || (request.progress ?? 0) > 0) {
+      return status == MyRequestStatus.pending && !request.hasMixedSeasons
+          ? status
+          : MyRequestStatus.processing;
+    }
+    final nothingLeft = request.hasMixedSeasons &&
+        request.seasonStatuses.every((season) =>
+            season.status == MyRequestStatus.available ||
+            season.status == MyRequestStatus.declined);
+    return nothingLeft ? MyRequestStatus.available : status;
+  }
 
   /// Les quatre étapes d'un titre demandé dont aucune release n'est encore à
   /// télécharger : « Demandé » franchi, le reste à venir.
@@ -130,34 +155,48 @@ abstract final class RequestTimeline {
         if (transfer != null) {
           return (_index(transfer.step), _stateOf(transfer.state));
         }
-        // Approuvée, ou en attente d'une release : partie chez le
-        // gestionnaire, qui n'a encore rien à télécharger.
+        // Approuvée, partielle ou en attente d'une release : partie chez le
+        // gestionnaire, qui n'a rien à télécharger. « Partielle » dit ce qui
+        // est là, pas que le reste arrive : One Piece montrait un
+        // téléchargement à 0 % quand rien ne se téléchargeait.
         return (
           1,
-          waiting || status == MyRequestStatus.approved
+          waiting || status != MyRequestStatus.processing
               ? RequestStepState.awaited
               : RequestStepState.active,
         );
     }
   }
 
-  /// L'avancement de l'étape en cours, de 0 à 1 : celui que le compagnon
-  /// donne pour le téléchargement ou l'import, sinon la progression chiffrée
-  /// du téléchargement. Null quand rien n'est chiffré.
-  static double? stepProgress(MyRequest request) {
+  /// L'avancement que le compagnon donne, de 0 à 100 : celui de l'étape en
+  /// cours, sinon la progression chiffrée du téléchargement. Null quand rien
+  /// n'est chiffré.
+  ///
+  /// Zéro sans étape ne chiffre un téléchargement que si la demande en est
+  /// là. Pour une demande approuvée ou partielle, c'est l'absence de
+  /// téléchargement, et la carte en dessinait une barre « 0 % » nue.
+  static double? _measured(MyRequest request) {
     final transfer = request.transfer;
-    if (transfer != null) return (transfer.progress / 100).clamp(0.0, 1.0);
+    if (transfer != null) return transfer.progress;
     final progress = request.progress;
     if (progress == null) return null;
-    return (progress / 100).clamp(0.0, 1.0);
+    if (progress <= 0 && request.status != MyRequestStatus.processing) {
+      return null;
+    }
+    return progress;
+  }
+
+  /// L'avancement de l'étape en cours, de 0 à 1, ou null : celui que le
+  /// compagnon donne pour le téléchargement ou l'import.
+  static double? stepProgress(MyRequest request) {
+    final measured = _measured(request);
+    return measured == null ? null : (measured / 100).clamp(0.0, 1.0);
   }
 
   /// Le même avancement en pour cent entiers, arrondi une seule fois : la
   /// carte et le bandeau disent le même nombre.
-  static int? stepPercent(MyRequest request) {
-    final raw = request.transfer?.progress ?? request.progress;
-    return raw?.clamp(0, 100).round();
-  }
+  static int? stepPercent(MyRequest request) =>
+      _measured(request)?.clamp(0, 100).round();
 
   /// La part du parcours déjà faite, de 0 à 1, pour ranger les demandes de
   /// la plus avancée à la moins avancée : le téléchargement pèse 40 % du
@@ -178,9 +217,10 @@ abstract final class RequestTimeline {
         if (transfer?.step == RequestTransferStep.importing) {
           return 0.65 + 0.3 * share;
         }
+        // Rien ne se télécharge : elle passe après celles qui avancent.
         if (transfer == null &&
-            request.progress == null &&
-            request.status == MyRequestStatus.approved) {
+            stepProgress(request) == null &&
+            request.status != MyRequestStatus.processing) {
           return 0.25;
         }
         return 0.25 + 0.4 * share;
@@ -202,6 +242,9 @@ abstract final class RequestTimeline {
     if (percent != null) return tr('{0} %', [percent]);
     return switch (request.status) {
       MyRequestStatus.pending => tr('En attente'),
+      // « Approuvée » au-dessus de « Release non disponible » se contredisait.
+      MyRequestStatus.approved when request.waitingMessage != null =>
+        tr('En attente'),
       MyRequestStatus.approved => tr('Approuvée'),
       MyRequestStatus.processing => tr('En cours'),
       MyRequestStatus.partial => tr('Partielle'),
@@ -219,12 +262,15 @@ abstract final class RequestTimeline {
     if (transfer != null && request.isInFlight) {
       return _transferSentence(transfer);
     }
-    return switch (request.status) {
+    return switch (journeyStatus(request)) {
       MyRequestStatus.pending => tr('En attente d’approbation'),
       MyRequestStatus.approved => tr('Approuvée, le téléchargement va partir'),
       MyRequestStatus.processing => tr('Téléchargement en cours'),
-      MyRequestStatus.partial => tr('Une partie est déjà disponible'),
-      MyRequestStatus.available => tr('Disponible'),
+      MyRequestStatus.partial => tr('Une partie est là, le reste attend'),
+      // Un lot dont le reste a été refusé : plus rien n'arrivera.
+      MyRequestStatus.available => request.isInFlight
+          ? tr('Une partie est déjà disponible')
+          : tr('Disponible'),
       MyRequestStatus.declined => tr('Refusée'),
     };
   }

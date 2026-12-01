@@ -561,8 +561,11 @@ void main() {
     expect(find.text('Tous les comptes'), findsNothing);
   });
 
-  testWidgets('une série aux saisons inégales montre chaque saison',
-      (tester) async {
+  // La taille de la carte, les plages et le « +N » : voir
+  // my_request_card_seasons_test.dart.
+  testWidgets(
+      'une série aux saisons inégales dit où en sont ses saisons, avec le '
+      'parcours des autres demandes', (tester) async {
     const lot = MyRequest(
       tmdbId: 1399,
       mediaType: RequestMediaType.tv,
@@ -582,8 +585,10 @@ void main() {
       child: const MaterialApp(home: MyRequestsScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('S1 · DISPONIBLE'), findsOneWidget);
-    expect(find.text('S2 · APPROUVÉE'), findsOneWidget);
+    expect(find.text('S1 · DISPONIBLE').hitTestable(), findsOneWidget);
+    expect(find.text('S2 · APPROUVÉE').hitTestable(), findsOneWidget);
+    expect(find.byType(RequestStepper), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : En attente'), findsOneWidget);
   });
 
   testWidgets('qui modère voit les demandes de tous et approuve un lot entier',
