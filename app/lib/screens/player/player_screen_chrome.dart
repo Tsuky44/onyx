@@ -453,10 +453,7 @@ extension _PlayerChrome on _PlayerScreenState {
     });
   }
 
-  Future<void> _toggleFullscreen() async {
-    final isFullScreen = await WindowControls.isFullScreen();
-    await WindowControls.setFullScreen(!isFullScreen);
-  }
+  Future<void> _toggleFullscreen() => WindowControls.toggleFullScreen();
 
   /// The player hides the caption bar, which was the only handle the window
   /// had: without this, a film started on one screen could not be carried to
@@ -465,22 +462,16 @@ extension _PlayerChrome on _PlayerScreenState {
   ///
   /// En plein écran, glisser l'image en sort d'abord : c'est le geste de qui
   /// veut emmener le film ailleurs, et une fenêtre qui couvre l'écran n'a nulle
-  /// part où aller.
+  /// part où aller ([WindowControls.startDragging] s'en charge).
   ///
-  /// [stillHeld] est relu après chaque attente — voir [PointerDragStart].
+  /// [stillHeld] est relu avant de lancer le déplacement — voir
+  /// [PointerDragStart].
   Future<void> _startWindowDrag(bool Function() stillHeld) async {
-    if (await WindowControls.isFullScreen()) {
-      await WindowControls.setFullScreen(false);
-    }
     if (!stillHeld()) return;
     await WindowControls.startDragging();
   }
 
-  Future<void> _exitFullscreenIfActive() async {
-    if (await WindowControls.isFullScreen()) {
-      await WindowControls.setFullScreen(false);
-    }
-  }
+  Future<void> _exitFullscreenIfActive() => WindowControls.setFullScreen(false);
 
   /// Ce que l'index de la roue crantée ne répète pas : dans tous les
   /// arrangements, les sous-titres et l'audio ont leur bouton, les chapitres

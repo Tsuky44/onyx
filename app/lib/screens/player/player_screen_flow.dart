@@ -532,9 +532,13 @@ extension _PlayerFlow on _PlayerScreenState {
           // Quitter le lecteur, c'est quitter la séance : les autres
           // continuent.
           _party.leaveWithPlayer();
-          // Dans un navigateur, le plein écran appartient au film : hors du
-          // lecteur, plus aucun bouton ne permettrait d'en sortir.
-          if (AppPlatform.isWeb) unawaited(_exitFullscreenIfActive());
+          // Dans un navigateur et sous Windows, le plein écran appartient au
+          // film : hors du lecteur, plus aucun bouton ne permettrait d'en
+          // sortir. macOS garde le sien, que le bouton vert de la fenêtre
+          // défait.
+          if (AppPlatform.isWeb || AppPlatform.isWindows) {
+            unawaited(_exitFullscreenIfActive());
+          }
         },
         syncProgress: _syncProgressOnExit,
         pop: () {

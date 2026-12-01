@@ -1638,15 +1638,15 @@
     "semantic_hash": ""
   },
   "app/lib/screens/player/player_screen_chrome.dart": {
-    "mtime": 1795541468.0547955,
-    "seen": 1796118760.4616337,
-    "ast_hash": "8a1b3ecf9458b1ecacbbff34a74ac486",
+    "mtime": 1796121929.8358097,
+    "seen": 1796122015.6434767,
+    "ast_hash": "a59dfa50726a6b01bde5ed78fa5b33d7",
     "semantic_hash": ""
   },
   "app/lib/screens/player/player_screen_flow.dart": {
-    "mtime": 1795541468.058318,
-    "seen": 1796118760.4616337,
-    "ast_hash": "02e0fa6e6b20c82911fc2d76860b1abb",
+    "mtime": 1796121929.8373108,
+    "seen": 1796122015.6434767,
+    "ast_hash": "4b23672fedd33963ea7648cbfa9be1b1",
     "semantic_hash": ""
   },
   "app/lib/screens/player/player_screen_remote.dart": {
@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/player/widgets/onyx/onyx_chrome_buttons.dart": {
-    "mtime": 1795541464.784338,
-    "seen": 1796118760.4616337,
-    "ast_hash": "a018eb027c1a5fcd57d744a428d51af4",
+    "mtime": 1796121929.8393104,
+    "seen": 1796122015.6434767,
+    "ast_hash": "e5d9bcbfc7c1f113ca8d5cc373c946e1",
     "semantic_hash": ""
   },
   "app/lib/screens/player/widgets/onyx/onyx_chrome_theme.dart": {
@@ -3228,9 +3228,9 @@
     "semantic_hash": ""
   },
   "app/lib/utils/win32_video_window_io.dart": {
-    "mtime": 1791901212.6357934,
-    "seen": 1796118760.4621344,
-    "ast_hash": "6895d6c0025d62e73c78acbc2393b77f",
+    "mtime": 1796129453.434333,
+    "seen": 1796129609.6896777,
+    "ast_hash": "0fb842b8a13b8dc140c9acc688af7b49",
     "semantic_hash": ""
   },
   "app/lib/utils/window_controls.dart": {
@@ -3240,15 +3240,15 @@
     "semantic_hash": ""
   },
   "app/lib/utils/window_controls_io.dart": {
-    "mtime": 1795541465.208222,
-    "seen": 1796118760.4621344,
-    "ast_hash": "2bcf7ce75dbb440853de7fbcab587b2a",
+    "mtime": 1796121929.8438199,
+    "seen": 1796122015.6444767,
+    "ast_hash": "9315bcd45c3b5d74d30ddf02fb031473",
     "semantic_hash": ""
   },
   "app/lib/utils/window_controls_web.dart": {
-    "mtime": 1795541465.2102435,
-    "seen": 1796118760.4621344,
-    "ast_hash": "a212631a8c2021aee1a668d4502b2e32",
+    "mtime": 1796121929.8458242,
+    "seen": 1796122015.6444767,
+    "ast_hash": "b9b11218675e18dfa2b6d2bede3a2926",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/account_menu.dart": {
@@ -5112,15 +5112,15 @@
     "semantic_hash": ""
   },
   "app/windows/runner/flutter_window.cpp": {
-    "mtime": 1795541465.9900515,
-    "seen": 1796118760.4631355,
-    "ast_hash": "2a6cfed1da4ed872d7ce725e68ccacda",
+    "mtime": 1796129453.400826,
+    "seen": 1796129609.6906757,
+    "ast_hash": "bb97d3e69a05ed8cdfdb661697025f36",
     "semantic_hash": ""
   },
   "app/windows/runner/flutter_window.h": {
-    "mtime": 1791899743.8400035,
-    "seen": 1796118760.4631355,
-    "ast_hash": "5da9cbb895be765898d589266c84c68f",
+    "mtime": 1796121929.8608544,
+    "seen": 1796122015.6449764,
+    "ast_hash": "d10254724349a81689371ecfdd5c28ac",
     "semantic_hash": ""
   },
   "app/windows/runner/main.cpp": {
@@ -5148,9 +5148,9 @@
     "semantic_hash": ""
   },
   "app/windows/runner/video_backdrop.h": {
-    "mtime": 1791899743.8374782,
-    "seen": 1796118760.4631355,
-    "ast_hash": "abb9c2ecd398ce02d4158382b5e0f3bc",
+    "mtime": 1796129453.3938243,
+    "seen": 1796129609.6906757,
+    "ast_hash": "f95b0d8d186b020d2cc59dd159f89c0d",
     "semantic_hash": ""
   },
   "app/windows/runner/win32_window.cpp": {
@@ -9918,9 +9918,9 @@
     "semantic_hash": ""
   },
   "app/windows/runner/CMakeLists.txt": {
-    "mtime": 1795541465.9860377,
-    "seen": 1796118760.4641325,
-    "ast_hash": "3a84da90a69987559e24ea47814480cd",
+    "mtime": 1796121929.8573492,
+    "seen": 1796122015.6464763,
+    "ast_hash": "95cc289c242b72972d6066d3aec9e7b7",
     "semantic_hash": ""
   },
   "app/windows/updater/CMakeLists.txt": {
@@ -11772,9 +11772,9 @@
     "semantic_hash": ""
   },
   "app/lib/services/desktop_picture_in_picture_io.dart": {
-    "mtime": 1794820424.3788643,
-    "seen": 1796118760.4621344,
-    "ast_hash": "f8bebf1dacd8526d460d0f4995189a55",
+    "mtime": 1796121929.84081,
+    "seen": 1796122015.6439764,
+    "ast_hash": "e7d0687f062e086189986574955ebf82",
     "semantic_hash": ""
   },
   "app/lib/services/desktop_picture_in_picture_web.dart": {
@@ -14478,21 +14478,21 @@
     "semantic_hash": ""
   },
   "app/lib/utils/window_frame_state.dart": {
-    "mtime": 1795421964.3728824,
-    "seen": 1796118760.4621344,
-    "ast_hash": "6c4bfc03a6a66a20abe5965027c03bfe",
+    "mtime": 1796121929.848851,
+    "seen": 1796122015.6444767,
+    "ast_hash": "bbfc2d0be47d6d446c3c89988f48336d",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/window_caption_buttons.dart": {
-    "mtime": 1795541465.470171,
-    "seen": 1796118760.4621344,
-    "ast_hash": "a5fce24bbb3c721adc044fff771e5129",
+    "mtime": 1796121929.851849,
+    "seen": 1796122015.6444767,
+    "ast_hash": "2203badb1ff16971dd9b531b0f865dd0",
     "semantic_hash": ""
   },
   "app/test/window_caption_buttons_test.dart": {
-    "mtime": 1795541465.964043,
-    "seen": 1796118760.4626343,
-    "ast_hash": "423d7040973674efdd140dfc15078f62",
+    "mtime": 1796121929.8543503,
+    "seen": 1796122015.6449764,
+    "ast_hash": "105e5deed19f09dff33ea1df8a814f40",
     "semantic_hash": ""
   },
   "docs/adr/0157-sous-windows-les-controles-de-la-fenetre-vivent-dans-l-en-tete-de-verre.md": {
@@ -16869,6 +16869,42 @@
     "mtime": 1796119823.5112271,
     "seen": 1796120165.192849,
     "ast_hash": "63d97513953e26c2e7eb4364cf9b1514",
+    "semantic_hash": ""
+  },
+  "app/lib/utils/full_screen_switch.dart": {
+    "mtime": 1796121929.9464846,
+    "seen": 1796122015.6444767,
+    "ast_hash": "f89b5bc3835138ea1cf9944db2da1c38",
+    "semantic_hash": ""
+  },
+  "app/test/full_screen_switch_test.dart": {
+    "mtime": 1796121929.9474845,
+    "seen": 1796122015.6444767,
+    "ast_hash": "65ae02c5ba22bf198c8277c85febfa21",
+    "semantic_hash": ""
+  },
+  "app/windows/runner/window_full_screen.cpp": {
+    "mtime": 1796129453.393324,
+    "seen": 1796129609.6906757,
+    "ast_hash": "dddc5945285e6b99165a5b9f447a66fb",
+    "semantic_hash": ""
+  },
+  "app/windows/runner/window_full_screen.h": {
+    "mtime": 1796124409.1349018,
+    "seen": 1796129609.6906757,
+    "ast_hash": "3e00d48193559031f3b7e87a014cbb06",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-01-tsuky-plein-ecran-windows-natif.md": {
+    "mtime": 1796129515.7450068,
+    "seen": 1796129609.6931753,
+    "ast_hash": "69fdba78b143ca1ae2ddd4cbad6d3ee8",
+    "semantic_hash": ""
+  },
+  "app/windows/runner/window_frame_paint.h": {
+    "mtime": 1796129427.516015,
+    "seen": 1796129609.6906757,
+    "ast_hash": "f93b4456dd9cae41dcae808e60a7f160",
     "semantic_hash": ""
   }
 }

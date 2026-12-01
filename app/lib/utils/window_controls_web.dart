@@ -19,9 +19,6 @@ abstract final class WindowControls {
     required bool showWindowButtons,
   }) async {}
 
-  static Future<bool> isFullScreen() async =>
-      web.document.fullscreenElement != null;
-
   /// Le plein écran porte sur la page entière et non sur la balise vidéo : le
   /// chrome et les sous-titres sont dessinés par Flutter par-dessus l'image
   /// (ADR-0031) et disparaîtraient avec le plein écran natif de `<video>`.
@@ -41,6 +38,14 @@ abstract final class WindowControls {
     }
   }
 
+  /// Directe, sans file d'attente : le navigateur n'accepte la demande que
+  /// pendant le geste de l'utilisateur, qui ne doit pas attendre une autre.
+  static Future<void> toggleFullScreen() =>
+      setFullScreen(web.document.fullscreenElement == null);
+
+  static Future<bool> isFullScreen() async =>
+      web.document.fullscreenElement != null;
+
   static Future<bool> isMaximized() async => false;
   static Future<void> maximize() async {}
   static Future<void> unmaximize() async {}
@@ -48,9 +53,24 @@ abstract final class WindowControls {
   static Future<void> close() async {}
   static Future<void> startDragging() async {}
 
-  /// Un onglet n'a pas de fenêtre à agrandir : l'état ne change jamais.
-  static final ValueListenable<WindowFrameState> frameState =
-      ValueNotifier(const WindowFrameState());
+  /// Un onglet n'a pas de fenêtre à agrandir : seul le plein écran change,
+  /// y compris quand le navigateur en sort tout seul (Échap).
+  static final ValueListenable<WindowFrameState> frameState = _webFrameState();
+
+  static ValueNotifier<WindowFrameState> _webFrameState() {
+    final state = ValueNotifier(
+      WindowFrameState(fullScreen: web.document.fullscreenElement != null),
+    );
+    web.document.addEventListener(
+      'fullscreenchange',
+      ((web.Event _) {
+        state.value = state.value.copyWith(
+          fullScreen: web.document.fullscreenElement != null,
+        );
+      }).toJS,
+    );
+    return state;
+  }
 }
 
 /// No-op counterpart of the native drag region.

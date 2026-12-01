@@ -5,6 +5,7 @@ import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_motion.dart';
 import '../../../../theme/focus_fill.dart';
 import '../../../../tv/tv_focus.dart';
+import '../../../../utils/window_controls.dart';
 import '../../../../widgets/global/app_slider.dart';
 import '../../../../widgets/global/optimistic_volume.dart';
 import 'onyx_chrome_theme.dart';
@@ -368,13 +369,22 @@ List<Widget> onyxWindowButtons({
       ),
     ],
     SizedBox(width: metrics.clusterGap),
-    OnyxIconButton(
-      key: const ValueKey('onyx-fullscreen'),
-      icon: Icons.fullscreen_rounded,
-      tooltip: tr('Plein écran'),
-      metrics: metrics,
-      glass: glass,
-      onPressed: onToggleFullscreen,
+    // L'icône suit la fenêtre et non le dernier clic : glisser l'image ou
+    // Échap font aussi sortir du plein écran.
+    ValueListenableBuilder<WindowFrameState>(
+      valueListenable: WindowControls.frameState,
+      builder: (context, frame, _) => OnyxIconButton(
+        key: const ValueKey('onyx-fullscreen'),
+        icon: frame.fullScreen
+            ? Icons.fullscreen_exit_rounded
+            : Icons.fullscreen_rounded,
+        tooltip: frame.fullScreen
+            ? tr('Quitter le plein écran')
+            : tr('Plein écran'),
+        metrics: metrics,
+        glass: glass,
+        onPressed: onToggleFullscreen,
+      ),
     ),
   ];
 }

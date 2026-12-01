@@ -5,6 +5,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../utils/app_platform.dart';
+import '../utils/window_controls.dart';
 import 'desktop_pip_placement.dart';
 
 /// Version native — voir `desktop_picture_in_picture.dart`.
@@ -40,7 +41,7 @@ abstract final class DesktopPictureInPicture {
     if (!supported || _busy) return;
     _busy = true;
     try {
-      final wasFullScreen = await windowManager.isFullScreen();
+      final wasFullScreen = await WindowControls.isFullScreen();
       if (wasFullScreen) await _leaveFullScreen();
       final wasMaximized = await windowManager.isMaximized();
       if (wasMaximized) await windowManager.unmaximize();
@@ -96,7 +97,7 @@ abstract final class DesktopPictureInPicture {
       if (restore == null) return;
       await windowManager.setBounds(restore.bounds);
       if (restore.wasMaximized) await windowManager.maximize();
-      if (restore.wasFullScreen) await windowManager.setFullScreen(true);
+      if (restore.wasFullScreen) await WindowControls.setFullScreen(true);
     } catch (error) {
       debugPrint('Picture-in-picture: cannot restore the window ($error)');
     }
@@ -132,9 +133,9 @@ abstract final class DesktopPictureInPicture {
   /// animée et `setFullScreen(false)` rend la main au début : lire la taille de
   /// la fenêtre à ce moment-là donne celle d'une fenêtre en plein vol.
   static Future<void> _leaveFullScreen() async {
-    await windowManager.setFullScreen(false);
+    await WindowControls.setFullScreen(false);
     for (var i = 0; i < 30; i++) {
-      if (!await windowManager.isFullScreen()) return;
+      if (!await WindowControls.isFullScreen()) return;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     // Plein écran toujours annoncé après 1,5 s : on continue, la taille lue

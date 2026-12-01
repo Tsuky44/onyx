@@ -5,6 +5,7 @@
 #include "angle_multithread_protection.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "video_backdrop.h"
+#include "window_full_screen.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -33,6 +34,8 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  full_screen_ = std::make_unique<WindowFullScreen>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -48,6 +51,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // Son canal vit sur la messagerie du moteur : il part avant lui.
+  full_screen_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -64,6 +69,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // qui l'a consommé.
   if (message == WM_WINDOWPOSCHANGED) {
     const LRESULT result = HandleMessage(hwnd, message, wparam, lparam);
+    if (full_screen_) {
+      full_screen_->AfterMessage(hwnd, message);
+    }
     video_backdrop::Sync(hwnd);
     return result;
   }
@@ -73,6 +81,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 LRESULT FlutterWindow::HandleMessage(HWND hwnd, UINT const message,
                                      WPARAM const wparam,
                                      LPARAM const lparam) noexcept {
+  // Le plein écran d'abord, avant window_manager qui a son propre avis sur le
+  // cadre d'une fenêtre sans barre de titre.
+  if (full_screen_) {
+    std::optional<LRESULT> result =
+        full_screen_->HandleMessage(hwnd, message, wparam, lparam);
+    if (result) {
+      return *result;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

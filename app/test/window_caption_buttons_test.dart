@@ -97,6 +97,23 @@ void main() {
     expect(button('Agrandir'), findsNothing);
   });
 
+  testWidgets('en plein écran, le bouton du milieu en fait sortir',
+      (tester) async {
+    // Le plein écran d'une fenêtre agrandie : c'est de lui qu'on sort, pas
+    // de l'agrandissement.
+    final calls = await pump(
+      tester,
+      frame: const WindowFrameState(maximized: true, fullScreen: true),
+    );
+
+    expect(button('Quitter le plein écran'), findsOneWidget);
+    expect(button('Restaurer'), findsNothing);
+    expect(button('Agrandir'), findsNothing);
+
+    await tester.tap(button('Quitter le plein écran'));
+    expect(calls, ['maximize']);
+  });
+
   group('un en-tête qui porte les contrôles efface la bande du haut', () {
     testWidgets('tant qu\'il est à l\'écran', (tester) async {
       await tester.pumpWidget(

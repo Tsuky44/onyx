@@ -7,7 +7,7 @@ import '../../theme/app_motion.dart';
 import '../../utils/window_controls.dart';
 import 'glass_chrome.dart';
 
-/// Réduire, agrandir ou restaurer, fermer : les contrôles de la fenêtre
+/// Réduire, agrandir ou restaurer (quitter le plein écran), fermer : les contrôles de la fenêtre
 /// Windows, dans l'ordre et au dessin de Windows 11 (traits d'un pixel), mais
 /// à la forme des boutons de l'en-tête de verre (ADR-0157).
 ///
@@ -42,8 +42,10 @@ class WindowCaptionButtons extends StatelessWidget {
   /// sans leurs 46 px qui alourdissaient la rangée.
   static const double buttonWidth = 40;
 
-  static void _toggleMaximize(bool maximized) {
-    if (maximized) {
+  static void _toggleMaximize(WindowFrameState frame) {
+    if (frame.fullScreen) {
+      WindowControls.setFullScreen(false);
+    } else if (frame.maximized) {
       WindowControls.unmaximize();
     } else {
       WindowControls.maximize();
@@ -68,13 +70,20 @@ class WindowCaptionButtons extends StatelessWidget {
               onPressed: onMinimize ?? WindowControls.minimize,
             ),
             const SizedBox(width: 2),
+            // En plein écran, le bouton du milieu en sort : la fenêtre
+            // reprend sa taille d'avant, comme « Restaurer ».
             _CaptionButton(
-              glyph: frame.maximized ? _Glyph.restore : _Glyph.maximize,
-              label: frame.maximized ? tr('Restaurer') : tr('Agrandir'),
+              glyph: frame.maximized || frame.fullScreen
+                  ? _Glyph.restore
+                  : _Glyph.maximize,
+              label: frame.fullScreen
+                  ? tr('Quitter le plein écran')
+                  : frame.maximized
+                      ? tr('Restaurer')
+                      : tr('Agrandir'),
               height: h,
               dimmed: dimmed,
-              onPressed: onToggleMaximize ??
-                  () => _toggleMaximize(frame.maximized),
+              onPressed: onToggleMaximize ?? () => _toggleMaximize(frame),
             ),
             const SizedBox(width: 2),
             _CaptionButton(
