@@ -164,6 +164,22 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     });
   }
 
+  /// Après « Compléter » : la fiche se relit sous ce qu'elle montre. Repasser
+  /// par [_retry] remettait l'écran de chargement le temps de la réponse, et
+  /// toute la page semblait se recharger. En cas d'échec, l'ancienne fiche
+  /// reste.
+  Future<void> _revalidate() async {
+    try {
+      final details = await context
+          .read<MediaRequestsProvider>()
+          .loadDetails(widget.item);
+      if (mounted) setState(() => _details = Future.value(details));
+    } catch (_) {
+      // La demande est partie : une relecture manquée laisse la fiche telle
+      // quelle plutôt que de la remplacer par une erreur.
+    }
+  }
+
   /// « Demander » envoie le titre entier (un film, ou toutes les saisons d'une
   /// série encore vierge) et referme la fiche ; quand MediaHub laisse choisir
   /// les saisons ([RequestAccess.seasonChoice]), il ouvre d'abord leur liste.
@@ -196,11 +212,11 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           .read<MediaRequestsProvider>()
           .request(details, seasons: seasons);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Demande envoyée.'))));
+      // Pas de bandeau « Demande envoyée » : la pastille de la carte et le
+      // suivi de la fiche le disent déjà.
       if (complete) {
         setState(() => _submitting = false);
-        _retry();
+        unawaited(_revalidate());
       } else {
         Navigator.of(context).pop();
       }
@@ -270,6 +286,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
       body: FutureBuilder<RequestMediaDetails>(
         future: _details,
         builder: (context, snapshot) {
+          // Une fiche déjà affichée le reste pendant qu'une nouvelle se
+          // charge (voir [_revalidate]) : le chargement n'est que le premier.
+          final data = snapshot.data;
+          if (data != null) return _content(data);
           if (snapshot.connectionState != ConnectionState.done) {
             return _loading();
           }

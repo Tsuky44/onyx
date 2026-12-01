@@ -240,11 +240,9 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
 
     final library = Provider.of<LibraryProvider>(context, listen: false);
     try {
+      // Pas de bandeau « Demande envoyée » : la saison passe d'elle-même à
+      // « demandée ».
       await library.requestSeasons(show: _show, seasonNumbers: seasonNumbers);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Demande envoyée.'))),
-      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

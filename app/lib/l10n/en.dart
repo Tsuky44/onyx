@@ -3372,8 +3372,6 @@ const Map<String, String> kEnglish = <String, String>{
       'On.',
   'Inactif.':
       'Off.',
-  'Demande envoyée.':
-      'Request sent.',
   'Demande approuvée.':
       'Request approved.',
   'Demande refusée.':
