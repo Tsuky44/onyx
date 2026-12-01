@@ -74,6 +74,11 @@ abstract final class OnyxChromeTheme {
   /// La même sous le pointeur, ou marquée comme le choix en cours.
   static const Color glassControlActive = Color(0x47FFFFFF); // blanc 28 %
 
+  /// La capsule « Passer l'intro » d'un téléviseur et d'un écran tenu en
+  /// main (ADR-0124) : plus dense qu'une commande, elle se pose sur le film
+  /// sans barre dessous.
+  static const Color skipIntroCapsule = Color(0x52FFFFFF); // blanc 32 %
+
   /// Une carte de volet au repos, plus discrète qu'une commande.
   static const Color glassCard = Color(0x14FFFFFF); // blanc 8 %
 

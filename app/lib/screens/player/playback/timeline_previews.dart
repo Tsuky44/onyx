@@ -78,6 +78,10 @@ class TimelinePreviews extends ChangeNotifier {
   TimelinePreviewManifest? _manifest;
   final LinkedHashMap<int, ImageProvider> _cache = LinkedHashMap();
   final Set<int> _failed = {};
+
+  /// Les images demandées d'avance ([prefetch]), servies après celle sous le
+  /// pointeur et ses voisines.
+  final LinkedHashSet<int> _queued = LinkedHashSet();
   int? _wanted;
   bool _fetching = false;
   bool _started = false;
@@ -132,6 +136,20 @@ class TimelinePreviews extends ChangeNotifier {
     if (!_fetching) unawaited(_pump());
   }
 
+  /// Demande d'avance une suite d'images, dans l'ordre donné : celles que la
+  /// pastille « Passer l'intro » fait défiler pendant son compte à rebours.
+  /// L'image sous le pointeur garde la priorité. Sans effet tant que le
+  /// serveur n'a pas répondu ; comme [request], ne notifie jamais sur-le-champ.
+  void prefetch(Iterable<int> indices) {
+    final manifest = this.manifest;
+    if (manifest == null || _disposed) return;
+    for (final index in indices) {
+      final clamped = index.clamp(0, manifest.count - 1);
+      if (_needs(clamped)) _queued.add(clamped);
+    }
+    if (_queued.isNotEmpty && !_fetching) unawaited(_pump());
+  }
+
   Future<void> _pump() async {
     if (_fetching) return;
     _fetching = true;
@@ -150,14 +168,17 @@ class TimelinePreviews extends ChangeNotifier {
   int? _nextIndex() {
     final wanted = _wanted;
     final manifest = _manifest;
-    if (wanted == null || manifest == null) return null;
-    if (_needs(wanted)) return wanted;
-    for (var d = 1; d <= _neighbourSpan; d++) {
-      for (final i in [wanted + d, wanted - d]) {
-        if (i >= 0 && i < manifest.count && _needs(i)) return i;
+    if (manifest == null) return null;
+    if (wanted != null) {
+      if (_needs(wanted)) return wanted;
+      for (var d = 1; d <= _neighbourSpan; d++) {
+        for (final i in [wanted + d, wanted - d]) {
+          if (i >= 0 && i < manifest.count && _needs(i)) return i;
+        }
       }
     }
-    return null;
+    _queued.removeWhere((index) => !_needs(index));
+    return _queued.isEmpty ? null : _queued.first;
   }
 
   bool _needs(int index) =>

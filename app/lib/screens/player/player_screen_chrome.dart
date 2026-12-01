@@ -679,6 +679,9 @@ extension _PlayerChrome on _PlayerScreenState {
       onSkipIntro: (nav?.showSkipIntro ?? false) ? _skipIntroFromControl : null,
       skipIntroCountdown: nav?.introAutoSkipCountdown,
       onSkipIntroHold: nav?.holdIntroAutoSkip,
+      skipIntroTarget: nav != null && nav.showSkipIntro
+          ? Duration(seconds: nav.introSkipTarget)
+          : null,
       skipSegment: nav?.skipSegment ?? SkipSegment.intro,
       chapterMarks: _chapterMarks,
       settingsButtonKey: _settingsButtonKey,

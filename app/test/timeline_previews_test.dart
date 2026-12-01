@@ -111,6 +111,41 @@ void main() {
     });
   });
 
+  test(
+      'prefetch charge une suite d’images dans l’ordre, après celle du '
+      'pointeur', () async {
+    final fetched = <int>[];
+    final previews = TimelinePreviews(
+      open: () async => _manifest,
+      fetch: (index) async {
+        fetched.add(index);
+        return _png;
+      },
+    );
+    addTearDown(previews.dispose);
+
+    // Avant la réponse du serveur, rien à demander.
+    previews.prefetch([12, 4]);
+    await pumpEventQueue();
+    expect(fetched, isEmpty);
+
+    await previews.start();
+    previews.prefetch([12, 4, 8, 12]);
+    previews.request(300);
+    await pumpEventQueue();
+
+    // La première de la suite est déjà partie ; le pointeur et ses voisines
+    // passent devant le reste, servi ensuite dans l'ordre et sans doublon.
+    expect(fetched.take(2), [12, 300]);
+    expect(fetched.sublist(fetched.length - 2), [4, 8]);
+    expect(previews.hasExact(12), isTrue);
+
+    // Déjà en mémoire : rien n'est redemandé.
+    previews.prefetch([4, 8]);
+    await pumpEventQueue();
+    expect(fetched.where((index) => index == 4), hasLength(1));
+  });
+
   testWidgets('hovering the scrubber shows the still under the pointer',
       (tester) async {
     tester.view.devicePixelRatio = 1.0;
