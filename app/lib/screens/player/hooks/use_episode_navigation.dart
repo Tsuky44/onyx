@@ -489,22 +489,30 @@ class EpisodeNavigationController extends ChangeNotifier {
   /// nothing unless that segment's preference is on: the button then simply
   /// waits to be pressed.
   void _startIntroAutoSkip() {
-    final enabled = switch (_skipSegment) {
-      SkipSegment.recap => PlaybackPreferencesStorage.autoSkipRecap,
-      SkipSegment.intro => PlaybackPreferencesStorage.autoSkipIntro,
-    };
-    if (!enabled) return;
+    if (!_autoSkipEnabled) return;
     introAutoSkipActive = true;
     introAutoSkipFrozen = false;
     introAutoSkipHeld = false;
     _runIntroCountdown();
   }
 
+  bool get _autoSkipEnabled => switch (_skipSegment) {
+        SkipSegment.recap => PlaybackPreferencesStorage.autoSkipRecap,
+        SkipSegment.intro => PlaybackPreferencesStorage.autoSkipIntro,
+      };
+
   /// Le compte à rebours de l'intro, depuis le début.
   void _runIntroCountdown() {
     _introCountdownSeconds = autoSkipIntroSeconds;
     _introTimer?.cancel();
     _introTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      // Le réglage vient d'être coupé, peut-être depuis un autre appareil du
+      // compte : la proposition reste, sans compte à rebours.
+      if (!_autoSkipEnabled) {
+        _cancelIntroAutoSkip();
+        notifyListeners();
+        return;
+      }
       _introCountdownSeconds--;
       if (_introCountdownSeconds <= 0) {
         timer.cancel();

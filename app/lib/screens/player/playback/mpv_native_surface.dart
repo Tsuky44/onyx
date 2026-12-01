@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:onyx_mpv_macos/onyx_mpv_macos.dart';
 
 import '../../../utils/app_platform.dart';
+import '../../../utils/mpv_native_view.dart';
 import '../player_engine.dart';
 import 'mpv_subtitle_overlay.dart';
 import 'mpv_window_host.dart';
@@ -78,6 +79,31 @@ abstract final class MpvFraming {
       'video-pan-x': fixed(panX),
       'video-pan-y': fixed(panY),
     };
+  }
+}
+
+/// Ce que la sortie native (gpu-next dans une vue AppKit) demande en plus.
+///
+/// Passe par [MpvNativeOutput] et non par les options du lecteur : ce sont
+/// celles de la sortie vidéo, appliquées hors du thread de l'interface.
+Future<void> applyMpvNativeOutputTuning(PlayerEngine engine) async {
+  if (!MpvNativeView.enabled) return;
+  final output = await engine.nativeOutput;
+  final properties = {
+    // Laisse gpu-next passer l'écran en HDR (EDR) quand la source l'est.
+    'target-colorspace-hint': 'yes',
+    // Les touches média appartiennent au NowPlayingController de l'app.
+    'input-media-keys': 'no',
+    // Chaque image calée sur le son : le mode par défaut de mpv, dit
+    // explicitement pour qu'aucun réglage de la texture ne s'y substitue.
+    'video-sync': 'audio',
+  };
+  for (final entry in properties.entries) {
+    try {
+      await output.setProperty(entry.key, entry.value);
+    } catch (e) {
+      debugPrint('mpv: option ${entry.key}=${entry.value} refusée: $e');
+    }
   }
 }
 

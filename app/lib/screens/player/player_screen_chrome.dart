@@ -45,6 +45,7 @@ extension _PlayerChrome on _PlayerScreenState {
       _popups.dismissTop();
       _tabs.close();
       _controlsTimer?.cancel();
+      _introFade.interrupt();
     }
     _safeSetState(() {
       _inPip = inPip;
@@ -259,6 +260,7 @@ extension _PlayerChrome on _PlayerScreenState {
   void _holdChromeWhile(bool holding) {
     if (holding) {
       _controlsTimer?.cancel();
+      _introFade.interrupt();
       _safeSetState(() => _showControls = true);
     } else {
       _hideControlsWithDelay();
@@ -446,7 +448,10 @@ extension _PlayerChrome on _PlayerScreenState {
     final inPip = DesktopPictureInPicture.shrinksWindow &&
         DesktopPictureInPicture.active.value;
     if (!mounted || _inDesktopPip == inPip) return;
-    if (inPip) _controlsTimer?.cancel();
+    if (inPip) {
+      _controlsTimer?.cancel();
+      _introFade.interrupt();
+    }
     _safeSetState(() {
       _inDesktopPip = inPip;
       if (inPip) _showControls = false;

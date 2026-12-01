@@ -54,6 +54,8 @@ extension _PlayerStartup on _PlayerScreenState {
       onCompleted: _onPlaybackCompleted,
       onPositionChanged: _onPositionChanged,
       onPlayingChanged: () {
+        // Une pause rend l'image et le son qu'un saut d'intro éteignait.
+        if (!_wantsPlayback) _introFade.interrupt();
         _safeSetState(() {});
         unawaited(_syncMediaSession(force: true));
       },
@@ -97,6 +99,7 @@ extension _PlayerStartup on _PlayerScreenState {
         // rebours : l'écran d'échec sait maintenant quoi dire, et le dire tout
         // de suite vaut mieux que le dire dans vingt secondes.
         _startupWatchdog?.cancel();
+        _introFade.interrupt();
         _safeSetState(() => _startupStalled = true);
       },
     );

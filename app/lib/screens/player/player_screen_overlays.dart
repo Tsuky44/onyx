@@ -157,6 +157,7 @@ extension _PlayerOverlays on _PlayerScreenState {
       _tabs.close();
     }
     _nextEpisodePageWasVisible = visible;
+    _introFade.follow(_episodeNav);
     _safeSetState(() {});
   }
 

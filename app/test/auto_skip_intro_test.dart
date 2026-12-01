@@ -112,6 +112,26 @@ void main() {
     expect(nav.showSkipIntro, isFalse);
   });
 
+  testWidgets(
+      'le réglage coupé en route arrête le compte à rebours, la pastille '
+      'reste', (tester) async {
+    await PlaybackPreferencesStorage.setAutoSkipIntro(true);
+    var skipped = 0;
+    final nav = buildController(onAutoSkipIntro: () => skipped++);
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    await tester.pump(const Duration(seconds: 3));
+    await PlaybackPreferencesStorage.setAutoSkipIntro(false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(nav.introAutoSkipActive, isFalse);
+    expect(nav.introAutoSkipCountdown, isNull);
+
+    await tester.pump(const Duration(seconds: 10));
+    expect(skipped, 0);
+    expect(nav.showSkipIntro, isTrue);
+  });
+
   testWidgets('does nothing at all while the preference is off',
       (tester) async {
     var skipped = 0;

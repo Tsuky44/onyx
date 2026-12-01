@@ -5,6 +5,7 @@ import 'package:onyx_player_android/onyx_player_android.dart';
 
 import '../playback_profile.dart';
 import '../../../services/client_log.dart';
+import 'gained_volume.dart';
 import 'playback_session.dart';
 import 'subtitle_overlay.dart';
 
@@ -208,12 +209,10 @@ class ExoPlaybackSession implements PlaybackSession {
   Future<void> seek(Duration position) => _run((p) => p.seekTo(position));
 
   @override
-  Future<void> setVolume(double volume) {
-    // Retenu : le natif ne le relit pas, et le port expose un accesseur
-    // synchrone.
-    _volume = volume;
-    return _run((p) => p.setVolume(volume));
-  }
+  Future<void> setVolume(double volume) => _volume.choose(volume);
+
+  @override
+  Future<void> setGain(double gain) => _volume.fade(gain);
 
   @override
   Future<void> setRate(double rate) => _run((p) => p.setRate(rate));
@@ -281,11 +280,12 @@ class ExoPlaybackSession implements PlaybackSession {
 
   /// ExoPlayer travaille en 0..1 ; le reste de l'app parle en 0..100, comme
   /// mpv. La conversion vit dans le plugin ; ce que l'app a demandé est retenu
-  /// ici, faute d'être relu du natif.
-  double _volume = 100;
+  /// ici, faute d'être relu du natif : le port expose un accesseur synchrone.
+  late final GainedVolume _volume =
+      GainedVolume(apply: (volume) => _run((p) => p.setVolume(volume)));
 
   @override
-  double get volume => _volume;
+  double get volume => _volume.chosen;
 
   @override
   PlaybackVideoParams get videoParams => _lastParams;

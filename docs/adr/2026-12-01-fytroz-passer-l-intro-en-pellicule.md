@@ -50,7 +50,8 @@ décompte, et a retenu celle où les images du passage défilent dans la pastill
 
 - L'image d'arrivée est une image de la barre de lecture (quelques centaines de pixels) étirée sur
   tout l'écran pendant moins d'une seconde. À vérifier sur un grand écran.
-- Si le saut met plus d'une seconde à se poser (session HLS reconstruite), l'arrivée s'efface sur
-  une image encore dans l'intro. À vérifier sur l'appareil ; le remède serait de la tenir jusqu'à
-  ce que la position sorte du passage.
+- Si le saut met plus d'une seconde à se poser (session HLS reconstruite), l'arrivée s'effaçait sur
+  une image encore dans l'intro. **Remplacé** : l'image et le son s'éteignent avant le saut, l'arrivée
+  s'ouvre et s'efface sur du noir, qui tient jusqu'à ce que la lecture ait atterri. Voir
+  `2026-12-01-fytroz-l-intro-s-eteint-avant-le-saut.md`.
 - La couleur de la capsule devient un jeton (`OnyxChromeTheme.skipIntroCapsule`).

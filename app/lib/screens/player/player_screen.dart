@@ -44,6 +44,7 @@ import 'hooks/use_playback_handoff.dart';
 import 'hooks/use_player_controller.dart';
 import 'hooks/use_player_exit.dart';
 import 'hooks/use_episode_navigation.dart';
+import 'hooks/use_intro_skip_fade.dart';
 import 'hooks/use_player_media_keys.dart';
 import 'hooks/use_player_popup.dart';
 import 'hooks/use_player_stats.dart';
@@ -53,6 +54,7 @@ import 'hooks/use_player_invite.dart';
 import 'hooks/use_pause_info.dart';
 import 'hooks/use_window_focus.dart';
 import 'widgets/desktop_pip_overlay.dart';
+import 'widgets/intro_fade_veil.dart';
 import 'widgets/seek_feedback_overlay.dart';
 import 'widgets/video_zoom_hint.dart';
 import 'widgets/next_episode_page.dart';
@@ -153,6 +155,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final PlayerWatchParty _party;
   late final PlayerInviteWatch _invite;
   late final PauseInfoWatch _pauseInfo = _createPauseInfo();
+
+  /// L'image et le son qui s'éteignent avant que l'intro ne se passe.
+  late final IntroSkipFade _introFade;
 
   /// L'écran natif d'Apple TV, ou null là où l'interface Onyx reste seule.
   final GestureHints _hints = GestureHints();
@@ -398,6 +403,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     StillWatching.instance.retain();
     SleepTimer.instance.addListener(_applySleepTimer);
     _playerController = PlayerController(wantsPlay: !widget.startPaused);
+    _introFade = IntroSkipFade(
+      setGain: (gain) => _playerController.session.setGain(gain),
+      position: () => _playerController.position,
+      mayFade: () =>
+          mounted &&
+          !_isDisposing &&
+          !_isLeaving &&
+          _wantsPlayback &&
+          !_inPip &&
+          !_inDesktopPip &&
+          !MediaQuery.disableAnimationsOf(context),
+    );
     _party = PlayerWatchParty(
       controller: _playerController,
       api: () => _apiClient,
@@ -533,6 +550,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _episodeNav!.removeListener(_episodeNavListener!);
     }
     _episodeNav?.dispose();
+    // Avant le moteur : c'est à lui qu'il rend le son.
+    _introFade.dispose();
     _playerController.dispose();
     super.dispose();
   }
@@ -598,6 +617,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   // and re-attach the surface, which is a blink in the corner of
                   // the home screen for nothing.
                   if (!_inPip && !_inDesktopPip) ...[
+                    // Juste au-dessus de l'image et de ses sous-titres, sous
+                    // la pastille « Passer l'intro » qui reste nette.
+                    Positioned.fill(child: IntroFadeVeil(fade: _introFade)),
                     // Dimming scrim for a session rebuild. It sits here — directly
                     // above the video and BELOW the controls — so it veils the
                     // stale frame without also greying out the buttons the user

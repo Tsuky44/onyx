@@ -12,6 +12,7 @@ import '../player_engine.dart';
 import '../playback_profile.dart';
 import '../windows_video_render.dart';
 import 'cache_pause_policy.dart';
+import 'gained_volume.dart';
 import 'mpv_d3d11_fallback.dart';
 import 'mpv_diagnostics.dart';
 import 'mpv_dolby_vision.dart';
@@ -60,6 +61,11 @@ class MpvPlaybackSession implements PlaybackSession {
 
   mk.Player get _player => _engine.player;
 
+  late final GainedVolume _volume = GainedVolume(
+    apply: (volume) => _player.setVolume(volume),
+    read: () => _player.state.volume,
+  );
+
   /// Le chemin de rendu de la texture sous Windows (ADR-0158), lu au réglage
   /// du moteur : il décide du décodeur.
   VideoRenderPath? _renderPath;
@@ -89,6 +95,8 @@ class MpvPlaybackSession implements PlaybackSession {
     _startup.cancel();
     _d3d11.stop();
     await _stopObserving();
+    // Avant de le rendre : le moteur mis en commun garde son volume.
+    await _volume.restore();
     // Rendu plutôt que détruit : la lecture suivante réutilise cette instance
     // libmpv et sa texture au lieu de payer leur construction.
     PlayerEnginePool.release(_engine);
@@ -193,7 +201,10 @@ class MpvPlaybackSession implements PlaybackSession {
   }
 
   @override
-  Future<void> setVolume(double volume) => _player.setVolume(volume);
+  Future<void> setVolume(double volume) => _volume.choose(volume);
+
+  @override
+  Future<void> setGain(double gain) => _volume.fade(gain);
 
   @override
   Future<void> setRate(double rate) => _player.setRate(rate);
@@ -263,7 +274,7 @@ class MpvPlaybackSession implements PlaybackSession {
   }
 
   @override
-  double get volume => _player.state.volume;
+  double get volume => _volume.chosen;
 
   @override
   PlaybackVideoParams get videoParams {
@@ -440,38 +451,13 @@ class MpvPlaybackSession implements PlaybackSession {
     // Contournement du pont de texture de media_kit, qui peut bloquer la sortie
     // vidéo : mpv saute des images au lieu de geler. La vue native n'a pas ce
     // pont, et display-desync y laisserait le son dériver de l'image — elle
-    // garde le mode par défaut (voir _applyNativeOutputTuning).
+    // garde le mode par défaut (voir applyMpvNativeOutputTuning).
     if (AppPlatform.isMacOS && !MpvNativeView.enabled) {
       await _set(platform, 'framedrop', 'vo');
       await _set(platform, 'video-sync', 'display-desync');
     }
     await applyMpvFastRendering(profile, (k, v) => _set(platform, k, v));
-    await _applyNativeOutputTuning();
-  }
-
-  /// Ce que la sortie native (gpu-next dans une vue AppKit) demande en plus.
-  ///
-  /// Passe par [MpvNativeOutput] et non par `_set` : ce sont des options de
-  /// la sortie vidéo, appliquées hors du thread de l'interface.
-  Future<void> _applyNativeOutputTuning() async {
-    if (!MpvNativeView.enabled) return;
-    final output = await _engine.nativeOutput;
-    final properties = {
-      // Laisse gpu-next passer l'écran en HDR (EDR) quand la source l'est.
-      'target-colorspace-hint': 'yes',
-      // Les touches média appartiennent au NowPlayingController de l'app.
-      'input-media-keys': 'no',
-      // Chaque image calée sur le son : le mode par défaut de mpv, dit
-      // explicitement pour qu'aucun réglage de la texture ne s'y substitue.
-      'video-sync': 'audio',
-    };
-    for (final entry in properties.entries) {
-      try {
-        await output.setProperty(entry.key, entry.value);
-      } catch (e) {
-        debugPrint('mpv: option ${entry.key}=${entry.value} refusée: $e');
-      }
-    }
+    await applyMpvNativeOutputTuning(_engine);
   }
 
   @override
@@ -523,13 +509,13 @@ class MpvPlaybackSession implements PlaybackSession {
     // Contournement du pont de texture de media_kit, qui peut bloquer la sortie
     // vidéo : mpv saute des images au lieu de geler. La vue native n'a pas ce
     // pont, et display-desync y laisserait le son dériver de l'image — elle
-    // garde le mode par défaut (voir _applyNativeOutputTuning).
+    // garde le mode par défaut (voir applyMpvNativeOutputTuning).
     if (AppPlatform.isMacOS && !MpvNativeView.enabled) {
       await _set(platform, 'framedrop', 'vo');
       await _set(platform, 'video-sync', 'display-desync');
     }
     await applyMpvFastRendering(profile, (k, v) => _set(platform, k, v));
-    await _applyNativeOutputTuning();
+    await applyMpvNativeOutputTuning(_engine);
   }
 
   // --- Reprise après un seek ou une coupure --------------------------------

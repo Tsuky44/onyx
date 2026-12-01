@@ -67,6 +67,13 @@ class OnyxSkipIntroButton extends StatefulWidget {
   /// lieu du rectangle à liseré.
   final bool capsule;
 
+  /// À partir d'où l'arrivée s'ouvre. Un peu avant la fin : le lecteur retire
+  /// la pastille à l'instant du saut, parfois une image avant que son
+  /// remplissage n'ait fini, et l'arrivée ne se serait alors jamais ouverte.
+  /// La pellicule est déjà posée sur sa dernière image à ce moment-là, et
+  /// l'image du film est déjà noire (`IntroSkipFade.lead`).
+  static const double arrivalAt = 0.96;
+
   @override
   State<OnyxSkipIntroButton> createState() => _OnyxSkipIntroButtonState();
 }
@@ -132,15 +139,10 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     );
   }
 
-  /// À partir d'où l'arrivée s'ouvre. Un peu avant la fin : le lecteur retire
-  /// la pastille à l'instant du saut, parfois une image avant que son
-  /// remplissage n'ait fini, et l'arrivée ne se serait alors jamais ouverte.
-  /// La pellicule est déjà posée sur sa dernière image à ce moment-là.
-  static const double _arrivalAt = 0.96;
   bool _arrived = false;
 
   void _onFill() {
-    if (_fill.value < _arrivalAt) {
+    if (_fill.value < OnyxSkipIntroButton.arrivalAt) {
       _arrived = false;
       return;
     }

@@ -11,6 +11,7 @@ extension _PlayerFlow on _PlayerScreenState {
       mediaDurationSeconds: _playerController.duration.inSeconds,
       pictureShown: _playerController.hasFirstFrame,
     );
+    _introFade.notePosition(_playerController.position);
     unawaited(_syncMediaSession());
     _refreshPositionUi();
   }
@@ -88,7 +89,11 @@ extension _PlayerFlow on _PlayerScreenState {
   /// Toute recherche voulue par la personne devant l'écran passe ici, pour que
   /// la séance, s'il y en a une, suive. Les recalages venus de la séance, eux,
   /// vont droit au contrôleur (voir [PlayerWatchParty]).
-  Future<void> _seekTo(int absoluteSeconds) async {
+  ///
+  /// [introSkip] pour le saut de l'intro lui-même : toute autre recherche rend
+  /// l'image et le son que son fondu éteignait.
+  Future<void> _seekTo(int absoluteSeconds, {bool introSkip = false}) async {
+    if (!introSkip) _introFade.interrupt();
     final target = absoluteSeconds < 0 ? 0 : absoluteSeconds;
     // Annoncé avant d'attendre : une reconstruction de session HLS peut
     // prendre plusieurs secondes, les autres n'ont pas à les attendre.
@@ -153,16 +158,28 @@ extension _PlayerFlow on _PlayerScreenState {
   Future<void> _autoSkipIntro() async {
     final nav = _episodeNav;
     if (nav == null || _isDisposing || !mounted) return;
-    await _seekTo(nav.introSkipTarget);
+    await _seekPastIntro(nav.introSkipTarget);
   }
 
   Future<void> _skipIntroFromControl() async {
     final nav = _episodeNav;
     if (nav == null || !nav.showSkipIntro) return;
     final end = nav.introSkipTarget;
-    await _seekTo(end);
+    await _seekPastIntro(end);
     nav.skipIntro();
     _showControlsTransient();
+  }
+
+  /// Le saut de l'intro, seul ou demandé. Refusé, l'image et le son éteints
+  /// par le fondu reviennent tout de suite, sans attendre sa garde.
+  Future<void> _seekPastIntro(int target) async {
+    _introFade.beginSkip(Duration(seconds: target));
+    try {
+      await _seekTo(target, introSkip: true);
+    } on Object {
+      _introFade.interrupt();
+      rethrow;
+    }
   }
 
   /// L'épisode suivant, lancé par le lecteur et non par quelqu'un : la fin du
@@ -376,6 +393,7 @@ extension _PlayerFlow on _PlayerScreenState {
     _tabs.close();
     _isEpisodeTransition = true;
     _isLeaving = true;
+    _introFade.cut();
     // La séance passe à l'épisode avec ce lecteur.
     if (_party.carryTo(next.media.id, fromParty: fromParty)) {
       resumeAtSeconds ??= 0;
@@ -436,6 +454,7 @@ extension _PlayerFlow on _PlayerScreenState {
   /// portrait sur iPhone (1.1.52). `test/player_handover_guard_test.dart`
   /// refuse un `pushReplacement` ailleurs dans le lecteur.
   void _replaceWithPlayer(PlayerScreen next) {
+    _introFade.cut();
     _isEpisodeTransition = true;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -528,6 +547,7 @@ extension _PlayerFlow on _PlayerScreenState {
           // Le délai de démarrage n'a plus rien à annoncer : sans cela son
           // panneau pouvait tomber au milieu du fondu de sortie.
           _startupWatchdog?.cancel();
+          _introFade.cut();
           _safeSetState(() => _isLeaving = true);
           // Quitter le lecteur, c'est quitter la séance : les autres
           // continuent.

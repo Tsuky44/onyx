@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import '../playback_profile.dart';
 import '../web/web_playback.dart';
+import 'gained_volume.dart';
 import 'playback_session.dart';
 
 PlaybackSession createWebOSPlaybackSession() => WebOSPlaybackSession();
@@ -66,7 +67,10 @@ class WebOSPlaybackSession implements PlaybackSession {
   String? _source;
   bool _hls = false;
   bool _isBuffering = false;
-  double _volume = 100;
+  late final GainedVolume _volume = GainedVolume(
+    apply: (volume) async =>
+        _video.volume = (volume / 100).clamp(0.0, 1.0),
+  );
   Duration? _pendingStart;
   List<String> _preferredLanguages = const [];
 
@@ -169,10 +173,10 @@ class WebOSPlaybackSession implements PlaybackSession {
   }
 
   @override
-  Future<void> setVolume(double volume) async {
-    _volume = volume;
-    _video.volume = (volume / 100).clamp(0.0, 1.0);
-  }
+  Future<void> setVolume(double volume) => _volume.choose(volume);
+
+  @override
+  Future<void> setGain(double gain) => _volume.fade(gain);
 
   @override
   Future<void> setRate(double rate) async => _video.playbackRate = rate;
@@ -249,7 +253,7 @@ class WebOSPlaybackSession implements PlaybackSession {
   Future<int?> receivingBps() async => null;
 
   @override
-  double get volume => _volume;
+  double get volume => _volume.chosen;
 
   @override
   PlaybackVideoParams get videoParams {
