@@ -29,7 +29,11 @@ type Lot struct {
 	// son avancement, quand MediaHub lit sorraa. L'app en tire le parcours à
 	// quatre étapes ; sans lui, elle retombe sur Status et Progress.
 	Transfer *TransferSummary `json:"transfer,omitempty"`
-	Waiting  *Waiting         `json:"waiting,omitempty"`
+	// Arrived : ce qui vient d'arriver du titre d'un lot disponible, avec le
+	// temps mis. La carte garde son parcours franchi et son récap dix heures
+	// au lieu de se réduire à « Disponible ».
+	Arrived *ArrivalSummary `json:"arrived,omitempty"`
+	Waiting *Waiting        `json:"waiting,omitempty"`
 	// Note est le motif d'un refus.
 	Note      *string `json:"note,omitempty"`
 	Requester string  `json:"requester,omitempty"`
@@ -134,6 +138,11 @@ func GroupLots(rows []Request) []Lot {
 		if lot.Transfer == nil {
 			lot.Transfer = row.Transfer
 		}
+		// De même pour ce qui vient d'arriver : MediaHub le résume pour le
+		// titre, sur chaque ligne passée disponible depuis peu.
+		if lot.Arrived == nil {
+			lot.Arrived = row.Arrived
+		}
 		if lot.Waiting == nil {
 			lot.Waiting = row.Waiting
 		}
@@ -160,9 +169,13 @@ func GroupLots(rows []Request) []Lot {
 		if lot.Status == "available" || lot.Status == "partial" {
 			lot.Waiting = nil
 		}
-		// Tout est arrivé : plus de parcours à montrer.
+		// Tout est arrivé : plus de parcours à montrer. Et l'inverse : le
+		// récap d'une arrivée ne se dit que d'un lot entièrement là, une
+		// saison encore attendue garde la carte sur ce qui reste à venir.
 		if lot.Status == "available" {
 			lot.Transfer = nil
+		} else {
+			lot.Arrived = nil
 		}
 		lots = append(lots, lot)
 	}

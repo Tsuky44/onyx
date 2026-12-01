@@ -5,6 +5,7 @@ import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/screens/requests/my_requests_screen.dart';
 import 'package:onyx/screens/requests/request_stage.dart';
+import 'package:onyx/screens/requests/request_transfer_words.dart';
 import 'package:onyx/screens/requests/widgets/request_stepper.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/widgets/global/onyx_dialog.dart';
@@ -248,6 +249,127 @@ void main() {
     expect(request.transfer?.count, 2);
     expect(RequestTimeline.sentence(request), '2 téléchargements en cours');
     expect(MyRequest.fromJson({'status': 'processing'}).transfer, isNull);
+  });
+
+  test('une demande arrivée lit ce qui vient d’arriver et le temps mis', () {
+    final request = MyRequest.fromJson({
+      'tmdbId': 603,
+      'mediaType': 'movie',
+      'status': 'available',
+      'arrived': {
+        'count': 1,
+        'importedAt': '2026-11-30T20:06:46.000Z',
+        'recap': {
+          'waitSeconds': 12,
+          'downloadSeconds': 92,
+          'importSeconds': 14,
+          'transferSeconds': 106,
+          'totalSeconds': 118,
+        },
+      },
+    });
+    expect(request.justArrived, isTrue);
+    expect(request.arrived?.count, 1);
+    expect(request.arrived?.importedAt, DateTime.utc(2026, 11, 30, 20, 6, 46));
+    expect(RequestTransferWords.recapOf(request.arrived!.recap), [
+      'Attente 12 s',
+      'Téléchargement 1 min 32 s',
+      'Import 14 s',
+      'Total 1 min 58 s',
+    ]);
+    // Sans « arrived » (hors sorraa, ou arrivée depuis plus de dix heures),
+    // la carte n'a que son statut ; une demande encore en route ne dit pas
+    // d'arrivée, même si le compagnon en glissait une.
+    expect(MyRequest.fromJson({'status': 'available'}).justArrived, isFalse);
+    expect(
+        MyRequest.fromJson({
+          'status': 'processing',
+          'arrived': {'count': 1}
+        }).justArrived,
+        isFalse);
+  });
+
+  test('plusieurs releases arrivées se disent ensemble, sans séparer les étapes',
+      () {
+    final arrived = RequestArrival(
+      count: 3,
+      importedAt: DateTime(2026, 11, 30, 20, 10),
+      recap: const RequestTransferRecap(
+          waitSeconds: 12, transferSeconds: 300, totalSeconds: 312),
+    );
+    expect(
+        RequestTransferWords.arrival(arrived,
+            now: DateTime(2026, 11, 30, 21)),
+        [
+          'Arrivé à 20:10',
+          '3 releases',
+          'Attente 12 s',
+          'Téléchargement et import 5 min',
+          'Total 5 min 12 s',
+        ]);
+    // Minuit est passé depuis : l'heure seule tromperait.
+    expect(
+        RequestTransferWords.arrival(arrived, now: DateTime(2026, 12, 1, 1))
+            .first,
+        'Arrivé hier à 20:10');
+    // Un récap vide ne s'écrit pas « Total 0 s ».
+    expect(RequestTransferWords.arrival(const RequestArrival()), isEmpty);
+  });
+
+  testWidgets(
+      'une demande arrivée depuis peu garde son parcours et le temps mis, en tête des terminées',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const old = MyRequest(
+      tmdbId: 1399,
+      mediaType: RequestMediaType.movie,
+      title: 'Ancien',
+      posterPath: null,
+      seasons: [],
+      status: MyRequestStatus.available,
+      requestedAt: null,
+      progress: null,
+    );
+    final arrived = MyRequest(
+      tmdbId: 603,
+      mediaType: RequestMediaType.movie,
+      title: 'Matrix',
+      posterPath: null,
+      seasons: const [],
+      status: MyRequestStatus.available,
+      requestedAt: null,
+      progress: null,
+      arrived: RequestArrival(
+        importedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+        recap: const RequestTransferRecap(
+          waitSeconds: 12,
+          downloadSeconds: 92,
+          importSeconds: 14,
+          transferSeconds: 106,
+          totalSeconds: 118,
+        ),
+      ),
+    );
+    await tester.pumpWidget(Provider<ApiClient>.value(
+      value: _Api([old, arrived]),
+      child: const MaterialApp(home: MyRequestsScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    // Le parcours reste, ses quatre étapes franchies, avec le récap dessous.
+    expect(find.byType(RequestStepper), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : Disponible'), findsOneWidget);
+    expect(
+        find.textContaining('Attente 12 s • Téléchargement 1 min 32 s • '
+            'Import 14 s • Total 1 min 58 s'),
+        findsOneWidget);
+    // La demande arrivée depuis longtemps n'a que sa pastille.
+    expect(find.text('DISPONIBLE'), findsOneWidget);
+    // Ce qui vient d'arriver passe devant, même demandé avant.
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Matrix'), lessThan(top('Ancien')));
   });
 
   group('compteurs, familles et recherche', () {

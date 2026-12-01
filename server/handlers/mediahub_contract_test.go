@@ -498,6 +498,34 @@ func TestMyRequestsCarryWhereTheTitleStandsOnItsJourney(t *testing.T) {
 	}
 }
 
+// Une demande arrivée depuis peu garde le temps mis à chaque étape : la carte
+// de « Mes demandes » le montre dix heures au lieu de se réduire à
+// « Disponible ».
+func TestMyRequestsCarryWhatJustArrivedAndTheTimeItTook(t *testing.T) {
+	seedRequestUser(t, 3, "lea")
+	v1Stub(t, map[string]http.HandlerFunc{
+		"GET /requests": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(mediaHubContract(t, "requests_list_arrived.json"))
+		},
+	})
+	recorder := httptest.NewRecorder()
+	MediaHubMyRequests(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/mine", nil), nil, 3)
+	var got myRequestsResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &got); err != nil || recorder.Code != http.StatusOK || len(got.Requests) != 1 {
+		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
+	}
+	lot := got.Requests[0]
+	arrived := lot.Arrived
+	if lot.Status != "available" || arrived == nil || arrived.Count != 1 || arrived.ImportedAt != "2026-11-30T20:06:46.000Z" {
+		t.Fatalf("arrivée du lot = %s, %+v", lot.Status, arrived)
+	}
+	recap := arrived.Recap
+	if recap.WaitSeconds == nil || *recap.WaitSeconds != 12 || recap.DownloadSeconds == nil || *recap.DownloadSeconds != 92 ||
+		recap.ImportSeconds == nil || *recap.ImportSeconds != 14 || recap.TransferSeconds != 106 || recap.TotalSeconds != 118 {
+		t.Fatalf("récap = %+v", recap)
+	}
+}
+
 // Relancer un import échoué : Onyx demande à MediaHub, au nom du compte, de
 // le remettre en file ; le refus de MediaHub (rien à relancer) passe tel quel.
 func TestRetryImportAsksMediaHubInTheNameOfTheAccount(t *testing.T) {

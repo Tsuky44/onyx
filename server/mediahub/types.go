@@ -60,11 +60,14 @@ type Request struct {
 	Progress    *float64 `json:"progress"`
 	// Transfer : l'étape en cours du titre sur le parcours (sorraa) ; nil
 	// hors sorraa, quand rien n'est en route, et dans les évènements.
-	Transfer        *TransferSummary `json:"transfer"`
-	AwaitingRelease bool             `json:"awaitingRelease"`
-	Waiting         *Waiting         `json:"waiting"`
-	Note            *string          `json:"note"`
-	Requester       string           `json:"requester,omitempty"`
+	Transfer *TransferSummary `json:"transfer"`
+	// Arrived : ce qui vient d'arriver du titre d'une ligne disponible, dix
+	// heures durant (sorraa) ; nil sinon, et dans les évènements.
+	Arrived         *ArrivalSummary `json:"arrived"`
+	AwaitingRelease bool            `json:"awaitingRelease"`
+	Waiting         *Waiting        `json:"waiting"`
+	Note            *string         `json:"note"`
+	Requester       string          `json:"requester,omitempty"`
 }
 
 type requestList struct {

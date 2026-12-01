@@ -69,8 +69,12 @@ abstract final class RequestTransferWords {
   /// Le récap d'une release arrivée : le temps mis à chaque étape, puis en
   /// tout. Quand la fin du téléchargement n'a pas été vue passer,
   /// téléchargement et import sont dits ensemble.
-  static List<String> recap(RequestFinishedTransfer finished) {
-    final times = finished.recap;
+  static List<String> recap(RequestFinishedTransfer finished) =>
+      recapOf(finished.recap);
+
+  /// Les mêmes mots pour un récap seul : la fiche et la carte de « Mes
+  /// demandes » disent les mêmes durées.
+  static List<String> recapOf(RequestTransferRecap times) {
     final wait = times.waitSeconds;
     final download = times.downloadSeconds;
     final importing = times.importSeconds;
@@ -88,17 +92,36 @@ abstract final class RequestTransferWords {
   /// « Arrivé à 00:22 », « hier » quand minuit est passé depuis, avec la
   /// taille. Null quand l'heure d'arrivée manque.
   static String? arrived(RequestFinishedTransfer finished, {DateTime? now}) {
-    final at = finished.importedAt?.toLocal();
+    final at = _arrivedAt(finished.importedAt, now);
+    if (at == null) return null;
+    return [
+      at,
+      if (finished.size > 0) formatBytes(finished.size),
+    ].join(' • ');
+  }
+
+  /// Ce qui vient d'arriver d'un titre, pour la carte de sa demande : quand,
+  /// combien de releases s'il y en a plusieurs, puis le temps mis.
+  static List<String> arrival(RequestArrival summary, {DateTime? now}) => [
+        if (_arrivedAt(summary.importedAt, now) case final at?) at,
+        if (summary.count > 1)
+          trPlural(summary.count, '{0} release', '{0} releases'),
+        // Un récap vide (compagnon bancal) ne s'écrit pas « Total 0 s ».
+        if (summary.recap.totalSeconds > 0) ...recapOf(summary.recap),
+      ];
+
+  /// « Arrivé à 00:22 », « hier » quand minuit est passé depuis.
+  static String? _arrivedAt(DateTime? importedAt, DateTime? now) {
+    final at = importedAt?.toLocal();
     if (at == null) return null;
     final today = (now ?? DateTime.now()).toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
     final clock = '${two(at.hour)}:${two(at.minute)}';
     final sameDay =
         at.year == today.year && at.month == today.month && at.day == today.day;
-    return [
-      sameDay ? tr('Arrivé à {0}', [clock]) : tr('Arrivé hier à {0}', [clock]),
-      if (finished.size > 0) formatBytes(finished.size),
-    ].join(' • ');
+    return sameDay
+        ? tr('Arrivé à {0}', [clock])
+        : tr('Arrivé hier à {0}', [clock]);
   }
 
   static String? _clientDetail(String? detail) => switch (detail) {

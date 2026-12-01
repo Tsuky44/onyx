@@ -316,6 +316,43 @@ class RequestTransferRecap {
   }
 }
 
+/// Ce qui vient d'arriver d'un titre, résumé pour une carte de « Mes
+/// demandes » (`arrived` d'une demande disponible) : combien de releases,
+/// quand, et le temps mis. MediaHub le rend dix heures ; la fiche, elle,
+/// détaille chaque release ([RequestFinishedTransfer]).
+class RequestArrival {
+  const RequestArrival({
+    this.count = 1,
+    this.importedAt,
+    this.recap = const RequestTransferRecap(),
+  });
+
+  /// Combien de releases sont arrivées.
+  final int count;
+
+  /// L'arrivée la plus récente.
+  final DateTime? importedAt;
+
+  /// Le temps mis : celui de la release quand il n'y en a qu'une ; à
+  /// plusieurs, de la première prise à la dernière arrivée, sans séparer
+  /// téléchargement et import.
+  final RequestTransferRecap recap;
+
+  /// Null quand le compagnon ne dit rien d'une arrivée : hors sorraa, une
+  /// demande encore en route, ou arrivée depuis plus de dix heures.
+  static RequestArrival? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final recap = json['recap'];
+    return RequestArrival(
+      count: _int(json['count']) ?? 1,
+      importedAt: _date(json['importedAt']),
+      recap: recap is Map
+          ? RequestTransferRecap.fromJson(Map<String, dynamic>.from(recap))
+          : const RequestTransferRecap(),
+    );
+  }
+}
+
 /// Une release arrivée dans la bibliothèque depuis peu (`finished` de
 /// `GET /api/requests/progress`). MediaHub la garde dix heures : la fiche
 /// montre encore ses étapes franchies et le temps mis à chacune, au lieu de

@@ -17,6 +17,7 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | `request_create_response.json` | MediaHub → app Onyx (relayé) | réponse de la précédente |
 | `requests_list.json` | MediaHub → Onyx | `GET /requests?scope=mine\|all` |
 | `requests_list_downloading.json` | MediaHub → Onyx | la même route pendant un téléchargement suivi par sorraa : `progress` et `transfer` (l'étape en cours du titre, son état, son avancement) |
+| `requests_list_arrived.json` | MediaHub → Onyx | la même route pour une demande passée disponible depuis moins de dix heures (sorraa) : `arrived` porte le nombre de releases arrivées, l'heure de la dernière et le temps mis (`recap`, en secondes). Onyx le garde sur le lot quand tout le lot est disponible |
 | `request_detail.json` | MediaHub → Onyx | `GET /requests/:id`, réponse de `PATCH /requests/:id` |
 | `request_moderate.json` | Onyx → MediaHub | `PATCH /requests/:id` |
 | `request_feed.json` | MediaHub → Onyx | `GET /requests/feed?after=` |

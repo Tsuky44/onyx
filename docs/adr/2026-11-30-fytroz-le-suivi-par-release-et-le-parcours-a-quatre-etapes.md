@@ -97,6 +97,15 @@ qu'un import peut durer autant que le téléchargement.
     release (ADR-0098), que MediaHub relaie à sorraa (`POST /grab-actions`, action `import`,
     qui remet en file sans attendre la copie). MediaHub exige en plus que le compte gère les
     téléchargements chez lui (`can.retryImport`).
+13. **Le récap reste aussi dans « Mes demandes »** (2026-12-01). La carte d'une demande se
+    réduisait à la pastille « Disponible » à l'instant où le titre arrivait : le temps mis ne se
+    lisait que dans la fiche. Une demande passée disponible depuis moins de dix heures porte
+    `arrived` (le nombre de releases arrivées, l'heure de la dernière, `recap`), que MediaHub
+    tire des mêmes releases que `finished` : la carte garde son parcours, quatre étapes
+    franchies, le récap dessous, et passe en tête des « Terminées ». À plusieurs releases (les
+    épisodes d'une saison), téléchargements et imports se chevauchent : le récap va de la
+    première prise à la dernière arrivée, sans les séparer. Le lot ne le garde que s'il est
+    entièrement disponible (`GroupLots`).
 
 ## Écarté
 
@@ -109,6 +118,9 @@ qu'un import peut durer autant que le téléchargement.
 - **Pousser les changements du serveur vers l'app.** Un canal ouvert en permanence (WebSocket,
   SSE) pour quelques demandes en route : le sondage ne tourne que tant qu'on regarde
   (`OnScreenState`) et ne coûte rien le reste du temps.
+- **Garder le récap sans limite de temps.** MediaHub le calcule à la demande à partir des
+  releases de sorraa et d'une heure de fin de téléchargement qu'il ne garde qu'en mémoire : le
+  montrer pour toujours demanderait de l'écrire en base à l'arrivée. Dix heures, comme la fiche.
 - **Sonder la fiche en entier à chaque pas.** Sa lecture interroge TMDB et le compagnon : le
   suivi seul est sondé, et la fiche ne se relit que lorsqu'il change de nature.
 
@@ -118,6 +130,11 @@ qu'un import peut durer autant que le téléchargement.
   note au passage et en mémoire : si personne ne regardait pendant l'import, ou après un
   redémarrage de MediaHub, le récap dit « Téléchargement et import » ensemble. La rendre dans
   l'API de sorraa (`downloadedAt`, que MediaHub lit déjà s'il arrive) lèverait cette limite.
+- Dans « Mes demandes », seules les demandes passées disponibles depuis moins de dix heures
+  interrogent sorraa pour leur récap (gardé 30 secondes chez MediaHub, relu dès que sorraa
+  annonce un import). La liste ne se relit plus seule une fois tout arrivé : si ce résumé
+  manque à la lecture qui voit le titre arriver (sorraa lent, 1,5 s au plus), il n'apparaît
+  qu'à la relecture suivante.
 - La fiche d'un titre disponible sonde une fois son suivi, puis s'arrête s'il n'y a rien en
   route : seul le récap d'une release arrivée y reste, il ne bouge plus.
 - Un compagnon d'avant le suivi par release comptait pour entier un téléchargement terminé qui

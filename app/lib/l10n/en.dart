@@ -5031,4 +5031,8 @@ const Map<String, String> kEnglish = <String, String>{
       '+ {0} more release arrived recently',
   '+ {0} autres releases arrivées depuis peu':
       '+ {0} more releases arrived recently',
+  '{0} release':
+      '{0} release',
+  '{0} releases':
+      '{0} releases',
 };

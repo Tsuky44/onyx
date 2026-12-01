@@ -370,7 +370,8 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
       await provider.retryImport(transfer.id);
       messenger
           .showSnackBar(SnackBar(content: Text(tr('Import relancé.'))));
-      unawaited(_refresh());
+      // La fiche a pu être quittée pendant l'appel : plus rien à relire.
+      if (mounted) unawaited(_refresh());
     } catch (error) {
       // Le compagnon dit pourquoi il refuse (droit, plus rien à relancer) :
       // son message passe tel quel.

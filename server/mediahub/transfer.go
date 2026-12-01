@@ -138,6 +138,19 @@ type TransferRecap struct {
 	TotalSeconds int `json:"totalSeconds"`
 }
 
+// ArrivalSummary est ce qui vient d'arriver d'un titre, résumé pour une ligne
+// de liste (`arrived` d'une demande disponible) : combien de releases, l'heure
+// de la dernière arrivée et le temps mis. MediaHub le rend dix heures ; la
+// carte de « Mes demandes » garde ainsi son parcours franchi et ses durées au
+// lieu de se réduire à « Disponible » à l'instant où le titre arrive. À
+// plusieurs releases, Recap va de la première prise à la dernière arrivée,
+// sans séparer téléchargement et import.
+type ArrivalSummary struct {
+	Count      int           `json:"count"`
+	ImportedAt string        `json:"importedAt"`
+	Recap      TransferRecap `json:"recap"`
+}
+
 // RetryImport relance l'import d'une release dont l'import a échoué, au nom
 // du compte : MediaHub le remet en file chez sorraa et répond tout de suite,
 // le suivi montre ensuite l'import tourner. transferID est l'ID d'un

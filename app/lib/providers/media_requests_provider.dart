@@ -252,6 +252,9 @@ class MediaRequestsProvider extends ChangeNotifier {
         ..write(transfer?.state.name)
         ..write(transfer?.progress)
         ..write(transfer?.count)
+        // Ce qui vient d'arriver : son récap s'affiche sur la carte.
+        ..write(request.arrived?.count)
+        ..write(request.arrived?.recap.totalSeconds)
         ..write(request.waitingMessage)
         ..write(request.seasons)
         ..write(request.title)

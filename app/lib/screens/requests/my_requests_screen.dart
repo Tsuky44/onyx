@@ -353,8 +353,16 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         ];
     final active = of((b) => b == RequestBucket.active);
     final pending = of((b) => b == RequestBucket.pending);
-    final done =
+    final ended =
         of((b) => b == RequestBucket.available || b == RequestBucket.declined);
+    // Ce qui vient d'arriver passe en tête des terminées : son récap ne se
+    // perd pas sous le pli, derrière des demandes faites plus récemment.
+    final done = [
+      for (final r in ended)
+        if (r.justArrived) r,
+      for (final r in ended)
+        if (!r.justArrived) r,
+    ];
     // Replier n'a de sens que dans la vue d'ensemble : un filtre ou une
     // recherche veut voir tout ce qu'il a trouvé.
     final folds = !_showAllDone &&

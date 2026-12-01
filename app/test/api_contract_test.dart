@@ -373,6 +373,14 @@ void main() {
     expect(lot.transfer?.state, RequestTransferState.active);
     expect(lot.transfer?.progress, greaterThan(0));
     expect(lot.transfer?.count, greaterThan(0));
+    // Ce qui vient d'arriver et le temps mis. Le lot du contrat a tous ses
+    // champs remplis ; le serveur ne le rend que sur un lot disponible.
+    expect(lot.arrived?.count, greaterThan(0));
+    expect(lot.arrived?.recap.waitSeconds, greaterThan(0));
+    expect(lot.arrived?.recap.downloadSeconds, greaterThan(0));
+    expect(lot.arrived?.recap.importSeconds, greaterThan(0));
+    expect(lot.arrived?.recap.transferSeconds, greaterThan(0));
+    expect(lot.arrived?.recap.totalSeconds, greaterThan(0));
 
     final feed = RequestFeed.fromJson(_contract('requests_feed'));
     expect(feed.requests.single.mediaType, RequestMediaType.tv);

@@ -191,6 +191,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "note"?, "requester"? }] }`. Un lot regroupe les lignes par saison d'une même série et d'un même
   compte ; `status` est `pending`, `approved`, `processing`, `partial`, `available` ou `declined`,
   `note` le motif d'un refus. Capacité `my_requests` (format en lots : `mediahub_requests`).
+  Avec sorraa, un lot en route porte `"transfer": { "step", "state", "progress", "count" }`, et un
+  lot devenu disponible depuis moins de dix heures `"arrived": { "count", "importedAt", "recap":
+  { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce
+  qui vient d'arriver et le temps mis, que la carte de « Mes demandes » garde affichés.
 * `GET /api/requests/access` (`request_media`, ADR-0089) — `{ "service", "version"?, "linked",
   "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les droits du compte
   MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr : ceux du compte de
