@@ -6,6 +6,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
+import '../../../tv/tv_focus_ring.dart';
 import '../../../utils/format.dart';
 import 'storage_poster.dart';
 import 'storage_query.dart';
@@ -17,7 +18,12 @@ import 'storage_toolbar.dart';
 /// détail), et sa suppression. Trois cibles côte à côte et non emboîtées : la
 /// télécommande passe de l'une à l'autre par gauche et droite, et d'une ligne
 /// à l'autre dans la même colonne.
-class StorageRow extends StatelessWidget {
+///
+/// Un seul fond pour les trois ([StorageRowSurface]), arrondi : le survol se lit
+/// sur la ligne entière, et non sur la cible du milieu par-dessus un second
+/// fond. L'anneau de focus du milieu entoure ce même fond, pour la même raison ;
+/// la case et la corbeille gardent le leur.
+class StorageRow extends StatefulWidget {
   const StorageRow({
     super.key,
     required this.item,
@@ -81,72 +87,208 @@ class StorageRow extends StatelessWidget {
   static void _nothing() {}
 
   @override
+  State<StorageRow> createState() => _StorageRowState();
+}
+
+class _StorageRowState extends State<StorageRow> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  void _hover(bool hovered) {
+    if (_hovered != hovered) setState(() => _hovered = hovered);
+  }
+
+  void _focus(bool focused) {
+    if (mounted && _focused != focused) setState(() => _focused = focused);
+  }
+
+  /// Un appui hors des trois cibles : l'air autour d'elles. Il fait ce que
+  /// ferait la plus proche, sauf du côté de la corbeille : on ne supprime pas
+  /// d'un appui à côté.
+  void _tapAir(TapUpDetails details) {
+    final side = StorageCheckbox.extentOf(context);
+    final x = details.localPosition.dx;
+    if (x < side) {
+      widget.onToggle();
+    } else if (x < (context.size?.width ?? 0) - side) {
+      widget.onOpen();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _hover(true),
+      onExit: (_) => _hover(false),
+      // L'air entre deux fonds n'est pas un trou où le clic se perd. Les trois
+      // cibles, au-dessus, gardent leurs appuis.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTapUp: _tapAir,
+        child: DecoratedBox(
+          // Le trait sous la ligne, à part du fond : un bord droit ne suit pas
+          // un arrondi. Il ne change avec aucun état.
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
+          ),
+          child: Padding(
+            // Le fond ne touche jamais les traits ; le dernier pixel du bas est
+            // celui du trait.
+            padding: const EdgeInsets.only(
+              top: StorageRowSurface.gap,
+              bottom: StorageRowSurface.gap + 1,
+            ),
+            child: Stack(
+              // La ligne garde la hauteur que la liste lui donne.
+              fit: StackFit.passthrough,
+              children: [
+                StorageRowSurface(
+                  selected: widget.selected,
+                  open: widget.open,
+                  hovered: _hovered,
+                  child: _targets(context),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: TvFocusRing(
+                      visible: _focused,
+                      borderRadius:
+                          BorderRadius.circular(StorageRowSurface.radius),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _targets(BuildContext context) {
+    final item = widget.item;
+    final blocked = widget.blocked;
+    return Row(
+      children: [
+        StorageCheckbox(
+          value: widget.selected,
+          label: tr('Sélectionner {0}', [item.title]),
+          onChanged: widget.onToggle,
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: StorageTarget(
+            label: item.title,
+            value: _spoken,
+            selected: widget.open ? true : null,
+            onTap: widget.onOpen,
+            onLongPress: widget.onLongPress,
+            showRing: false,
+            onFocusChange: _focus,
+            builder: (context, _) => Padding(
+              padding: const EdgeInsets.symmetric(
+                  vertical: 8 - StorageRowSurface.gap),
+              child: _StorageRowBody(
+                item: item,
+                columns: widget.columns,
+                requestsAvailable: widget.requestsAvailable,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: StorageCheckbox.extentOf(context),
+          child: IconButton(
+            tooltip: storageDeleteLabel(item.title, blocked: blocked),
+            onPressed: blocked == null ? widget.onDelete : null,
+            icon: const Icon(AppIcons.delete, size: 20),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Ce qu'un lecteur d'écran dit de la ligne, d'un trait.
+  String get _spoken {
+    final item = widget.item;
+    return [
+      formatBytes(item.size),
+      if (item.isShow) storageEpisodes(item.episodeCount),
+      if (item.isPlaying)
+        storagePlayingText(item)
+      else
+        storageWatchedSentence(item),
+      if (widget.requestsAvailable) storageRequestedSentence(item),
+    ].join(', ');
+  }
+}
+
+/// Le fond d'une ligne, le seul : arrondi, sur toute sa largeur, case et
+/// corbeille comprises. Il dit un état à la fois, sans jamais en superposer
+/// deux ni bouger d'un pixel : cochée l'emporte sur ouverte, qui l'emporte sur
+/// survolée.
+class StorageRowSurface extends StatelessWidget {
+  const StorageRowSurface({
+    super.key,
+    required this.selected,
+    required this.open,
+    required this.hovered,
+    required this.child,
+  });
+
+  final bool selected;
+
+  /// Son détail est ouvert à côté.
+  final bool open;
+  final bool hovered;
+  final Widget child;
+
+  /// L'air au-dessus et en dessous du fond, pris sur la marge de la ligne.
+  static const double gap = 2;
+  static const double radius = 12;
+
+  Color get color {
+    if (selected) return AppColors.primary.withValues(alpha: open ? 0.22 : 0.14);
+    if (open) return AppColors.surfaceHover;
+    if (hovered) return AppColors.surface;
+    // La même teinte, éteinte : un fondu depuis le noir transparent passerait
+    // par un gris sale.
+    return AppColors.surface.withValues(alpha: 0);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: AppMotion.fade(context, AppMotion.micro),
       curve: AppMotion.curve,
       decoration: BoxDecoration(
-        color: selected
-            ? AppColors.primary.withValues(alpha: 0.12)
-            : open
-                ? AppColors.surfaceElevated
-                : AppColors.background,
-        border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
       ),
-      child: Row(
-        children: [
-          StorageCheckbox(
-            value: selected,
-            label: tr('Sélectionner {0}', [item.title]),
-            onChanged: onToggle,
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: StorageTarget(
-              label: item.title,
-              value: _spoken,
-              selected: open ? true : null,
-              onTap: onOpen,
-              onLongPress: onLongPress,
-              borderRadius: BorderRadius.circular(12),
-              builder: (context, state) => DecoratedBox(
-                decoration: BoxDecoration(
-                  color: state.hovered
-                      ? Colors.white.withValues(alpha: 0.04)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: columns.isTable ? _table() : _compact(),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: StorageCheckbox.extentOf(context),
-            child: IconButton(
-              tooltip: storageDeleteLabel(item.title, blocked: blocked),
-              onPressed: blocked == null ? onDelete : null,
-              icon: const Icon(AppIcons.delete, size: 20),
-            ),
-          ),
-        ],
-      ),
+      child: child,
     );
   }
+}
 
-  /// Ce qu'un lecteur d'écran dit de la ligne, d'un trait.
-  String get _spoken => [
-        formatBytes(item.size),
-        if (item.isShow) storageEpisodes(item.episodeCount),
-        if (item.isPlaying)
-          storagePlayingText(item)
-        else
-          storageWatchedSentence(item),
-        if (requestsAvailable) storageRequestedSentence(item),
-      ].join(', ');
+/// Ce que la ligne dit de son titre, en colonnes ou en lignes.
+class _StorageRowBody extends StatelessWidget {
+  const _StorageRowBody({
+    required this.item,
+    required this.columns,
+    required this.requestsAvailable,
+  });
+
+  final StorageItem item;
+  final StorageColumns columns;
+  final bool requestsAvailable;
+
+  @override
+  Widget build(BuildContext context) =>
+      columns.isTable ? _table() : _compact();
 
   static const _meta = TextStyle(
     color: AppColors.textSecondary,
