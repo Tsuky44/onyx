@@ -62,6 +62,7 @@ var en = map[string]string{
 	"Code incorrect":                                                              "Incorrect code",
 	"Collection introuvable":                                                      "Collection not found",
 	"Configuration expirée, recommence":                                           "Setup expired, please start over",
+	"Cette demande n’est pas la vôtre":                                            "This request is not yours",
 	"Corps de requête invalide":                                                   "Invalid request body",
 	"Curseur invalide":                                                            "Invalid cursor",
 	"Date de progression invalide":                                                "Invalid progress date",

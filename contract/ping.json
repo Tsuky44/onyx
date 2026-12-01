@@ -31,6 +31,7 @@
     "transcode_capacity",
     "suggested_peers",
     "retro",
-    "calendar"
+    "calendar",
+    "request_withdraw"
   ]
 }

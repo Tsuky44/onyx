@@ -16,11 +16,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Api extends ApiClient {
   _Api(this.requests,
-      {this.all = const [], this.access = RequestAccess.basic});
+      {this.all = const [],
+      this.access = RequestAccess.basic,
+      this.withdraw = false});
   final List<MyRequest> requests;
   final List<MyRequest> all;
   final RequestAccess access;
+  final bool withdraw;
   final moderated = <(List<int>, RequestModeration, String?)>[];
+  final withdrawn = <List<int>>[];
+
+  @override
+  Future<bool> supportsRequestWithdraw() async => withdraw;
+
+  @override
+  Future<void> withdrawRequests(List<int> requestIds) async {
+    withdrawn.add(requestIds);
+  }
 
   @override
   Future<List<MyRequest>> getMyRequests() async => requests;
@@ -147,7 +159,8 @@ void main() {
     expect(states(MyRequestStatus.available), [done, done, done, done]);
   });
 
-  test('le parcours suit l’étape que le compagnon donne : téléchargement, import',
+  test(
+      'le parcours suit l’étape que le compagnon donne : téléchargement, import',
       () {
     List<RequestStepState> states(RequestTransferSummary transfer) => [
           for (final step
@@ -202,7 +215,8 @@ void main() {
     expect(RequestTimeline.sentence(importing), 'Import dans la bibliothèque');
   });
 
-  test('une demande lit son parcours dans « transfer », absent sans sorraa', () {
+  test('une demande lit son parcours dans « transfer », absent sans sorraa',
+      () {
     final request = MyRequest.fromJson({
       'tmdbId': 1399,
       'mediaType': 'tv',
@@ -247,7 +261,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('les demandes sont rangées par famille, celles en route d’abord',
+    testWidgets(
+        'les demandes sont rangées par famille, celles en route d’abord',
         (tester) async {
       await pump(tester, [
         request('Arrivé', MyRequestStatus.available),
@@ -494,5 +509,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.moderated.single.$2, RequestModeration.decline);
     expect(api.moderated.single.$3, 'Doublon');
+  });
+
+  group('chacun supprime ses propres demandes', () {
+    const mine = MyRequest(
+      requestIds: [40, 41],
+      tmdbId: 1399,
+      mediaType: RequestMediaType.tv,
+      title: 'Game of Thrones',
+      posterPath: null,
+      seasons: [1, 2],
+      status: MyRequestStatus.processing,
+      requestedAt: null,
+      progress: null,
+    );
+
+    testWidgets(
+        'sans le droit de modérer, « Supprimer » retire le lot entier, '
+        'après confirmation', (tester) async {
+      final api = _Api(const [mine], withdraw: true);
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        value: api,
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Supprimer'));
+      await tester.pumpAndSettle();
+      expect(api.withdrawn, isEmpty, reason: 'rien ne part sans confirmation');
+      await tester.tap(find.descendant(
+          of: find.byType(OnyxDialog), matching: find.text('Supprimer')));
+      await tester.pumpAndSettle();
+
+      expect(api.withdrawn.single, [40, 41]);
+      // Ce n'est pas une décision de modération.
+      expect(api.moderated, isEmpty);
+      expect(find.text('Demande supprimée.'), findsOneWidget);
+    });
+
+    testWidgets('un serveur qui ne sait pas retirer ne propose rien',
+        (tester) async {
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        value: _Api(const [mine]),
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Supprimer'), findsNothing);
+    });
+
+    testWidgets('une demande sans ligne chez le compagnon (OnyxHub) non plus',
+        (tester) async {
+      const legacy = MyRequest(
+        tmdbId: 603,
+        mediaType: RequestMediaType.movie,
+        title: 'Matrix',
+        posterPath: null,
+        seasons: [],
+        status: MyRequestStatus.processing,
+        requestedAt: null,
+        progress: null,
+      );
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        value: _Api(const [legacy], withdraw: true),
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Supprimer'), findsNothing);
+    });
   });
 }

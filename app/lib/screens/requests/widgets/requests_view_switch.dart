@@ -15,6 +15,11 @@ enum RequestsView { discover, mine }
 /// autre écran : on ne savait pas qu'une demande avançait sans y aller. Les
 /// deux vues sont maintenant deux segments du même sélecteur, et le second
 /// porte le nombre de demandes encore en route ([inFlight]).
+///
+/// Le dessin est celui du sélecteur Tout / Films / Séries
+/// (`RequestTypeSwitch`) : une seule pilule, des segments de même largeur et
+/// un curseur qui glisse de l'un à l'autre. Le curseur est blanc, l'encre du
+/// choix noire : c'est la vue de la page, plus appuyée qu'un filtre.
 class RequestsViewSwitch extends StatelessWidget {
   const RequestsViewSwitch({
     super.key,
@@ -33,39 +38,72 @@ class RequestsViewSwitch extends StatelessWidget {
   /// Sur téléphone, le sélecteur prend la largeur et ses segments la partagent.
   final bool expand;
 
+  /// La largeur d'un segment hors téléphone : « Mes demandes » et sa pastille
+  /// y tiennent.
+  static const double segmentWidth = 156;
+  static const double _inset = 3;
+
   @override
   Widget build(BuildContext context) {
-    final height = AppLayout.isCompact(context) ? 44.0 : 40.0;
-    Widget segment(RequestsView view, String label, {int count = 0}) {
-      final child = _ViewSegment(
-        label: label,
-        count: count,
-        selected: selected == view,
-        onTap: () {
-          if (selected != view) onChanged(view);
-        },
-      );
-      return expand ? Expanded(child: child) : child;
-    }
-
+    final height = AppLayout.isCompact(context) ? 44.0 : 38.0;
+    final index = selected == RequestsView.discover ? 0 : 1;
     return Semantics(
       container: true,
       label: tr('Vue des demandes'),
       child: Container(
-        height: height,
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(_inset),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: AppColors.border),
         ),
-        child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            segment(RequestsView.discover, tr('Découvrir')),
-            const SizedBox(width: 2),
-            segment(RequestsView.mine, tr('Mes demandes'), count: inFlight),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final segment = expand && constraints.hasBoundedWidth
+                ? constraints.maxWidth / 2
+                : segmentWidth;
+            return SizedBox(
+              width: segment * 2,
+              height: height - _inset * 2,
+              child: Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: AppMotion.move(context, AppMotion.standard),
+                    curve: AppMotion.curve,
+                    left: segment * index,
+                    top: 0,
+                    bottom: 0,
+                    width: segment,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (final (view, label, count) in [
+                        (RequestsView.discover, tr('Découvrir'), 0),
+                        (RequestsView.mine, tr('Mes demandes'), inFlight),
+                      ])
+                        SizedBox(
+                          width: segment,
+                          child: _ViewSegment(
+                            label: label,
+                            count: count,
+                            selected: selected == view,
+                            onTap: () {
+                              if (selected != view) onChanged(view);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -96,7 +134,6 @@ class _ViewSegmentState extends State<_ViewSegment> {
   Widget build(BuildContext context) {
     final selected = widget.selected;
     final count = widget.count;
-    final ink = selected ? AppColors.background : AppColors.textSecondary;
     return Semantics(
       button: true,
       selected: selected,
@@ -111,58 +148,64 @@ class _ViewSegmentState extends State<_ViewSegment> {
           if (_focused != focused) setState(() => _focused = focused);
         },
         borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: AppMotion.fade(context, AppMotion.micro),
-          curve: AppMotion.curve,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+        // Même anneau que les segments du type : sans lui, la télécommande ne
+        // montrait pas lequel des deux était visé.
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            color: selected ? AppColors.textPrimary : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
-            // Même anneau que les autres segments de l'app : sans lui, la
-            // télécommande ne montrait pas lequel des deux était visé.
             border: Border.all(
               color: _focused ? AppColors.focus : Colors.transparent,
               width: 2.5,
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: ink,
-                    fontWeight: FontWeight.w700,
-                    fontSize: AppType.body,
-                  ),
-                ),
-              ),
-              if (count > 0) ...[
-                const SizedBox(width: 8),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 20),
-                  height: 20,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: const TextStyle(
-                      color: AppColors.onAccent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: AppType.caption,
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: AnimatedDefaultTextStyle(
+                    duration: AppMotion.fade(context, AppMotion.micro),
+                    curve: AppMotion.curve,
+                    // Le style se remplace en entier : la police de l'app
+                    // doit y être, sans quoi le libellé prendrait celle du
+                    // système.
+                    style: DefaultTextStyle.of(context).style.copyWith(
+                          color: selected
+                              ? AppColors.background
+                              : AppColors.textSecondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: AppType.subhead,
+                        ),
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
+                if (count > 0) ...[
+                  const SizedBox(width: 7),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    height: 20,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.accent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        color: AppColors.onAccent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: AppType.caption,
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

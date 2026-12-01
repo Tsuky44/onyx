@@ -103,6 +103,9 @@ const (
 	// existent : le calendrier « À venir » (ADR
 	// 2026-11-27-tsuky-calendrier-sorties-serveur).
 	CapabilityCalendar = "calendar"
+	// POST /api/requests/mine/withdraw existe : chacun supprime ses propres
+	// demandes, sans le droit de modérer.
+	CapabilityRequestWithdraw = "request_withdraw"
 )
 
 type pingResponse struct {
@@ -150,6 +153,7 @@ func pingPayload() pingResponse {
 			CapabilitySuggestedPeers,
 			CapabilityRetro,
 			CapabilityCalendar,
+			CapabilityRequestWithdraw,
 		},
 	}
 }

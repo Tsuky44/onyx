@@ -170,8 +170,14 @@ class _RequestsScreenState extends State<RequestsScreen> {
     if (mounted) setState(() {});
   }
 
+  /// La barre des filtres est revenue sous l'en-tête : le panneau ouvert à
+  /// côté fait double emploi avec elle, et se referme (il glisse et s'efface,
+  /// `OnyxFilterDock`).
   void _onFilterBarChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      if (_filterBar.inView) _filtersPanelOpen = false;
+    });
   }
 
   void _onScroll() {
@@ -479,9 +485,9 @@ class _RequestsScreenState extends State<RequestsScreen> {
       // flotter par-dessus.
       // Sur grand écran, la barre des filtres est sous l'en-tête : le bouton
       // flottant n'entre que quand elle a défilé hors de vue, et ressort
-      // quand elle revient. Sur téléphone, il est la seule entrée des filtres
-      // (ADR-0132) et reste. Le panneau ouvert a sa propre croix : le bouton
-      // se retire au lieu de flotter par-dessus.
+      // quand elle revient. Sur téléphone en portrait, il est la seule entrée
+      // des filtres (ADR-0132) et reste. Le panneau ouvert a sa propre croix :
+      // le bouton se retire au lieu de flotter par-dessus.
       floatingActionButton: tv
           ? null
           : DropEntrance(

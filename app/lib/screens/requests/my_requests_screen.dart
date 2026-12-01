@@ -107,6 +107,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   /// Le lot dont une décision part, par son premier identifiant.
   int? _moderating;
 
+  /// Le serveur sait retirer une demande du compte (`request_withdraw`).
+  bool _canWithdraw = false;
+
   @override
   void initState() {
     super.initState();
@@ -138,6 +141,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     } catch (error) {
       // Sans les droits, l'écran reste celui des seules demandes du compte.
       debugPrint('MyRequestsScreen: droits illisibles ($error)');
+    }
+    try {
+      final canWithdraw = await api.supportsRequestWithdraw();
+      if (mounted && canWithdraw) setState(() => _canWithdraw = true);
+    } catch (error) {
+      // Serveur muet : pas de « Supprimer » sur ses demandes, rien d'autre
+      // n'en dépend.
+      debugPrint('MyRequestsScreen: retrait inconnu ($error)');
     }
   }
 
@@ -201,7 +212,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _moderating = request.requestIds.first);
     try {
-      await api.moderateRequests(request.requestIds, action, reason: reason);
+      // Dans « Les miennes », supprimer est retirer sa propre demande : pas
+      // besoin du droit de modérer.
+      if (action == RequestModeration.delete && _scope == _Scope.mine) {
+        await api.withdrawRequests(request.requestIds);
+      } else {
+        await api.moderateRequests(request.requestIds, action, reason: reason);
+      }
       messenger.showSnackBar(SnackBar(
           content: Text(switch (action) {
         RequestModeration.approve => tr('Demande approuvée.'),
@@ -221,8 +238,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   }
 
   MyRequestActions _actionsFor(MyRequest request) {
-    if (_scope != _Scope.all || request.requestIds.isEmpty) {
-      return const MyRequestActions();
+    if (request.requestIds.isEmpty) return const MyRequestActions();
+    // Ses propres demandes : chacun les supprime, quel que soit son rôle.
+    if (_scope == _Scope.mine) {
+      return MyRequestActions(
+        onDelete: _canWithdraw
+            ? () => _moderate(request, RequestModeration.delete)
+            : null,
+      );
     }
     final decides = _access.canModerate && request.awaitsDecision;
     return MyRequestActions(
