@@ -1042,6 +1042,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Online for {0}',
   'En pause · {0} téléchargés':
       'Paused · {0} downloaded',
+  'Il est {0}':
+      'It is {0}',
   'En pause':
       'Paused',
   'En production':

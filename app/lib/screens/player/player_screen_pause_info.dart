@@ -79,6 +79,7 @@ extension _PlayerPauseInfo on _PlayerScreenState {
       nextEpisode: _episodeNav?.nextEpisode,
       positionSeconds: _playerController.position.inSeconds,
       durationSeconds: _playerController.duration.inSeconds,
+      chapterMarks: _chapterMarks,
       logoUrl: _mediaLogoUrl,
       serverBaseUrl: _apiClient?.baseUrl,
     );
