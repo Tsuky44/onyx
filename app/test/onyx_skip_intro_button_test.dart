@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/screens/player/widgets/onyx/onyx_chrome_theme.dart';
+import 'package:onyx/screens/player/playback/skip_segments.dart';
 import 'package:onyx/screens/player/playback/timeline_previews.dart';
 import 'package:onyx/screens/player/widgets/onyx/onyx_skip_intro_button.dart';
 import 'package:onyx/screens/player/widgets/onyx/onyx_skip_intro_strip.dart';
@@ -121,6 +122,7 @@ void main() {
       TimelinePreviews? previews, {
       Duration? autoSkipIn = const Duration(seconds: 5),
       Duration target = const Duration(seconds: 118),
+      SkipSegment segment = SkipSegment.intro,
       VoidCallback? onPressed,
       ValueChanged<bool>? onHoldChanged,
     }) async {
@@ -140,6 +142,7 @@ void main() {
               previews: previews,
               position: const Duration(seconds: 42),
               target: target,
+              segment: segment,
             ),
           ),
         ),
@@ -149,7 +152,6 @@ void main() {
     }
 
     final pellicule = find.byKey(const ValueKey('skip-intro-pellicule'));
-    final arrival = find.byKey(const ValueKey('skip-intro-arrival'));
     String seconds(WidgetTester tester) => tester
         .widget<Text>(find.byKey(const ValueKey('skip-intro-seconds')))
         .data!;
@@ -204,29 +206,38 @@ void main() {
       expect(find.text('Passer l’intro'), findsOneWidget);
     });
 
+    /// Les images de la barre de lecture sont toutes dans la fenêtre de la
+    /// pastille, à leur taille de vignette : aucune sur la vidéo.
+    void expectNoImageOutside(WidgetTester tester) {
+      final images = find.byType(Image);
+      expect(
+        find
+            .descendant(
+              of: find.byType(SkipIntroStripWindow),
+              matching: images,
+            )
+            .evaluate()
+            .length,
+        images.evaluate().length,
+      );
+      for (final image in images.evaluate()) {
+        expect((image.renderObject! as RenderBox).size,
+            SkipIntroStripWindow.frame);
+      }
+    }
+
     testWidgets(
-        'au bout du compte à rebours, l’image d’arrivée s’ouvre de la '
-        'pastille au plein écran, puis se retire', (tester) async {
+        'au bout du compte à rebours et après, aucune image ne sort de la '
+        'pastille', (tester) async {
       await pumpPill(tester, await previewsFor(tester));
-      final window = tester.getRect(find.byType(SkipIntroStripWindow));
-
-      await tester.pump(const Duration(milliseconds: 4700));
-      expect(arrival, findsNothing);
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      expect(arrival, findsOneWidget);
-      // Elle part de sa place dans la fenêtre de la pastille.
-      expect(window.contains(tester.getCenter(arrival)), isTrue);
-
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.getSize(arrival), const Size(1280, 720));
-
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
-      expect(arrival, findsNothing);
+      for (var i = 0; i < 70; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expectNoImageOutside(tester);
+      }
+      expect(find.byType(Image), findsNWidgets(SkipIntroStrip.maxFrames));
     });
 
-    testWidgets('pressée, la pastille saute et ouvre l’arrivée',
+    testWidgets('pressée, la pastille saute, et aucune image n’en sort',
         (tester) async {
       var pressed = 0;
       await pumpPill(
@@ -237,12 +248,31 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       await tester.tap(pellicule);
-      await tester.pump();
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expectNoImageOutside(tester);
+      }
       expect(pressed, 1);
-      expect(arrival, findsOneWidget);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      expect(arrival, findsNothing);
+    });
+
+    testWidgets(
+        'le récap sauté débouche sur l’intro : le remplissage et les secondes '
+        'repartent du début', (tester) async {
+      final previews = await previewsFor(tester);
+      await pumpPill(tester, previews, segment: SkipSegment.recap);
+      expect(find.text('Passer le récap'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 4900));
+      expect(seconds(tester), '1');
+
+      await pumpPill(
+        tester,
+        previews,
+        target: const Duration(seconds: 240),
+      );
+      expect(find.text('Passer l’intro'), findsOneWidget);
+      expect(seconds(tester), '5');
+      await tester.pump(const Duration(milliseconds: 2500));
+      expect(seconds(tester), '3');
     });
 
     testWidgets(
@@ -263,23 +293,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 10));
       expect(seconds(tester), '3', reason: 'en attente sous la souris');
-      expect(arrival, findsNothing);
 
       await mouse.moveTo(Offset.zero);
       await tester.pump();
       expect(seconds(tester), '5');
       expect(holds, [true, false]);
-    });
-
-    testWidgets('sous « réduire les animations », le saut coupe',
-        (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      await pumpPill(tester, await previewsFor(tester));
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pump();
-      expect(arrival, findsNothing);
     });
   });
 }

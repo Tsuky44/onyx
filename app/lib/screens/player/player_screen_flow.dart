@@ -9,7 +9,8 @@ extension _PlayerFlow on _PlayerScreenState {
     _episodeNav?.checkPosition(
       _playerController.position.inSeconds,
       mediaDurationSeconds: _playerController.duration.inSeconds,
-      pictureShown: _playerController.hasFirstFrame,
+      // Derrière le noir d'un saut, l'image d'arrivée n'est pas là non plus.
+      pictureShown: _playerController.hasFirstFrame && !_introFade.holdsScreen,
     );
     _introFade.notePosition(_playerController.position);
     unawaited(_syncMediaSession());
@@ -164,16 +165,19 @@ extension _PlayerFlow on _PlayerScreenState {
   Future<void> _skipIntroFromControl() async {
     final nav = _episodeNav;
     if (nav == null || !nav.showSkipIntro) return;
-    final end = nav.introSkipTarget;
-    await _seekPastIntro(end);
+    final skip = _seekPastIntro(nav.introSkipTarget);
+    // Rangée dès la pression : l'image s'éteint derrière, puis se cherche.
     nav.skipIntro();
+    await skip;
+    if (!mounted || _isDisposing) return;
     _showControlsTransient();
   }
 
-  /// Le saut de l'intro, seul ou demandé. Refusé, l'image et le son éteints
-  /// par le fondu reviennent tout de suite, sans attendre sa garde.
+  /// Le saut de l'intro, seul ou demandé. Il attend que l'image soit noire :
+  /// ni l'ancienne ni la nouvelle ne se voient sauter. Refusé, l'image et le
+  /// son reviennent tout de suite, sans attendre la garde du fondu.
   Future<void> _seekPastIntro(int target) async {
-    _introFade.beginSkip(Duration(seconds: target));
+    if (!await _introFade.beginSkip(Duration(seconds: target))) return;
     try {
       await _seekTo(target, introSkip: true);
     } on Object {

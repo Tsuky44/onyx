@@ -20,8 +20,8 @@ import 'onyx_skip_intro_strip.dart';
 ///
 /// Quand le fichier a les images de la barre de lecture ([previews]), ce
 /// compte à rebours se montre en pellicule : les images du passage filent
-/// dans une fenêtre de la pastille, et celle de l'arrivée s'ouvre en plein
-/// écran au moment du saut. Voir
+/// dans une fenêtre de la pastille. Elles n'en sortent jamais : au saut, c'est
+/// l'image du film qui s'éteint et revient (`IntroSkipFade`). Voir
 /// `docs/adr/2026-12-01-fytroz-passer-l-intro-en-pellicule.md`.
 class OnyxSkipIntroButton extends StatefulWidget {
   final VoidCallback onPressed;
@@ -67,13 +67,6 @@ class OnyxSkipIntroButton extends StatefulWidget {
   /// lieu du rectangle à liseré.
   final bool capsule;
 
-  /// À partir d'où l'arrivée s'ouvre. Un peu avant la fin : le lecteur retire
-  /// la pastille à l'instant du saut, parfois une image avant que son
-  /// remplissage n'ait fini, et l'arrivée ne se serait alors jamais ouverte.
-  /// La pellicule est déjà posée sur sa dernière image à ce moment-là, et
-  /// l'image du film est déjà noire (`IntroSkipFade.lead`).
-  static const double arrivalAt = 0.96;
-
   @override
   State<OnyxSkipIntroButton> createState() => _OnyxSkipIntroButtonState();
 }
@@ -94,12 +87,10 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
   /// La pellicule de ce passage, prise une fois : les images ne glissent pas
   /// sous le défilement à mesure que la lecture avance.
   SkipIntroStrip? _strip;
-  final GlobalKey _windowKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    _fill.addListener(_onFill);
     widget.previews?.addListener(_onPreviews);
     _syncFill();
   }
@@ -114,7 +105,13 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     }
     // Une autre cible, c'est un autre passage (le récap, puis l'intro).
     if (widget.target != oldWidget.target) _strip = null;
-    if (widget.autoSkipIn != oldWidget.autoSkipIn) _syncFill();
+    // Un récap sauté débouche sur l'intro, parfois dans la même image : la
+    // durée n'a pas changé, mais c'est un compte à rebours neuf. Sans repartir
+    // du début, la pastille restait pleine, sur « 1 », pendant cinq secondes.
+    if (widget.autoSkipIn != oldWidget.autoSkipIn ||
+        widget.segment != oldWidget.segment) {
+      _syncFill();
+    }
   }
 
   /// Le serveur vient de dire quelles images il a : la pellicule, qui
@@ -137,46 +134,6 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
       from: position,
       to: target,
     );
-  }
-
-  bool _arrived = false;
-
-  void _onFill() {
-    if (_fill.value < OnyxSkipIntroButton.arrivalAt) {
-      _arrived = false;
-      return;
-    }
-    if (_arrived || !_fill.isAnimating) return;
-    _arrived = true;
-    _playArrival();
-  }
-
-  /// L'image d'arrivée s'ouvre depuis sa place dans la fenêtre. Sans elle
-  /// (pas de pellicule, ou pas encore chargée), le saut coupe comme avant.
-  void _playArrival() {
-    final image = _strip?.arrivalImage;
-    final window = _windowKey.currentContext;
-    if (image == null || window == null) return;
-    final from = SkipIntroArrival.rectOf(
-      window,
-      within: SkipIntroStripWindow.arrivalRect,
-    );
-    if (from == null) return;
-    SkipIntroArrival.play(context, image: image, from: from);
-  }
-
-  void _press() {
-    // Pressée en route, la pellicule n'est pas sur l'arrivée : l'image s'ouvre
-    // depuis toute la fenêtre.
-    final image = _strip?.arrivalImage;
-    final window = _windowKey.currentContext;
-    if (image != null && window != null) {
-      final from = SkipIntroArrival.rectOf(window);
-      if (from != null) {
-        SkipIntroArrival.play(context, image: image, from: from);
-      }
-    }
-    widget.onPressed();
   }
 
   void _syncFill() {
@@ -278,7 +235,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
   Widget _buildPellicule(SkipIntroStrip strip) {
     final seconds = widget.autoSkipIn!.inSeconds;
     return TvFocusable(
-      onSelect: _press,
+      onSelect: widget.onPressed,
       borderRadius: _window,
       focusScale: 1.06,
       child: Material(
@@ -291,7 +248,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
         ),
         child: InkWell(
           borderRadius: _window,
-          onTap: _press,
+          onTap: widget.onPressed,
           onHover: _hold,
           child: Stack(
             children: [
@@ -317,11 +274,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
                     const SizedBox(width: 10),
                     _SecondsLeft(fill: _fill, seconds: seconds),
                     const SizedBox(width: 12),
-                    SkipIntroStripWindow(
-                      key: _windowKey,
-                      strip: strip,
-                      progress: _fill,
-                    ),
+                    SkipIntroStripWindow(strip: strip, progress: _fill),
                   ],
                 ),
               ),

@@ -195,11 +195,15 @@ class EpisodeNavigationController extends ChangeNotifier {
           ? const Duration(seconds: autoSkipIntroSeconds)
           : null;
 
-  /// The intro has skipped itself and the seek has not landed yet. Position
-  /// ticks keep reporting the intro meanwhile — several seconds of them when
-  /// the seek rebuilds an HLS session — and each would bring the pill back
-  /// with a fresh countdown.
-  SkipSegment? _autoSkippedSegment;
+  /// Le passage qui vient d'être sauté, seul ou par la pastille, et que la
+  /// lecture n'a pas encore quitté pour de bon. Ses positions continuent
+  /// d'arriver entre-temps, plusieurs secondes durant quand le saut
+  /// reconstruit une session HLS, et chacune ramènerait la pastille avec un
+  /// compte à rebours neuf.
+  SkipSegment? _skippedSegment;
+
+  /// La seconde où la lecture a été vue hors de [_skippedSegment].
+  int? _leftSkippedAt;
 
   EpisodeNavigationController({
     required ApiClient apiClient,
@@ -407,7 +411,7 @@ class EpisodeNavigationController extends ChangeNotifier {
       }
     }
 
-    if (segment?.kind != _autoSkippedSegment) _autoSkippedSegment = null;
+    _noteSkippedSegment(segment?.kind, positionSeconds);
 
     if (segment == null) {
       if (showSkipIntro) {
@@ -415,7 +419,7 @@ class EpisodeNavigationController extends ChangeNotifier {
         _cancelIntroAutoSkip();
         notifyListeners();
       }
-    } else if (segment.kind == _autoSkippedSegment) {
+    } else if (segment.kind == _skippedSegment) {
       // Already skipped, still seeking: nothing to offer.
     } else if (!showSkipIntro || segment.kind != _skipSegment) {
       // Un récap regardé jusqu'au bout débouche sur l'intro : c'est une autre
@@ -458,6 +462,27 @@ class EpisodeNavigationController extends ChangeNotifier {
       }
       notifyListeners();
     }
+  }
+
+  /// Le passage sauté est-il derrière la lecture ? Une position dehors ne le
+  /// dit pas : un saut annonce sa cible avant d'y être, et les positions
+  /// d'avant peuvent suivre cette annonce. Il faut que la seconde y avance.
+  void _noteSkippedSegment(SkipSegment? here, int positionSeconds) {
+    if (_skippedSegment == null) return;
+    final leftAt = _leftSkippedAt;
+    if (here == _skippedSegment) {
+      _leftSkippedAt = null;
+    } else if (leftAt == null || positionSeconds < leftAt) {
+      _leftSkippedAt = positionSeconds;
+    } else if (positionSeconds > leftAt) {
+      _skippedSegment = null;
+      _leftSkippedAt = null;
+    }
+  }
+
+  void _markSkipped() {
+    _skippedSegment = _skipSegment;
+    _leftSkippedAt = null;
   }
 
   /// Retient le passage à l'épisode suivant quand il lui manque la langue
@@ -518,7 +543,7 @@ class EpisodeNavigationController extends ChangeNotifier {
         timer.cancel();
         introAutoSkipActive = false;
         showSkipIntro = false;
-        _autoSkippedSegment = _skipSegment;
+        _markSkipped();
         onAutoSkipIntro?.call();
         notifyListeners();
         return;
@@ -724,6 +749,7 @@ class EpisodeNavigationController extends ChangeNotifier {
   }
 
   void skipIntro() {
+    if (showSkipIntro) _markSkipped();
     showSkipIntro = false;
     _cancelIntroAutoSkip();
     notifyListeners();

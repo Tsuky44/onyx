@@ -27,6 +27,45 @@ void main() {
         reason: 'Au-dessus du chrome, il éteint la pastille avec l’image.');
   });
 
+  test('rien d’autre que la vidéo et le noir ne se voit pendant le saut', () {
+    for (final name in [
+      'hooks/use_intro_skip_fade.dart',
+      'widgets/intro_fade_veil.dart',
+      'widgets/onyx/onyx_skip_intro_button.dart',
+      'widgets/onyx/onyx_skip_intro_strip.dart',
+    ]) {
+      expect(read(name), isNot(matches(RegExp(r'\bOverlay(Entry|Portal)?\b'))),
+          reason: 'Une image de la barre de lecture posée sur la page '
+              'recouvrait la vidéo au moment du saut : un autre plan, en '
+              'plein cadre ($name).');
+    }
+
+    final shownBy = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .where((file) => file.readAsStringSync().contains('.imageFor('))
+        .map((file) => file.uri.pathSegments.last)
+        .toSet();
+    expect(
+      shownBy,
+      {'onyx_progress_bar.dart', 'onyx_skip_intro_strip.dart'},
+      reason: 'Les images de la barre de lecture se montrent en vignette, sous '
+          'le pointeur et dans la pastille. Ailleurs, elles passeraient pour '
+          'l’image du film, dont elles n’ont ni l’instant ni le cadrage.',
+    );
+  });
+
+  test('le saut attend le noir, et rien ne se propose derrière', () {
+    final flow = read('player_screen_flow.dart');
+    expect(flow, contains('if (!await _introFade.beginSkip('),
+        reason: 'Parti avant le noir, le saut se verrait.');
+    expect(flow, contains('_playerController.hasFirstFrame && '
+        '!_introFade.holdsScreen'),
+        reason: 'L’intro qui suit un récap armerait son compte à rebours sur '
+            'la cible annoncée, avant que l’image n’y soit.');
+  });
+
   test('le son est rendu avant que le moteur ne le soit', () {
     final screen = read('player_screen.dart');
     final fade = screen.indexOf('_introFade.dispose();');

@@ -18,13 +18,18 @@ enum _Phase {
   /// Le compte à rebours finit : l'image et le son s'éteignent.
   fading,
 
+  /// Le saut est demandé et attend que le noir soit complet.
+  closing,
+
   /// Le saut est parti, la lecture n'a pas encore atterri : le noir tient.
   landing,
 }
 
-/// L'intro (ou le récap) qui se passe d'elle-même s'éteint avant le saut :
-/// l'image au noir, le son au silence, sur la fin du compte à rebours. L'image
-/// d'arrivée s'ouvre sur ce noir, et tout revient quand la lecture a atterri.
+/// L'intro (ou le récap) qui se passe s'éteint avant le saut : l'image au
+/// noir, le son au silence, sur la fin du compte à rebours ou, pastille
+/// pressée, en un fondu court. Le saut ne part que sur du noir complet, et
+/// tout revient sur la vraie image d'arrivée, quand la lecture y défile. Rien
+/// d'autre que ce noir ne couvre la vidéo.
 /// Voir `docs/adr/2026-12-01-fytroz-l-intro-s-eteint-avant-le-saut.md`.
 ///
 /// Le fondu suit le compte à rebours, il ne le tient pas : le saut reste celui
@@ -54,9 +59,8 @@ class IntroSkipFade {
   /// La part du compte à rebours qui s'éteint : ses deux dernières secondes.
   static const Duration window = Duration(seconds: 2);
 
-  /// De combien le noir et le silence devancent le saut. Plus que l'avance de
-  /// l'arrivée, qui s'ouvre dans les derniers 4 % du compte à rebours : elle
-  /// doit s'ouvrir sur du noir.
+  /// De combien le noir et le silence devancent le saut, à l'heure du compte à
+  /// rebours. Plus que [painted] : il doit partir d'un noir complet.
   static const Duration lead = Duration(milliseconds: 300);
 
   /// L'écart entre deux réglages du son. Une trentaine d'appels au moteur pour
@@ -67,9 +71,15 @@ class IntroSkipFade {
   /// interruption.
   static const Duration back = AppMotion.emphasis;
 
-  /// Le temps que le noir tient au moins après le saut : celui que l'arrivée
-  /// met à couvrir l'écran. Plus court, le film se verrait autour d'elle.
-  static const Duration minHold = AppMotion.reveal;
+  /// Le temps de s'éteindre quand le saut est demandé avant que l'image ne
+  /// soit noire : la pastille pressée, ou un fondu interrompu en route.
+  static const Duration closing = AppMotion.standard;
+
+  /// Ce qu'on laisse au voile, sa durée écoulée, pour que son dernier noir
+  /// soit à l'écran. Son animation part à l'image qui suit la demande, donc
+  /// finit après la minuterie : sans cette marge, un saut rapide montrait son
+  /// arrivée sous un voile encore translucide.
+  static const Duration painted = Duration(milliseconds: 50);
 
   /// Passé ce délai sans atterrir, tout est rendu. Une session HLS reconstruite
   /// prend 3 à 6 s ; au-delà, mieux vaut une image en retard qu'un écran noir.
@@ -79,8 +89,15 @@ class IntroSkipFade {
   /// loin, le saut n'a pas pris : elle joue toujours l'intro.
   static const Duration strandedAfter = Duration(seconds: 3);
 
-  /// Un moteur qui cherche au point-clé atterrit un peu avant la cible.
-  static const Duration _landingTolerance = Duration(milliseconds: 1500);
+  /// Ce que l'horloge doit avoir défilé à l'arrivée pour que son image soit à
+  /// l'écran. Quelques millisecondes ne suffisent pas : mpv annonce la cible,
+  /// puis la position de sa première image, et un `<video>` se recale sur son
+  /// image clé, avant d'avoir rien montré.
+  static const Duration playedOn = Duration(milliseconds: 100);
+
+  /// Deux positions plus écartées que ça ne se suivent pas : entre les deux,
+  /// la lecture a sauté.
+  static const Duration _leap = Duration(seconds: 1);
 
   /// Un saut parti plus loin en arrière que ça n'est plus le nôtre.
   static const Duration _elsewhere = Duration(seconds: 2);
@@ -90,6 +107,12 @@ class IntroSkipFade {
   final ValueNotifier<IntroVeil> _veil = ValueNotifier<IntroVeil>(_clear);
   ValueListenable<IntroVeil> get veil => _veil;
 
+  /// Un saut est en cours derrière le noir : rien ne se propose tant que
+  /// l'image d'arrivée n'est pas là. Sans cela l'intro qui suit un récap
+  /// armait son compte à rebours sur la cible annoncée, avant d'y être.
+  bool get holdsScreen =>
+      _phase == _Phase.closing || _phase == _Phase.landing;
+
   _Phase _phase = _Phase.idle;
   double _gain = 1;
   bool _disposed = false;
@@ -98,21 +121,33 @@ class IntroSkipFade {
   /// qu'un autre ne commence pas.
   bool _spent = false;
 
+  /// Le voile a fini de se fermer, et ce noir est à l'écran.
+  bool _black = false;
+
   Timer? _ramp;
   Timer? _guard;
-  Timer? _hold;
+  Timer? _dusk;
 
+  /// Le saut qui attend le noir : `true` quand il peut partir, `false` s'il
+  /// n'a plus lieu d'être.
+  Completer<bool>? _departure;
+
+  /// Où la lecture en était au départ du saut, et où il va.
   Duration _from = Duration.zero;
   Duration _target = Duration.zero;
-  Duration? _outAt;
-  bool _landed = false;
-  bool _mayReturn = false;
+
+  /// La dernière position rapportée, et celle d'où la lecture défile une fois
+  /// sortie du passage (nul tant qu'elle y est).
+  Duration _last = Duration.zero;
+  Duration? _landedAt;
+
+  bool get _canFade => AppForeground.isVisible && mayFade();
 
   /// Le compte à rebours vient de bouger : démarré, d'une seconde de moins,
   /// mis en attente sous la souris, gelé, rangé.
   void follow(EpisodeNavigationController? nav) {
-    // Le saut est parti : seul l'atterrissage, ou sa garde, rend l'image.
-    if (_disposed || _phase == _Phase.landing) return;
+    // Le saut est demandé : seul l'atterrissage, ou sa garde, rend l'image.
+    if (_disposed || holdsScreen) return;
     if (nav == null ||
         !nav.showSkipIntro ||
         nav.introAutoSkipCountdown == null ||
@@ -123,58 +158,77 @@ class IntroSkipFade {
       if (_phase == _Phase.fading) _giveBack();
       return;
     }
-    if (_phase != _Phase.idle || _spent) return;
-    if (!AppForeground.isVisible || !mayFade()) return;
+    if (_phase != _Phase.idle || _spent || !_canFade) return;
 
     final left = Duration(seconds: nav.introCountdownSeconds);
     final over = left - lead;
     if (over <= Duration.zero) return;
     _phase = _Phase.fading;
-    _veil.value = (dark: true, over: over);
-    _rampTo(0, over);
+    _darken(over);
     // Le saut doit être parti une seconde après l'heure dite. Sinon le compte
     // à rebours est mort sans le dire, et personne d'autre ne rendrait rien.
     _arm(left + const Duration(seconds: 1));
   }
 
-  /// Le saut part vers [target], de lui-même ou par la pastille pressée. Un
-  /// fondu en cours va au bout, et le noir tient jusqu'à l'atterrissage. Sans
-  /// fondu en cours, le saut coupe comme avant.
-  void beginSkip(Duration target) {
-    if (_disposed || _phase != _Phase.fading) return;
-    _phase = _Phase.landing;
-    _from = position();
+  /// Le saut vers [target] est demandé, par le compte à rebours ou par la
+  /// pastille pressée. Répond quand il peut partir : tout de suite si l'image
+  /// est déjà noire, sinon au bout d'un fondu court. Le noir tient ensuite
+  /// jusqu'à l'atterrissage.
+  ///
+  /// Répond non quand autre chose a pris la lecture pendant ce fondu (une
+  /// recherche, une pause, l'épisode suivant, la sortie) : le saut est annulé.
+  /// Là où rien ne s'éteint (animations réduites, petite fenêtre, pause), il
+  /// part aussitôt et coupe.
+  Future<bool> beginSkip(Duration target) {
+    if (_disposed) return Future<bool>.value(false);
+    if (_phase == _Phase.idle && !_canFade) return Future<bool>.value(true);
+    // Un saut qui attendait encore cède sa place.
+    _depart(false);
     _target = target;
-    _outAt = null;
-    _landed = false;
-    _mayReturn = false;
-    _hold?.cancel();
-    _hold = Timer(minHold, () {
-      _mayReturn = true;
-      if (_landed) _giveBack();
-    });
+    if (_black) {
+      _takeOff();
+      return Future<bool>.value(true);
+    }
+    _phase = _Phase.closing;
     _arm(landingLimit);
+    _darken(closing);
+    final departure = Completer<bool>();
+    _departure = departure;
+    return departure.future;
   }
 
   /// La lecture rapporte une position.
   ///
   /// Être hors du passage ne suffit pas pour avoir atterri : une session HLS
-  /// qui se reconstruit annonce la cible des secondes avant d'y être. Il faut
-  /// que l'horloge y avance.
+  /// qui se reconstruit annonce la cible des secondes avant d'y être, et des
+  /// positions d'avant le saut peuvent encore suivre cette annonce. Il faut
+  /// que l'horloge y défile sans à-coup, de [playedOn] : c'est le seul signe
+  /// d'une image que tous les moteurs ont en commun.
   void notePosition(Duration now) {
-    if (_disposed || _phase != _Phase.landing || _landed) return;
-    final out = now >= _target - _landingTolerance || now < _from - _elsewhere;
-    if (!out) {
-      if (now - _from > strandedAfter) interrupt();
+    if (_disposed || _phase != _Phase.landing) return;
+    final leapt = (now - _last).abs() > _leap;
+    _last = now;
+    if (leapt) {
+      final out = now >= _target ||
+          now < _from - _elsewhere ||
+          now > _from + strandedAfter;
+      _landedAt = out ? now : null;
       return;
     }
-    final first = _outAt;
-    if (first == null || now <= first) {
-      _outAt = now;
+    final landedAt = _landedAt;
+    if (landedAt == null) {
+      if (now >= _target) {
+        _landedAt = now;
+      } else if (now - _from > strandedAfter) {
+        interrupt();
+      }
       return;
     }
-    _landed = true;
-    if (_mayReturn) _giveBack();
+    if (now < landedAt) {
+      _landedAt = now;
+    } else if (now - landedAt >= playedOn) {
+      _giveBack();
+    }
   }
 
   /// Quelque chose passe avant le fondu : une pause, une recherche, un doigt
@@ -207,7 +261,40 @@ class IntroSkipFade {
   }
 
   void _onForeground() {
-    if (!AppForeground.isVisible) cut();
+    if (AppForeground.isVisible) return;
+    // Plus personne ne regarde : le saut qui attendait le noir part sans lui.
+    _depart(true);
+    cut();
+  }
+
+  /// Ferme le voile et le son en [over]. Le saut qui l'attend part dès que ce
+  /// noir est à l'écran.
+  void _darken(Duration over) {
+    _veil.value = (dark: true, over: over);
+    _rampTo(0, over);
+    _dusk?.cancel();
+    _dusk = Timer(over + painted, () {
+      _dusk = null;
+      _black = true;
+      if (_phase != _Phase.closing) return;
+      _takeOff();
+      _depart(true);
+    });
+  }
+
+  /// Le saut part : à la lecture, maintenant, de dire où elle se pose.
+  void _takeOff() {
+    _phase = _Phase.landing;
+    _from = position();
+    _last = _from;
+    _landedAt = null;
+    _arm(landingLimit);
+  }
+
+  void _depart(bool go) {
+    final departure = _departure;
+    _departure = null;
+    departure?.complete(go);
   }
 
   void _giveBack() {
@@ -219,10 +306,12 @@ class IntroSkipFade {
   /// Plus rien en cours, plus rien à attendre.
   void _settle() {
     _phase = _Phase.idle;
+    _black = false;
     _guard?.cancel();
     _guard = null;
-    _hold?.cancel();
-    _hold = null;
+    _dusk?.cancel();
+    _dusk = null;
+    _depart(false);
   }
 
   void _arm(Duration limit) {
