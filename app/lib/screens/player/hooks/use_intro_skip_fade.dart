@@ -113,6 +113,11 @@ class IntroSkipFade {
   bool get holdsScreen =>
       _phase == _Phase.closing || _phase == _Phase.landing;
 
+  /// Le saut est demandé et attend son noir. La pastille est déjà rangée : le
+  /// second clic d'un double clic tombe sur l'image, et ne doit ni mettre en
+  /// pause ni annuler ce que le premier vient de demander.
+  bool get awaitsBlack => _phase == _Phase.closing;
+
   _Phase _phase = _Phase.idle;
   double _gain = 1;
   bool _disposed = false;

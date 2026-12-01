@@ -60,6 +60,11 @@ void main() {
     final flow = read('player_screen_flow.dart');
     expect(flow, contains('if (!await _introFade.beginSkip('),
         reason: 'Parti avant le noir, le saut se verrait.');
+    expect(flow, contains('if (_introFade.awaitsBlack) return;'),
+        reason: 'Le second clic d’un double clic sur la pastille mettrait le '
+            'film en pause, et annulerait le saut.');
+    expect('forgetSkip();'.allMatches(flow), hasLength(2),
+        reason: 'Un saut refusé, ou demandé et raté : la pastille revient.');
     expect(flow, contains('_playerController.hasFirstFrame && '
         '!_introFade.holdsScreen'),
         reason: 'L’intro qui suit un récap armerait son compte à rebours sur '

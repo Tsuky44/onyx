@@ -499,6 +499,18 @@ void main() {
   });
 
   group('la pastille pressée à la main', () {
+    onBench('attend son noir, et le dit, le temps que l’image s’éteigne',
+        (tester, bench) async {
+      expect(bench.fade.awaitsBlack, isFalse);
+      bench.enterIntro();
+      bench.press();
+      expect(bench.fade.awaitsBlack, isTrue);
+      await tester.pump(IntroSkipFade.closing + IntroSkipFade.painted);
+      await tester.pump(_ms);
+      expect(bench.fade.awaitsBlack, isFalse, reason: 'le saut est parti');
+      expect(bench.departures, 1);
+    });
+
     Future<void> expectDeparture(WidgetTester tester, _Bench bench) async {
       expect(bench.dark, isTrue);
       expect(bench.fade.veil.value.over, IntroSkipFade.closing);

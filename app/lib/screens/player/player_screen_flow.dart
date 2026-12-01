@@ -114,6 +114,7 @@ extension _PlayerFlow on _PlayerScreenState {
   void _pauseByChoice() => _playerController.pause();
 
   void _togglePlayPause() {
+    if (_introFade.awaitsBlack) return;
     // En pause parce que la lecture est passée ailleurs : relancer ici, c'est
     // la reprendre, pas lire en double.
     if (_handoff.handedOffTo != null) {
@@ -168,8 +169,16 @@ extension _PlayerFlow on _PlayerScreenState {
     final skip = _seekPastIntro(nav.introSkipTarget);
     // Rangée dès la pression : l'image s'éteint derrière, puis se cherche.
     nav.skipIntro();
-    await skip;
-    if (!mounted || _isDisposing) return;
+    try {
+      await skip;
+    } on Object {
+      // Demandé à la main, il peut se redemander. Le saut automatique, lui, ne
+      // se repropose pas : il échouerait en boucle, un noir toutes les cinq
+      // secondes.
+      nav.forgetSkip();
+      rethrow;
+    }
+    if (!mounted || _isDisposing || _isLeaving) return;
     _showControlsTransient();
   }
 
@@ -177,7 +186,11 @@ extension _PlayerFlow on _PlayerScreenState {
   /// ni l'ancienne ni la nouvelle ne se voient sauter. Refusé, l'image et le
   /// son reviennent tout de suite, sans attendre la garde du fondu.
   Future<void> _seekPastIntro(int target) async {
-    if (!await _introFade.beginSkip(Duration(seconds: target))) return;
+    final nav = _episodeNav;
+    if (!await _introFade.beginSkip(Duration(seconds: target))) {
+      nav?.forgetSkip();
+      return;
+    }
     try {
       await _seekTo(target, introSkip: true);
     } on Object {

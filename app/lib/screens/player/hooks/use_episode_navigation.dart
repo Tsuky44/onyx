@@ -485,6 +485,12 @@ class EpisodeNavigationController extends ChangeNotifier {
     _leftSkippedAt = null;
   }
 
+  /// Le saut demandé n'a pas eu lieu : le passage se propose de nouveau.
+  void forgetSkip() {
+    _skippedSegment = null;
+    _leftSkippedAt = null;
+  }
+
   /// Retient le passage à l'épisode suivant quand il lui manque la langue
   /// qu'on suit, et lève la carte qui pose la question. Rend vrai tant que
   /// l'enchaînement ne doit pas se faire.

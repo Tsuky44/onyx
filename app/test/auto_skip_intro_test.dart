@@ -227,6 +227,21 @@ void main() {
     expect(skipped, 0);
   });
 
+  testWidgets('un saut qui n’a pas eu lieu repropose la pastille',
+      (tester) async {
+    final nav = buildController(onAutoSkipIntro: () {});
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    nav.skipIntro();
+    nav.checkPosition(21, mediaDurationSeconds: 3000);
+    expect(nav.showSkipIntro, isFalse, reason: 'le saut est en route');
+
+    nav.forgetSkip();
+    nav.checkPosition(22, mediaDurationSeconds: 3000);
+    expect(nav.showSkipIntro, isTrue);
+  });
+
   testWidgets('an intro that opens the episode waits for the picture',
       (tester) async {
     await PlaybackPreferencesStorage.setAutoSkipIntro(true);
