@@ -4,7 +4,7 @@ import 'onyx/onyx_chrome_theme.dart';
 
 /// Le voile de l'écran de pause : léger au milieu, pour qu'on reconnaisse
 /// l'image, et plus dense en bas à gauche, derrière la fiche. Un peu aussi en
-/// bas, sous la barre et la carte, et en haut, sous « En pause ».
+/// bas, sous la barre et la carte, et en haut, sous l'heure et « En pause ».
 ///
 /// Plat, sans flou (ADR-0048) et sans calque : quatre aplats, repeints
 /// seulement quand l'image change de place.

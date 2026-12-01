@@ -8,12 +8,11 @@ import '../../../theme/app_motion.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../pause_info_content.dart';
 import 'onyx/onyx_chrome_theme.dart';
-import 'pause_clock.dart';
 import 'pause_info_layout.dart';
 
 /// La fiche de l'écran de pause, en bas à gauche de l'image, de haut en bas :
-/// l'heure, le logo, la saison et l'épisode, son titre, la ligne de dates et
-/// de genres, puis le résumé.
+/// le logo, la saison et l'épisode, son titre, la ligne de dates et de genres,
+/// puis le résumé.
 ///
 /// Elle ne décide de rien : [PauseInfoLayout] lui dit les blocs qui tiennent,
 /// leurs lignes et l'échelle. Posée sur le bas de [PauseInfoLayout.body], un
@@ -23,14 +22,10 @@ class PauseInfoSheet extends StatelessWidget {
     super.key,
     required this.content,
     required this.layout,
-    required this.time,
   });
 
   final PauseInfoContent content;
   final PauseInfoLayout layout;
-
-  /// « 22:16 ».
-  final String time;
 
   @override
   Widget build(BuildContext context) {
@@ -64,11 +59,6 @@ class PauseInfoSheet extends StatelessWidget {
 
   Widget _block(PauseInfoSlot slot, double scale, double width) =>
       switch (slot.block) {
-        PauseInfoBlock.clock => PauseClock(
-            key: const ValueKey('pause-info-clock'),
-            time: time,
-            size: layout.clockSize,
-          ),
         PauseInfoBlock.mark => _Mark(
             content: content,
             scale: scale,

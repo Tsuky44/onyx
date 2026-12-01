@@ -90,6 +90,7 @@ void main() {
   }
 
   Map<String, Rect> rectsOf(PauseInfoLayout layout) => {
+        if (layout.clock case final clock?) 'clock': clock,
         for (final slot in layout.slots) slot.block.name: slot.rect,
         if (layout.status case final status?) 'status': status,
         if (layout.next case final next?) 'next': next,
@@ -150,6 +151,15 @@ void main() {
             greaterThanOrEqualTo(slots[i - 1].rect.bottom - slack),
             reason: name);
       }
+      final clock = layout.clock;
+      if (clock != null && slots.isNotEmpty) {
+        expect(
+          slots.first.rect.top - clock.bottom,
+          greaterThanOrEqualTo(
+              PauseInfoMetrics.clockGap * layout.scale - slack),
+          reason: name,
+        );
+      }
       final footer = layout.footer;
       final body = layout.body;
       if (footer == null || body == null) return;
@@ -182,6 +192,9 @@ void main() {
       for (final slot in layout.slots) {
         expect(slot.rect.right, lessThan(status.left), reason: name);
       }
+      if (layout.clock case final clock?) {
+        expect(clock.right, lessThan(status.left), reason: name);
+      }
     });
   });
 
@@ -194,7 +207,6 @@ void main() {
 
   test('un écran ordinaire porte toute la fiche et l’épisode suivant', () {
     const full = [
-      PauseInfoBlock.clock,
       PauseInfoBlock.mark,
       PauseInfoBlock.episodeLine,
       PauseInfoBlock.title,
@@ -206,6 +218,7 @@ void main() {
         final layout = layoutOf(window, film);
         final reason = '$window, film $film';
         expect(blocksOf(layout), full, reason: reason);
+        expect(layout.clock, isNotNull, reason: reason);
         expect(layout.next, isNotNull, reason: reason);
         expect(layout.statusLines, 3, reason: reason);
         expect(layout.footerInBand, isFalse, reason: reason);
@@ -216,7 +229,6 @@ void main() {
 
   test('un film montre aussi son accroche et son générique', () {
     expect(blocksOf(layoutOf(const Size(1920, 1080), 2.39, content: 'film')), [
-      PauseInfoBlock.clock,
       PauseInfoBlock.mark,
       PauseInfoBlock.meta,
       PauseInfoBlock.tagline,
@@ -231,8 +243,8 @@ void main() {
     final square = layoutOf(const Size(1280, 1024), 16 / 9);
     expect(square.scale, closeTo(wide.scale, 0.001));
     expect(square.clockSize, closeTo(wide.clockSize, 0.01));
-    // Un cinquième de la hauteur de l'image.
-    expect(wide.clockSize, closeTo(144, 0.01));
+    // De la marge du texte au bord droit de son cadre, pour « 00 00 ».
+    expect(wide.clockSize, closeTo(175.13, 0.01));
     // Sur un grand écran tout grandit, moins vite que l'image.
     final huge = layoutOf(const Size(3440, 1440), 2.39);
     expect(huge.scale, greaterThan(1.8));
@@ -254,17 +266,17 @@ void main() {
   test('sur une image qui rapetisse, les blocs s’effacent dans l’ordre', () {
     // Ce qui part en premier est en tête.
     const order = [
-      PauseInfoBlock.overview,
-      PauseInfoBlock.meta,
-      PauseInfoBlock.episodeLine,
-      PauseInfoBlock.title,
-      PauseInfoBlock.clock,
-      PauseInfoBlock.mark,
+      'overview',
+      'meta',
+      'episodeLine',
+      'title',
+      'clock',
+      'mark',
     ];
     var gone = 0;
     for (var width = 1600; width >= 160; width -= 1) {
       final layout = layoutOf(Size(width.toDouble(), width * 9 / 16), 16 / 9);
-      final kept = blocksOf(layout);
+      final kept = rectsOf(layout).keys;
       final missing = [
         for (final block in order)
           if (!kept.contains(block)) block,
@@ -301,16 +313,123 @@ void main() {
     expect(rectsOf(layout), isEmpty);
   });
 
-  test('l’heure tient dans la colonne qu’on lui donne', () {
-    everywhere((name, window, picture, layout) {
-      for (final slot in layout.slots) {
-        if (slot.block != PauseInfoBlock.clock) continue;
-        expect(PauseClock.widthFor(layout.clockSize),
-            lessThanOrEqualTo(slot.rect.width + slack),
+  group('l’heure', () {
+    test('est dans le cadre tracé sur l’image, contre la marge du texte', () {
+      var seen = 0;
+      everywhere((name, window, picture, layout) {
+        final clock = layout.clock;
+        if (clock == null) return;
+        seen++;
+        // Le tracé de l'utilisateur, en fractions de l'image. Sa gauche n'en
+        // est pas : c'est la marge, plafonnée, qui la donne.
+        expect(clock.top,
+            greaterThanOrEqualTo(picture.top + picture.height * 0.053 - slack),
             reason: name);
-        expect(slot.rect.height,
-            closeTo(PauseClock.heightFor(layout.clockSize), slack),
+        expect(clock.bottom,
+            lessThanOrEqualTo(picture.top + picture.height * 0.41 + slack),
             reason: name);
+        expect(clock.right,
+            lessThanOrEqualTo(picture.left + picture.width * 0.391 + slack),
+            reason: name);
+        expect(clock.left, closeTo(layout.footer!.left, slack), reason: name);
+        // Sa place est celle de ses chiffres, sans déformation.
+        expect(clock.width, closeTo(PauseClock.widthFor(layout.clockSize), slack),
+            reason: name);
+        expect(
+            clock.height, closeTo(PauseClock.heightFor(layout.clockSize), slack),
+            reason: name);
+        expect(layout.clockSize, greaterThan(0), reason: name);
+      });
+      expect(seen, greaterThan(0));
+    });
+
+    test('remplit son cadre, et y est centrée en hauteur', () {
+      for (final window in const [
+        Size(1280, 720),
+        Size(1909, 1110),
+        Size(1920, 1080),
+        Size(2560, 1080),
+        Size(1918, 1550),
+        Size(3440, 1440),
+      ]) {
+        final picture = NativeVideoFraming.pictureRect(
+            VideoDisplayMode.original.fit, 16 / 9, window);
+        final clock = layoutOf(window, 16 / 9).clock!;
+        expect(clock.right, closeTo(picture.left + picture.width * 0.39, slack),
+            reason: '$window');
+        expect(clock.center.dy,
+            closeTo(picture.top + picture.height * (0.053 + 0.41) / 2, slack),
+            reason: '$window');
+      }
+    });
+
+    test('est plus grande qu’un cinquième de l’image, 4:3 excepté', () {
+      // Sa taille d'avant son cadre. Une image 4:3 a un cadre plus étroit.
+      for (final window in windows.take(14)) {
+        for (final film in films.take(3)) {
+          final picture = NativeVideoFraming.pictureRect(
+              VideoDisplayMode.original.fit, film, window);
+          expect(layoutOf(window, film).clockSize,
+              greaterThan(picture.height * 0.2),
+              reason: '$window, film $film');
+        }
+      }
+    });
+
+    test('rapetisse quand la fiche monte, sans passer la marge du haut', () {
+      // Un film large sur un téléviseur : la fiche arrive dans le cadre.
+      const window = Size(1280, 720);
+      final layout = layoutOf(window, 2.39);
+      final clock = layout.clock!;
+      expect(layout.clockSize, lessThan(layoutOf(window, 16 / 9).clockSize));
+      expect(clock.top, closeTo(layout.status!.top, slack));
+      expect(layout.slots.first.rect.top - clock.bottom,
+          closeTo(PauseInfoMetrics.clockGap * layout.scale, slack));
+      // Le texte agrandi la rapetisse encore, sans l'effacer.
+      final larger = PauseInfoLayout.of(
+        window: window,
+        picture: NativeVideoFraming.pictureRect(
+            VideoDisplayMode.original.fit, 2.39, window),
+        blocks: contents['épisode']!,
+        textScale: 1.3,
+      );
+      expect(larger.clockSize, lessThan(layout.clockSize));
+      expect(larger.clockSize, greaterThan(0));
+    });
+
+    test('sur la capture, remplit le tracé et laisse le reste à sa place', () {
+      // La capture de l'utilisateur, en pixels : l'image y commence à (-2, 8),
+      // et le cadre rouge y est tracé.
+      const traced = Rect.fromLTRB(54, 59, 747, 455);
+      final layout = PauseInfoLayout.of(
+        window: const Size(1909, 1110),
+        picture: const Rect.fromLTWH(-2, 8, 1918, 1078.875),
+        blocks: contents['épisode']!,
+      );
+      final clock = layout.clock!;
+      expect(inside(clock, traced), isTrue, reason: '$clock');
+      expect(clock.right, greaterThan(traced.right - 2));
+      expect(clock.center.dy, closeTo(traced.center.dy, 1.5));
+      expect(layout.clockSize, closeTo(262.4, 0.1));
+
+      // Ce que l'écran montrait avant que l'heure ne bouge.
+      const before = {
+        'mark': Rect.fromLTRB(93.9, 486.516, 941.25, 587.139),
+        'episodeLine': Rect.fromLTRB(93.9, 605.675, 941.25, 630.675),
+        'title': Rect.fromLTRB(93.9, 638.619, 941.25, 726.619),
+        'meta': Rect.fromLTRB(93.9, 739.859, 941.25, 767.859),
+        'overview': Rect.fromLTRB(93.9, 783.746, 941.25, 919.746),
+        'status': Rect.fromLTRB(1555.303, 83.521, 1820.1, 180.409),
+        'next': Rect.fromLTRB(1369.945, 769.379, 1820.1, 919.746),
+        'footer': Rect.fromLTRB(93.9, 954.17, 1820.1, 1011.354),
+      };
+      final now = rectsOf(layout)..remove('clock');
+      expect(now.keys, unorderedEquals(before.keys));
+      for (final MapEntry(:key, value: rect) in before.entries) {
+        expect(now[key]!.left, closeTo(rect.left, slack), reason: key);
+        expect(now[key]!.top, closeTo(rect.top, slack), reason: key);
+        expect(now[key]!.right, closeTo(rect.right, slack), reason: key);
+        expect(now[key]!.bottom, closeTo(rect.bottom, slack), reason: key);
       }
     });
   });
@@ -355,23 +474,20 @@ void main() {
     test('garde les minutes, en gris, lisibles sur une image blanche', () {
       final alpha = PauseClock.minutesColor.a;
       everywhere((name, window, picture, layout) {
-        for (final slot in layout.slots) {
-          if (slot.block != PauseInfoBlock.clock) continue;
-          // 3 : le seuil d'un grand texte gras.
-          for (final point in [
-            slot.rect.topLeft,
-            slot.rect.bottomLeft,
-            slot.rect.topLeft +
-                Offset(PauseClock.widthFor(layout.clockSize), 0),
-            slot.rect.bottomLeft +
-                Offset(PauseClock.widthFor(layout.clockSize), 0),
-          ]) {
-            expect(
-              contrastOnWhite(PauseInfoVeil.opacityAt(picture, point), alpha),
-              greaterThanOrEqualTo(3),
-              reason: name,
-            );
-          }
+        final clock = layout.clock;
+        if (clock == null) return;
+        // 3 : le seuil d'un grand texte gras.
+        for (final point in [
+          clock.topLeft,
+          clock.topRight,
+          clock.bottomLeft,
+          clock.bottomRight,
+        ]) {
+          expect(
+            contrastOnWhite(PauseInfoVeil.opacityAt(picture, point), alpha),
+            greaterThanOrEqualTo(3),
+            reason: name,
+          );
         }
       });
     });

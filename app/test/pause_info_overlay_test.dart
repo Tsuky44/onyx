@@ -118,8 +118,8 @@ void main() {
   });
 
   testWidgets(
-      'en bas à gauche, de haut en bas : l’heure, la série, l’épisode, son '
-      'titre, la ligne de dates, le résumé', (tester) async {
+      'à gauche, sur la même marge : l’heure en haut ; en bas la série, '
+      'l’épisode, son titre, la ligne de dates, le résumé', (tester) async {
     await pump(tester);
 
     final rects = [
@@ -190,8 +190,9 @@ void main() {
 
     expect(tester.getRect(key('overview')).bottom, greaterThan(1440 * 0.8));
     expect(tester.getRect(key('next')).bottom, greaterThan(1440 * 0.8));
-    // Et le haut de l'écran ne porte qu'« En pause ».
-    expect(tester.getRect(key('clock')).top, greaterThan(1440 * 0.3));
+    // Et le haut de l'écran ne porte que l'heure et « En pause ».
+    expect(tester.getRect(key('clock')).bottom, lessThan(1440 * 0.41));
+    expect(tester.getRect(key('mark-name')).top, greaterThan(1440 * 0.41));
     // Le film ne prend pas toute la largeur : ses côtés restent vides.
     final picture = pictureOf(window, 2.2);
     expect(tester.getRect(key('clock')).left, greaterThan(picture.left));
@@ -268,6 +269,37 @@ void main() {
     now = DateTime(2026, 12, 1, 22, 17);
     await tester.pump(const Duration(seconds: 30));
     expect(clockOf(tester).time, '22:17');
+  });
+
+  testWidgets(
+      'l’heure garde sa place et sa taille d’une minute à l’autre, et quand le '
+      'résumé s’allonge', (tester) async {
+    await pump(tester, clock: () => DateTime(2026, 12, 1, 0, 0));
+    final place = tester.getRect(key('clock'));
+    final size = clockOf(tester).size;
+    expect(size, greaterThan(0));
+
+    await pump(tester, clock: () => DateTime(2026, 12, 1, 11, 11));
+    expect(tester.getRect(key('clock')), place);
+    expect(clockOf(tester).size, size);
+
+    final title = tester.getRect(key('title'));
+    await pump(
+      tester,
+      content: PauseInfoContent(
+        isEpisode: true,
+        title: episode.title,
+        showTitle: episode.showTitle,
+        episodeLine: episode.episodeLine,
+        meta: episode.meta,
+        overview: film.overview,
+        endClock: episode.endClock,
+        nextEpisodeTitle: episode.nextEpisodeTitle,
+      ),
+    );
+    // La fiche monte, l'heure ne bouge pas.
+    expect(tester.getRect(key('title')).top, lessThan(title.top));
+    expect(tester.getRect(key('clock')), place);
   });
 
   testWidgets('les heures en blanc, les minutes en gris, sans deux-points',

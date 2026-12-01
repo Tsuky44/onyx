@@ -7,9 +7,8 @@ import '../pause_info_content.dart';
 import 'pause_clock.dart';
 
 /// Les blocs de la fiche de l'écran de pause, dans l'ordre où ils se lisent,
-/// de haut en bas.
+/// de haut en bas. L'heure n'en est pas : elle a son cadre, en haut de l'image.
 enum PauseInfoBlock {
-  clock,
   mark,
   episodeLine,
   title,
@@ -150,10 +149,27 @@ abstract final class PauseInfoMetrics {
   static const double hintWidth = 270;
   static const double creditGap = 4;
 
+  /// Le cadre de l'heure, en fractions de l'image : celui que l'utilisateur a
+  /// tracé sur une capture. Son bord gauche est la marge du texte.
+  static const double clockTop = 0.053;
+  static const double clockBottom = 0.41;
+  static const double clockRight = 0.39;
+
+  /// Le jour entre l'heure et la fiche, au moins.
+  static const double clockGap = 18;
+
+  /// La hauteur que la fiche laisse à l'heure au-dessus d'elle : une ligne de
+  /// chiffres de [size], ou moins si elle ne tenait pas dans [column].
+  ///
+  /// C'est elle qui décide des blocs qui s'effacent. Elle vient du temps où
+  /// l'heure était posée sur la fiche, et n'a pas changé avec son cadre : un
+  /// titre garde les mêmes blocs, à la même place.
+  static double clockRoom(double size, double column) =>
+      (math.min(size, column / 2.6) * 0.86).ceilToDouble();
+
   /// Le jour au-dessus d'un bloc, quand il n'est pas le premier.
   static double gapAbove(PauseInfoBlock block) => switch (block) {
-        PauseInfoBlock.clock => 0,
-        PauseInfoBlock.mark => 18,
+        PauseInfoBlock.mark => 0,
         PauseInfoBlock.episodeLine => 14,
         PauseInfoBlock.title => 6,
         PauseInfoBlock.meta => 10,
@@ -229,12 +245,15 @@ class PauseInfoSlot {
 /// la barre. La carte de l'épisode suivant et les lignes d'« En pause »
 /// s'effacent de leur côté, dès qu'elles ne laisseraient pas à la fiche une
 /// colonne lisible.
+///
+/// L'heure a son cadre, en haut à gauche, qu'elle remplit sans en sortir : la
+/// fiche qui monte la pousse, puis la rapetisse ([_clockIn]).
 class PauseInfoLayout {
   const PauseInfoLayout._({
     required this.scale,
     required this.slots,
     required this.body,
-    required this.clockSize,
+    required this.clock,
     required this.status,
     required this.statusLines,
     required this.next,
@@ -296,7 +315,7 @@ class PauseInfoLayout {
       scale: floor,
       slots: const [],
       body: null,
-      clockSize: 0,
+      clock: null,
       status: null,
       statusLines: 0,
       next: null,
@@ -317,8 +336,12 @@ class PauseInfoLayout {
   /// suivant. Null quand l'image ne porte aucun bloc.
   final Rect? body;
 
-  /// Le corps de l'heure, mesuré sur l'image. Sans effet quand elle s'efface.
-  final double clockSize;
+  /// L'heure : l'encre de ses chiffres, pas leurs boîtes ([PauseClock]). Null
+  /// quand elle s'efface.
+  final Rect? clock;
+
+  /// Le corps de ses chiffres.
+  double get clockSize => (clock?.height ?? 0.0) / PauseClock.heightFor(1);
 
   /// « En pause », la date et la fin, en haut à droite.
   final Rect? status;
@@ -433,21 +456,23 @@ class PauseInfoLayout {
       statusWidth,
       hasNext ? PauseInfoMetrics.nextWidth * scale : 0.0,
     );
-    final column = math.min(
-      PauseInfoMetrics.columnWidth * scale,
-      inner.width - right - (right > 0 ? PauseInfoMetrics.columnGap * scale : 0),
-    );
+    // Ce que « En pause » et l'épisode suivant laissent à gauche d'eux.
+    final free = inner.width -
+        right -
+        (right > 0 ? PauseInfoMetrics.columnGap * scale : 0.0);
+    final column = math.min(PauseInfoMetrics.columnWidth * scale, free);
     if (column <= 0) return null;
 
-    final clockSize = math.min(
-      picture.height * plan.clock,
-      column / PauseClock.widthFor(1),
-    );
-    final pieces = _pieces(plan, blocks, clockSize: clockSize, scale: scale);
+    final pieces = _pieces(plan, blocks, scale);
     final total =
         pieces.fold<double>(0, (sum, piece) => sum + piece.gap + piece.height);
+    final clockGap = pieces.isEmpty ? 0.0 : PauseInfoMetrics.clockGap * scale;
+    final clockRoom = plan.clock > 0
+        ? PauseInfoMetrics.clockRoom(picture.height * plan.clock, column) +
+            clockGap
+        : 0.0;
     // Un demi-point de marge : les sommes de fractions ne tombent pas juste.
-    if (total > height - 0.5) return null;
+    if (clockRoom + total > height - 0.5) return null;
 
     final slots = <PauseInfoSlot>[];
     var top = bottom - total;
@@ -461,14 +486,26 @@ class PauseInfoLayout {
       ));
       top += piece.height;
     }
+    final clock = plan.clock > 0
+        ? _clockIn(
+            picture,
+            inner: inner,
+            width: free,
+            floor: bottom - total - clockGap,
+          )
+        : null;
     return PauseInfoLayout._(
       scale: scale,
       slots: slots,
       body: slots.isEmpty
           ? null
           : Rect.fromLTRB(
-              inner.left, inner.top, inner.left + column, bottom),
-      clockSize: clockSize,
+              inner.left,
+              math.max(inner.top, clock?.bottom ?? inner.top),
+              inner.left + column,
+              bottom,
+            ),
+      clock: clock,
       status: statusLines == 0
           ? null
           : Rect.fromLTWH(
@@ -485,6 +522,41 @@ class PauseInfoLayout {
       footer: footer,
       footerInBand: inBand,
       showHint: inner.width >= PauseInfoMetrics.hintMinWidth * scale,
+    );
+  }
+
+  /// L'heure dans son cadre : la plus grande qui y tienne sans passer les
+  /// marges du texte ([inner]), contre celle de gauche et centrée en hauteur.
+  /// [width] est ce que ses voisins de droite lui laissent, [floor] le haut de
+  /// la fiche avec toutes ses lignes, moins le jour : une fiche qui monte dans
+  /// le cadre la pousse vers le haut, puis la rapetisse.
+  static Rect _clockIn(
+    Rect picture, {
+    required Rect inner,
+    required double width,
+    required double floor,
+  }) {
+    final frameTop = picture.top + picture.height * PauseInfoMetrics.clockTop;
+    final frameBottom =
+        picture.top + picture.height * PauseInfoMetrics.clockBottom;
+    final right = math.min(
+      picture.left + picture.width * PauseInfoMetrics.clockRight,
+      inner.left + width,
+    );
+    final top = math.max(frameTop, inner.top);
+    final bottom = math.min(frameBottom, floor);
+    final size = math.min(
+      (right - inner.left) / PauseClock.widthFor(1),
+      (bottom - top) / PauseClock.heightFor(1),
+    );
+    final height = PauseClock.heightFor(size);
+    final centered = (frameTop + frameBottom - height) / 2;
+    return Rect.fromLTWH(
+      inner.left,
+      // Pas `clamp` : un arrondi qui inverse ses bornes y est une erreur.
+      math.max(top, math.min(centered, bottom - height)),
+      PauseClock.widthFor(size),
+      height,
     );
   }
 
@@ -520,10 +592,9 @@ class PauseInfoLayout {
 
   static List<_Piece> _pieces(
     _Plan plan,
-    PauseInfoBlocks blocks, {
-    required double clockSize,
-    required double scale,
-  }) {
+    PauseInfoBlocks blocks,
+    double scale,
+  ) {
     final pieces = <_Piece>[];
     void add(PauseInfoBlock block, double height, {int lines = 1}) {
       pieces.add(_Piece(
@@ -534,9 +605,6 @@ class PauseInfoLayout {
       ));
     }
 
-    if (plan.clock > 0) {
-      add(PauseInfoBlock.clock, PauseClock.heightFor(clockSize));
-    }
     if (blocks.mark && plan.mark) {
       add(
         PauseInfoBlock.mark,
@@ -593,8 +661,8 @@ class _Plan {
     this.overviewLines = 3,
   });
 
-  /// Le corps de l'heure, en fraction de la hauteur de l'image. 0 : pas
-  /// d'heure.
+  /// La part de l'image gardée pour l'heure ([PauseInfoMetrics.clockRoom]).
+  /// 0 : pas d'heure.
   final double clock;
   final bool mark;
   final bool episodeLine;

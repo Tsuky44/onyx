@@ -10,15 +10,17 @@ import '../../../utils/format.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../pause_info_content.dart';
 import 'onyx/onyx_chrome_theme.dart';
+import 'pause_clock.dart';
 import 'pause_info_footer.dart';
 import 'pause_info_layout.dart';
 import 'pause_info_sheet.dart';
 import 'pause_info_veil.dart';
 
 /// L'écran « Vous regardez » posé sur un titre laissé en pause (ADR-0137),
-/// dans son dessin du 2026-12-01 : un voile léger, la fiche en bas à gauche de
-/// l'image sous l'heure, « En pause » en haut à droite, l'épisode suivant en
-/// bas à droite, et la barre du temps avec ses chapitres. Voir
+/// dans son dessin du 2026-12-01 : un voile léger, l'heure en grand en haut à
+/// gauche de l'image, la fiche en bas à gauche, « En pause » en haut à droite,
+/// l'épisode suivant en bas à droite, et la barre du temps avec ses chapitres.
+/// Voir
 /// `docs/adr/2026-12-01-fytroz-pause-l-heure-decoupee-dans-l-image.md`.
 ///
 /// Tout se place sur l'image affichée, pas sur la fenêtre : c'est
@@ -123,14 +125,19 @@ class _PauseInfoOverlayState extends State<PauseInfoOverlay> {
               fit: StackFit.expand,
               children: [
                 PauseInfoVeil(picture: picture),
+                if (layout.clock case final clock?)
+                  Positioned.fromRect(
+                    rect: clock,
+                    child: PauseClock(
+                      key: const ValueKey('pause-info-clock'),
+                      time: formatEndClock(0, now: now),
+                      size: layout.clockSize,
+                    ),
+                  ),
                 if (layout.body case final body?)
                   Positioned.fromRect(
                     rect: body,
-                    child: PauseInfoSheet(
-                      content: content,
-                      layout: layout,
-                      time: formatEndClock(0, now: now),
-                    ),
+                    child: PauseInfoSheet(content: content, layout: layout),
                   ),
                 if (layout.status case final status?)
                   Positioned.fromRect(

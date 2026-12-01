@@ -2,7 +2,9 @@
 
 > **Révisé le 2026-12-01**, après le premier essai sur de vrais écrans : voir
 > [la révision](#révision-du-2026-12-01--tout-se-pose-sur-limage-affichée) à la fin. L'heure n'est
-> plus découpée, et les points 1, 3 et 4 de la décision ne tiennent plus.
+> plus découpée, et les points 1, 3 et 4 de la décision ne tiennent plus. Puis
+> [l'heure a quitté la fiche](#seconde-révision-du-2026-12-01--lheure-a-son-cadre) pour le haut de
+> l'image.
 
 - **Statut :** accepté. Maquette « Mix 2 · Horloge + Vous regardez » choisie par l'utilisateur le
   2026-12-01, qui a demandé d'ajouter les chapitres sur la barre du bas. Vérifié par les tests de
@@ -147,3 +149,55 @@ description en bas avec l'heure au-dessus, « sur la page du film et pas dans le
   plus dense, mais il ne les cache plus.
 - Sur un téléviseur LG en mode « Remplir la hauteur », le `<video>` garde l'image entière
   (`engineVideoFit`) : l'écran de pause s'y cale.
+
+## Seconde révision du 2026-12-01 : l'heure a son cadre
+
+- **Statut :** accepté. Géométrie vérifiée par calcul sur 36 720 cas (écrans, formats de film, modes
+  d'affichage, contenus, texte agrandi) avec les mesures de la police embarquée ; **pas encore vue
+  dans l'app**.
+- **Portée :** `pause_clock.dart`, `pause_info_layout.dart`, `pause_info_sheet.dart`,
+  `pause_info_overlay.dart`, `pause_clock_test.dart` (nouveau).
+
+### Ce qui n'allait pas
+
+Posée sur la fiche, l'heure était petite, basse, et touchait presque le logo. L'utilisateur a tracé
+sur une capture le cadre où il la veut, en haut à gauche de l'image : 2,8 à 39,1 % de la largeur, 5,3
+à 41 % de la hauteur. Le reste de l'écran lui plaît, et ne doit pas bouger.
+
+### Décision
+
+1. **L'heure n'est plus un bloc de la fiche.** `PauseInfoLayout.clock` est un rectangle à part,
+   ancré en haut à gauche de l'image, que `PauseInfoOverlay` pose lui-même.
+2. **Elle remplit le cadre sans en sortir** : contre la marge du texte à gauche (5 %), jusqu'à 39 %
+   de la largeur pour l'heure la plus large (« 00 00 »), centrée entre 5,3 et 41 % de la hauteur. Le
+   corps vient de l'image et jamais de l'heure affichée : il ne saute pas d'une minute à l'autre. Il
+   passe de 216 à 262 sur la capture.
+3. **Sa place est celle de l'encre des chiffres**, pas celle de leurs boîtes : le premier chiffre
+   touche la marge, quel qu'il soit, et le milieu des chiffres est le milieu du cadre. Le moteur de
+   texte partage l'interlettrage des deux côtés de chaque signe, ce que l'ancien calcul ignorait :
+   l'heure débordait de la marge de 4 pixels sur la capture. Les mesures de Manrope 800 sont
+   comparées à son fichier par un test, et l'encre relue sur l'image dessinée.
+4. **Rien d'autre ne bouge.** La hauteur que la fiche laisse à l'heure (`clockRoom`) décide toujours
+   des blocs qui s'effacent, au pixel près comme avant, et l'ordre ne change pas.
+5. **Quand la place manque**, la fiche qui monte dans le cadre pousse d'abord l'heure vers le haut,
+   jusqu'à la marge, puis la rapetisse, et l'efface au même rang qu'avant. Le haut de la fiche se
+   compte avec toutes ses lignes : l'heure ne bouge pas selon la longueur d'un résumé.
+6. **Le voile ne change pas.** Au pire, sur une image toute blanche, les minutes y gagnent : 3,4 de
+   contraste dans le cadre, contre 3,2 au-dessus de la fiche.
+
+Contredit le point 3 de la révision précédente (l'heure en haut de la fiche) et le point 7 sur sa
+taille (un cinquième de l'image). Son style n'a pas changé.
+
+### Écarté
+
+- **Un corps propre à chaque heure**, qui remplirait le cadre pour « 11 11 » comme pour « 00 00 » :
+  l'heure changerait de taille sous les yeux.
+- **Élargir le cadre sur une image 4:3 ou en hauteur.** Il suit la largeur de l'image, comme le
+  tracé : l'heure y est un dixième plus petite qu'avant en 4:3, et davantage dans une fenêtre en
+  hauteur.
+- **Un dégradé de plus derrière l'heure** : le contraste tient sans lui, et l'image s'y verrait
+  moins.
+
+### À vérifier
+
+- Sur un téléviseur et sur un écran 21:9, où l'heure grandit le plus avec la largeur de l'image.
