@@ -98,6 +98,7 @@ class _StorageBulkSheetState extends State<StorageBulkSheet> {
     ),
     describeError: storageDeleteError,
     describePlaying: storagePlayingText,
+    stopsOn: storageDeleteUncertain,
     onDeleted: widget.onDeleted,
   );
 
@@ -116,10 +117,16 @@ class _StorageBulkSheetState extends State<StorageBulkSheet> {
   }
 
   Future<void> _run() async {
+    // Deux appuis traités avant la reconstruction : le second relâcherait la
+    // garde et annoncerait la fin pendant que le premier supprime.
+    if (_bulk.started) return;
     widget.gate.hold();
-    await _bulk.run();
-    widget.gate.release();
-    widget.onFinished();
+    try {
+      await _bulk.run();
+    } finally {
+      widget.gate.release();
+      widget.onFinished();
+    }
     if (mounted) {
       // La liste a suivi le titre en cours : le résultat, lui, est en haut.
       if (_scroll.hasClients) _scroll.jumpTo(0);

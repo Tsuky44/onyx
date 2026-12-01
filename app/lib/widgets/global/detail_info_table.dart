@@ -32,7 +32,6 @@ String detailStatusLabel(String status) {
 }
 
 /// Statuts TMDB connus, lus par `tr()` à l'affichage.
-@visibleForTesting
 const kDetailStatusLabels = {
   'Released': 'Sorti',
   'Post Production': 'Post-production',

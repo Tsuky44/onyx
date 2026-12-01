@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/storage_admin.dart';
@@ -485,6 +487,107 @@ void main() {
           reason: 'le même numéro est un autre titre chez l’autre');
       expect(inDialog('Le serveur actif a changé : rien n’a été supprimé.'),
           findsOneWidget);
+
+      // La page d'en dessous est déjà celle de l'autre serveur : la fenêtre,
+      // elle, ne doit jamais se remettre à supprimer.
+      await tester.tap(inDialog('Supprimer'));
+      await tester.pumpAndSettle();
+      expect(api.deletes, isEmpty);
+    });
+
+    testWidgets('un autre serveur repart d’une page neuve', (tester) async {
+      final api = await pump(tester);
+      await tester.tap(checkboxOf('Alien'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('sélectionné'), findsOneWidget);
+
+      api
+        ..account = 'b'
+        ..list = storageList(items: const [
+          StorageItem(id: 1, isShow: false, title: 'Stalker', size: 1),
+        ]);
+      await tester.tap(find.byTooltip('Actualiser'));
+      await tester.pumpAndSettle();
+      expect(shownTitles(tester), ['Stalker']);
+      expect(find.textContaining('sélectionné'), findsNothing,
+          reason: 'le numéro 1 coché était Alien');
+    });
+
+    testWidgets('ne part pas pendant une bascule de compte', (tester) async {
+      final api = await pump(tester);
+      // Le compte est déjà le nouveau, l'adresse encore l'ancienne : la liste
+      // relue à cet instant est celle de l'ancien serveur.
+      api.account = 'b';
+      await tester.tap(find.byTooltip('Actualiser'));
+      await tester.pumpAndSettle();
+      await ask(tester, 'Alien');
+
+      api.server = 'http://ailleurs.local';
+      await tester.tap(inDialog('Supprimer'));
+      await tester.pumpAndSettle();
+      expect(api.deletes, isEmpty);
+    });
+
+    testWidgets('refermée de force, la réponse compte quand même',
+        (tester) async {
+      final api = await pump(tester, prepare: (api) => api.holds = {});
+      await ask(tester, 'Alien');
+      await tester.tap(inDialog('Supprimer'));
+      await passTime(tester);
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .popUntil((route) => route.isFirst);
+      await passTime(tester);
+      expect(find.byType(StorageDeleteDialog), findsNothing);
+      expect(shownTitles(tester), contains('Alien'));
+
+      api.holds![1]!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(shownTitles(tester), isNot(contains('Alien')));
+      expect(
+        find.descendant(
+            of: find.byType(SnackBar), matching: find.textContaining('libérés')),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('ne ferme qu’elle-même quand une autre fenêtre est venue devant',
+        (tester) async {
+      final api = await pump(tester, prepare: (api) => api.holds = {});
+      await ask(tester, 'Alien');
+      await tester.tap(inDialog('Supprimer'));
+      await passTime(tester);
+      final navigator =
+          tester.state<NavigatorState>(find.byType(Navigator).first);
+      unawaited(navigator.push<bool>(MaterialPageRoute<bool>(
+        builder: (_) => const Scaffold(body: Text('Une mise à jour')),
+      )));
+      await passTime(tester);
+
+      api.holds![1]!.complete();
+      await passTime(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Une mise à jour'), findsOneWidget);
+
+      navigator.pop(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(StorageDeleteDialog), findsNothing);
+      expect(shownTitles(tester), isNot(contains('Alien')));
+    });
+
+    testWidgets('deux appuis d’affilée ne suppriment qu’une fois',
+        (tester) async {
+      final api = await pump(tester, prepare: (api) => api.holds = {});
+      await ask(tester, 'Alien');
+      final button = tester.getCenter(inDialog('Supprimer'));
+      await tester.tapAt(button);
+      await tester.tapAt(button);
+      await passTime(tester);
+      expect(api.deletes, [(1, true)]);
+      api.holds![1]!.complete();
+      await tester.pumpAndSettle();
     });
   });
 

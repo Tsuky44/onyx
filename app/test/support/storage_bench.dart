@@ -32,12 +32,15 @@ class StorageFakeApi extends ApiClient {
   /// Le compte actif de l'app.
   String? account = 'a';
 
+  /// L'adresse où partent les requêtes.
+  String server = 'http://maison.local';
+
   /// Le nombre de lectures de la liste, et du détail de chaque titre.
   int reads = 0;
   int detailReads = 0;
 
   @override
-  String get baseUrl => 'http://maison.local';
+  String get baseUrl => server;
 
   @override
   String? get accountId => account;

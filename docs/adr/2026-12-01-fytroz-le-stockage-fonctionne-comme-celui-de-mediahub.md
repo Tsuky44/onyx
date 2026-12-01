@@ -36,7 +36,11 @@ le même fonctionnement des deux côtés, sélection multiple comprise, avec une
 - **La case « Arrêter le suivi (recommandé) »** se recoche à chaque ouverture. Elle n'apparaît que si le
   serveur annonce `tracking_choice` ; décochée, la suppression part avec `stop_tracking=false`.
 - **Un titre en cours de lecture** (`playing_by`) ne se supprime pas, seul comme en groupe. Le serveur reste
-  l'arbitre (`409`) : la liste a pu vieillir.
+  l'arbitre (`409`) : la liste a pu vieillir. MediaHub a la règle mais n'a pas l'information (`isPlaying` y est
+  toujours faux avec Onyx) : c'est Onyx qui la rend effective.
+- **Toutes les demandes sont lues, jusqu'à la dernière.** L'écran des demandes s'arrête à trois cents ; ici, un
+  titre dont la demande manque passerait pour « jamais demandé ». Liste incomplète : `requests_available` est
+  faux. Une demande sans demandeur (compte supprimé) compte.
 
 **Ce qui s'en écarte, et pourquoi :**
 
@@ -45,6 +49,13 @@ le même fonctionnement des deux côtés, sélection multiple comprise, avec une
 - Sans les demandes (MediaHub muet ou absent), le filtre et le tri « Demandé » **se taisent** au lieu de
   garder toute la bibliothèque sous « jamais demandé ».
 - Une date de 360 à 364 jours se lit « il y a 1 an » (MediaHub écrit « 0 an »).
+- **Une suppression groupée s'arrête quand le serveur ne répond plus** (90 s, connexion coupée). MediaHub attend
+  sans échéance ; continuer ferait partir le titre suivant alors que le premier s'efface peut-être encore, par
+  exemple derrière une analyse de la bibliothèque.
+- Un échec relit la liste. L'ouverture du détail, elle, ne la relit pas.
+- Revenir sur un onglet ou un filtre repart de cent lignes : MediaHub gardait les paquets déjà chargés.
+- Le résultat d'une suppression groupée s'affiche même quand tout a échoué.
+- Pas de bouton « Synchroniser les dates » : il n'a pas d'effet quand Onyx est la médiathèque.
 - **Le Go du filtre de taille reste celui de MediaHub (1024³)** pour que le même filtre rende les mêmes
   titres, alors que `formatBytes` écrit en base 1000 : un titre affiché 10,2 Go n'est pas dans « 10 Go et
   plus ».
@@ -64,7 +75,13 @@ le même fonctionnement des deux côtés, sélection multiple comprise, avec une
   `maybePop`, le geste d'iOS, Échap et `TvBack` : pas de `PopScope` de plus. Refermée de force (déconnexion),
   la suppression groupée s'arrête après le titre en cours et un message dit combien sont partis.
 - **Une suppression ne part que chez le serveur dont la liste vient** : si l'app a changé de compte
-  entre-temps, le même numéro y est un autre titre.
+  entre-temps, le même numéro y est un autre titre. Une page appartient à un compte et à une adresse, et n'en change jamais :
+  l'autre compte a sa propre page, sans sélection ni titre ouvert, et une fenêtre restée de l'ancienne refuse
+  pour toujours. Comparer au compte de la dernière lecture ne suffisait pas : l'échec relisait la liste chez le
+  nouveau serveur, et le second appui passait.
+- **Le résultat d'une suppression ne passe pas par la fenêtre.** Elle peut être refermée de force, ou passer sous
+  une autre (mise à jour, notification) : ce qui est supprimé quitte la liste et se dit quand même, et elle ne
+  ferme qu'elle-même.
 
 **Côté serveur et MediaHub :**
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart' show DioException;
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +21,9 @@ import 'storage_detail_sections.dart';
 import 'storage_texts.dart';
 import 'storage_toolbar.dart' show storageDangerStyle;
 
+/// Lit le détail du titre [id] chez le serveur dont vient la liste.
+typedef StorageDetailsReader = Future<StorageDetails> Function(int id);
+
 /// Le détail d'un titre : sa fiche, ses saisons, qui le regarde, qui l'a
 /// demandé, et sa suppression. Le même contenu dans le volet d'un grand écran
 /// et sur l'écran d'un téléphone ou d'un téléviseur.
@@ -29,6 +33,7 @@ class StorageDetailView extends StatefulWidget {
     required this.item,
     required this.requestsAvailable,
     required this.trackingChoice,
+    required this.read,
     required this.delete,
     required this.onDeleted,
     required this.onSeasonDeleted,
@@ -39,6 +44,7 @@ class StorageDetailView extends StatefulWidget {
   final StorageItem item;
   final bool requestsAvailable;
   final bool trackingChoice;
+  final StorageDetailsReader read;
   final StorageDelete delete;
 
   /// Le titre n'est plus sur le serveur : supprimé d'ici, ou déjà disparu.
@@ -61,23 +67,25 @@ class StorageDetailViewState extends State<StorageDetailView> {
   MediaDetails? _media;
   int _request = 0;
 
+  /// Le poids des saisons supprimées d'ici, que la ligne compte encore.
+  int _removedBytes = 0;
+
   @override
   void initState() {
     super.initState();
-    _media = MediaDetailsCache.peek(widget.item.id);
     unawaited(reload());
-    unawaited(_loadMedia());
   }
 
   @override
   void didUpdateWidget(StorageDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // La ligne a été relue : elle ne compte plus ce qui est parti.
+    if (!identical(oldWidget.item, widget.item)) _removedBytes = 0;
     if (oldWidget.item.id == widget.item.id) return;
     _details = null;
     _error = null;
-    _media = MediaDetailsCache.peek(widget.item.id);
+    _media = null;
     unawaited(reload());
-    unawaited(_loadMedia());
   }
 
   /// Relit le détail. Une réponse d'un autre titre, ou dépassée, est ignorée.
@@ -85,13 +93,15 @@ class StorageDetailViewState extends State<StorageDetailView> {
     final request = ++_request;
     final id = widget.item.id;
     try {
-      final details =
-          await context.read<ApiClient>().getAdminStorageDetails(id);
+      final details = await widget.read(id);
       if (!mounted || request != _request) return;
       setState(() {
         _details = details;
         _error = null;
       });
+      // Après le détail seulement : lui vérifie qu'on est toujours chez le
+      // serveur de la liste, où ce numéro désigne bien ce titre.
+      if (_media == null) unawaited(_loadMedia());
     } catch (error) {
       if (!mounted || request != _request) return;
       // Une série dont on vient de supprimer la dernière saison n'existe plus.
@@ -109,6 +119,8 @@ class StorageDetailViewState extends State<StorageDetailView> {
   /// La note, les genres et le fond : en plus, jamais attendus.
   Future<void> _loadMedia() async {
     final id = widget.item.id;
+    final known = MediaDetailsCache.peek(id);
+    if (known != null) setState(() => _media = known);
     try {
       final media = await MediaDetailsCache.load(context.read<ApiClient>(), id);
       if (!mounted || widget.item.id != id) return;
@@ -119,15 +131,16 @@ class StorageDetailViewState extends State<StorageDetailView> {
     }
   }
 
-  /// Une saison supprimée change le poids de la série : la somme des saisons
-  /// restantes est plus juste que la ligne d'où l'on vient.
-  int get _size {
-    final details = _details;
-    if (details == null || !details.isShow) return widget.item.size;
-    return details.seasons.fold<int>(0, (sum, s) => sum + s.size);
-  }
+  /// Le poids de la ligne, moins ce qu'on vient de supprimer. Pas la somme des
+  /// saisons : un épisode peut pendre directement à sa série.
+  int get _size => math.max(0, widget.item.size - _removedBytes);
 
   Future<void> _delete({StorageSeason? season}) async {
+    // Pris avant d'attendre : le volet peut se démonter pendant la suppression
+    // (fenêtre rétrécie), et ce qui est supprimé doit quitter la liste.
+    final messenger = ScaffoldMessenger.of(context);
+    final onDeleted = widget.onDeleted;
+    final onSeasonDeleted = widget.onSeasonDeleted;
     final report = await confirmStorageDelete(
       context,
       item: widget.item,
@@ -137,14 +150,17 @@ class StorageDetailViewState extends State<StorageDetailView> {
       delete: widget.delete,
       onFailed: widget.onFailed,
     );
-    if (report == null || !mounted) return;
-    showOnyxToast(context, storageDeletedText(report));
+    if (report == null) return;
+    if (messenger.mounted) {
+      showOnyxToastOn(messenger, storageDeletedText(report));
+    }
     if (season == null) {
-      widget.onDeleted();
+      onDeleted();
       return;
     }
-    widget.onSeasonDeleted();
-    await reload();
+    if (mounted) setState(() => _removedBytes += season.size);
+    onSeasonDeleted();
+    if (mounted) await reload();
   }
 
   @override

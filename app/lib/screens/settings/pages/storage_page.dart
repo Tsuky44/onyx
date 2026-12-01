@@ -40,7 +40,53 @@ class StoragePage extends StatefulWidget {
   State<StoragePage> createState() => _StoragePageState();
 }
 
+/// Le compte actif et l'adresse où partent vraiment les requêtes. Les deux : le
+/// temps d'une bascule, le compte est déjà le nouveau et l'adresse encore
+/// l'ancienne.
+typedef _Source = ({String? account, String server});
+
+_Source _sourceOf(ApiClient api) =>
+    (account: api.accountId, server: api.baseUrl);
+
+/// Une page par compte. Les numéros des titres n'ont de sens que chez leur
+/// serveur : si l'app en change, tout repart de zéro (liste, sélection, titre
+/// ouvert) chez l'autre. Une fenêtre ou un écran ouverts avant gardent le compte
+/// de leur page, et ne lisent ni ne suppriment plus rien.
 class _StoragePageState extends State<StoragePage> {
+  late final ApiClient _api = context.read<ApiClient>();
+  late _Source _source = _sourceOf(_api);
+
+  void _onServerChanged() {
+    if (!mounted || _sourceOf(_api) == _source) return;
+    setState(() => _source = _sourceOf(_api));
+  }
+
+  @override
+  Widget build(BuildContext context) => _AccountStorage(
+        key: ValueKey(_source),
+        source: _source,
+        onServerChanged: _onServerChanged,
+      );
+}
+
+class _AccountStorage extends StatefulWidget {
+  const _AccountStorage({
+    super.key,
+    required this.source,
+    required this.onServerChanged,
+  });
+
+  /// Le compte et le serveur que montre cette page ; ils ne changent jamais.
+  final _Source source;
+
+  /// L'app est passée sur un autre compte.
+  final VoidCallback onServerChanged;
+
+  @override
+  State<_AccountStorage> createState() => _AccountStorageState();
+}
+
+class _AccountStorageState extends State<_AccountStorage> {
   /// La largeur du volet des réglages à partir de laquelle le détail se pose à
   /// côté de la liste : une fenêtre de 1280 px, barre des réglages déduite.
   static const double _dockFrom = 940;
@@ -49,10 +95,6 @@ class _StoragePageState extends State<StoragePage> {
   late final ApiClient _api = context.read<ApiClient>();
   late final StorageBrowser _browser = StorageBrowser(fetch: _fetch);
   final TextEditingController _search = TextEditingController();
-
-  /// Le compte dont la liste affichée a été lue. Les numéros des titres n'ont
-  /// de sens que chez lui : voir [_delete].
-  String? _account;
 
   /// Le titre ouvert dans le volet.
   StorageItem? _open;
@@ -83,22 +125,35 @@ class _StoragePageState extends State<StoragePage> {
     setState(() => _open = current);
   }
 
+  /// Refuse de continuer si l'app n'est plus sur le compte de cette page : le
+  /// même numéro y est un autre titre. Rien ne réarme ce refus, la page de
+  /// l'autre compte est une autre page.
+  void _checkAccount() {
+    if (_sourceOf(_api) == widget.source) return;
+    // Pas tout de suite : la première lecture part pendant une construction.
+    scheduleMicrotask(widget.onServerChanged);
+    throw const StorageServerChanged();
+  }
+
   Future<StorageList> _fetch() async {
-    final account = _api.accountId;
+    _checkAccount();
     final list = await _api.getAdminStorage();
-    if (_api.accountId != account) throw const StorageServerChanged();
-    _account = account;
+    _checkAccount();
     return list;
   }
 
-  /// Supprime chez le serveur dont vient la liste, et chez aucun autre : si
-  /// l'app a changé de serveur entre-temps, le même numéro y est un autre
-  /// titre.
+  Future<StorageDetails> _read(int id) async {
+    _checkAccount();
+    final details = await _api.getAdminStorageDetails(id);
+    _checkAccount();
+    return details;
+  }
+
   Future<StorageDeleteReport> _delete(
     int id, {
     required bool stopTracking,
   }) async {
-    if (_api.accountId != _account) throw const StorageServerChanged();
+    _checkAccount();
     return _api.deleteAdminStorage(id, stopTracking: stopTracking);
   }
 
@@ -122,6 +177,7 @@ class _StoragePageState extends State<StoragePage> {
         item: item,
         requestsAvailable: _browser.requestsAvailable,
         trackingChoice: _browser.trackingChoice,
+        read: _read,
         delete: _delete,
         onDeleted: () => _forget(item.id),
         onSeasonDeleted: _reload,
@@ -131,6 +187,7 @@ class _StoragePageState extends State<StoragePage> {
   }
 
   Future<void> _deleteOne(StorageItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
     final report = await confirmStorageDelete(
       context,
       item: item,
@@ -139,9 +196,11 @@ class _StoragePageState extends State<StoragePage> {
       delete: _delete,
       onFailed: _reload,
     );
-    if (report == null || !mounted) return;
+    if (report == null) return;
     _forget(item.id);
-    showOnyxToast(context, storageDeletedText(report));
+    if (messenger.mounted) {
+      showOnyxToastOn(messenger, storageDeletedText(report));
+    }
   }
 
   Future<void> _deleteSelection() async {
@@ -293,6 +352,7 @@ class _StoragePageState extends State<StoragePage> {
               item: open,
               requestsAvailable: _browser.requestsAvailable,
               trackingChoice: _browser.trackingChoice,
+              read: _read,
               delete: _delete,
               onDeleted: () => _forget(open.id),
               onSeasonDeleted: _reload,

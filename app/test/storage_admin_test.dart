@@ -269,8 +269,27 @@ void main() {
       );
       expect(storageDeleteError(failure(DioExceptionType.receiveTimeout)),
           contains('se termine peut-être encore'));
-      expect(storageDeleteError(failure(DioExceptionType.connectionError)),
+      for (final type in [
+        DioExceptionType.connectionError,
+        DioExceptionType.unknown,
+      ]) {
+        expect(storageDeleteError(failure(type)),
+            contains('se termine peut-être encore'),
+            reason: 'coupée après l’envoi, la suppression a pu partir');
+      }
+      expect(storageDeleteError(failure(DioExceptionType.connectionTimeout)),
           'Le serveur ne répond pas.');
+      expect(storageDeleteUncertain(failure(DioExceptionType.receiveTimeout)),
+          isTrue);
+      expect(storageDeleteUncertain(failure(DioExceptionType.connectionTimeout)),
+          isFalse,
+          reason: 'rien n’est parti');
+      expect(
+        storageDeleteUncertain(failure(DioExceptionType.badResponse,
+            body: {'error': 'Sonarr ne répond pas.'})),
+        isFalse,
+        reason: 'le serveur a répondu : la suite peut partir',
+      );
       expect(storageDeleteError(const StorageServerChanged()),
           contains('Le serveur actif a changé'));
       expect(storageDeleteError(StateError('x')), 'La suppression a échoué.');

@@ -28,11 +28,13 @@ class StorageBulkDelete extends ChangeNotifier {
     required Future<StorageDeleteReport> Function(StorageItem item) delete,
     required String Function(Object error) describeError,
     required String Function(StorageItem item) describePlaying,
+    bool Function(Object error)? stopsOn,
     void Function(StorageItem item)? onDeleted,
   })  : targets = List.unmodifiable(targets),
         _delete = delete,
         _describeError = describeError,
         _describePlaying = describePlaying,
+        _stopsOn = stopsOn,
         _onDeleted = onDeleted {
     for (final item in this.targets) {
       _statuses[item.id] = StorageDeleteStatus.pending;
@@ -45,6 +47,10 @@ class StorageBulkDelete extends ChangeNotifier {
   final Future<StorageDeleteReport> Function(StorageItem item) _delete;
   final String Function(Object error) _describeError;
   final String Function(StorageItem item) _describePlaying;
+
+  /// Les échecs après lesquels on ne continue pas : le serveur travaille
+  /// peut-être encore, et le titre suivant partirait en même temps.
+  final bool Function(Object error)? _stopsOn;
   final void Function(StorageItem item)? _onDeleted;
 
   final Map<int, StorageDeleteStatus> _statuses = {};
@@ -129,20 +135,33 @@ class StorageBulkDelete extends ChangeNotifier {
       _current = item;
       _notify();
 
+      final StorageDeleteReport report;
       try {
-        final report = await _delete(item);
-        _statuses[item.id] = StorageDeleteStatus.done;
-        _succeeded++;
-        // Le poids annoncé de la liste, comme MediaHub : le gestionnaire a pu
-        // effacer les fichiers lui-même, et Onyx n'en compterait rien.
-        _freedBytes += item.size;
-        _requestsRemoved += report.mediaHub?.requestsRemoved ?? 0;
-        _onDeleted?.call(item);
+        report = await _delete(item);
       } catch (error) {
         _fail(item, _describeError(error));
-        if (error is StorageServerChanged) _stopRequested = true;
+        if (error is StorageServerChanged || (_stopsOn?.call(error) ?? false)) {
+          _stopRequested = true;
+        }
+        _current = null;
+        _notify();
+        continue;
       }
+      // Hors du `try` : un titre supprimé ne peut plus compter en échec.
+      _statuses[item.id] = StorageDeleteStatus.done;
+      _succeeded++;
+      // Le poids annoncé de la liste, comme MediaHub : le gestionnaire a pu
+      // effacer les fichiers lui-même, et Onyx n'en compterait rien.
+      _freedBytes += item.size;
+      _requestsRemoved += report.mediaHub?.requestsRemoved ?? 0;
       _current = null;
+      try {
+        _onDeleted?.call(item);
+      } catch (error) {
+        // Le titre est supprimé : une ligne restée à l'écran n'arrête pas la
+        // suite, la liste est relue à la fin.
+        debugPrint('StorageBulkDelete: ligne ${item.id} non retirée ($error)');
+      }
       _notify();
     }
 

@@ -62,6 +62,13 @@ class StorageListView extends StatelessWidget {
     final gutter = EdgeInsets.symmetric(horizontal: inset);
     final columns = StorageColumns.of(context, width - 2 * inset);
     final message = error;
+    // Un téléphone couché n'a pas la hauteur de garder aussi les filtres : seules
+    // la sélection et les colonnes y restent en vue.
+    final short = MediaQuery.sizeOf(context).height < 480;
+    final filters = StorageFilterBar(
+      browser: browser,
+      compact: width - 2 * inset < 600,
+    );
     return RefreshIndicator(
       onRefresh: browser.load,
       child: CustomScrollView(
@@ -80,6 +87,11 @@ class StorageListView extends StatelessWidget {
             ),
           ),
           if (browser.hasList) ...[
+            if (short)
+              SliverPadding(
+                padding: gutter.copyWith(top: 8),
+                sliver: SliverToBoxAdapter(child: filters),
+              ),
             PinnedHeaderSliver(
               // Opaque : les lignes passent dessous.
               child: ColoredBox(
@@ -90,10 +102,7 @@ class StorageListView extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      StorageFilterBar(
-                        browser: browser,
-                        compact: width - 2 * inset < 600,
-                      ),
+                      if (!short) filters,
                       StorageSelectionBar(
                         browser: browser,
                         onDelete: onDeleteSelection,

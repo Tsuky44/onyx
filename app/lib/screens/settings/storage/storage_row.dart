@@ -255,7 +255,11 @@ class StorageRow extends StatelessWidget {
     );
     return date == null
         ? label
-        : Tooltip(message: storageExactDate(date), child: label);
+        : Tooltip(
+            message: storageExactDate(date),
+            triggerMode: TooltipTriggerMode.manual,
+            child: label,
+          );
   }
 
   // Les lignes d'un écran étroit

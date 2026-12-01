@@ -183,7 +183,7 @@ String storageViewerText(StorageViewer viewer, {required bool show}) {
   if (!show) {
     if (viewer.finished) return tr('Film terminé');
     final pct = viewer.durationSeconds > 0
-        ? (viewer.positionSeconds * 100 ~/ viewer.durationSeconds)
+        ? (viewer.positionSeconds * 100 / viewer.durationSeconds).round()
         : 0;
     return tr('{0} ({1} %)',
         [at(viewer.positionSeconds, viewer.durationSeconds), pct]);
@@ -232,11 +232,31 @@ String storageDeletedText(StorageDeleteReport report) {
   return '${parts.join(' · ')}.';
 }
 
+/// La suppression est partie et on ne sait pas comment elle a fini : pas de
+/// réponse (une analyse de bibliothèque fait attendre le serveur), ou une
+/// réponse illisible.
+bool storageDeleteUncertain(Object error) {
+  if (error is TypeError) return true;
+  if (error is! DioException || error.response != null) return false;
+  return switch (error.type) {
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.connectionError ||
+    DioExceptionType.unknown =>
+      true,
+    _ => false,
+  };
+}
+
 /// Pourquoi une suppression a échoué : le message du serveur quand il en
 /// donne un, sinon ce que l'app en sait.
 String storageDeleteError(Object error) {
   if (error is StorageServerChanged) {
     return tr('Le serveur actif a changé : rien n’a été supprimé.');
+  }
+  if (error is TypeError) {
+    return tr('La réponse du serveur est illisible : le titre est peut-être '
+        'déjà supprimé. Actualisez dans un instant.');
   }
   if (error is DioException && error.response == null) {
     return switch (error.type) {
@@ -246,6 +266,10 @@ String storageDeleteError(Object error) {
       DioExceptionType.sendTimeout =>
         tr('Le serveur met trop de temps à répondre : la suppression se '
             'termine peut-être encore. Actualisez dans un instant.'),
+      DioExceptionType.connectionError ||
+      DioExceptionType.unknown =>
+        tr('La connexion au serveur s’est coupée : la suppression se termine '
+            'peut-être encore. Actualisez dans un instant.'),
       _ => tr('Le serveur ne répond pas.'),
     };
   }

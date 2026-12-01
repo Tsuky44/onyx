@@ -238,16 +238,20 @@ class StorageSelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final child = browser.selectedCount == 0
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _bar(context),
+          );
+    // Pas un AnimatedSize à durée nulle : il se mute lui-même pendant sa mise
+    // en page (ADR-0092).
+    if (AppMotion.reduced(context)) return child;
     return AnimatedSize(
       duration: AppMotion.move(context, AppMotion.micro),
       curve: AppMotion.curve,
       alignment: Alignment.topCenter,
-      child: browser.selectedCount == 0
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _bar(context),
-            ),
+      child: child,
     );
   }
 

@@ -411,7 +411,9 @@ class _RequestCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                request.requester,
+                request.requester.isEmpty
+                    ? tr('Compte supprimé')
+                    : request.requester,
                 style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: AppType.body,

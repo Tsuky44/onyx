@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
@@ -24,6 +26,10 @@ typedef StorageDelete = Future<StorageDeleteReport> Function(
 /// Rend ce que le serveur a fait, ou nul si rien n'a été supprimé (annulé,
 /// titre en cours de lecture, échec).
 ///
+/// Le résultat ne passe pas par la fenêtre : elle peut être refermée de force
+/// pendant que le serveur efface (déconnexion, lien de lecture), et ce qui a
+/// été supprimé doit quand même quitter la liste et se dire.
+///
 /// Aucune suppression ne part sans passer par ici ou par le volet de la
 /// suppression groupée.
 Future<StorageDeleteReport?> confirmStorageDelete(
@@ -35,12 +41,21 @@ Future<StorageDeleteReport?> confirmStorageDelete(
   required StorageDelete delete,
   VoidCallback? onFailed,
 }) {
-  if (item.isPlaying) {
+  // Une saison n'est protégée que par ses propres épisodes, et la liste ne sait
+  // pas laquelle est regardée : c'est le serveur qui le dit.
+  if (season == null && item.isPlaying) {
     showOnyxToast(context, storagePlayingText(item), error: true);
     return Future.value();
   }
   final gate = StorageTaskGate();
-  return showStorageDialog<StorageDeleteReport>(
+  // Celui de l'app : il reste quand l'écran est parti.
+  final messenger = ScaffoldMessenger.of(context);
+  final answer = Completer<StorageDeleteReport?>();
+  void settle([StorageDeleteReport? report]) {
+    if (!answer.isCompleted) answer.complete(report);
+  }
+
+  unawaited(showStorageDialog<void>(
     context,
     gate: gate,
     builder: (_) => StorageDeleteDialog(
@@ -50,9 +65,20 @@ Future<StorageDeleteReport?> confirmStorageDelete(
       size: size,
       trackingChoice: trackingChoice,
       delete: delete,
+      onDeleted: settle,
       onFailed: onFailed,
+      onFailedUnseen: (error) {
+        if (messenger.mounted) {
+          showOnyxToastOn(messenger, storageDeleteError(error), error: true);
+        }
+        settle();
+      },
     ),
-  );
+  ).whenComplete(() {
+    // Refermée pendant que le serveur travaille : sa réponse compte encore.
+    if (!gate.busy) settle();
+  }));
+  return answer.future;
 }
 
 /// La fenêtre de confirmation, qui montre ensuite l'avancement : elle ne se
@@ -66,6 +92,8 @@ class StorageDeleteDialog extends StatefulWidget {
     required this.size,
     required this.trackingChoice,
     required this.delete,
+    required this.onDeleted,
+    required this.onFailedUnseen,
     this.onFailed,
   });
 
@@ -75,6 +103,12 @@ class StorageDeleteDialog extends StatefulWidget {
   final int size;
   final bool trackingChoice;
   final StorageDelete delete;
+
+  /// Le serveur a supprimé, que la fenêtre soit encore là ou non.
+  final void Function(StorageDeleteReport report) onDeleted;
+
+  /// Il a refusé, et la fenêtre n'est plus là pour le dire.
+  final void Function(Object error) onFailedUnseen;
   final VoidCallback? onFailed;
 
   @override
@@ -89,28 +123,40 @@ class _StorageDeleteDialogState extends State<StorageDeleteDialog> {
   String? _error;
 
   Future<void> _run() async {
+    // Deux appuis traités avant la reconstruction ne font qu'une suppression.
+    if (_deleting) return;
     final season = widget.season;
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     setState(() {
       _deleting = true;
       _error = null;
     });
     widget.gate.hold();
+    final StorageDeleteReport report;
     try {
-      final report = await widget.delete(
+      report = await widget.delete(
         season?.id ?? widget.item.id,
         stopTracking: !widget.trackingChoice || _stopTracking,
       );
-      widget.gate.release();
-      if (mounted) Navigator.of(context).pop(report);
     } catch (error) {
       widget.gate.release();
       widget.onFailed?.call();
-      if (!mounted) return;
+      if (!mounted || !(route?.isActive ?? false)) {
+        widget.onFailedUnseen(error);
+        return;
+      }
       setState(() {
         _deleting = false;
         _error = storageDeleteError(error);
       });
+      return;
     }
+    // Hors du `try` : une fois le titre supprimé, plus rien ne doit pouvoir se
+    // lire comme un échec.
+    widget.gate.release();
+    widget.onDeleted(report);
+    if (mounted) closeStorageRoute(navigator, route);
   }
 
   @override
@@ -122,6 +168,9 @@ class _StorageDeleteDialogState extends State<StorageDeleteDialog> {
         ? item.title
         : tr('la saison {0} de {1}', [season.number, item.title]);
     return OnyxDialog(
+      // Après un échec, « Annuler » reprend le focus : il l'a perdu quand les
+      // boutons se sont grisés, et la télécommande n'en aurait plus.
+      key: ValueKey(_deleting),
       title: tr('Supprimer {0} ?', [name]),
       icon: AppIcons.delete,
       destructive: true,

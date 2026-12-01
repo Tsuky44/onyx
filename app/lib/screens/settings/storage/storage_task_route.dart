@@ -92,6 +92,18 @@ Future<T?> showStorageSheet<T>(
   ));
 }
 
+/// Ferme [route], et elle seule. `Navigator.pop` fermerait celle du dessus : une
+/// autre fenêtre a pu s'ouvrir d'elle-même entre-temps (une mise à jour, une
+/// notification).
+void closeStorageRoute(NavigatorState navigator, Route<Object?>? route) {
+  if (route == null || !route.isActive) return;
+  if (route.isCurrent) {
+    navigator.pop();
+  } else {
+    navigator.removeRoute(route);
+  }
+}
+
 /// Le refus passe par [popDisposition] : c'est ce que lisent `maybePop`, le
 /// geste de retour d'iOS, Échap, le voile et `TvBack`. Un `PopScope` de plus
 /// serait un second décideur du Retour (gardé par

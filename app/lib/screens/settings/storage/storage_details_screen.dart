@@ -9,6 +9,7 @@ import '../../../theme/app_icons.dart';
 import '../../../tv/tv_touchpad_pace.dart';
 import 'storage_delete_dialog.dart';
 import 'storage_detail_view.dart';
+import 'storage_task_route.dart';
 
 /// Le détail d'un titre en écran poussé : sur un téléphone, une petite fenêtre
 /// ou un téléviseur, là où il n'y a pas la place du volet.
@@ -18,6 +19,7 @@ class StorageDetailsScreen extends StatefulWidget {
     required this.item,
     required this.requestsAvailable,
     required this.trackingChoice,
+    required this.read,
     required this.delete,
     required this.onDeleted,
     required this.onSeasonDeleted,
@@ -27,6 +29,7 @@ class StorageDetailsScreen extends StatefulWidget {
   final StorageItem item;
   final bool requestsAvailable;
   final bool trackingChoice;
+  final StorageDetailsReader read;
   final StorageDelete delete;
   final VoidCallback onDeleted;
   final VoidCallback onSeasonDeleted;
@@ -40,7 +43,9 @@ class _StorageDetailsScreenState extends State<StorageDetailsScreen> {
   final GlobalKey<StorageDetailViewState> _view = GlobalKey();
 
   void _deleted() {
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) {
+      closeStorageRoute(Navigator.of(context), ModalRoute.of(context));
+    }
     widget.onDeleted();
   }
 
@@ -72,6 +77,7 @@ class _StorageDetailsScreenState extends State<StorageDetailsScreen> {
                 item: widget.item,
                 requestsAvailable: widget.requestsAvailable,
                 trackingChoice: widget.trackingChoice,
+                read: widget.read,
                 delete: widget.delete,
                 onDeleted: _deleted,
                 onSeasonDeleted: widget.onSeasonDeleted,

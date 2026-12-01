@@ -143,6 +143,21 @@ void main() {
     expect(bulk.succeeded, 1);
   });
 
+  test('un titre supprimé ne compte jamais en échec', () async {
+    final bulk = StorageBulkDelete(
+      targets: [_item(1), _item(2)],
+      delete: (_) async => _report,
+      describeError: (error) => 'refus : $error',
+      describePlaying: (_) => '',
+      onDeleted: (_) => throw StateError('la page est partie'),
+    );
+    await bulk.run();
+    expect(statuses(bulk),
+        [StorageDeleteStatus.done, StorageDeleteStatus.done]);
+    expect(bulk.failed, 0);
+    expect(bulk.finished, isTrue, reason: 'le volet doit montrer le résultat');
+  });
+
   test('un serveur changé en cours de route arrête tout', () async {
     final bulk = bulkOf([_item(1), _item(2)]);
     final run = bulk.run();
@@ -151,6 +166,25 @@ void main() {
     await run;
 
     expect(pending.keys, [1], reason: 'le même numéro y est un autre titre');
+    expect(statuses(bulk),
+        [StorageDeleteStatus.failed, StorageDeleteStatus.skipped]);
+  });
+
+  test('sans réponse du serveur, le titre suivant ne part pas', () async {
+    final bulk = StorageBulkDelete(
+      targets: [_item(1), _item(2)],
+      delete: (item) =>
+          (pending[item.id] = Completer<StorageDeleteReport>()).future,
+      describeError: (error) => 'refus : $error',
+      describePlaying: (_) => '',
+      stopsOn: (error) => error == 'échéance',
+    );
+    final run = bulk.run();
+    await settle();
+    pending[1]!.completeError('échéance');
+    await run;
+
+    expect(pending.keys, [1], reason: 'il travaille peut-être encore');
     expect(statuses(bulk),
         [StorageDeleteStatus.failed, StorageDeleteStatus.skipped]);
   });

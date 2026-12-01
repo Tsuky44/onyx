@@ -5302,4 +5302,10 @@ const Map<String, String> kEnglish = <String, String>{
       '{0}, {1} to free',
   'Supprimer la sélection':
       'Delete selection',
+  'La connexion au serveur s’est coupée : la suppression se termine peut-être encore. Actualisez dans un instant.':
+      'The connection to the server was lost: the deletion may still be finishing. Refresh in a moment.',
+  'Compte supprimé':
+      'Deleted account',
+  'La réponse du serveur est illisible : le titre est peut-être déjà supprimé. Actualisez dans un instant.':
+      'The server’s answer could not be read: the title may already be deleted. Refresh in a moment.',
 };
