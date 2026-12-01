@@ -6,11 +6,14 @@ import 'package:onyx/models/request_catalog_filters.dart';
 import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/screens/requests/requests_screen.dart';
 import 'package:onyx/screens/requests/widgets/request_filter_bar.dart';
+import 'package:onyx/screens/requests/widgets/request_filters_fab.dart';
+import 'package:onyx/screens/requests/widgets/request_filters_side_panel.dart';
 import 'package:onyx/screens/requests/widgets/request_status_dot.dart';
 import 'package:onyx/screens/requests/widgets/request_type_switch.dart';
 import 'package:onyx/screens/requests/widgets/requests_in_flight_strip.dart';
 import 'package:onyx/screens/requests/widgets/requests_view_switch.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/widgets/global/drop_entrance.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,7 +117,7 @@ const _arrived = MyRequest(
 );
 
 Future<void> _pump(WidgetTester tester, _Api api,
-    {Size size = const Size(1400, 900)}) async {
+    {Size size = const Size(1400, 900), bool reduceMotion = true}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -128,13 +131,32 @@ Future<void> _pump(WidgetTester tester, _Api api,
     child: MaterialApp(
       home: Builder(
         builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          data:
+              MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
           child: const RequestsScreen(),
         ),
       ),
     ),
   ));
-  await tester.pumpAndSettle();
+  // La pastille « en cours » respire sans fin quand les animations jouent :
+  // on laisse passer le temps au lieu d'attendre qu'elle se taise.
+  if (reduceMotion) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(seconds: 1));
+  }
+}
+
+/// Laisse jouer [DropEntrance] jusqu'au bout, image par image, sans attendre
+/// les boucles : la mesure de la barre attend la fin d'une image, et le
+/// geste part à la suivante.
+Future<void> _settleDrop(WidgetTester tester) async {
+  const frame = Duration(milliseconds: 16);
+  for (var elapsed = Duration.zero;
+      elapsed < DropEntrance.enter + const Duration(milliseconds: 100);
+      elapsed += frame) {
+    await tester.pump(frame);
+  }
 }
 
 void main() {
@@ -271,6 +293,68 @@ void main() {
       expect(find.bySemanticsLabel('Toutes : 1'), findsOneWidget);
     });
   }
+
+  group('le bouton flottant des filtres', () {
+    Finder fab() => find.byType(RequestFiltersFab).hitTestable();
+
+    testWidgets(
+        'sur grand écran, il attend dehors tant que la barre des filtres se '
+        'voit, entre quand elle passe sous l’en-tête et ressort à son retour',
+        (tester) async {
+      await _pump(tester, _Api(extra: 60), reduceMotion: false);
+      expect(fab(), findsNothing);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+      // En route, il arrive du bord droit : il n'est pas encore à sa place.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final enRoute = tester
+          .getTopLeft(find.byType(RequestFiltersFab, skipOffstage: false))
+          .dx;
+      await _settleDrop(tester);
+      final atRest = tester.getTopLeft(fab()).dx;
+      expect(enRoute, greaterThan(atRest));
+
+      await tester.tap(fab());
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RequestFiltersSidePanel), findsOneWidget);
+      // Le panneau ouvert a sa croix : le bouton repart.
+      await _settleDrop(tester);
+      expect(fab(), findsNothing);
+      await tester.tap(find.byTooltip('Fermer les filtres'));
+      await tester.pump(const Duration(seconds: 1));
+      await _settleDrop(tester);
+      expect(fab(), findsOneWidget);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 3000));
+      await _settleDrop(tester);
+      expect(fab(), findsNothing);
+      expect(find.byType(RequestFiltersFab), findsNothing,
+          reason: 'reparti, il ne se peint plus');
+    });
+
+    testWidgets('sur téléphone, seule entrée des filtres, il reste',
+        (tester) async {
+      await _pump(tester, _Api(extra: 60), size: const Size(390, 844));
+      expect(fab(), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+      await tester.pumpAndSettle();
+      expect(fab(), findsOneWidget);
+    });
+
+    testWidgets('sous « réduire les animations », il entre en fondu, sur place',
+        (tester) async {
+      await _pump(tester, _Api(extra: 60));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final enRoute = tester
+          .getTopLeft(find.byType(RequestFiltersFab, skipOffstage: false))
+          .dx;
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(fab()).dx, enRoute);
+    });
+  });
 
   testWidgets('le bandeau et la barre défilent sous l’en-tête épinglé',
       (tester) async {

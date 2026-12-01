@@ -86,6 +86,15 @@ Future<void> _expand(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
+/// Fait défiler la grille jusqu'à ce que la barre des filtres passe sous
+/// l'en-tête : le bouton flottant n'entre qu'alors. Puis l'ouvre.
+Future<void> _openPanel(WidgetTester tester) async {
+  await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byType(RequestFiltersFab));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _settleFilters(WidgetTester tester) async {
   await tester.pump(RequestsScreen.filtersDebounce);
   await tester.pumpAndSettle();
@@ -103,15 +112,14 @@ void main() {
     await _pump(tester, const Size(1400, 900));
     final pageWidth = tester.getSize(find.byType(CustomScrollView)).width;
 
-    await tester.tap(find.byType(RequestFiltersFab));
-    await tester.pumpAndSettle();
+    await _openPanel(tester);
 
     expect(find.byType(RequestFiltersSidePanel), findsOneWidget);
     expect(find.byType(RequestFiltersBottomSheet), findsNothing);
     // Le panneau a sa croix : le bouton flottant ne passe pas dessus.
     expect(find.byType(RequestFiltersFab), findsNothing);
-    // Les capsules du haut restent.
-    expect(find.byType(RequestFilterBar), findsOneWidget);
+    // Les capsules du haut restent, défilées plus haut.
+    expect(find.byType(RequestFilterBar, skipOffstage: false), findsOneWidget);
     expect(
       tester.getSize(find.byType(CustomScrollView)).width,
       pageWidth - OnyxFilterPanel.width - OnyxFilterDock.margin,
@@ -128,8 +136,7 @@ void main() {
       'les filtres sont repliés à l’ouverture et disent leur valeur ; '
       'l’en-tête déplie le choix', (tester) async {
     await _pump(tester, const Size(1400, 900));
-    await tester.tap(find.byType(RequestFiltersFab));
-    await tester.pumpAndSettle();
+    await _openPanel(tester);
     final panel = find.byType(RequestFiltersSidePanel);
 
     expect(find.descendant(of: panel, matching: find.text('Action')),
@@ -152,8 +159,7 @@ void main() {
       'tranche de durée, et une capsule allumée se retire au second clic',
       (tester) async {
     final api = await _pump(tester, const Size(1400, 900));
-    await tester.tap(find.byType(RequestFiltersFab));
-    await tester.pumpAndSettle();
+    await _openPanel(tester);
     final panel = find.byType(RequestFiltersSidePanel);
 
     await _expand(tester, 'Genres');
@@ -189,8 +195,7 @@ void main() {
       'les services montrent les douze premiers, le reste attend '
       '« Voir les autres »', (tester) async {
     await _pump(tester, const Size(1400, 900));
-    await tester.tap(find.byType(RequestFiltersFab));
-    await tester.pumpAndSettle();
+    await _openPanel(tester);
     await _expand(tester, 'Disponible sur');
 
     expect(find.bySemanticsLabel('Service 11'), findsOneWidget);
@@ -207,13 +212,15 @@ void main() {
   testWidgets('une capsule du haut retirée vide aussi le panneau ouvert',
       (tester) async {
     final api = await _pump(tester, const Size(1400, 900));
-    await tester.tap(find.byType(RequestFiltersFab));
-    await tester.pumpAndSettle();
+    await _openPanel(tester);
     await _expand(tester, 'Date de sortie');
     await tester.tap(find.text('Avant 2000'));
     await _settleFilters(tester);
     expect(api.calls.last.endDate, '1999-12-31');
 
+    // De retour en haut, la capsule posée par le panneau est là.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 1500));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Retirer le filtre'));
     await _settleFilters(tester);
     expect(api.calls.last.endDate, '');
@@ -229,8 +236,7 @@ void main() {
     await _pump(tester, const Size(1000, 800));
     final pageWidth = tester.getSize(find.byType(CustomScrollView)).width;
 
-    await tester.tap(find.byType(RequestFiltersFab));
-    await tester.pumpAndSettle();
+    await _openPanel(tester);
     expect(find.byType(RequestFiltersSidePanel), findsOneWidget);
     expect(tester.getSize(find.byType(CustomScrollView)).width, pageWidth);
 

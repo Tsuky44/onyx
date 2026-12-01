@@ -9,7 +9,8 @@
 - **Portée :** `app/lib/screens/requests/requests_screen.dart`, `my_requests_screen.dart`,
   `request_stage.dart` (nouveau), `widgets/requests_header.dart`, `requests_view_switch.dart`,
   `requests_in_flight_strip.dart`, `request_search_field.dart`, `request_stepper.dart`,
-  `request_counters.dart` (nouveaux), `widgets/my_request_card.dart`, `request_status_dot.dart`,
+  `request_counters.dart`, `pinned_header_backdrop.dart`, `hooks/filter_bar_watch.dart`,
+  `app/lib/widgets/global/drop_entrance.dart` (nouveaux), `widgets/my_request_card.dart`, `request_status_dot.dart`,
   `request_media_card.dart`, `request_filter_bar.dart`, `request_season_picker_sheet.dart`,
   `app/lib/providers/media_requests_provider.dart`, `app/lib/models/my_request.dart`. Hors
   téléviseur, sauf le choix des saisons.
@@ -40,7 +41,15 @@ saison 3 sans dire que les deux premières étaient là.
    défilement (`PinnedHeaderSliver`, demandé le 2026-11-30) : la page commence sous la barre du
    shell, comme le calendrier. Quand il ne tient pas sur une ligne (téléphone, tablette), le titre
    part au défilement et seuls le sélecteur et la recherche restent ; le bandeau et la barre des
-   filtres défilent, le bouton flottant des filtres (ADR-0132) restant à l'écran.
+   filtres défilent.
+   Sur grand écran, le bouton flottant des filtres (ADR-0132) **n'entre que quand la barre des
+   filtres est passée sous l'en-tête** (mesurée à la fin de chaque image de défilement), et repart
+   quand elle revient : tant que la barre se voit, il ferait double emploi. Il arrive du bord droit
+   comme la goutte des saisons (`DropEntrance`, ressort `SeasonSpring.grow`, ADR-0092) : étiré dans
+   le sens de sa course, il dépasse sa place, revient et se pose rond ; il repart plus sec, sans
+   rebond. 700 ms à l'arrivée, hors de la plage 180-280 ms comme la goutte qu'il reprend ; sous
+   « réduire les animations » et en mode léger, un fondu sur place. Sur téléphone, seule entrée des
+   filtres, il reste à l'écran.
 2. **Un bandeau « Vos demandes en cours »** (`RequestsInFlightStrip`) en tête du catalogue : les
    trois demandes les plus avancées, avec une barre et une phrase ; sur téléphone, la plus avancée
    et le compte des autres. Les demandes du compte vivent dans `MediaRequestsProvider`

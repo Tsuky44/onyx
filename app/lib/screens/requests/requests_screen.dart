@@ -12,14 +12,17 @@ import '../../tv/tv_mode.dart';
 import '../../utils/responsive.dart';
 import '../../utils/poster_url.dart';
 import '../../widgets/global/app_network_image.dart';
+import '../../widgets/global/drop_entrance.dart';
 import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/filter_panel/onyx_filter_dock.dart';
 import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../widgets/global/staggered_entrance.dart';
 import '../../services/api_client.dart';
+import 'hooks/filter_bar_watch.dart';
 import 'my_requests_screen.dart';
 import 'request_detail_screen.dart';
+import 'widgets/pinned_header_backdrop.dart';
 import 'widgets/request_filter_bar.dart';
 import 'widgets/request_filters_bottom_sheet.dart';
 import 'widgets/request_filters_fab.dart';
@@ -70,6 +73,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
   /// grand écran.
   bool _filtersPanelOpen = false;
 
+  /// La barre des filtres se voit-elle sous l'en-tête épinglé ? Tant que
+  /// oui, le bouton flottant n'a rien à apporter et reste dehors.
+  final _filterBar = FilterBarWatch();
+
   /// Le serveur relaie les demandes du compte chez OnyxHub (ADR-0073).
   bool _hasMyRequests = false;
 
@@ -88,6 +95,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    // Le bouton flottant suit la barre des filtres.
+    _filterBar.addListener(_onFilterBarChanged);
     _provider = context.read<MediaRequestsProvider>();
     _provider.onPagePrefetched = _warmPosters;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -140,6 +149,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
     _searchController.dispose();
     _mineSearchController.dispose();
     _scrollController.dispose();
+    _filterBar.dispose();
     super.dispose();
   }
 
@@ -159,7 +169,12 @@ class _RequestsScreenState extends State<RequestsScreen> {
     if (mounted) setState(() {});
   }
 
+  void _onFilterBarChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _onScroll() {
+    _filterBar.queueCheck();
     if (_scrollController.position.extentAfter < 900) {
       context.read<MediaRequestsProvider>().loadMore();
     }
@@ -440,8 +455,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
       );
     }
 
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _fillViewportIfNeeded());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fillViewportIfNeeded();
+      _filterBar.check();
+    });
     // L'avancement des téléchargements du compte, pour la pastille des
     // affiches qu'il a demandées.
     final progressOf = {
@@ -459,11 +476,20 @@ class _RequestsScreenState extends State<RequestsScreen> {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       // Le panneau ouvert a sa propre croix : le bouton se retire au lieu de
       // flotter par-dessus.
-      floatingActionButton: tv || (_filtersPanelOpen && !compact)
+      // Sur grand écran, la barre des filtres est sous l'en-tête : le bouton
+      // flottant n'entre que quand elle a défilé hors de vue, et ressort
+      // quand elle revient. Sur téléphone, il est la seule entrée des filtres
+      // (ADR-0132) et reste. Le panneau ouvert a sa propre croix : le bouton
+      // se retire au lieu de flotter par-dessus.
+      floatingActionButton: tv
           ? null
-          : RequestFiltersFab(
-              activeCount: RequestFiltersBottomSheet.activeCount(_draftFilters),
-              onPressed: _openFilters,
+          : DropEntrance(
+              shown: compact || (!_filterBar.inView && !_filtersPanelOpen),
+              child: RequestFiltersFab(
+                activeCount:
+                    RequestFiltersBottomSheet.activeCount(_draftFilters),
+                onPressed: _openFilters,
+              ),
             ),
       body: _withFiltersPanel(PosterGridZoomRegion(
         // Hors téléviseur, l'en-tête reste en haut pendant le défilement :
@@ -508,7 +534,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
                             ),
                             const SizedBox(height: 24),
                           ],
-                          _buildToolbar(compact),
+                          KeyedSubtree(
+                            key: _filterBar.barKey,
+                            child: _buildToolbar(compact),
+                          ),
                           const SizedBox(height: 24),
                           Semantics(
                             header: true,
@@ -630,7 +659,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
           ),
         ),
       PinnedHeaderSliver(
-        child: _PinnedHeaderBackdrop(
+        child: PinnedHeaderBackdrop(
+          key: _filterBar.headerKey,
           child: Padding(
             padding: EdgeInsets.fromLTRB(
                 horizontalPadding, 0, horizontalPadding, 16),
@@ -713,34 +743,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
               onClose: close,
             )
           : null,
-    );
-  }
-}
-
-/// Le fond de l'en-tête épinglé : la couleur de la page, qui s'efface sur
-/// ses derniers pixels pour que les affiches passent dessous sans arête
-/// franche, comme la frise du calendrier.
-class _PinnedHeaderBackdrop extends StatelessWidget {
-  const _PinnedHeaderBackdrop({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppColors.background,
-            AppColors.background,
-            AppColors.background.withValues(alpha: 0),
-          ],
-          stops: const [0, 0.86, 1],
-        ),
-      ),
-      child: child,
     );
   }
 }
