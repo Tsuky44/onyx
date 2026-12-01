@@ -57,6 +57,7 @@ import 'widgets/desktop_pip_overlay.dart';
 import 'widgets/intro_fade_veil.dart';
 import 'widgets/seek_feedback_overlay.dart';
 import 'widgets/video_zoom_hint.dart';
+import 'widgets/next_episode_layout.dart';
 import 'widgets/next_episode_page.dart';
 import 'widgets/next_season_overlay.dart';
 import 'widgets/language_gap_overlay.dart';
@@ -72,6 +73,7 @@ import 'widgets/player_screen_lock.dart';
 import 'widgets/player_status_panels.dart';
 import 'widgets/player_tap_zones.dart';
 import 'widgets/player_video_stage.dart';
+import 'widgets/video_thumbnail.dart';
 import 'widgets/still_watching_prompt.dart';
 import 'widgets/pause_info_overlay.dart';
 import 'widgets/tabs/player_chapters_tab.dart';
@@ -582,7 +584,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 children: [
                   PlayerVideoStage(
                     scale: _videoScale,
-                    alignment: _videoAlignment,
+                    thumbnail: _videoThumbnail(isTv),
                     // Le widget de rendu appartient au moteur : mpv
                     // dessine dans une texture, ExoPlayer dans une
                     // SurfaceView composée par le plan vidéo de l'écran.

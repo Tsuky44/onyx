@@ -161,6 +161,38 @@ extension _PlayerOverlays on _PlayerScreenState {
     _safeSetState(() {});
   }
 
+  /// Où tombe la vignette de l'épisode qui finit, en pixels de l'écran. La
+  /// page la calcule de la même façon, dans ses unités (`PlayerTvScale`).
+  Rect _nextEpisodeFrame(bool isTv) {
+    final screen = MediaQuery.sizeOf(context);
+    final unit = PlayerTvScale.factorFor(screen.width, isTv: isTv);
+    return NextEpisodeLayout(
+      screen / unit,
+      insets: MediaQuery.paddingOf(context) / unit,
+      textScaler: MediaQuery.textScalerOf(context),
+    ).videoFrameAt(unit);
+  }
+
+  /// La vignette où l'image se range devant l'épisode suivant. Pas dans la
+  /// petite fenêtre du système : la page n'y est pas, l'image la remplit.
+  VideoThumbnail? _videoThumbnail(bool isTv) {
+    if (!_nextEpisodePageVisible || _inPip || _inDesktopPip) return null;
+    final frame = _nextEpisodeFrame(isTv);
+    if (frame.isEmpty) return null;
+    final screen = MediaQuery.sizeOf(context);
+    return VideoThumbnail(
+      frame: frame,
+      picture: VideoThumbnail.pictureIn(
+        screen,
+        fit: _displayMode.fit,
+        aspectRatio: _playerController.videoAspectRatio,
+        activeArea: _playerController.mediaTracks?.activeArea,
+      ),
+      radius: PlayerVideoStage.shrunkRadius *
+          PlayerTvScale.factorFor(screen.width, isTv: isTv),
+    );
+  }
+
   /// Tout ce que la pile du lecteur pose entre le chrome et les voiles de
   /// chargement.
   List<Widget> _buildOverChrome(bool isTv) {
@@ -210,11 +242,7 @@ extension _PlayerOverlays on _PlayerScreenState {
         // Toucher l'image rétrécie, c'est dire « plus tard » : elle reprend
         // l'écran.
         Positioned.fromRect(
-          rect: PlayerVideoStage.frameFor(
-            screen,
-            scale: PlayerVideoStage.nextEpisodeScale,
-            alignment: PlayerVideoStage.nextEpisodeAlignment,
-          ),
+          rect: _nextEpisodeFrame(isTv),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(

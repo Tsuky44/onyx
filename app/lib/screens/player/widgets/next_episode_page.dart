@@ -15,13 +15,15 @@ import '../../../utils/poster_url.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../hooks/use_episode_navigation.dart';
 import 'onyx/onyx_capsule_button.dart';
+import 'next_episode_layout.dart';
 import 'onyx/onyx_chrome_theme.dart';
 import 'player_video_stage.dart';
 
 /// La page de l'épisode suivant, au générique : l'image de l'épisode qui vient
 /// occupe l'écran, le générique en cours se range en vignette en haut à droite
 /// (`PlayerVideoStage`), et le bas à gauche porte le titre, le résumé et
-/// « Lire », qui tient lui-même le compte à rebours dans son anneau. Voir
+/// « Lire », qui tient lui-même le compte à rebours dans son anneau. Les
+/// places sont celles de [NextEpisodeLayout]. Voir
 /// `docs/adr/2026-12-01-fytroz-episode-suivant-plein-cadre.md`.
 ///
 /// La page ne lance rien elle-même : le compte à rebours est celui du lecteur
@@ -112,19 +114,10 @@ class _NextEpisodePageState extends State<NextEpisodePage> {
               Opacity(opacity: opacity, child: child),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final size = constraints.biggest;
-              final hole = PlayerVideoStage.visibleFrameFor(
-                size,
-                scale: PlayerVideoStage.nextEpisodeScale,
-                alignment: PlayerVideoStage.nextEpisodeAlignment,
-              );
-              // Un téléphone couché : mêmes blocs, à la taille d'un doigt et
-              // d'un écran de 390 de haut, au lieu de la page réduite d'un
-              // bloc qui rendait le texte illisible.
-              final compact = size.height < 480;
-              final insets = MediaQuery.paddingOf(context);
-              final side = (compact ? 24.0 : 80.0) + insets.left;
-              final bottom = (compact ? 20.0 : 72.0) + insets.bottom;
+              final layout =
+                  NextEpisodeLayout.of(context, constraints.biggest);
+              final hole = layout.videoFrame;
+              final compact = layout.compact;
               final label = widget.currentLabel;
               return Stack(
                 children: [
@@ -142,10 +135,11 @@ class _NextEpisodePageState extends State<NextEpisodePage> {
                       ),
                     ),
                   Positioned(
-                    left: side,
-                    bottom: bottom,
-                    width: math.min(620, size.width * 0.62),
+                    left: layout.textLeft,
+                    bottom: layout.textBottom,
+                    width: layout.textWidth,
                     child: Column(
+                      key: const ValueKey('next-episode-text'),
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

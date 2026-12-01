@@ -303,18 +303,9 @@ extension _PlayerChrome on _PlayerScreenState {
   bool get _endCardVisible => _episodeNav?.showEndCard ?? false;
 
   /// How much of the screen the video keeps. It gives way to an end card
-  /// without ever being hidden: the credits stay visible and playing.
-  double get _videoScale => _nextEpisodePageVisible
-      ? PlayerVideoStage.nextEpisodeScale
-      : _endCardVisible
-          ? 0.34
-          : 1.0;
-
-  /// Le coin où l'image se range : en haut à droite devant l'épisode suivant,
-  /// à mi-hauteur devant une carte de fin.
-  Alignment get _videoAlignment => _nextEpisodePageVisible
-      ? PlayerVideoStage.nextEpisodeAlignment
-      : Alignment.centerLeft;
+  /// without ever being hidden: the credits stay visible and playing. Devant
+  /// l'épisode suivant, elle se range autrement : voir [_videoThumbnail].
+  double get _videoScale => _endCardVisible ? 0.34 : 1.0;
 
   void _showControlsTransient({bool byUser = true, bool pointer = false}) {
     // Nearly everything that raises the chrome does so because someone asked
