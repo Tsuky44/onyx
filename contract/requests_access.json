@@ -8,7 +8,8 @@
     "readAllRequests": true,
     "moderate": true,
     "delete": true,
-    "interactiveSearch": true
+    "interactiveSearch": true,
+    "retryImport": true
   },
   "seasonChoice": true
 }

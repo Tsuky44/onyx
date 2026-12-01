@@ -279,6 +279,137 @@ class RequestTransfer {
   }
 }
 
+/// Le temps mis à chaque étape par une release arrivée, en secondes. MediaHub
+/// le calcule ; l'app le met en forme.
+class RequestTransferRecap {
+  const RequestTransferRecap({
+    this.waitSeconds,
+    this.downloadSeconds,
+    this.importSeconds,
+    this.transferSeconds = 0,
+    this.totalSeconds = 0,
+  });
+
+  /// De la demande à la prise d'une release ; null sans demande connue.
+  final int? waitSeconds;
+
+  /// Le téléchargement et l'import, séparés. Null ensemble quand MediaHub
+  /// n'a pas vu passer la fin du téléchargement : [transferSeconds] les
+  /// couvre alors tous les deux.
+  final int? downloadSeconds;
+  final int? importSeconds;
+
+  /// De la prise de la release à son arrivée : toujours connu.
+  final int transferSeconds;
+
+  /// De la demande (à défaut, de la prise) à l'arrivée.
+  final int totalSeconds;
+
+  factory RequestTransferRecap.fromJson(Map<String, dynamic> json) {
+    return RequestTransferRecap(
+      waitSeconds: _int(json['waitSeconds']),
+      downloadSeconds: _int(json['downloadSeconds']),
+      importSeconds: _int(json['importSeconds']),
+      transferSeconds: _int(json['transferSeconds']) ?? 0,
+      totalSeconds: _int(json['totalSeconds']) ?? 0,
+    );
+  }
+}
+
+/// Ce qui vient d'arriver d'un titre, résumé pour une carte de « Mes
+/// demandes » (`arrived` d'une demande disponible) : combien de releases,
+/// quand, et le temps mis. MediaHub le rend dix heures ; la fiche, elle,
+/// détaille chaque release ([RequestFinishedTransfer]).
+class RequestArrival {
+  const RequestArrival({
+    this.count = 1,
+    this.importedAt,
+    this.recap = const RequestTransferRecap(),
+  });
+
+  /// Combien de releases sont arrivées.
+  final int count;
+
+  /// L'arrivée la plus récente.
+  final DateTime? importedAt;
+
+  /// Le temps mis : celui de la release quand il n'y en a qu'une ; à
+  /// plusieurs, de la première prise à la dernière arrivée, sans séparer
+  /// téléchargement et import.
+  final RequestTransferRecap recap;
+
+  /// Null quand le compagnon ne dit rien d'une arrivée : hors sorraa, une
+  /// demande encore en route, ou arrivée depuis plus de dix heures.
+  static RequestArrival? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final recap = json['recap'];
+    return RequestArrival(
+      count: _int(json['count']) ?? 1,
+      importedAt: _date(json['importedAt']),
+      recap: recap is Map
+          ? RequestTransferRecap.fromJson(Map<String, dynamic>.from(recap))
+          : const RequestTransferRecap(),
+    );
+  }
+}
+
+/// Une release arrivée dans la bibliothèque depuis peu (`finished` de
+/// `GET /api/requests/progress`). MediaHub la garde dix heures : la fiche
+/// montre encore ses étapes franchies et le temps mis à chacune, au lieu de
+/// s'effacer dès que tout est là.
+class RequestFinishedTransfer {
+  const RequestFinishedTransfer({
+    required this.id,
+    required this.releaseName,
+    this.season,
+    this.episode,
+    this.size = 0,
+    this.files = 0,
+    this.client,
+    this.indexer,
+    this.protocol,
+    this.importedAt,
+    this.recap = const RequestTransferRecap(),
+  });
+
+  final int id;
+  final String releaseName;
+  final int? season;
+  final int? episode;
+
+  /// En octets.
+  final int size;
+
+  /// Combien de fichiers l'import a placés.
+  final int files;
+  final String? client;
+  final String? indexer;
+  final String? protocol;
+
+  /// Quand la release est arrivée dans la bibliothèque du gestionnaire.
+  final DateTime? importedAt;
+  final RequestTransferRecap recap;
+
+  factory RequestFinishedTransfer.fromJson(Map<String, dynamic> json) {
+    final recap = json['recap'];
+    return RequestFinishedTransfer(
+      id: _int(json['id']) ?? 0,
+      releaseName: _text(json['releaseName']) ?? '',
+      season: _int(json['season']),
+      episode: _int(json['episode']),
+      size: _int(json['size']) ?? 0,
+      files: _int(json['files']) ?? 0,
+      client: _text(json['client']),
+      indexer: _text(json['indexer']),
+      protocol: _text(json['protocol']),
+      importedAt: _date(json['importedAt']),
+      recap: recap is Map
+          ? RequestTransferRecap.fromJson(Map<String, dynamic>.from(recap))
+          : const RequestTransferRecap(),
+    );
+  }
+}
+
 // Un champ absent ou d'un autre type vaut « rien », sans faire tomber la
 // lecture : le suivi est sondé en continu, une réponse bancale ne doit pas
 // lever d'exception dans une minuterie.

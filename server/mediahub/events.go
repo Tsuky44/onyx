@@ -48,6 +48,10 @@ type ImportedData struct {
 	MediaType string   `json:"mediaType"`
 	Seasons   []int    `json:"seasons,omitempty"`
 	Paths     []string `json:"paths"`
+	// Settled : le fichier est en place et entier (sorraa n'annonce un import
+	// qu'une fois fini). Absent pour Radarr et Sonarr, dont le webhook part
+	// quand l'import est décidé.
+	Settled bool `json:"settled,omitempty"`
 }
 
 // MaxImportPaths : une saison entière tient largement dedans.

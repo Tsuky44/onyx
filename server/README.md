@@ -191,6 +191,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "note"?, "requester"? }] }`. Un lot regroupe les lignes par saison d'une même série et d'un même
   compte ; `status` est `pending`, `approved`, `processing`, `partial`, `available` ou `declined`,
   `note` le motif d'un refus. Capacité `my_requests` (format en lots : `mediahub_requests`).
+  Avec sorraa, un lot en route porte `"transfer": { "step", "state", "progress", "count" }`, et un
+  lot devenu disponible depuis moins de dix heures `"arrived": { "count", "importedAt", "recap":
+  { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce
+  qui vient d'arriver et le temps mis, que la carte de « Mes demandes » garde affichés.
 * `GET /api/requests/access` (`request_media`, ADR-0089) — `{ "service", "version"?, "linked",
   "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les droits du compte
   MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr : ceux du compte de
@@ -203,7 +207,12 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "current", "failed", "message" }] }`. Avec sorraa, `"transfers"` détaille en plus chaque release
   sur le parcours demandé, téléchargement, import, disponible (`stage`, `step`, `state`, `progress`,
   `download`, `import` ; nombres bruts, voir `contract/requests_progress.json`) : la réponse de
-  MediaHub est rendue telle quelle. `501` chez OnyxHub ou un MediaHub sans la route.
+  MediaHub est rendue telle quelle. `"finished"` garde dix heures les releases arrivées, avec le
+  temps mis à chaque étape (`recap`). `501` chez OnyxHub ou un MediaHub sans la route.
+* `POST /api/requests/transfers/:id/import` (`manage_settings`) — relance l'import d'une release
+  du suivi dont l'import a échoué ; MediaHub le remet en file chez sorraa. `200 { "status": "ok" }`,
+  sinon l'erreur de MediaHub (`403`, `409` quand il n'y a rien à relancer). `501` avec un compagnon
+  qui ne sait pas le faire.
 * `GET /api/requests/all` (`manage_settings`, ADR-0089) — même forme que `mine`, tous comptes,
   avec `requester`. MediaHub exige en plus `read MediaRequest`. `501` avec OnyxHub.
 * `POST /api/requests/moderation` (`manage_settings`, ADR-0089) — `{ "requestIds": [...],

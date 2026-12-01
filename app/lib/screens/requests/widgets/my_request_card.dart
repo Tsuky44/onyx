@@ -13,6 +13,7 @@ import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/status_motion.dart';
 import '../request_stage.dart';
+import '../request_transfer_words.dart';
 import 'request_stepper.dart';
 
 /// Ce que la modération propose sur une carte, ou null pour aucune action.
@@ -35,7 +36,9 @@ class MyRequestActions {
 /// comptes, et les décisions de qui modère.
 ///
 /// Une demande encore en route montre son parcours ([RequestStepper]) au lieu
-/// d'une pastille : « Approuvée » ne disait pas ce qui restait à venir. Sur
+/// d'une pastille : « Approuvée » ne disait pas ce qui restait à venir. Une
+/// demande arrivée depuis peu le garde, ses quatre étapes franchies, avec le
+/// temps mis à chacune ([MyRequest.arrived]). Sur
 /// une carte large, le parcours prend la droite de la ligne et les décisions
 /// le bout ; sur une carte étroite, tout s'empile sous le titre.
 class MyRequestCard extends StatelessWidget {
@@ -67,9 +70,23 @@ class MyRequestCard extends StatelessWidget {
   static const double labelsFromWide = 1100;
   static const double labelsFromModerated = 1500;
 
-  /// Le parcours ne se dessine que pour une demande en route dont les
-  /// saisons en sont au même point : sinon chaque saison a sa pastille.
-  bool get _showsSteps => request.isInFlight && !request.hasMixedSeasons;
+  /// Une demande qu'on suit encore : en route, ou arrivée depuis peu. Le
+  /// compagnon rend alors le temps mis à chaque étape, et la carte garde son
+  /// parcours dix heures au lieu de se réduire à « Disponible ».
+  bool get _followed => request.isInFlight || request.justArrived;
+
+  /// Le parcours ne se dessine que pour une demande suivie dont les saisons
+  /// en sont au même point : sinon chaque saison a sa pastille.
+  bool get _showsSteps => _followed && !request.hasMixedSeasons;
+
+  /// Sous le parcours franchi d'une demande arrivée depuis peu : quand elle
+  /// est arrivée, et le temps mis à chaque étape puis en tout.
+  String? get _recap {
+    final arrived = request.arrived;
+    if (arrived == null || !request.justArrived) return null;
+    final words = RequestTransferWords.arrival(arrived);
+    return words.isEmpty ? null : words.join(' • ');
+  }
 
   /// La ligne sous le statut : le motif d'un refus, ou pourquoi rien ne se
   /// télécharge encore.
@@ -96,7 +113,7 @@ class MyRequestCard extends StatelessWidget {
             (wide ? (actions.isEmpty ? labelsFromWide : labelsFromModerated)
                 : labelsFromStacked);
         // Une demande finie n'a plus rien à suivre : sa carte se fait petite.
-        final posterWidth = !request.isInFlight
+        final posterWidth = !_followed
             ? (compact ? 56.0 : 64.0)
             : (compact ? 76.0 : 96.0);
         return Material(
@@ -306,6 +323,7 @@ class MyRequestCard extends StatelessWidget {
         RequestStepper(
           status: request.status,
           transfer: transfer,
+          waiting: request.waitingMessage != null,
           progress: share,
           labels: labelledSteps,
         ),
@@ -338,6 +356,18 @@ class MyRequestCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ],
+      if (_recap case final recap?) ...[
+        const SizedBox(height: 10),
+        Text(
+          recap,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: AppType.caption,
+            color: AppColors.textSecondary,
+          ),
         ),
       ],
       if (_detail case final detail?) ...[

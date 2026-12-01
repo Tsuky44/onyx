@@ -39,12 +39,20 @@ class RequestJourneyTrack extends StatelessWidget {
   /// La largeur sous laquelle quatre noms ne tiennent plus côte à côte.
   static const double labelsFrom = 4 * labelWidth + 24;
 
+  /// L'étape qui suit [index] est celle qu'on attend sans que rien n'y mène
+  /// encore : le trait s'arrête entre les deux.
+  bool _stopsShort(int index) =>
+      steps[index + 1].state == RequestStepState.awaited;
+
   /// Ce que le trait qui part de l'étape [index] a de plein, de 0 à 1.
-  double _fill(int index) => switch (steps[index].state) {
-        RequestStepState.done => 1.0,
-        RequestStepState.todo => 0.0,
-        _ => (progress ?? 0.0).clamp(0.0, 1.0),
-      };
+  double _fill(int index) {
+    if (_stopsShort(index)) return 0.5;
+    return switch (steps[index].state) {
+      RequestStepState.done => 1.0,
+      RequestStepState.todo || RequestStepState.awaited => 0.0,
+      _ => (progress ?? 0.0).clamp(0.0, 1.0),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +61,9 @@ class RequestJourneyTrack extends StatelessWidget {
         Expanded(
           child: _Segment(
             fill: _fill(i),
-            color: _tint(steps[i].state),
+            color: _stopsShort(i)
+                ? AppColors.warning
+                : _tint(steps[i].state),
             // Avec les noms, le trait part du centre d'une étape et s'arrête
             // au bord des points ; sans eux, il tient entre deux points.
             inset: labels ? dot / 2 + 3 : 3,
@@ -98,13 +108,14 @@ class RequestJourneyTrack extends StatelessWidget {
 Color _tint(RequestStepState state) => switch (state) {
       RequestStepState.done => AppColors.success,
       RequestStepState.failed => AppColors.error,
-      RequestStepState.todo => AppColors.border,
+      RequestStepState.todo || RequestStepState.awaited => AppColors.border,
       _ => AppColors.warning,
     };
 
-/// La couleur du nom d'une étape.
+/// La couleur du nom d'une étape. Une étape attendue garde la couleur d'une
+/// étape à venir : rien ne s'y passe encore.
 Color requestStepInk(RequestStepState state) => switch (state) {
-      RequestStepState.todo => AppColors.textMuted,
+      RequestStepState.todo || RequestStepState.awaited => AppColors.textMuted,
       RequestStepState.done => AppColors.textPrimary,
       RequestStepState.failed => AppColors.error,
       _ => AppColors.warning,
@@ -222,7 +233,7 @@ class _StepDot extends StatelessWidget {
           AppIcons.close,
           AppColors.onAccent
         ),
-      RequestStepState.todo => (
+      RequestStepState.todo || RequestStepState.awaited => (
           AppColors.background,
           AppColors.border,
           null,

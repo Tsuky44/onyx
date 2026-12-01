@@ -197,6 +197,10 @@ class MediaRequestsProvider extends ChangeNotifier {
     return apiClient.getRequestProgress(tmdbId, type);
   }
 
+  /// Relance l'import d'une release du suivi dont l'import a échoué.
+  Future<void> retryImport(int transferId) =>
+      apiClient.retryRequestImport(transferId);
+
   Future<List<RequestEpisode>> loadSeasonEpisodes(
       int tmdbId, int seasonNumber) {
     return apiClient.getRequestSeasonEpisodes(tmdbId, seasonNumber);
@@ -248,6 +252,9 @@ class MediaRequestsProvider extends ChangeNotifier {
         ..write(transfer?.state.name)
         ..write(transfer?.progress)
         ..write(transfer?.count)
+        // Ce qui vient d'arriver : son récap s'affiche sur la carte.
+        ..write(request.arrived?.count)
+        ..write(request.arrived?.recap.totalSeconds)
         ..write(request.waitingMessage)
         ..write(request.seasons)
         ..write(request.title)

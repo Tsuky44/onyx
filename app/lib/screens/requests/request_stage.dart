@@ -20,6 +20,11 @@ enum RequestStepState {
   /// Elle a échoué.
   failed,
 
+  /// Pas encore atteinte, et c'est elle qu'on attend : aucune release n'est
+  /// encore à télécharger. Le trait qui y mène s'arrête à mi-chemin, pour
+  /// qu'on ne lise pas « téléchargement » là où rien ne se télécharge.
+  awaited,
+
   /// Pas encore atteinte.
   todo,
 }
@@ -41,17 +46,41 @@ abstract final class RequestTimeline {
   /// sait, si le titre en est au téléchargement ou à l'import, et comment
   /// va cette étape. Une demande refusée n'a pas de parcours : la carte dit
   /// son motif à la place.
-  static List<RequestStep> steps(MyRequestStatus status,
-      [RequestTransferSummary? transfer]) {
-    final (reached, state) = _place(status, transfer);
+  /// [waiting] : le compagnon dit pourquoi rien ne se télécharge encore. Le
+  /// parcours s'arrête alors entre « Demandé » et « Téléchargement ».
+  static List<RequestStep> steps(
+    MyRequestStatus status, {
+    RequestTransferSummary? transfer,
+    bool waiting = false,
+  }) {
+    final (reached, state) = _place(status, transfer, waiting);
     return _steps(reached, state);
   }
+
+  /// Les quatre étapes d'une demande : son statut, l'étape que le compagnon
+  /// donne, et sa raison d'attente s'il en a une.
+  static List<RequestStep> stepsOf(MyRequest request) => steps(
+        request.status,
+        transfer: request.transfer,
+        waiting: request.waitingMessage != null,
+      );
+
+  /// Les quatre étapes d'un titre demandé dont aucune release n'est encore à
+  /// télécharger : « Demandé » franchi, le reste à venir.
+  static List<RequestStep> waitingSteps() => _steps(1, RequestStepState.awaited);
 
   /// Les quatre étapes d'une release en route : « demandé » est franchi,
   /// son étape porte son état.
   static List<RequestStep> transferSteps(
           RequestTransferStep step, RequestTransferState state) =>
       _steps(_index(step), _stateOf(state));
+
+  /// Les quatre étapes d'une release arrivée chez le gestionnaire : les trois
+  /// premières sont franchies. La dernière porte [library] : franchie quand
+  /// la bibliothèque d'Onyx détient le fichier, en cours tant qu'elle
+  /// l'indexe, en attente si elle tarde.
+  static List<RequestStep> finishedSteps(RequestStepState library) =>
+      _steps(3, library);
 
   static List<RequestStep> _steps(int reached, RequestStepState state) {
     final names = [
@@ -86,8 +115,8 @@ abstract final class RequestTimeline {
 
   /// L'étape où la demande se trouve (la première qui n'est pas franchie) et
   /// son état. Une demande disponible les a toutes franchies.
-  static (int, RequestStepState) _place(
-      MyRequestStatus status, RequestTransferSummary? transfer) {
+  static (int, RequestStepState) _place(MyRequestStatus status,
+      RequestTransferSummary? transfer, bool waiting) {
     switch (status) {
       case MyRequestStatus.declined:
         return (0, RequestStepState.todo);
@@ -101,11 +130,12 @@ abstract final class RequestTimeline {
         if (transfer != null) {
           return (_index(transfer.step), _stateOf(transfer.state));
         }
-        // Approuvée : partie chez le gestionnaire, qui cherche une release.
+        // Approuvée, ou en attente d'une release : partie chez le
+        // gestionnaire, qui n'a encore rien à télécharger.
         return (
           1,
-          status == MyRequestStatus.approved
-              ? RequestStepState.waiting
+          waiting || status == MyRequestStatus.approved
+              ? RequestStepState.awaited
               : RequestStepState.active,
         );
     }

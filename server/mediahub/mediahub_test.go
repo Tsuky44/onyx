@@ -155,3 +155,32 @@ func TestGroupLotsKeepsTheJourneyOfATitleStillOnItsWay(t *testing.T) {
 		t.Fatalf("un lot disponible n'a plus de parcours : %+v", lots[1].Transfer)
 	}
 }
+
+// Ce qui vient d'arriver, avec le temps mis, reste sur le lot dix heures :
+// MediaHub le rend sur les lignes passées disponibles, le lot garde le premier
+// qu'il trouve. Un lot dont une saison est encore attendue ne le dit pas.
+func TestGroupLotsKeepsWhatJustArrivedOnlyOnALotFullyThere(t *testing.T) {
+	wait := 12
+	arrived := &ArrivalSummary{Count: 2, ImportedAt: "2026-11-30T20:10:00.000Z",
+		Recap: TransferRecap{WaitSeconds: &wait, TransferSeconds: 300, TotalSeconds: 312}}
+	lots := GroupLots([]Request{
+		{ID: 5, MediaType: "tv", TMDBID: 1399, Seasons: []int{2}, Status: "available", Requester: "lea", Arrived: arrived},
+		{ID: 4, MediaType: "tv", TMDBID: 1399, Seasons: []int{1}, Status: "available", Requester: "lea"},
+		{ID: 3, MediaType: "tv", TMDBID: 1396, Seasons: []int{2}, Status: "processing", Requester: "lea"},
+		{ID: 2, MediaType: "tv", TMDBID: 1396, Seasons: []int{1}, Status: "available", Requester: "lea", Arrived: arrived},
+		{ID: 1, MediaType: "movie", TMDBID: 603, Seasons: []int{}, Status: "available", Requester: "lea"},
+	})
+	if len(lots) != 3 {
+		t.Fatalf("lots = %+v", lots)
+	}
+	if got := lots[0].Arrived; got == nil || got.Count != 2 || got.Recap.TotalSeconds != 312 ||
+		got.Recap.WaitSeconds == nil || *got.Recap.WaitSeconds != 12 {
+		t.Fatalf("arrivée du lot disponible = %+v", got)
+	}
+	if lots[1].Status != "partial" || lots[1].Arrived != nil {
+		t.Fatalf("un lot encore attendu ne dit pas d'arrivée : %s, %+v", lots[1].Status, lots[1].Arrived)
+	}
+	if lots[2].Arrived != nil {
+		t.Fatalf("un lot arrivé depuis longtemps n'a pas de récap : %+v", lots[2].Arrived)
+	}
+}

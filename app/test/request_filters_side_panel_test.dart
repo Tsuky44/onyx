@@ -5,7 +5,6 @@ import 'package:onyx/models/request_catalog_filters.dart';
 import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/screens/requests/requests_screen.dart';
 import 'package:onyx/screens/requests/widgets/request_filter_bar.dart';
-import 'package:onyx/widgets/global/filter_panel/onyx_filter_chip.dart';
 import 'package:onyx/screens/requests/widgets/request_filters_bottom_sheet.dart';
 import 'package:onyx/screens/requests/widgets/request_filters_fab.dart';
 import 'package:onyx/screens/requests/widgets/request_filters_side_panel.dart';
@@ -209,8 +208,9 @@ void main() {
     expect(find.bySemanticsLabel('Service 14'), findsOneWidget);
   });
 
-  testWidgets('une capsule du haut retirée vide aussi le panneau ouvert',
-      (tester) async {
+  testWidgets(
+      'en remontant jusqu’à la barre, le panneau se referme ; la capsule '
+      'qu’il a posée y est, et se retire', (tester) async {
     final api = await _pump(tester, const Size(1400, 900));
     await _openPanel(tester);
     await _expand(tester, 'Date de sortie');
@@ -218,16 +218,15 @@ void main() {
     await _settleFilters(tester);
     expect(api.calls.last.endDate, '1999-12-31');
 
-    // De retour en haut, la capsule posée par le panneau est là.
+    // La barre revient sous l'en-tête : le panneau ferait double emploi.
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 1500));
     await tester.pumpAndSettle();
+    expect(find.byType(RequestFiltersSidePanel), findsNothing);
+
     await tester.tap(find.byTooltip('Retirer le filtre'));
     await _settleFilters(tester);
     expect(api.calls.last.endDate, '');
-    final chip = tester.widget<OnyxFilterChip>(find.ancestor(
-        of: find.text('Avant 2000'), matching: find.byType(OnyxFilterChip)));
-    expect(chip.active, isFalse);
-    expect(find.text('Toutes les dates'), findsOneWidget);
+    expect(find.byTooltip('Retirer le filtre'), findsNothing);
   });
 
   testWidgets(

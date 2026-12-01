@@ -347,10 +347,21 @@ void main() {
           reason: 'reparti, il ne se peint plus');
     });
 
-    testWidgets('sur téléphone, seule entrée des filtres, il reste',
+    testWidgets('sur téléphone en portrait, seule entrée des filtres, il reste',
         (tester) async {
       await _pump(tester, _Api(extra: 60), size: const Size(390, 844));
       expect(fab(), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+      await tester.pumpAndSettle();
+      expect(fab(), findsOneWidget);
+    });
+
+    testWidgets(
+        'sur téléphone en paysage, les capsules sont en haut : il suit la '
+        'règle du grand écran', (tester) async {
+      await _pump(tester, _Api(extra: 60), size: const Size(844, 390));
+      expect(find.byType(RequestFilterBar), findsOneWidget);
+      expect(fab(), findsNothing);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
       await tester.pumpAndSettle();
       expect(fab(), findsOneWidget);

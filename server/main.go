@@ -436,6 +436,9 @@ func main() {
 	router.POST("/api/requests", handlers.RequirePermission(models.PermRequestMedia, handlers.MediaHubRequest))
 	// Les demandes du compte, lues chez le compagnon (ADR-0073) : même droit que les envoyer.
 	router.GET("/api/requests/mine", handlers.RequirePermission(models.PermRequestMedia, handlers.MediaHubMyRequests))
+	// Retirer ses propres demandes : même droit que les envoyer. Onyx vérifie
+	// que chaque ligne est au compte avant de la supprimer chez le compagnon.
+	router.POST("/api/requests/mine/withdraw", handlers.RequirePermission(models.PermRequestMedia, handlers.MediaHubWithdrawRequests))
 	// Les droits du compte chez MediaHub (ADR-0089) : même droit que demander.
 	router.GET("/api/requests/access", handlers.RequirePermission(models.PermRequestMedia, handlers.MediaHubRequestAccess))
 	// Le téléchargement et l'import d'un titre, lus chez MediaHub : même droit
@@ -452,6 +455,9 @@ func main() {
 	// déclenche un téléchargement.
 	router.GET("/api/requests/releases", handlers.RequirePermission(models.PermManageSettings, handlers.MediaHubReleases))
 	router.POST("/api/requests/releases/grab", handlers.RequirePermission(models.PermManageSettings, handlers.MediaHubGrabRelease))
+	// Relancer un import échoué est un geste sur le gestionnaire de
+	// téléchargement : réservé à qui règle le serveur, comme le choix d'une release.
+	router.POST("/api/requests/transfers/:id/import", handlers.RequirePermission(models.PermManageSettings, handlers.MediaHubRetryImport))
 	// Les demandes de tous les comptes, pour la notification « Nouvelle
 	// demande » (ADR-0077) : réservé à qui administre les réglages, comme
 	// OnyxHub, qui fait de manage_settings son administrateur.

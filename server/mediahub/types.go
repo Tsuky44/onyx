@@ -60,11 +60,14 @@ type Request struct {
 	Progress    *float64 `json:"progress"`
 	// Transfer : l'étape en cours du titre sur le parcours (sorraa) ; nil
 	// hors sorraa, quand rien n'est en route, et dans les évènements.
-	Transfer        *TransferSummary `json:"transfer"`
-	AwaitingRelease bool             `json:"awaitingRelease"`
-	Waiting         *Waiting         `json:"waiting"`
-	Note            *string          `json:"note"`
-	Requester       string           `json:"requester,omitempty"`
+	Transfer *TransferSummary `json:"transfer"`
+	// Arrived : ce qui vient d'arriver du titre d'une ligne disponible, dix
+	// heures durant (sorraa) ; nil sinon, et dans les évènements.
+	Arrived         *ArrivalSummary `json:"arrived"`
+	AwaitingRelease bool            `json:"awaitingRelease"`
+	Waiting         *Waiting        `json:"waiting"`
+	Note            *string         `json:"note"`
+	Requester       string          `json:"requester,omitempty"`
 }
 
 type requestList struct {
@@ -87,6 +90,9 @@ type Abilities struct {
 	// InteractiveSearch : choisir soi-même la release d'une saison ou d'un
 	// épisode (ADR-0098). Absent chez un MediaHub d'avant la route.
 	InteractiveSearch bool `json:"interactiveSearch"`
+	// RetryImport : relancer un import échoué chez le gestionnaire de
+	// téléchargement. Absent chez un MediaHub d'avant la route.
+	RetryImport bool `json:"retryImport"`
 }
 
 // PingUser est le compte MediaHub retrouvé par X-Player-Username.

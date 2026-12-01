@@ -76,8 +76,13 @@ func applyMediaHubEvent(event mediahub.Event) error {
 		invalidateMediaHubStatus(data.TMDBID)
 		// Les chemins sont ceux de Radarr et Sonarr : le moniteur ignore ceux
 		// qui ne tombent dans aucune bibliothèque, et relève quand même les
-		// dossiers surveillés.
-		indexer.NudgeLibraryMonitor(data.Paths...)
+		// dossiers surveillés. Un import déjà fini (sorraa) se regarde tout de
+		// suite : le titre devient lisible une dizaine de secondes plus tôt.
+		if data.Settled {
+			indexer.NudgeSettledImport(data.Paths...)
+		} else {
+			indexer.NudgeLibraryMonitor(data.Paths...)
+		}
 	case mediahub.EventCreated, mediahub.EventStatusChanged, mediahub.EventDeleted:
 		var data mediahub.RequestEventData
 		if err := json.Unmarshal(event.Data, &data); err != nil {
