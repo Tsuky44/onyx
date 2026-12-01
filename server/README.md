@@ -776,6 +776,30 @@ Exige `manage_library`. Détails : `docs/adr/0068-affiche-choisie-parmi-tmdb-et-
 
 ---
 
+#### 📡 Lectures en cours
+
+* **Le signal du lecteur :** `POST /api/playing` (compte connecté), réponse `204`. Il part au début (`"event": "start"`), à la fin (`"stop"`), à chaque pause, reprise, saut ou changement de vitesse, et au battement (`"progress"`, toutes les 5 s en lecture, 15 s en pause).
+  ```json
+  {
+    "media_id": 12,
+    "position_seconds": 75,
+    "duration_seconds": 3515,
+    "paused": false,
+    "play_method": "direct",
+    "quality": "",
+    "event": "progress",
+    "position_ms": 75250,
+    "rate": 1.25,
+    "beat_ms": 5000
+  }
+  ```
+  * `position_ms`, `rate` et `beat_ms` sont facultatifs : une app plus ancienne ne les envoie pas. `rate` est le rythme de la position (0 en pause ou pendant que le lecteur remplit son tampon) ; `beat_ms`, le délai au bout duquel le lecteur redonnera signe de vie quoi qu'il arrive.
+  * Le temps regardé se compte entre deux signaux, hors pause, et ne dépend pas de leur nombre. La ligne d'historique se réécrit au plus toutes les 14 s, et tout de suite à un changement. Un `stop` ne ferme que la lecture de son propre média.
+* **La liste :** `GET /api/admin/activity` (permission `manage_users`), tableau des lectures. Chacune porte `age_ms` (âge de son dernier signal, à l'horloge du serveur), `silent` (elle aurait dû se manifester depuis : son battement plus 7 s) et, si le lecteur annonce son avancée, `live` : `position_ms` (avancée à l'instant de la réponse), `rate`, et `jump`, qui change à chaque vrai saut arrière. Une lecture muette depuis 60 s quitte la liste.
+* **En direct :** `GET /api/admin/activity/live?since=<révision>` (permission `manage_users`, capacité `activity_live`).
+  * Sans `since` : répond tout de suite. Avec (long-poll) : attend qu'une lecture commence, s'arrête, se mette en pause, reprenne, saute, change de vitesse ou devienne muette, au plus `hold_ms` (10 s), puis répond la même révision. Un battement conforme à ce que le serveur attendait ne réveille personne.
+  * Réponse : `{"revision": "…", "hold_ms": 10000, "sessions": [...]}`. Contrat : `contract/activity_live.json`. Voir `docs/adr/2026-12-01-fytroz-en-cours-de-lecture-vraiment-en-direct.md`.
+
 #### 🧾 Exporter les journaux de lecture
 
 * **Route :** `GET /api/admin/playback-logs.zip` (permission `manage_users`).

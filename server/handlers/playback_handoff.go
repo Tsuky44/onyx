@@ -46,8 +46,15 @@ func (t *playbackTracker) handOffLocked(key [32]byte, entry *activePlayback) {
 
 // livePlayback copies entry with its position carried forward to now: the last
 // heartbeat can be 15 s old, and resuming elsewhere must not replay them.
+//
+// Un lecteur qui annonce son avancée est avancé à son rythme ; les autres, à
+// vitesse normale tant qu'ils ne sont pas en pause.
 func livePlayback(entry *activePlayback, now time.Time) NowPlaying {
-	item := entry.NowPlaying
+	item := entry.describe(now)
+	if item.Live != nil {
+		item.Position = int(item.Live.PositionMs / 1000)
+		return item
+	}
 	if !item.Paused {
 		if gap := now.Sub(item.UpdatedAt); gap > 0 && gap <= playbackStaleAfter {
 			item.Position += int(gap.Seconds())
@@ -56,7 +63,6 @@ func livePlayback(entry *activePlayback, now time.Time) NowPlaying {
 			item.Position = item.Duration
 		}
 	}
-	item.UpdatedAt = item.UpdatedAt.UTC()
 	return item
 }
 

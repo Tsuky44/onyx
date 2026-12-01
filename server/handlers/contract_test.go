@@ -233,6 +233,7 @@ func TestAPIContract(t *testing.T) {
 		"retro_status":         filled[RetroStatus](),
 		"retro_report":         filled[RetroReport](),
 		"calendar":             calendarResp,
+		"activity_live":        filled[ActivityLive](),
 	}
 
 	update := os.Getenv("ONYX_UPDATE_CONTRACT") != ""

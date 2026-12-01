@@ -407,6 +407,9 @@ func main() {
 	router.GET("/api/me/devices", handlers.RequireAuth(handlers.ListMyDevices))
 	router.DELETE("/api/me/devices/:id", handlers.RequireAuth(handlers.RevokeMyDevice))
 	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))
+	// Attendu par le tableau de bord ouvert (long-poll) : le même droit que la
+	// liste, dont c'est la version en direct.
+	router.GET("/api/admin/activity/live", handlers.RequirePermission(models.PermManageUsers, handlers.GetActivityLive))
 	router.GET("/api/admin/history", handlers.RequirePermission(models.PermManageUsers, handlers.ListPlaybackHistory))
 	router.DELETE("/api/admin/history", handlers.RequirePermission(models.PermManageUsers, handlers.ClearPlaybackHistory))
 	router.GET("/api/admin/history/:id/logs", handlers.RequirePermission(models.PermManageUsers, handlers.GetPlaybackLogs))

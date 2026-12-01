@@ -1010,6 +1010,16 @@ const Map<String, String> kEnglish = <String, String>{
       'Destroyed after viewing',
   'EN DIRECT':
       'LIVE',
+  'CONNEXION…':
+      'CONNECTING…',
+  'CONNEXION PERDUE':
+      'CONNECTION LOST',
+  'Chargement de la vidéo':
+      'Loading video',
+  'Plus de nouvelles de cet appareil':
+      'No news from this device',
+  'à {0} min sur {1}':
+      'at {0} of {1} min',
   'Effacer ce compte et ses données de ce serveur':
       'Erase this account and its data from this server',
   'Effacer la clé':

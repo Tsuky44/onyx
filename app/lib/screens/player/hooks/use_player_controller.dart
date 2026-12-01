@@ -647,22 +647,6 @@ class PlayerController {
     return _hlsVideoMode == 'copy' ? PlayMethod.directStream : PlayMethod.transcode;
   }
 
-  /// L'instant de la lecture pour [PlaybackReporter]. La durée retombe sur
-  /// celle que le serveur connaît tant que le moteur n'a pas donné la sienne.
-  PlaybackMoment _playbackMoment() {
-    var durSeconds = duration.inSeconds;
-    if (durSeconds <= 0 && _knownDurationSeconds > 0) {
-      durSeconds = _knownDurationSeconds;
-    }
-    return (
-      positionSeconds: position.inSeconds,
-      durationSeconds: durSeconds,
-      playing: session.isPlaying,
-      method: playMethod,
-      quality: currentQuality ?? '',
-    );
-  }
-
   /// Annonce que la lecture reprend ici : le serveur met en pause, chez les
   /// autres appareils du compte, ce même titre (voir `playback_handoff.go`).
   void announcePlaybackHere() {

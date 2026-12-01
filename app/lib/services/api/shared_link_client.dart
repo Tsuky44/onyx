@@ -282,6 +282,7 @@ class SharedLinkApiClient extends ApiClient {
     required PlayMethod playMethod,
     String quality = '',
     String event = 'progress',
+    PlaybackPace? pace,
   }) async {}
 
   @override

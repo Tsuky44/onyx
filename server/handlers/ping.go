@@ -106,6 +106,10 @@ const (
 	// POST /api/requests/mine/withdraw existe : chacun supprime ses propres
 	// demandes, sans le droit de modérer.
 	CapabilityRequestWithdraw = "request_withdraw"
+	// GET /api/admin/activity/live?since=… tient la requête jusqu'à ce qu'une
+	// lecture en cours change, et dit où chacune en est à l'instant de la
+	// réponse (activity_live.go).
+	CapabilityActivityLive = "activity_live"
 )
 
 type pingResponse struct {
@@ -154,6 +158,7 @@ func pingPayload() pingResponse {
 			CapabilityRetro,
 			CapabilityCalendar,
 			CapabilityRequestWithdraw,
+			CapabilityActivityLive,
 		},
 	}
 }

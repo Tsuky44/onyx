@@ -91,6 +91,11 @@ class ServerCapabilities {
   /// le calendrier « À venir ».
   static const calendar = 'calendar';
 
+  /// Le serveur tient une requête ouverte sur les lectures en cours
+  /// (`GET /api/admin/activity/live`). Sans elle, le tableau de bord relit la
+  /// liste toutes les cinq secondes et ne compte rien lui-même.
+  static const activityLive = 'activity_live';
+
   bool supports(String capability) => capabilities.contains(capability);
 
   /// Null quand la réponse n'est pas celle d'un serveur Onyx qui va bien.

@@ -10,14 +10,28 @@ import '../../../services/device_library/device_library.dart';
 import '../../../services/download_manager.dart';
 import '../../../services/pending_playback_logs.dart';
 import '../../../services/playback_access.dart';
+import '../../../utils/monotonic.dart';
 import '../../../utils/watched_verdict.dart';
 import '../playback/playback_stats.dart';
 
 /// L'instant de la lecture, tel que le rapporteur le décrit au serveur.
 typedef PlaybackMoment = ({
-  int positionSeconds,
+  Duration position,
   int durationSeconds,
+
+  /// Ce que le moteur rapporte. Faux pendant une recherche ou un chargement
+  /// sur certains moteurs, sans que personne n'ait mis en pause.
   bool playing,
+
+  /// La lecture est en pause, pour qui regarde : demandée, ou imposée par le
+  /// système. Un moteur qui charge derrière « lecture » n'est pas en pause.
+  bool paused,
+
+  /// Le moteur cherche, charge ou remplit son tampon.
+  bool waiting,
+
+  /// La vitesse choisie : 1, 1,25, 2…
+  double speed,
   PlayMethod method,
   String quality,
 });
@@ -28,10 +42,20 @@ typedef PlaybackMoment = ({
 /// Sorti du contrôleur du lecteur, qui le portait au milieu des sessions HLS
 /// et des pistes. Il ne connaît du lecteur que [moment], relu à chaque envoi :
 /// un rapport décrit l'instant où il part, pas celui où il a été programmé.
+///
+/// Le signal d'activité part au battement, et aussi dès que la lecture ne fait
+/// plus ce que le dernier signal laissait prévoir ([notice]) : c'est ce que le
+/// tableau de bord montre en direct.
 class PlaybackReporter {
-  PlaybackReporter({required this.moment, required this.stats});
+  PlaybackReporter({
+    required this.moment,
+    required this.stats,
+    Duration Function()? clock,
+  }) : _clock = clock ?? monotonicNow;
 
   final PlaybackMoment Function() moment;
+
+  final Duration Function() _clock;
 
   /// Les mesures de la séance, envoyées avec son journal.
   final PlaybackStatsCollector stats;
@@ -42,11 +66,60 @@ class PlaybackReporter {
   /// à-coups et reprenait jusqu'à quinze secondes trop tôt.
   static const progressInterval = Duration(seconds: 5);
 
-  /// Le signal d'activité (tableau de bord, historique) garde son rythme de
-  /// quinze secondes : rien n'y gagne à l'entendre plus souvent.
+  /// En pause, le signal d'activité (tableau de bord, historique) se contente
+  /// de quinze secondes : il ne dit plus que « je suis toujours là ». En
+  /// lecture il suit chaque battement, parce que son absence est ce qui arrête
+  /// le temps affiché d'une app tuée.
   static const activityEveryBeats = 3;
 
+  /// Ce que la séance annonce tant que la lecture n'a pas démarré : rien ne
+  /// bat encore, et un départ lent n'est pas un appareil perdu.
+  static const openingBeat = Duration(seconds: 30);
+
+  /// L'écart minimal entre deux signaux d'évènement. Le premier part tout de
+  /// suite ; un saut glissé dans la frise ou des pauses répétées n'en donnent
+  /// ensuite qu'un par intervalle, et le dernier état part toujours.
+  static const signalGap = Duration(milliseconds: 800);
+
+  /// Une attente plus courte ne se dit pas, au début d'une recherche comme
+  /// entre « lecture » et la première image : le temps affiché s'arrêterait
+  /// pour repartir aussitôt.
+  static const stallGrace = Duration(milliseconds: 600);
+
+  /// En deçà, l'écart entre la position et celle que le dernier signal laissait
+  /// prévoir est l'imprécision du moteur, pas un saut.
+  static const driftTolerance = Duration(milliseconds: 1500);
+
+  /// Le pas au-delà duquel une position qui avance est un saut, pas une image
+  /// qui défile.
+  static const _stepLimit = Duration(seconds: 2);
+
+  /// Un signal sans réponse au bout de ce temps est tenu pour perdu : le
+  /// suivant n'attend pas les trente secondes du client derrière lui.
+  static const _signalTimeout = Duration(seconds: 5);
+
   Timer? _heartbeat;
+  ({int mediaId, ApiClient api})? _live;
+
+  /// Ce que le dernier signal a dit, pour reconnaître ce qui s'en écarte.
+  ({Duration at, PlaybackMoment moment, double rate})? _told;
+  Timer? _signalTimer;
+
+  /// Le signal en route. Les suivants attendent son retour : deux requêtes
+  /// parties ensemble peuvent arriver dans l'autre ordre, et une pause
+  /// doublée par la reprise d'avant restait affichée en lecture.
+  Future<void>? _inFlight;
+  ({int mediaId, ApiClient api, String event})? _queued;
+
+  /// L'image avance, ce que le drapeau d'attente du moteur ne suffit pas à
+  /// dire : mpv se dit encore « en tampon » deux secondes après avoir repris.
+  bool _moving = false;
+  bool _wasWaiting = false;
+  Duration? _seen;
+
+  /// Depuis quand la lecture attend, sans être en pause. Null quand elle
+  /// avance, ou qu'elle est en pause.
+  Duration? _stillSince;
 
   /// Les envois de journal pendant la séance : un premier au deuxième battement
   /// (de quoi connaître la ligne d'historique), puis toutes les trente secondes.
@@ -112,8 +185,9 @@ class PlaybackReporter {
     required ApiClient apiClient,
     bool announce = true,
   }) {
-    _heartbeat?.cancel();
+    cancelHeartbeat();
     _stopped = false;
+    _live = (mediaId: mediaId, api: apiClient);
     // La séance est déjà ouverte depuis `open()` ; ce second signal ne la
     // duplique pas — le serveur reconnaît la même clé et le même média — il
     // rafraîchit la méthode de lecture, qui n'était pas encore résolue là-bas.
@@ -125,7 +199,7 @@ class PlaybackReporter {
     _heartbeat = Timer.periodic(progressInterval, (_) {
       // The activity signal goes out paused too: a film on pause is still
       // someone watching, and the dashboard says so.
-      if (++beat % activityEveryBeats == 0) {
+      if (++beat % activityEveryBeats == 0 || !moment().paused) {
         _report(mediaId: mediaId, apiClient: apiClient);
       }
       // Une pause est le moment où l'on quitte volontiers l'app : le journal
@@ -147,7 +221,76 @@ class PlaybackReporter {
   void cancelHeartbeat() {
     _heartbeat?.cancel();
     _heartbeat = null;
+    _signalTimer?.cancel();
+    _signalTimer = null;
+    _live = null;
   }
+
+  /// La lecture vient peut-être de changer : pause, reprise, position, tampon.
+  ///
+  /// À appeler librement, jusqu'à chaque position du moteur. Un signal ne part
+  /// que si la lecture ne fait plus ce que le dernier laissait prévoir : c'est
+  /// ainsi qu'un saut se reconnaît sur tous les moteurs, sans que chaque
+  /// chemin qui déplace la lecture ait à le déclarer.
+  void notice() {
+    final live = _live;
+    final told = _told;
+    if (live == null || _stopped) return;
+    final now = moment();
+    _watchMotion(now);
+    if (told == null) return;
+
+    final rate = _rateOf(now);
+    final expected = told.moment.position + (_clock() - told.at) * told.rate;
+    final drift = now.position - expected;
+    final jumped = drift > driftTolerance || drift < -driftTolerance;
+    if (!jumped &&
+        rate == told.rate &&
+        now.paused == told.moment.paused &&
+        now.method == told.moment.method &&
+        now.quality == told.moment.quality) {
+      return;
+    }
+    final since = _stillSince;
+    if (!jumped && since != null) {
+      final left = stallGrace - (_clock() - since);
+      if (left > Duration.zero) return _noticeIn(left);
+    }
+    final left = signalGap - (_clock() - told.at);
+    if (left > Duration.zero) return _noticeIn(left);
+    _report(mediaId: live.mediaId, apiClient: live.api);
+  }
+
+  /// Relit la lecture plus tard, au lieu d'envoyer maintenant. Ce qui sera
+  /// revenu à sa place d'ici là n'enverra rien.
+  void _noticeIn(Duration delay) {
+    _signalTimer ??= Timer(delay, () {
+      _signalTimer = null;
+      notice();
+    });
+  }
+
+  void _watchMotion(PlaybackMoment now) {
+    final step = now.position - (_seen ?? now.position);
+    _seen = now.position;
+    if (!now.waiting) {
+      _moving = true;
+    } else if (!_wasWaiting) {
+      _moving = false;
+    } else if (step > Duration.zero && step < _stepLimit) {
+      _moving = true;
+    } else if (step != Duration.zero) {
+      _moving = false;
+    }
+    _wasWaiting = now.waiting;
+    final still = !now.paused && _rateOf(now) == 0;
+    _stillSince = still ? (_stillSince ?? _clock()) : null;
+  }
+
+  /// Le rythme auquel la position avance. Nul en pause, et pendant que le
+  /// moteur attend : le temps du tableau de bord attend avec lui.
+  double _rateOf(PlaybackMoment now) =>
+      now.paused || !now.playing || !_moving ? 0 : now.speed;
 
   /// Annonce que la lecture reprend ici : le serveur met en pause, chez les
   /// autres appareils du compte, ce même titre (voir `playback_handoff.go`).
@@ -184,10 +327,10 @@ class PlaybackReporter {
     if (_yielded) return;
 
     final now = moment();
-    if (now.positionSeconds > 0) {
+    if (now.position.inSeconds > 0) {
       final finalIsFinished = isFinished ||
           countsAsWatched(
-              positionSeconds: now.positionSeconds,
+              positionSeconds: now.position.inSeconds,
               durationSeconds: now.durationSeconds);
       await _sendProgress(
           mediaId: mediaId, apiClient: apiClient, isFinished: finalIsFinished);
@@ -213,32 +356,86 @@ class PlaybackReporter {
     String event = 'progress',
   }) {
     if (_stopped) return;
-    if (event == 'stop') _stopped = true;
+    final before = _inFlight;
+    if (event != 'stop' && before != null) {
+      // Un « start » en attente le reste : c'est lui qui met en pause ce titre
+      // sur les autres appareils. L'instant, lui, se relira à l'envoi.
+      _queued = (
+        mediaId: mediaId,
+        api: apiClient,
+        event: _queued?.event == 'start' ? 'start' : event,
+      );
+      return;
+    }
     // Figé maintenant : ce qui suit peut partir après un aller-retour réseau,
     // et le rapport doit décrire l'instant de l'arrêt, pas celui de l'envoi.
     final now = moment();
+    _watchMotion(now);
+    final rate = _rateOf(now);
+    _told = (at: _clock(), moment: now, rate: rate);
+    final beat = _live == null
+        ? openingBeat
+        : now.paused
+            ? progressInterval * activityEveryBeats
+            : progressInterval;
     Future<void> send() => apiClient
         .reportPlayback(
           mediaId: mediaId,
-          positionSeconds: now.positionSeconds,
+          positionSeconds: now.position.inSeconds,
           durationSeconds: now.durationSeconds,
-          paused: !now.playing,
+          paused: now.paused,
           playMethod: now.method,
           quality: now.quality,
           event: event,
+          pace: PlaybackPace(
+            position: now.position,
+            rate: rate,
+            beat: beat,
+          ),
         )
+        .timeout(_signalTimeout)
         .catchError((_) {
           // Un signal perdu n'arrête pas la lecture : le suivant le remplace.
         });
 
     // Le journal part avec le dernier signal, et **avant** lui : le serveur le
     // rattache à la séance encore ouverte, et c'est ce signal-là qui la ferme.
-    // L'ordre inverse écrirait dans le vide une fois sur deux.
+    // L'ordre inverse écrirait dans le vide une fois sur deux. Un signal encore
+    // en route passe avant aussi : arrivé après, il rouvrirait la séance.
     if (event == 'stop') {
-      unawaited(_uploadSession(apiClient, last: true).whenComplete(send));
+      _stopped = true;
+      _queued = null;
+      _signalTimer?.cancel();
+      _signalTimer = null;
+      _post(() async {
+        try {
+          await Future.wait([
+            _uploadSession(apiClient, last: true),
+            if (before != null) before,
+          ]);
+        } finally {
+          await send();
+        }
+      });
       return;
     }
-    unawaited(send());
+    _post(send);
+  }
+
+  /// Envoie, et sert ensuite ce qui attendait derrière.
+  void _post(Future<void> Function() send) {
+    late final Future<void> mine;
+    mine = send().whenComplete(() {
+      if (!identical(_inFlight, mine)) return;
+      _inFlight = null;
+      final queued = _queued;
+      _queued = null;
+      if (queued == null) return;
+      _report(
+          mediaId: queued.mediaId, apiClient: queued.api, event: queued.event);
+    });
+    _inFlight = mine;
+    unawaited(mine);
   }
 
   /// Envoie au serveur ce que cette séance a écrit et ce qu'elle a mesuré.
@@ -279,7 +476,7 @@ class PlaybackReporter {
     required bool isFinished,
   }) async {
     final now = moment();
-    final posSeconds = now.positionSeconds;
+    final posSeconds = now.position.inSeconds;
     final durSeconds = now.durationSeconds;
     if (posSeconds <= 0) return;
 

@@ -32,6 +32,7 @@
     "suggested_peers",
     "retro",
     "calendar",
-    "request_withdraw"
+    "request_withdraw",
+    "activity_live"
   ]
 }

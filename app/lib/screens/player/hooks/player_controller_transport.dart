@@ -33,6 +33,7 @@ extension PlayerControllerTransport on PlayerController {
   void _carry(bool play) {
     final mirrored = isPlaying != play;
     _setPlaying(play);
+    _reporter.notice();
     // Le bouton suit la demande, pas ce que le moteur rapporte : l'écran se
     // redessine aussi quand ce rapport n'a pas bougé.
     if (!mirrored) _onPlayingChanged?.call();
@@ -43,5 +44,30 @@ extension PlayerControllerTransport on PlayerController {
     } else {
       session.pause();
     }
+  }
+
+  /// L'instant de la lecture pour [PlaybackReporter]. La durée retombe sur
+  /// celle que le serveur connaît tant que le moteur n'a pas donné la sienne.
+  ///
+  /// En pause, c'est la demande et non le moteur : AetherEngine et ExoPlayer
+  /// se disent à l'arrêt pendant qu'ils chargent ou cherchent, et le tableau
+  /// de bord aurait vu une pause à chaque saut.
+  PlaybackMoment _playbackMoment() {
+    var durSeconds = duration.inSeconds;
+    if (durSeconds <= 0 && _knownDurationSeconds > 0) {
+      durSeconds = _knownDurationSeconds;
+    }
+    final waiting =
+        _hlsSwapInFlight || isSwitchingQuality || session.isBuffering;
+    return (
+      position: position,
+      durationSeconds: durSeconds,
+      playing: session.isPlaying,
+      paused: !isPlaying && !(_playbackStarted && wantsPlay && waiting),
+      waiting: waiting,
+      speed: playbackSpeed,
+      method: playMethod,
+      quality: currentQuality ?? '',
+    );
   }
 }
