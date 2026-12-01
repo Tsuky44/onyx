@@ -6,10 +6,11 @@ import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 
 /// Le bouton des filtres qui flotte en bas à droite de la grille des
-/// demandes et reste à l'écran pendant le défilement : on ouvre les filtres
-/// à tout moment, sans remonter. Volontairement discret (un rond sombre,
-/// l'icône seule) pour ne pas couvrir les affiches ; une pastille blanche
-/// porte le compte des filtres posés. Voir ADR-0132.
+/// demandes : on ouvre les filtres sans remonter. Volontairement discret (un
+/// rond sombre, l'icône seule) pour ne pas couvrir les affiches ; une pastille
+/// blanche porte le compte des filtres posés. Voir ADR-0132. Sur grand écran,
+/// l'écran ne le fait entrer ([DropEntrance]) qu'une fois la barre des
+/// filtres défilée hors de vue.
 class RequestFiltersFab extends StatelessWidget {
   const RequestFiltersFab({
     super.key,

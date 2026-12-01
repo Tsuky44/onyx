@@ -173,6 +173,17 @@ func TestAPIContract(t *testing.T) {
 	myRequests.Requests[0].MediaType = "tv"
 	myRequests.Requests[0].Status = "partial"
 	myRequests.Requests[0].SeasonStatuses[0].Status = "available"
+	// Le parcours d'une demande et le suivi par release : les étapes et les
+	// états sont ceux que l'app connaît.
+	myRequests.Requests[0].Transfer.Step = "import"
+	myRequests.Requests[0].Transfer.State = "active"
+	requestProgress := filled[mediahub.Progress]()
+	importState, importStep := "running", "copying"
+	requestProgress.Transfers[0].Stage = "importing"
+	requestProgress.Transfers[0].Step = "import"
+	requestProgress.Transfers[0].State = "active"
+	requestProgress.Transfers[0].Import.State = &importState
+	requestProgress.Transfers[0].Import.Step = &importStep
 	requestFeed := filled[mediahub.Feed]()
 	requestFeed.Requests[0].MediaType = "tv"
 	requestAccess := filled[mediahub.Access]()
@@ -209,6 +220,7 @@ func TestAPIContract(t *testing.T) {
 		"watch_list":           watchList,
 		"watch_list_item":      watchListItem,
 		"requests_mine":        myRequests,
+		"requests_progress":    requestProgress,
 		"requests_feed":        requestFeed,
 		"requests_access":      requestAccess,
 		"request_releases":     filled[releasesResponse](),

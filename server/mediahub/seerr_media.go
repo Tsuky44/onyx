@@ -289,7 +289,7 @@ func (c Client) seerrAvailabilityBatch(ctx context.Context, items []BatchItem) (
 // seerrProgress rend le téléchargement en cours du titre. Seerr ne suit pas
 // l'import : Imports reste vide.
 func (c Client) seerrProgress(ctx context.Context, tmdbID int, mediaType string) (Progress, error) {
-	progress := Progress{Imports: []Import{}}
+	progress := Progress{Imports: []Import{}, Transfers: []Transfer{}}
 	details, err := c.seerrDetails(ctx, mediaType, tmdbID, true)
 	if err != nil {
 		return Progress{}, err

@@ -73,11 +73,13 @@ void main() {
     });
 
     testWidgets(
-        'ailleurs, le bouton flottant Filtres reste à l’écran, '
+        'ailleurs, le bouton flottant Filtres est là, '
         'avec la rangée de capsules sur grand écran', (tester) async {
       await _pump(tester, engine, isTv: false);
 
-      expect(find.byType(RequestFiltersFab), findsOneWidget);
+      // Dehors tant que la rangée se voit (requests_views_test.dart).
+      expect(
+          find.byType(RequestFiltersFab, skipOffstage: false), findsOneWidget);
       expect(find.byType(RequestFilterBar), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Filtres avancés'), findsNothing);
     });

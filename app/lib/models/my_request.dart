@@ -1,4 +1,5 @@
 import 'media_request.dart';
+import 'request_transfer.dart';
 
 /// Où en est une demande chez MediaHub (ou OnyxHub). `approved` n'existe pas
 /// dans [RequestMediaStatus] : la demande est partie vers Radarr/Sonarr, rien
@@ -44,6 +45,7 @@ class MyRequest {
     required this.progress,
     this.requestIds = const [],
     this.seasonStatuses = const [],
+    this.transfer,
     this.updatedAt,
     this.waitingMessage,
     this.releaseDate,
@@ -59,9 +61,14 @@ class MyRequest {
   final MyRequestStatus status;
   final DateTime? requestedAt;
 
-  /// 0 à 100 pendant le téléchargement, null sinon (MediaHub v1 ne le donne
-  /// pas encore).
+  /// 0 à 100 pendant le téléchargement, null sinon.
   final double? progress;
+
+  /// L'étape en cours du titre sur le parcours (téléchargement ou import),
+  /// son état et son avancement, quand MediaHub lit sorraa. Null avec un
+  /// autre gestionnaire ou quand rien n'est en route : le parcours se lit
+  /// alors de [status] et de [progress].
+  final RequestTransferSummary? transfer;
 
   /// Les lignes MediaHub du lot, que la modération traite ensemble. Vide avec
   /// OnyxHub.
@@ -100,6 +107,7 @@ class MyRequest {
       status: _statusFrom(json['status'] as String?),
       requestedAt: DateTime.tryParse(json['requestedAt'] as String? ?? ''),
       progress: (json['progress'] as num?)?.toDouble(),
+      transfer: RequestTransferSummary.tryParse(json['transfer']),
       requestIds: (json['requestIds'] as List<dynamic>? ?? const [])
           .whereType<int>()
           .toList(),
@@ -117,6 +125,10 @@ class MyRequest {
 
   /// Une demande en attente d'une décision : celles que la modération propose.
   bool get awaitsDecision => status == MyRequestStatus.pending;
+
+  /// Ni arrivée ni refusée : on attend encore quelque chose de cette demande.
+  bool get isInFlight =>
+      status != MyRequestStatus.available && status != MyRequestStatus.declined;
 
   /// Des saisons du lot n'en sont pas au même point : l'écran les détaille.
   bool get hasMixedSeasons =>

@@ -22,11 +22,24 @@ class RequestFilterBar extends StatefulWidget {
     required this.filters,
     required this.mediaType,
     required this.onChanged,
+    this.leading,
+    this.trailing,
   });
 
   final RequestCatalogFilters filters;
   final String mediaType;
   final ValueChanged<RequestCatalogFilters> onChanged;
+
+  /// Posé avant les capsules, sur la même ligne : le sélecteur Tout / Films /
+  /// Séries, pour que tout ce qui restreint la grille tienne en une barre.
+  final Widget? leading;
+
+  /// Posé après le tri : le menu d'affichage de la grille.
+  final Widget? trailing;
+
+  /// La hauteur de la première ligne quand [leading] l'ouvre : celle du
+  /// sélecteur de type sur grand écran.
+  static const double firstLineHeight = 38;
 
   /// Les filtres que « Tout effacer » retire : tout sauf le tri, qui a
   /// toujours une valeur et sa propre capsule.
@@ -90,6 +103,13 @@ class _RequestFilterBarState extends State<RequestFilterBar> {
     final hasLanguage = f.language != RequestCatalogFilters.defaults.language;
 
     final chips = <Widget>[
+      if (widget.leading case final leading?) ...[
+        leading,
+        const SizedBox(
+          height: 22,
+          child: VerticalDivider(width: 9, color: AppColors.border),
+        ),
+      ],
       OnyxFilterChip(
         key: _genresKey,
         label: f.genres.isEmpty
@@ -224,7 +244,24 @@ class _RequestFilterBarState extends State<RequestFilterBar> {
           ),
         ),
         const SizedBox(width: 12),
-        sort,
+        // Le tri et ce qui le suit se centrent sur la première ligne des
+        // capsules, que le sélecteur de type fait plus haute qu'elles.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                widget.leading == null ? 0 : RequestFilterBar.firstLineHeight,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              sort,
+              if (widget.trailing case final trailing?) ...[
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

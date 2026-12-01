@@ -55,6 +55,10 @@ class MediaRequestsProvider extends ChangeNotifier {
     _loadGeneration++;
     _ahead.clear();
     _access = null;
+    _mineGeneration++;
+    _mineWatched = false;
+    _mine = const [];
+    _mineShown = '';
     _companionGeneration++;
     _companionConfigured = null;
     _checkingCompanion = false;
@@ -211,6 +215,71 @@ class MediaRequestsProvider extends ChangeNotifier {
 
   Future<RequestAccess>? _access;
 
+  /// Les demandes du compte, pour le bandeau « Vos demandes en cours » et le
+  /// compte de l'onglet « Mes demandes ». Vide tant que [refreshMine] n'a pas
+  /// répondu, et sur un serveur qui ne relaie pas les demandes.
+  List<MyRequest> get mine => _mine;
+
+  /// Celles qui ne sont ni arrivées ni refusées : ce qu'on attend encore.
+  List<MyRequest> get inFlight => [
+        for (final request in _mine)
+          if (request.isInFlight) request
+      ];
+
+  List<MyRequest> _mine = const [];
+  int _mineGeneration = 0;
+
+  /// Ce que les écrans montrent de [_mine] ([_shownOf]), pour ne les prévenir
+  /// que d'un vrai changement.
+  String _mineShown = '';
+
+  /// Ce que le bandeau, le compte de l'onglet et les pastilles des affiches
+  /// lisent d'une liste de demandes : statut, avancement, étape en cours.
+  static String _shownOf(List<MyRequest> requests) {
+    final buffer = StringBuffer();
+    for (final request in requests) {
+      final transfer = request.transfer;
+      buffer
+        ..write(request.mediaType.name)
+        ..write(request.tmdbId)
+        ..write(request.status.name)
+        ..write(request.progress)
+        ..write(transfer?.step.name)
+        ..write(transfer?.state.name)
+        ..write(transfer?.progress)
+        ..write(transfer?.count)
+        ..write(request.waitingMessage)
+        ..write(request.seasons)
+        ..write(request.title)
+        ..write('|');
+    }
+    return buffer.toString();
+  }
+
+  /// Un écran montre ces demandes : une demande envoyée les fait relire.
+  bool _mineWatched = false;
+
+  /// Relit les demandes du compte. Une panne garde la liste d'avant : le
+  /// bandeau est un rappel, « Mes demandes » dira l'erreur.
+  Future<void> refreshMine() async {
+    final generation = ++_mineGeneration;
+    _mineWatched = true;
+    try {
+      final requests = await apiClient.getMyRequests();
+      if (generation != _mineGeneration) return;
+      // L'onglet relit ses demandes toutes les quelques secondes tant qu'une
+      // d'elles est en route : sans changement, rien n'est à redessiner.
+      final shown = _shownOf(requests);
+      final changed = shown != _mineShown;
+      _mine = requests;
+      _mineShown = shown;
+      if (changed) notifyListeners();
+    } catch (error) {
+      debugPrint('MediaRequestsProvider: demandes du compte illisibles '
+          '($error)');
+    }
+  }
+
   /// MediaHub (ou OnyxHub) est réglé sur ce serveur. Sans lui, rien de ce que
   /// montre l'onglet Demandes ne peut être demandé : la coquille le retire,
   /// comme sans le droit request_media.
@@ -264,6 +333,9 @@ class MediaRequestsProvider extends ChangeNotifier {
 
   Future<void> request(RequestMediaItem item, {List<int>? seasons}) async {
     await apiClient.requestMedia(item, seasons: seasons);
+    // Le bandeau « Vos demandes en cours » gagne la demande tout de suite,
+    // sur les écrans qui le montrent.
+    if (_mineWatched) unawaited(refreshMine());
     _items = [
       for (final current in _items)
         if (current.id == item.id && current.mediaType == item.mediaType)

@@ -36,6 +36,14 @@ class RequestMediaCard extends StatelessWidget {
   /// Voir [PosterCard.highlight].
   final PosterHighlight highlight;
 
+  /// Vrai dans le catalogue Demander : la pastille de statut dit son nom
+  /// ([RequestStatusDot.labelled]). Ailleurs, le point seul.
+  final bool labelledStatus;
+
+  /// L'avancement du téléchargement de ce titre, de 0 à 100, quand le compte
+  /// l'a demandé et que le compagnon le donne.
+  final double? progress;
+
   const RequestMediaCard({
     super.key,
     required this.item,
@@ -44,6 +52,8 @@ class RequestMediaCard extends StatelessWidget {
     this.scrollAlignment = 0.5,
     this.showDetails = true,
     this.highlight = PosterHighlight.none,
+    this.labelledStatus = false,
+    this.progress,
   });
 
   @override
@@ -93,6 +103,8 @@ class RequestMediaCard extends StatelessWidget {
             child: RequestStatusDot(
               status: item.status,
               awaitingRelease: item.isAwaitingRelease(),
+              labelled: labelledStatus,
+              progress: progress,
             ),
           ),
       ],

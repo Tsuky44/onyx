@@ -21,6 +21,12 @@
       "requestedAt": "requestedAt-value",
       "updatedAt": "updatedAt-value",
       "progress": 5.5,
+      "transfer": {
+        "step": "import",
+        "state": "active",
+        "progress": 6.5,
+        "count": 7
+      },
       "waiting": {
         "message": "message-value",
         "releaseDate": "releaseDate-value",
