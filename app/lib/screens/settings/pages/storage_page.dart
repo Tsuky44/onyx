@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,15 +7,32 @@ import '../../../l10n/tr.dart';
 import '../../../models/storage_admin.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
-import '../../../utils/format.dart';
-import '../widgets/settings_ui.dart';
-import 'storage_details_screen.dart';
-import 'storage_poster.dart';
-import 'storage_query.dart';
+import '../../../theme/app_icons.dart';
+import '../../../tv/tv_mode.dart';
+import '../../../tv/tv_touchpad_pace.dart';
+import '../../../widgets/global/onyx_dialog.dart';
+import '../../../widgets/global/onyx_toast.dart';
+import '../storage/storage_browser.dart';
+import '../storage/storage_bulk_delete.dart';
+import '../storage/storage_bulk_sheet.dart';
+import '../storage/storage_delete_dialog.dart';
+import '../storage/storage_detail_view.dart';
+import '../storage/storage_details_screen.dart';
+import '../storage/storage_list.dart';
+import '../storage/storage_texts.dart';
+import '../widgets/settings_ui.dart' show settingsErrorText;
 
-/// Faire de la place (ADR-0115) : films et séries par taille, qui les a
-/// demandés, depuis quand personne ne les a lancés. Le détail dit qui en est
-/// où et supprime le titre, ou une saison, du disque.
+/// Faire de la place (ADR-0115) : le gestionnaire de stockage de MediaHub, son
+/// fonctionnement à l'identique, dans une interface d'Onyx (ADR
+/// 2026-12-01-fytroz-le-stockage-fonctionne-comme-celui-de-mediahub).
+///
+/// Films ou séries, filtrés, triés, cherchés ; un titre s'ouvre à côté de la
+/// liste quand la largeur le permet, sur son écran sinon ; un titre, une
+/// saison ou une sélection se supprime, jamais sans confirmation.
+///
+/// La page prend toute la largeur de son volet au lieu de la colonne de 820 px
+/// des réglages : c'est un tableau. Elle porte donc son propre défilement et
+/// ne peut pas être une section empilée sous une autre page.
 class StoragePage extends StatefulWidget {
   const StoragePage({super.key});
 
@@ -21,224 +40,282 @@ class StoragePage extends StatefulWidget {
   State<StoragePage> createState() => _StoragePageState();
 }
 
-/// Une bibliothèque de mille titres ferait mille lignes d'un coup : la page
-/// les montre par paquets, le reste à la demande.
-const _pageSize = 40;
-
 class _StoragePageState extends State<StoragePage> {
-  StorageList? _list;
-  String? _error;
-  StorageQuery _query = const StorageQuery();
-  int _shown = _pageSize;
+  /// La largeur du volet des réglages à partir de laquelle le détail se pose à
+  /// côté de la liste : une fenêtre de 1280 px, barre des réglages déduite.
+  static const double _dockFrom = 940;
+  static const double _panelMargin = 12;
+
+  late final ApiClient _api = context.read<ApiClient>();
+  late final StorageBrowser _browser = StorageBrowser(fetch: _fetch);
+  final TextEditingController _search = TextEditingController();
+
+  /// Le compte dont la liste affichée a été lue. Les numéros des titres n'ont
+  /// de sens que chez lui : voir [_delete].
+  String? _account;
+
+  /// Le titre ouvert dans le volet.
+  StorageItem? _open;
+  bool _canDock = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _browser.addListener(_onBrowser);
+    unawaited(_browser.load());
   }
 
-  Future<void> _load() async {
-    try {
-      final list = await context.read<ApiClient>().getAdminStorage();
-      if (!mounted) return;
-      setState(() {
-        _list = list;
-        _error = null;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error =
-          settingsErrorText(e, tr('Impossible de charger le stockage.')));
+  @override
+  void dispose() {
+    _browser
+      ..removeListener(_onBrowser)
+      ..dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Le volet suit la liste : la ligne relue, ou rien si le titre a disparu.
+  void _onBrowser() {
+    final open = _open;
+    if (open == null || !mounted) return;
+    final current = _browser.itemById(open.id);
+    if (identical(current, open)) return;
+    setState(() => _open = current);
+  }
+
+  Future<StorageList> _fetch() async {
+    final account = _api.accountId;
+    final list = await _api.getAdminStorage();
+    if (_api.accountId != account) throw const StorageServerChanged();
+    _account = account;
+    return list;
+  }
+
+  /// Supprime chez le serveur dont vient la liste, et chez aucun autre : si
+  /// l'app a changé de serveur entre-temps, le même numéro y est un autre
+  /// titre.
+  Future<StorageDeleteReport> _delete(
+    int id, {
+    required bool stopTracking,
+  }) async {
+    if (_api.accountId != _account) throw const StorageServerChanged();
+    return _api.deleteAdminStorage(id, stopTracking: stopTracking);
+  }
+
+  void _reload() {
+    if (mounted) unawaited(_browser.load());
+  }
+
+  void _forget(int id) {
+    _browser.remove({id});
+  }
+
+  // Ce que l'on fait d'un titre
+
+  Future<void> _openDetails(StorageItem item) async {
+    if (_canDock) {
+      setState(() => _open = _open?.id == item.id ? null : item);
+      return;
+    }
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => StorageDetailsScreen(
+        item: item,
+        requestsAvailable: _browser.requestsAvailable,
+        trackingChoice: _browser.trackingChoice,
+        delete: _delete,
+        onDeleted: () => _forget(item.id),
+        onSeasonDeleted: _reload,
+        onFailed: _reload,
+      ),
+    ));
+  }
+
+  Future<void> _deleteOne(StorageItem item) async {
+    final report = await confirmStorageDelete(
+      context,
+      item: item,
+      size: item.size,
+      trackingChoice: _browser.trackingChoice,
+      delete: _delete,
+      onFailed: _reload,
+    );
+    if (report == null || !mounted) return;
+    _forget(item.id);
+    showOnyxToast(context, storageDeletedText(report));
+  }
+
+  Future<void> _deleteSelection() async {
+    final targets = _browser.selectedItems;
+    if (targets.isEmpty) return;
+    await showStorageBulkDelete(
+      context,
+      targets: targets,
+      trackingChoice: _browser.trackingChoice,
+      delete: (item, {required stopTracking}) =>
+          _delete(item.id, stopTracking: stopTracking),
+      onDeleted: (item) => _forget(item.id),
+      onFinished: () {
+        if (!mounted) return;
+        _browser.clearSelection();
+        _reload();
+      },
+    );
+  }
+
+  /// L'appui long coche au doigt. À la télécommande il ouvre les actions : la
+  /// barre de sélection est en haut de la liste, hors d'atteinte depuis la
+  /// soixantième ligne.
+  void _longPress(StorageItem item) {
+    if (!TvScope.of(context)) {
+      _browser.toggle(item.id);
+      return;
+    }
+    unawaited(_showActions(item));
+  }
+
+  Future<void> _showActions(StorageItem item) async {
+    final action = await showOnyxDialog<_RowAction>(
+      context: context,
+      builder: (context) {
+        OnyxDialogAction choice(String label, _RowAction action,
+                {bool autofocus = false}) =>
+            OnyxDialogAction(
+              label: label,
+              autofocus: autofocus,
+              onPressed: () => Navigator.of(context).pop(action),
+            );
+        final selected = _browser.selectedCount;
+        return OnyxDialog(
+          title: item.title,
+          message: storageWatchedSentence(item),
+          actions: [
+            choice(
+              _browser.isSelected(item.id)
+                  ? tr('Désélectionner')
+                  : tr('Sélectionner'),
+              _RowAction.toggle,
+              autofocus: true,
+            ),
+            choice(tr('Supprimer'), _RowAction.delete),
+            if (selected > 0) ...[
+              choice(tr('Supprimer la sélection ({0})', [selected]),
+                  _RowAction.deleteSelection),
+              choice(tr('Tout désélectionner'), _RowAction.clear),
+            ],
+          ],
+        );
+      },
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _RowAction.toggle:
+        _browser.toggle(item.id);
+      case _RowAction.delete:
+        await _deleteOne(item);
+      case _RowAction.deleteSelection:
+        await _deleteSelection();
+      case _RowAction.clear:
+        _browser.clearSelection();
     }
   }
 
-  void _setQuery(StorageQuery query) => setState(() {
-        _query = query;
-        _shown = _pageSize;
-      });
+  // L'écran
 
-  /// Au retour, la liste se relit : une saison ou le titre a pu partir.
-  Future<void> _open(StorageItem item, bool requestsAvailable) async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) =>
-          StorageDetailsScreen(item: item, requestsAvailable: requestsAvailable),
-    ));
-    if (mounted) _load();
+  String? get _error {
+    final error = _browser.error;
+    if (error == null) return null;
+    return settingsErrorText(error, tr('Impossible de charger le stockage.'));
   }
 
   @override
   Widget build(BuildContext context) {
-    final list = _list;
-    final visible = list == null ? const <StorageItem>[] : _query.apply(list.items);
-    final total = list?.items.fold<int>(0, (sum, i) => sum + i.size) ?? 0;
-    final idle = list == null
-        ? const <StorageItem>[]
-        : const StorageQuery(idle: StorageIdle.months6).apply(list.items);
-    final idleBytes = idle.fold<int>(0, (sum, i) => sum + i.size);
-    final visibleBytes = visible.fold<int>(0, (sum, i) => sum + i.size);
+    final tv = TvScope.of(context);
+    // Des commandes, quelle que soit leur hauteur, pour le pavé de la Siri
+    // Remote (ADR-0122), comme toute page de réglages.
+    return TvTouchpadPace.precise(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          _canDock = !tv && width >= _dockFrom;
+          final panelWidth = (width * 0.38).clamp(380.0, 520.0);
+          return ListenableBuilder(
+            listenable: _browser,
+            builder: (context, _) {
+              final open = _canDock ? _open : null;
+              final docked = open != null;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: StorageListView(
+                      browser: _browser,
+                      width: docked ? width - panelWidth - _panelMargin : width,
+                      openId: open?.id,
+                      error: _error,
+                      search: _search,
+                      onOpen: (item) => unawaited(_openDetails(item)),
+                      onDelete: (item) => unawaited(_deleteOne(item)),
+                      onDeleteSelection: () => unawaited(_deleteSelection()),
+                      onLongPress: _longPress,
+                    ),
+                  ),
+                  if (open != null)
+                    SizedBox(
+                      width: panelWidth + _panelMargin,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            0, _panelMargin, _panelMargin, _panelMargin),
+                        child: _panel(open),
+                      ),
+                    ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 
-    return SettingsPage(
-      title: tr('Stockage'),
-      description: tr('Ce que chaque film et chaque série occupe sur le disque, '
-          'qui l’a demandé et qui le regarde. Supprimez ce qui ne sert plus.'),
-      onRefresh: _load,
-      actions: [
-        IconButton(
-          tooltip: tr('Actualiser'),
-          onPressed: _load,
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ],
-      children: [
-        if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
-        if (list == null && _error == null)
-          const SettingsLoading()
-        else if (list != null) ...[
-          StatGrid(children: [
-            StatTile(
-              icon: Icons.storage_rounded,
-              label: tr('Sur le disque'),
-              value: formatBytes(total),
+  Widget _panel(StorageItem open) {
+    return Material(
+      color: AppColors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: AppColors.glassBorder),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: StorageDetailView(
+              key: ValueKey(open.id),
+              item: open,
+              requestsAvailable: _browser.requestsAvailable,
+              trackingChoice: _browser.trackingChoice,
+              delete: _delete,
+              onDeleted: () => _forget(open.id),
+              onSeasonDeleted: _reload,
+              onFailed: _reload,
+              background: AppColors.surface,
             ),
-            StatTile(
-              icon: Icons.movie_rounded,
-              label: tr('Films'),
-              value: '${list.items.where((i) => !i.isShow).length}',
-              color: AppColors.accentMuted,
-            ),
-            StatTile(
-              icon: Icons.tv_rounded,
-              label: tr('Séries'),
-              value: '${list.items.where((i) => i.isShow).length}',
-              color: AppColors.accentMuted,
-            ),
-            StatTile(
-              icon: Icons.hourglass_bottom_rounded,
-              label: tr('Pas vu depuis 6 mois'),
-              value: formatBytes(idleBytes),
-              color: idleBytes > 0 ? AppColors.warning : AppColors.textMuted,
-              hint: tr('{0} titre(s)', [idle.length]),
-            ),
-          ]),
-          if (!list.requestsAvailable)
-            SettingsBanner(tr('Le service de demandes n’a pas répondu : les '
-                'demandes ne s’affichent pas.')),
-          SettingsGroup(
-            title: tr('Afficher'),
-            children: [
-              SettingsChoiceTile<StorageKind>(
-                title: tr('Type'),
-                value: _query.kind,
-                options: [
-                  (StorageKind.all, tr('Tout')),
-                  (StorageKind.movies, tr('Films')),
-                  (StorageKind.shows, tr('Séries')),
-                ],
-                onChanged: (v) => _setQuery(_query.copyWith(kind: v)),
-              ),
-              SettingsChoiceTile<StorageIdle>(
-                title: tr('Pas regardé depuis'),
-                value: _query.idle,
-                options: [
-                  (StorageIdle.any, tr('Peu importe')),
-                  (StorageIdle.months3, tr('3 mois')),
-                  (StorageIdle.months6, tr('6 mois')),
-                  (StorageIdle.year, tr('1 an')),
-                  (StorageIdle.never, tr('Jamais lancé')),
-                ],
-                onChanged: (v) => _setQuery(_query.copyWith(idle: v)),
-              ),
-              SettingsChoiceTile<StorageSort>(
-                title: tr('Trier par'),
-                value: _query.sort,
-                options: [
-                  (StorageSort.size, tr('Taille')),
-                  (StorageSort.idle, tr('Plus longtemps oublié')),
-                  (StorageSort.added, tr('Ajout récent')),
-                  (StorageSort.title, tr('Titre')),
-                ],
-                onChanged: (v) => _setQuery(_query.copyWith(sort: v)),
-              ),
-            ],
           ),
-          SettingsGroup(
-            title: tr('{0} titre(s) · {1}', [visible.length, formatBytes(visibleBytes)]),
-            children: [
-              if (visible.isEmpty)
-                SettingsEmptyNote(list.items.isEmpty
-                    ? tr('Aucun film ni série dans les bibliothèques.')
-                    : tr('Aucun titre ne correspond à ces filtres.')),
-              for (final item in visible.take(_shown))
-                StorageItemTile(
-                  item: item,
-                  requestsAvailable: list.requestsAvailable,
-                  onTap: () => _open(item, list.requestsAvailable),
-                ),
-              if (visible.length > _shown)
-                SettingsTile(
-                  icon: Icons.expand_more_rounded,
-                  title: tr('Afficher {0} de plus', [
-                    (visible.length - _shown).clamp(0, _pageSize),
-                  ]),
-                  subtitle: tr('{0} restant(s)', [visible.length - _shown]),
-                  onTap: () => setState(() => _shown += _pageSize),
-                ),
-            ],
+          Positioned(
+            top: 10,
+            right: 10,
+            child: IconButton(
+              tooltip: tr('Fermer'),
+              onPressed: () => setState(() => _open = null),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.surfaceHover,
+              ),
+              icon: const Icon(AppIcons.close, size: 18),
+            ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
 
-/// « il y a 3 mois » : l'oubli se lit en mois, pas à la minute.
-String storageIdleText(StorageItem item, {DateTime? now}) {
-  final last = item.lastPlayedAt;
-  if (last == null) {
-    final added = item.addedAt;
-    return added == null
-        ? tr('Jamais lancé')
-        : tr('Jamais lancé · ajouté {0}', [storageAgo(added, now: now)]);
-  }
-  return tr('Vu {0}', [storageAgo(last, now: now)]);
-}
-
-String storageAgo(DateTime moment, {DateTime? now}) {
-  final days = (now ?? DateTime.now()).difference(moment).inDays;
-  if (days < 1) return tr('aujourd’hui');
-  if (days < 31) return tr('il y a {0} j', [days]);
-  if (days < 365) return tr('il y a {0} mois', [days ~/ 30]);
-  final years = days ~/ 365;
-  return years == 1 ? tr('il y a 1 an') : tr('il y a {0} ans', [years]);
-}
-
-class StorageItemTile extends StatelessWidget {
-  const StorageItemTile({
-    super.key,
-    required this.item,
-    required this.requestsAvailable,
-    required this.onTap,
-  });
-
-  final StorageItem item;
-  final bool requestsAvailable;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = <String>[
-      formatBytes(item.size),
-      if (item.isShow) tr('{0} épisode(s)', [item.episodeCount]),
-      storageIdleText(item),
-      if (requestsAvailable && item.requests.isNotEmpty)
-        tr('Demandé par {0}',
-            [item.requests.map((r) => r.requester).toSet().join(', ')]),
-    ];
-    return SettingsTile(
-      leading: StoragePoster(url: item.posterUrl, isShow: item.isShow),
-      title: item.title,
-      subtitle: parts.join(' · '),
-      onTap: onTap,
-    );
-  }
-}
+enum _RowAction { toggle, delete, deleteSelection, clear }

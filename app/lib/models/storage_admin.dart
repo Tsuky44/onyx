@@ -50,6 +50,7 @@ class StorageItem {
     this.addedAt,
     this.lastPlayedAt,
     this.requests = const [],
+    this.playingBy = const [],
   });
 
   final int id;
@@ -66,9 +67,33 @@ class StorageItem {
   final DateTime? lastPlayedAt;
   final List<StorageRequest> requests;
 
-  /// Depuis quand personne ne l'a regardé : depuis sa dernière lecture, ou
-  /// depuis son ajout s'il n'a jamais été lancé.
-  DateTime? get idleSince => lastPlayedAt ?? addedAt;
+  /// Les comptes qui le regardent à l'instant où la liste a été lue. Vide
+  /// aussi chez un serveur qui ne le dit pas encore : il refuse alors
+  /// lui-même (`409`).
+  final List<String> playingBy;
+
+  /// Un titre en cours de lecture ne se supprime pas.
+  bool get isPlaying => playingBy.isNotEmpty;
+
+  /// La date « Demandé » d'un titre : la plus récente de ses demandes, comme
+  /// dans MediaHub. Nulle : jamais demandé, ou demandé sans date connue.
+  DateTime? get requestedAt {
+    DateTime? latest;
+    for (final request in requests) {
+      final date = request.requestedAt;
+      if (date == null) continue;
+      if (latest == null || date.isAfter(latest)) latest = date;
+    }
+    return latest;
+  }
+
+  /// Qui l'a demandé, chacun une fois, dans l'ordre des demandes.
+  List<String> get requesters => [
+        ...{
+          for (final request in requests)
+            if (request.requester.isNotEmpty) request.requester,
+        },
+      ];
 
   factory StorageItem.fromJson(Map<String, dynamic> json) => StorageItem(
         id: _int(json['id']),
@@ -85,13 +110,26 @@ class StorageItem {
           for (final r in json['requests'] as List? ?? const [])
             StorageRequest.fromJson(Map<String, dynamic>.from(r as Map)),
         ],
+        playingBy: [
+          for (final name in json['playing_by'] as List? ?? const [])
+            if ('$name'.isNotEmpty) '$name',
+        ],
       );
 }
 
 class StorageList {
-  const StorageList({required this.items, required this.requestsAvailable});
+  const StorageList({
+    required this.items,
+    required this.requestsAvailable,
+    this.trackingChoice = false,
+  });
 
   final List<StorageItem> items;
+
+  /// Le serveur sait supprimer sans arrêter le suivi (`stop_tracking=false`).
+  /// Faux, la case « Arrêter le suivi » ne se montre pas : elle ne servirait
+  /// à rien, et un serveur plus ancien arrête toujours le suivi.
+  final bool trackingChoice;
 
   /// Faux quand MediaHub n'a pas répondu : « aucune demande » ne veut alors
   /// rien dire, et l'écran ne le prétend pas.
@@ -103,6 +141,7 @@ class StorageList {
             StorageItem.fromJson(Map<String, dynamic>.from(item as Map)),
         ],
         requestsAvailable: json['requests_available'] == true,
+        trackingChoice: json['tracking_choice'] == true,
       );
 }
 
@@ -156,6 +195,29 @@ class StorageViewerEpisode {
       );
 }
 
+/// Où un compte en est d'une saison : épisodes vus sur le total.
+class StorageViewerSeason {
+  const StorageViewerSeason({
+    required this.number,
+    required this.total,
+    required this.watched,
+  });
+
+  final int number;
+  final int total;
+  final int watched;
+
+  /// De 0 à 1 ; 0 pour une saison sans épisode sur le disque.
+  double get fraction => total <= 0 ? 0 : (watched / total).clamp(0.0, 1.0);
+
+  factory StorageViewerSeason.fromJson(Map<String, dynamic> json) =>
+      StorageViewerSeason(
+        number: _int(json['number']),
+        total: _int(json['total']),
+        watched: _int(json['watched']),
+      );
+}
+
 class StorageViewer {
   const StorageViewer({
     required this.userId,
@@ -167,6 +229,7 @@ class StorageViewer {
     this.watchedEpisodes = 0,
     this.totalEpisodes = 0,
     this.currentEpisode,
+    this.seasons = const [],
   });
 
   final int userId;
@@ -178,6 +241,20 @@ class StorageViewer {
   final int watchedEpisodes;
   final int totalEpisodes;
   final StorageViewerEpisode? currentEpisode;
+
+  /// L'avancement saison par saison ; vide pour un film.
+  final List<StorageViewerSeason> seasons;
+
+  /// De 0 à 1. Un titre marqué vu est plein, quelle que soit sa position : la
+  /// lecture s'arrête souvent avant le générique.
+  double get fraction {
+    if (finished) return 1;
+    if (totalEpisodes > 0) {
+      return (watchedEpisodes / totalEpisodes).clamp(0.0, 1.0);
+    }
+    if (durationSeconds <= 0) return 0;
+    return (positionSeconds / durationSeconds).clamp(0.0, 1.0);
+  }
 
   factory StorageViewer.fromJson(Map<String, dynamic> json) => StorageViewer(
         userId: _int(json['user_id']),
@@ -192,6 +269,10 @@ class StorageViewer {
             ? StorageViewerEpisode.fromJson(
                 Map<String, dynamic>.from(json['current_episode'] as Map))
             : null,
+        seasons: [
+          for (final s in json['seasons'] as List? ?? const [])
+            StorageViewerSeason.fromJson(Map<String, dynamic>.from(s as Map)),
+        ],
       );
 }
 
@@ -201,6 +282,9 @@ class StorageDetails {
     required this.isShow,
     required this.title,
     this.path = '',
+    this.overview = '',
+    this.releaseDate = '',
+    this.durationSeconds = 0,
     this.seasons = const [],
     this.viewers = const [],
   });
@@ -209,6 +293,11 @@ class StorageDetails {
   final bool isShow;
   final String title;
   final String path;
+  final String overview;
+
+  /// « 2017-12-01 », tel que le serveur l'écrit ; vide si inconnue.
+  final String releaseDate;
+  final int durationSeconds;
   final List<StorageSeason> seasons;
   final List<StorageViewer> viewers;
 
@@ -217,6 +306,9 @@ class StorageDetails {
         isShow: json['type'] == 'show',
         title: json['title']?.toString() ?? '',
         path: json['path']?.toString() ?? '',
+        overview: json['overview']?.toString() ?? '',
+        releaseDate: json['release_date']?.toString() ?? '',
+        durationSeconds: _int(json['duration']),
         seasons: [
           for (final s in json['seasons'] as List? ?? const [])
             StorageSeason.fromJson(Map<String, dynamic>.from(s as Map)),
