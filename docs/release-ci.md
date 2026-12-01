@@ -88,6 +88,11 @@ gh workflow run release.yml -f bump=test -f android=false -f windows=false -f ma
 
 Un tag poussé (`git push origin v1.0.1`) n'a pas de cases : il reconstruit tout.
 
+Une seule plateforme en échec (hors Apple TV) arrête toute la publication. Quand c'est une
+panne de téléchargement, **Re-run failed jobs** sur la page du run ne reconstruit que ce qui
+a échoué, puis publie. Le NDK Android, lui, est téléchargé avant le build, avec quatre
+tentatives (`scripts/ci/install-ndk.sh`).
+
 ## Apple TV seul, sans toucher au serveur
 
 `.github/workflows/tvos.yml` construit l'app Apple TV et l'envoie sur TestFlight, rien
