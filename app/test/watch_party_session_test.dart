@@ -311,4 +311,50 @@ void main() {
     expect(WatchPartySession.active.value, isNull);
     expect(notices, ['La séance est terminée.']);
   });
+
+  test(
+      'a loading report lost in a network cut is sent again, or the others '
+      'never wait', () async {
+    final (session, api) = await open();
+    final player = _FakePlayer()
+      ..isReady = false
+      ..isLoading = true;
+    var calls = 0;
+    api.onUpdate = (_) {
+      calls++;
+      if (calls == 1) {
+        throw DioException(
+          requestOptions: RequestOptions(path: '/api/watch-parties/ABC234'),
+          type: DioExceptionType.connectionError,
+        );
+      }
+      return _party(version: 2, waitingForYou: true);
+    };
+    session
+      ..attach(player)
+      ..resync();
+    await _settle();
+    expect(api.updates, hasLength(1));
+
+    // Le ticker de la séance redit le chargement passé le délai d'attente.
+    await Future<void>.delayed(const Duration(milliseconds: 2400));
+    expect(api.updates.map((u) => (u['action'], u['loading'])),
+        [('loading', true), ('loading', true)]);
+    expect(session.snapshot.waitingForYou, isTrue);
+  });
+
+  test('the others are told when the party stops waiting for someone',
+      () async {
+    final (session, api) = await open();
+    session.attach(_FakePlayer());
+    final notices = <String>[];
+    session.notices.listen(notices.add);
+
+    api.polls.last.complete(_party(version: 2, actionKind: 'lagging'));
+    await _settle();
+
+    expect(notices,
+        ['alex a du mal à suivre — la lecture reprend sans attendre']);
+  });
 }
+

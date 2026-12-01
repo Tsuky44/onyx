@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'frozen_clock.dart';
+
 /// Un échelon du rattrapage, du moins coûteux au dernier recours.
 enum RescueStep {
   /// Rouvrir le même flux à la seconde visée.
@@ -25,7 +27,9 @@ enum RescueStep {
 ///
 /// La règle : une recherche encore en attente [patience] plus tard, sans que
 /// la position ait quitté sa cible, monte un échelon ([RescueStep]) ; une
-/// panne annoncée le monte tout de suite. Une lecture qui a repris remet
+/// panne annoncée le monte tout de suite, comme une lecture qui se dit en
+/// cours mais dont l'horloge ne bouge plus ([FrozenClock], relevée chaque
+/// seconde quand [advancing] est donné). Une lecture qui a repris remet
 /// l'échelle à zéro. La décision est ici, l'exécution chez l'appelant
 /// ([run]).
 class PlaybackRescue {
@@ -38,7 +42,32 @@ class PlaybackRescue {
     this.patience = const Duration(seconds: 15),
     this.tolerance = 2,
     Timer Function(Duration delay, void Function() callback)? schedule,
-  }) : _schedule = schedule ?? Timer.new;
+    this.advancing,
+    this.positionMs,
+    this.onFrozen,
+    FrozenClock? clock,
+    Timer Function(Duration period, void Function(Timer) tick)? every,
+  })  : _schedule = schedule ?? Timer.new,
+        _clock = clock ?? FrozenClock() {
+    if (advancing != null && positionMs != null) {
+      _sampler = (every ?? Timer.periodic)(
+          const Duration(seconds: 1), (_) => _sampleClock());
+    }
+  }
+
+  /// La lecture doit défiler en ce moment : demandée, annoncée en cours par le
+  /// moteur, hors tampon et hors ouverture. Sans lui, rien ne relève
+  /// l'horloge.
+  final bool Function()? advancing;
+
+  /// La position affichée, en millisecondes, pour [FrozenClock].
+  final int Function()? positionMs;
+
+  /// La lecture vient de se figer à cette seconde : l'appelant le journalise.
+  final void Function(int seconds)? onFrozen;
+
+  final FrozenClock _clock;
+  Timer? _sampler;
 
   /// Le lecteur attend son image : en tampon.
   final bool Function() waiting;
@@ -78,15 +107,21 @@ class PlaybackRescue {
       RescueStep.values[_step.clamp(0, RescueStep.values.length - 1)];
 
   bool get _stuck =>
-      waiting() && (positionSeconds() - _target).abs() <= tolerance;
+      (waiting() && (positionSeconds() - _target).abs() <= tolerance) ||
+      _clock.frozen;
+
+  /// La lecture se dit en cours mais ne défile plus. Vrai jusqu'à ce qu'elle
+  /// reparte, ou qu'un échelon la rouvre.
+  bool get isFrozen => _clock.frozen;
 
   /// Une recherche part vers [seconds].
   ///
   /// Le délai court depuis la première recherche restée sans image : une
   /// télécommande qui insiste sur une lecture figée ne le repousse pas.
   void noteSeek(int seconds) {
-    final pending = _timer != null && waiting();
+    final pending = _timer != null && (waiting() || _clock.frozen);
     _target = seconds;
+    _clock.expectJumpTo(seconds * 1000);
     if (pending || _running) return;
     _arm();
   }
@@ -108,6 +143,27 @@ class PlaybackRescue {
   void dispose() {
     _timer?.cancel();
     _timer = null;
+    _sampler?.cancel();
+    _sampler = null;
+  }
+
+  void _sampleClock() {
+    if (!alive()) {
+      dispose();
+      return;
+    }
+    final became = _clock.observe(
+      shouldAdvance: !busy() && !waiting() && advancing!(),
+      positionMs: positionMs!(),
+    );
+    if (!became) return;
+    final seconds = positionSeconds();
+    onFrozen?.call(seconds);
+    // Un délai déjà armé (une recherche, un échelon qu'on regarde agir) en
+    // jugera à son terme : [_stuck] compte la lecture figée.
+    if (_running || _timer != null) return;
+    _target = seconds;
+    unawaited(_climb());
   }
 
   void _arm() {

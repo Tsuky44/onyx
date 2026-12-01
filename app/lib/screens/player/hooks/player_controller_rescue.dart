@@ -15,7 +15,29 @@ extension PlayerControllerRescue on PlayerController {
         positionSeconds: () => position.inSeconds,
         alive: () => !_disposed,
         run: _runRescue,
+        advancing: _shouldAdvance,
+        positionMs: () => position.inMilliseconds,
+        onFrozen: (seconds) => ClientLog.error(
+            'Player: lecture figée à ${seconds}s sans tampon — le moteur se '
+            'dit en lecture (${currentQuality ?? 'Direct Play'}), la position '
+            'ne bouge plus'),
       );
+
+  /// La lecture se dit en cours mais ne défile plus. La séance partagée la
+  /// traite comme un chargement : les autres l'attendent, et ne la font plus
+  /// sauter vers eux pendant qu'on la rouvre.
+  bool get isPlaybackFrozen => _rescue?.isFrozen ?? false;
+
+  /// Tout dit que la position doit avancer : demandée, annoncée en lecture par
+  /// le moteur (une pause du système — appel, casque débranché — ne l'est
+  /// pas), hors du générique, et pas déjà rendue à l'écran d'échec.
+  bool _shouldAdvance() =>
+      wantsPlay &&
+      isPlaying &&
+      !isDraggingSlider &&
+      !rescueExhausted &&
+      (duration <= Duration.zero ||
+          duration - position > const Duration(seconds: 5));
 
   /// Une panne du moteur après la première image, qui n'est pas une source
   /// coupée : elle n'allait qu'au journal, sous un écran noir.

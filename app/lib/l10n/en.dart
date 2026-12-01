@@ -2898,6 +2898,8 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} MB',
   '{0} Ouverture automatique dans {1}s…':
       '{0} Opening automatically in {1}s…',
+  '{0} a du mal à suivre — la lecture reprend sans attendre':
+      '{0} is struggling to keep up — playback resumes without waiting',
   '{0} a déplacé la lecture':
       '{0} moved the playback position',
   '{0} a lancé un autre épisode':

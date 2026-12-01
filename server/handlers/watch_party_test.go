@@ -154,3 +154,22 @@ func TestWatchPartyStopsWaitingForAStuckDevice(t *testing.T) {
 		t.Fatal("a device stuck loading is still holding the party")
 	}
 }
+
+func TestWatchPartyTellsOthersWhoCouldNotKeepUp(t *testing.T) {
+	store := newTestWatchPartyStore()
+	start := time.Unix(1_000_000, 0)
+	party, _ := store.create(&watchPartyMember{ID: "a", UserID: 1, Username: "host"}, 42, 100, true, start)
+	if err := store.join(party.Code, &watchPartyMember{ID: "b", UserID: 2, Username: "attala"}, start); err != nil {
+		t.Fatal(err)
+	}
+	party.Members["a"].Waiting = false
+	before := party.Version
+	store.expireWaits(start.Add(watchPartyWaitLimit + time.Second))
+	action := party.LastAction
+	if action == nil || action.Kind != "lagging" || action.Username != "attala" {
+		t.Fatalf("last action = %+v, want lagging by attala", action)
+	}
+	if party.Version == before {
+		t.Fatal("the release of the wait was not published")
+	}
+}

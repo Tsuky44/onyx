@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
+import '../../../services/playback_access.dart';
+
 /// Ce qu'on fait d'une « fin » que le moteur annonce loin de la fin du média.
 ///
 /// Quand le serveur s'arrête en pleine lecture — un conteneur qui se met à
@@ -87,8 +91,12 @@ class StreamCutRecovery {
   Future<bool> _tryReopen(int seconds) async {
     try {
       return await reopenAt(seconds);
-    } catch (_) {
+    } catch (e) {
       // Serveur encore injoignable : la tentative suivante le redemandera.
+      // Dit au journal : une reprise qui échoue en silence ne laissait rien
+      // pour comprendre un écran figé.
+      debugPrint('Player: reprise à ${seconds}s ratée — '
+          '${redactPlaybackDiagnostic(e)}');
       return false;
     }
   }

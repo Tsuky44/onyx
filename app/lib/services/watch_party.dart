@@ -154,6 +154,11 @@ class WatchPartySession extends ChangeNotifier {
   bool _loadingReported = false;
   bool _loadingInFlight = false;
 
+  /// Pas de nouvel envoi de l'état de chargement avant cet instant, après un
+  /// envoi perdu. Sans nouvel essai, un « je charge » perdu dans une coupure
+  /// réseau n'était jamais redit : les autres continuaient sans attendre.
+  Duration? _loadingRetryAt;
+
   /// Des gestes locaux partis et pas encore confirmés. Tant qu'il y en a, la
   /// séance connue ici est en retard sur l'écran : la recaler dessus
   /// annulerait la pause qu'on vient de demander.
@@ -308,6 +313,8 @@ class WatchPartySession extends ChangeNotifier {
     if (player.mediaId != _snapshot.mediaId) return;
 
     final now = _now;
+    final retryAt = _loadingRetryAt;
+    if (retryAt != null && now < retryAt) return;
     if (player.isLoading) {
       _loadingSince ??= now;
       if (_loadingReported || _snapshot.waitingForYou) {
@@ -338,9 +345,21 @@ class WatchPartySession extends ChangeNotifier {
         positionSeconds:
             position == null ? null : position.inMilliseconds / 1000,
       );
+      _loadingRetryAt = null;
+      debugPrint(loading
+          ? 'WatchParty: chargement signalé à ${position?.inSeconds}s'
+          : 'WatchParty: de nouveau prêt');
       _acceptTimed(json, sent);
     } on DioException catch (e) {
-      if (_isGone(e)) _end(tr('La séance est terminée.'));
+      if (_isGone(e)) {
+        _end(tr('La séance est terminée.'));
+        return;
+      }
+      debugPrint('WatchParty: état de chargement non transmis '
+          '(${e.type.name}) — nouvel essai');
+      // Le chargement redevient « à signaler » : le serveur n'en sait rien.
+      if (loading) _loadingReported = false;
+      _loadingRetryAt = _now + const Duration(seconds: 2);
     } catch (e) {
       debugPrint('WatchParty: réponse illisible: $e');
     } finally {
@@ -456,6 +475,9 @@ class WatchPartySession extends ChangeNotifier {
       'media' => tr('{0} a lancé un autre épisode', [who]),
       'join' => tr('{0} a rejoint la séance', [who]),
       'leave' => tr('{0} a quitté la séance', [who]),
+      // Le serveur a cessé de l'attendre : les autres repartent sans lui.
+      'lagging' =>
+        tr('{0} a du mal à suivre — la lecture reprend sans attendre', [who]),
       _ => null,
     };
     if (text != null) _notices.add(text);
@@ -523,6 +545,7 @@ class WatchPartySession extends ChangeNotifier {
       _resetRate(player);
       if (drift.abs() > _pausedTolerance && seekAllowed) {
         _lastSeek = now;
+        _logSeek(drift, expected);
         unawaited(player.applySeek(expected));
       }
       return;
@@ -532,6 +555,7 @@ class WatchPartySession extends ChangeNotifier {
       _resetRate(player);
       if (seekAllowed) {
         _lastSeek = now;
+        _logSeek(drift, expected);
         unawaited(player.applySeek(expected));
       }
       return;
@@ -548,6 +572,13 @@ class WatchPartySession extends ChangeNotifier {
       _rateFactor = factor;
       unawaited(player.applyRateFactor(factor));
     }
+  }
+
+  /// Chaque recalage par recherche, au journal : treize minutes de recalages
+  /// sur un lecteur figé n'y avaient laissé aucune trace.
+  void _logSeek(double drift, Duration expected) {
+    debugPrint('WatchParty: recalage de ${drift.toStringAsFixed(1)} s vers '
+        '${expected.inSeconds}s');
   }
 
   void _resetRate(WatchPartyPlayer player) {

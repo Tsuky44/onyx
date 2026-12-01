@@ -384,15 +384,18 @@ func (s *watchPartyStore) expireWaits(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, party := range s.parties {
-		changed := false
+		var lagging *watchPartyMember
 		for _, m := range party.Members {
 			if m.Waiting && now.Sub(m.WaitingSince) > watchPartyWaitLimit {
 				party.stopWaiting(m, now)
-				changed = true
+				lagging = m
 			}
 		}
-		if changed {
-			party.bump(nil)
+		// Les autres repartent sans lui : sans action, leur lecture reprenait
+		// sans un mot, et personne ne savait qu'un appareil avait décroché
+		// (un téléphone figé treize minutes, vu le 2026-11-29).
+		if lagging != nil {
+			party.bump(&watchPartyAction{Kind: "lagging", MemberID: lagging.ID, Username: lagging.Username})
 		}
 	}
 }

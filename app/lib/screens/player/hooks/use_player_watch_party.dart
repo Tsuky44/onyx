@@ -193,17 +193,25 @@ class _WatchPartyBinding implements WatchPartyPlayer {
   @override
   bool get isReady => _controller.hasFirstFrame && !_link.isGone();
 
+  /// Une lecture figée charge, pour la séance : les autres l'attendent au lieu
+  /// de filer sans elle. Sans quoi un téléphone resté sur une image fixe se
+  /// disait prêt, et seul celui qui le tenait voyait que rien ne défilait.
   @override
   bool get isLoading =>
       !_controller.hasFirstFrame ||
       _controller.isBuffering ||
-      _controller.isSwitchingQuality;
+      _controller.isSwitchingQuality ||
+      _controller.isPlaybackFrozen;
 
+  /// Une lecture figée ne se recale pas : chaque recherche la faisait bondir
+  /// vers la position des autres sans qu'elle défile davantage, pendant que
+  /// le rattrapage du lecteur la rouvre.
   @override
   bool get isBusy {
     final settles = _link._seekSettlesAt;
     return _controller.isBuffering ||
         _controller.isSwitchingQuality ||
+        _controller.isPlaybackFrozen ||
         (settles != null && DateTime.now().isBefore(settles));
   }
 

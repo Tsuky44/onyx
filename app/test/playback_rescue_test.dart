@@ -203,4 +203,97 @@ void main() {
     other.rescue.dispose();
     expect(other.armed, isFalse);
   });
+
+  group('une lecture qui se dit en cours mais ne défile plus', () {
+    test('monte un échelon sans attendre de recherche, et le journal le dit',
+        () async {
+      final frozen = _FrozenPlayer();
+      await frozen.seconds(6);
+      expect(frozen.ran, isEmpty);
+      await frozen.seconds(1);
+      expect(frozen.frozenAt, [2159]);
+      expect(frozen.ran, [(RescueStep.reopen, 2159)]);
+      expect(frozen.rescue.isFrozen, isTrue);
+    });
+
+    test('rouverte et toujours figée, elle passe au transcodage', () async {
+      final frozen = _FrozenPlayer();
+      await frozen.seconds(7);
+      // La réouverture : une ouverture, que le relevé ne juge pas.
+      frozen.busy = true;
+      await frozen.seconds(1);
+      frozen.busy = false;
+      await frozen.seconds(7);
+      await frozen.elapse();
+      expect(frozen.ran.map((r) => r.$1),
+          [RescueStep.reopen, RescueStep.transcode]);
+    });
+
+    test('rouverte et repartie, l’échelle revient à zéro', () async {
+      final frozen = _FrozenPlayer();
+      await frozen.seconds(7);
+      frozen.moving = true;
+      await frozen.seconds(3);
+      await frozen.elapse();
+      expect(frozen.rescue.isFrozen, isFalse);
+      expect(frozen.rescue.nextStep, RescueStep.reopen);
+    });
+
+    test('en pause, ou en pause imposée par le système, rien ne bouge', () async {
+      final frozen = _FrozenPlayer()..advancing = false;
+      await frozen.seconds(30);
+      expect(frozen.ran, isEmpty);
+    });
+  });
+}
+
+/// Un lecteur figé, relevé chaque seconde par la minuterie du test.
+class _FrozenPlayer {
+  bool busy = false;
+  bool advancing = true;
+  bool moving = false;
+  int positionMs = 2159000;
+  final List<int> frozenAt = [];
+  final List<(RescueStep, int)> ran = [];
+  final List<_ManualTimer> timers = [];
+  void Function(Timer)? _tick;
+
+  late final PlaybackRescue rescue = PlaybackRescue(
+    waiting: () => false,
+    busy: () => busy,
+    positionSeconds: () => positionMs ~/ 1000,
+    alive: () => true,
+    run: (step, seconds) async {
+      ran.add((step, seconds));
+      return true;
+    },
+    schedule: (_, callback) {
+      final timer = _ManualTimer(callback);
+      timers.add(timer);
+      return timer;
+    },
+    advancing: () => advancing,
+    positionMs: () => positionMs,
+    onFrozen: frozenAt.add,
+    every: (_, tick) {
+      _tick = tick;
+      return _ManualTimer(() {});
+    },
+  );
+
+  /// [count] secondes de lecture, un relevé chacune.
+  Future<void> seconds(int count) async {
+    rescue.nextStep; // Construit le rattrapage, donc sa minuterie.
+    for (var i = 0; i < count; i++) {
+      if (moving) positionMs += 1000;
+      _tick!(_ManualTimer(() {}));
+      await pumpEventQueue();
+    }
+  }
+
+  /// Le délai de l'échelon en cours arrive à son terme.
+  Future<void> elapse() async {
+    timers.lastWhere((timer) => timer.isActive).fire();
+    await pumpEventQueue();
+  }
 }

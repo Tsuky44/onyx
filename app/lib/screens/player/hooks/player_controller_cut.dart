@@ -26,8 +26,22 @@ extension PlayerControllerCut on PlayerController {
     }
     ClientLog.error('Player: fin annoncée à ${position.inSeconds}s sur '
         '${known.inSeconds}s — flux coupé, reprise à cette seconde');
-    unawaited(cuts.recover(position.inSeconds));
+    unawaited(_recoverCut(cuts, position.inSeconds));
     return true;
+  }
+
+  /// Rouvre après une coupure, puis vérifie que la lecture repart : la
+  /// réouverture se dit réussie dès que le moteur a reçu le flux, pas quand
+  /// l'image défile. Un téléphone est resté ainsi treize minutes sur une image
+  /// fixe, en séance, sans une ligne au journal (2026-11-29). Le rattrapage
+  /// en juge comme après une recherche ; une lecture figée le presse.
+  Future<void> _recoverCut(StreamCutRecovery cuts, int seconds) async {
+    final watch = Stopwatch()..start();
+    await cuts.recover(seconds);
+    if (_disposed) return;
+    debugPrint('Player: flux rouvert à ${seconds}s après la coupure '
+        '(${watch.elapsedMilliseconds} ms)');
+    _rescue?.noteSeek(seconds);
   }
 
   /// Garde [access] comme ticket de la lecture et suit qu'il tienne.
@@ -47,7 +61,7 @@ extension PlayerControllerCut on PlayerController {
     if (cuts == null || cuts.isRecovering) return;
     ClientLog.error('Player: ticket oublié par le serveur à '
         '${position.inSeconds}s — flux rouvert');
-    unawaited(cuts.recover(position.inSeconds));
+    unawaited(_recoverCut(cuts, position.inSeconds));
   }
 
   Future<bool> _reopenAfterCut(int seconds) async {
