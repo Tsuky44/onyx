@@ -48,7 +48,16 @@ const (
 	activityRewind = 500 * time.Millisecond
 	// Vitesse au-delà de laquelle un signal n'est pas crédible.
 	activityMaxRate = 4.0
+	// Aucune lecture ne dure autant. Une valeur reçue est ramenée sous cette
+	// borne avant d'être convertie : multipliée d'abord, elle déborderait et
+	// une position énorme deviendrait négative.
+	activityMaxLength = 1000 * time.Hour
 )
+
+// clampedDuration convertit une valeur reçue, bornée avant la multiplication.
+func clampedDuration(value int64, unit time.Duration) time.Duration {
+	return time.Duration(min(max(0, value), int64(activityMaxLength/unit))) * unit
+}
 
 // LivePosition dit où en est une lecture à l'instant de la réponse et comment
 // elle avance, pour que l'écran compte seul ensuite.
@@ -84,11 +93,11 @@ type pace struct {
 
 func paceOf(req PlaybackReport) pace {
 	if req.PositionMs == nil || req.Rate == nil {
-		return pace{position: time.Duration(req.Position) * time.Second, beat: activityLegacyBeat}
+		return pace{position: clampedDuration(int64(req.Position), time.Second), beat: activityLegacyBeat}
 	}
 	p := pace{
 		known:    true,
-		position: max(0, time.Duration(*req.PositionMs)*time.Millisecond),
+		position: clampedDuration(*req.PositionMs, time.Millisecond),
 		rate:     min(max(0, *req.Rate), activityMaxRate),
 		beat:     activityLegacyBeat,
 	}
@@ -96,7 +105,7 @@ func paceOf(req PlaybackReport) pace {
 		p.rate = 0
 	}
 	if req.BeatMs > 0 {
-		beat := time.Duration(req.BeatMs) * time.Millisecond
+		beat := clampedDuration(req.BeatMs, time.Millisecond)
 		p.beat = min(max(beat, activityMinBeat), activityMaxBeat)
 	}
 	return p
@@ -120,7 +129,7 @@ func (e *activePlayback) silentAt(now time.Time) bool {
 func (e *activePlayback) positionAt(now time.Time) time.Duration {
 	age := min(max(0, now.Sub(e.UpdatedAt)), e.silentAfter())
 	position := e.pace.position + time.Duration(float64(age)*e.pace.rate)
-	if length := time.Duration(e.Duration) * time.Second; length > 0 {
+	if length := clampedDuration(int64(e.Duration), time.Second); length > 0 {
 		position = min(position, length)
 	}
 	return position
@@ -143,11 +152,10 @@ func (e *activePlayback) describe(now time.Time) NowPlaying {
 }
 
 // movePaceLocked enregistre l'avancée annoncée par un signal et dit si un
-// écran qui comptait depuis le précédent doit l'apprendre. t.mu est tenu ;
-// à appeler avant que le signal ne change l'âge de l'entrée.
-func (t *playbackTracker) movePaceLocked(entry *activePlayback, next pace, now time.Time) bool {
+// écran qui comptait depuis le précédent, et en est donc à expected, doit
+// l'apprendre. t.mu est tenu.
+func (t *playbackTracker) movePaceLocked(entry *activePlayback, next pace, expected time.Duration) bool {
 	last := entry.pace
-	expected := entry.positionAt(now)
 	wasSilent := entry.toldSilent
 	entry.pace = next
 	entry.toldSilent = false

@@ -25,6 +25,7 @@ import '../playback/series_track_memory.dart';
 import '../playback/startup_timeline.dart';
 import '../playback/playback_rescue.dart';
 import '../playback/stream_cut_recovery.dart';
+import 'announced_position.dart';
 import 'playback_reporter.dart';
 import 'use_auto_quality.dart';
 import '../playback/timeline_previews.dart';
@@ -264,6 +265,10 @@ class PlayerController {
 
   /// Les mesures de cette séance. Voir [PlaybackStatsCollector].
   final PlaybackStatsCollector _stats = PlaybackStatsCollector();
+
+  /// La position annoncée pendant un changement de source. Voir
+  /// [AnnouncedPosition].
+  final AnnouncedPosition announced = AnnouncedPosition();
 
   /// Ce que le lecteur dit au serveur pendant qu'il lit. Voir
   /// [PlaybackReporter].

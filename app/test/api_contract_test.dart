@@ -230,12 +230,18 @@ void main() {
         position: Duration(milliseconds: 75250),
         rate: 1.25,
         beat: Duration(seconds: 5),
+        playId: 'ab12',
       ).toJson(),
-      {'position_ms': 75250, 'rate': 1.25, 'beat_ms': 5000},
+      {
+        'position_ms': 75250,
+        'rate': 1.25,
+        'beat_ms': 5000,
+        'play_id': 'ab12',
+      },
     );
     final source =
         File('../server/handlers/activity.go').readAsStringSync();
-    for (final key in ['position_ms', 'rate', 'beat_ms']) {
+    for (final key in ['position_ms', 'rate', 'beat_ms', 'play_id']) {
       expect(source, contains('json:"$key"'));
     }
   });

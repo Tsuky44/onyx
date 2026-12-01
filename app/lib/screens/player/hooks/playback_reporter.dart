@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -98,6 +99,27 @@ class PlaybackReporter {
   /// suivant n'attend pas les trente secondes du client derrière lui.
   static const _signalTimeout = Duration(seconds: 5);
 
+  /// Un signal perdu se redit, la première fois aussitôt, jusqu'à ce nombre
+  /// d'échecs de suite : une pause perdue laisserait le tableau de bord
+  /// défiler jusqu'au prochain battement. Au-delà, le serveur est injoignable
+  /// (ou n'a pas cette route), et chaque essai remplirait le journal pour
+  /// rien : il ne reste que le battement de quinze secondes.
+  static const signalTries = 3;
+
+  /// Le temps laissé au dernier envoi du journal avant le signal d'arrêt, qui
+  /// part derrière lui. Sans borne, une TV qui se réveille sur un réseau pas
+  /// encore revenu restait jusqu'à quarante secondes sans un signal : le titre
+  /// en lecture disparaissait du tableau de bord et redevenait supprimable.
+  static const logsTimeout = Duration(seconds: 10);
+
+  /// Nomme ce lecteur auprès du serveur, pour qu'un de ses signaux resté en
+  /// route ne change plus rien une fois un autre lecteur ouvert à sa place
+  /// (épisode suivant, « Réessayer »). Voir `activity.go`.
+  final String playId = [
+    for (var i = 0; i < 4; i++)
+      Random().nextInt(0x10000).toRadixString(16).padLeft(4, '0'),
+  ].join();
+
   Timer? _heartbeat;
   ({int mediaId, ApiClient api})? _live;
 
@@ -110,6 +132,23 @@ class PlaybackReporter {
   /// doublée par la reprise d'avant restait affichée en lecture.
   Future<void>? _inFlight;
   ({int mediaId, ApiClient api, String event})? _queued;
+
+  /// Ce que le signal en route annonce, et ce que le dernier signal perdu
+  /// annonçait, tant qu'il est à redire.
+  String? _sending;
+  String? _lost;
+  Duration _retryAt = Duration.zero;
+  int _failures = 0;
+
+  /// Un « start » n'est pas encore arrivé au serveur : ce qu'il répond d'un
+  /// relais entre appareils date d'avant.
+  bool get announcing =>
+      _sending == 'start' || _lost == 'start' || _queued?.event == 'start';
+
+  /// Combien de « start » sont partis. Une réponse du serveur demandée avant
+  /// que ce nombre ne change date d'avant, elle aussi.
+  int get announcements => _announcements;
+  int _announcements = 0;
 
   /// L'image avance, ce que le drapeau d'attente du moteur ne suffit pas à
   /// dire : mpv se dit encore « en tampon » deux secondes après avoir repris.
@@ -187,6 +226,7 @@ class PlaybackReporter {
   }) {
     cancelHeartbeat();
     _stopped = false;
+    _failures = 0;
     _live = (mediaId: mediaId, api: apiClient);
     // La séance est déjà ouverte depuis `open()` ; ce second signal ne la
     // duplique pas — le serveur reconnaît la même clé et le même média — il
@@ -199,7 +239,8 @@ class PlaybackReporter {
     _heartbeat = Timer.periodic(progressInterval, (_) {
       // The activity signal goes out paused too: a film on pause is still
       // someone watching, and the dashboard says so.
-      if (++beat % activityEveryBeats == 0 || !moment().paused) {
+      if (++beat % activityEveryBeats == 0 ||
+          (_failures < signalTries && !moment().paused)) {
         _report(mediaId: mediaId, apiClient: apiClient);
       }
       // Une pause est le moment où l'on quitte volontiers l'app : le journal
@@ -223,6 +264,7 @@ class PlaybackReporter {
     _heartbeat = null;
     _signalTimer?.cancel();
     _signalTimer = null;
+    _lost = null;
     _live = null;
   }
 
@@ -244,21 +286,27 @@ class PlaybackReporter {
     final expected = told.moment.position + (_clock() - told.at) * told.rate;
     final drift = now.position - expected;
     final jumped = drift > driftTolerance || drift < -driftTolerance;
-    if (!jumped &&
+    final pending = _lost;
+    final retryIn = _retryAt - _clock();
+    final lost = retryIn > Duration.zero ? null : pending;
+    if (lost == null &&
+        !jumped &&
         rate == told.rate &&
         now.paused == told.moment.paused &&
         now.method == told.moment.method &&
         now.quality == told.moment.quality) {
+      if (pending != null) _noticeIn(retryIn);
       return;
     }
     final since = _stillSince;
-    if (!jumped && since != null) {
+    if (lost == null && !jumped && since != null) {
       final left = stallGrace - (_clock() - since);
       if (left > Duration.zero) return _noticeIn(left);
     }
     final left = signalGap - (_clock() - told.at);
     if (left > Duration.zero) return _noticeIn(left);
-    _report(mediaId: live.mediaId, apiClient: live.api);
+    _report(
+        mediaId: live.mediaId, apiClient: live.api, event: lost ?? 'progress');
   }
 
   /// Relit la lecture plus tard, au lieu d'envoyer maintenant. Ce qui sera
@@ -356,6 +404,7 @@ class PlaybackReporter {
     String event = 'progress',
   }) {
     if (_stopped) return;
+    if (event == 'start') _announcements++;
     final before = _inFlight;
     if (event != 'stop' && before != null) {
       // Un « start » en attente le reste : c'est lui qui met en pause ce titre
@@ -372,31 +421,52 @@ class PlaybackReporter {
     final now = moment();
     _watchMotion(now);
     final rate = _rateOf(now);
+    // Un « start » perdu se redit en « start », même par un battement.
+    final sent = event == 'progress' && _lost == 'start' ? 'start' : event;
+    _lost = null;
+    _sending = sent;
     _told = (at: _clock(), moment: now, rate: rate);
     final beat = _live == null
         ? openingBeat
         : now.paused
             ? progressInterval * activityEveryBeats
             : progressInterval;
-    Future<void> send() => apiClient
-        .reportPlayback(
-          mediaId: mediaId,
-          positionSeconds: now.position.inSeconds,
-          durationSeconds: now.durationSeconds,
-          paused: now.paused,
-          playMethod: now.method,
-          quality: now.quality,
-          event: event,
-          pace: PlaybackPace(
-            position: now.position,
-            rate: rate,
-            beat: beat,
-          ),
-        )
-        .timeout(_signalTimeout)
-        .catchError((_) {
-          // Un signal perdu n'arrête pas la lecture : le suivant le remplace.
-        });
+    Future<void> send() async {
+      try {
+        await apiClient
+            .reportPlayback(
+              mediaId: mediaId,
+              positionSeconds: now.position.inSeconds,
+              durationSeconds: now.durationSeconds,
+              paused: now.paused,
+              playMethod: now.method,
+              quality: now.quality,
+              event: sent,
+              pace: PlaybackPace(
+                position: now.position,
+                rate: rate,
+                beat: beat,
+                playId: playId,
+              ),
+            )
+            .timeout(_signalTimeout);
+        _failures = 0;
+      } catch (_) {
+        // Un signal perdu n'arrête pas la lecture. Il se redit tant que la
+        // séance est ouverte et que le serveur n'est pas tenu pour injoignable.
+        _failures++;
+        if (sent == 'stop' ||
+            _live == null ||
+            _stopped ||
+            _failures >= signalTries) {
+          return;
+        }
+        final delay = _failures == 1 ? signalGap : progressInterval;
+        _lost = sent;
+        _retryAt = _clock() + delay;
+        _noticeIn(delay);
+      }
+    }
 
     // Le journal part avec le dernier signal, et **avant** lui : le serveur le
     // rattache à la séance encore ouverte, et c'est ce signal-là qui la ferme.
@@ -410,7 +480,10 @@ class PlaybackReporter {
       _post(() async {
         try {
           await Future.wait([
-            _uploadSession(apiClient, last: true),
+            // Trop lent, il continue derrière : le serveur l'accepte encore,
+            // rattaché à sa ligne par [_historyId].
+            _uploadSession(apiClient, last: true)
+                .timeout(logsTimeout, onTimeout: () {}),
             if (before != null) before,
           ]);
         } finally {
@@ -428,6 +501,7 @@ class PlaybackReporter {
     mine = send().whenComplete(() {
       if (!identical(_inFlight, mine)) return;
       _inFlight = null;
+      _sending = null;
       final queued = _queued;
       _queued = null;
       if (queued == null) return;

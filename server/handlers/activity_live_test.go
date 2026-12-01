@@ -289,6 +289,173 @@ func TestPlaybackActivityStillSkipsASuspendedApp(t *testing.T) {
 	}
 }
 
+// Quarante secondes de chargement ne sont pas une lecture : comptées, elles
+// passaient la durée minimale et laissaient une ligne d'historique à un film
+// que personne n'a vu.
+func TestPlaybackActivityDoesNotCountLoading(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	loading := func(event string) {
+		t.Helper()
+		req := liveReport(fx.movieID, 0, 0)
+		req.Paused, req.Event = false, event
+		tv.send(req)
+	}
+	loading("start")
+	for i := 0; i < 8; i++ {
+		fx.advance(5 * time.Second)
+		loading("progress")
+	}
+	if got := onlyLive(t); got.Watched != 0 || got.Paused {
+		t.Fatalf("en cours = %+v, want 0 s et pas de pause", got)
+	}
+	loading("stop")
+	if row := readHistory(t); row.count != 0 {
+		t.Fatalf("history = %+v, want nothing", row)
+	}
+}
+
+// Le temps écoulé entre deux signaux appartient à ce que disait le premier :
+// le signal qui annonce la fin d'un chargement ne le fait pas compter, et celui
+// qui en annonce un ne retire pas la lecture d'avant.
+func TestPlaybackActivityCountsAroundAStall(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	stalled := liveReport(fx.movieID, 20*time.Second, 0)
+	stalled.Paused = false
+	tv.send(liveReport(fx.movieID, 0, 1))
+	fx.advance(20 * time.Second)
+	tv.send(stalled)
+	fx.advance(8 * time.Second)
+	tv.send(liveReport(fx.movieID, 20*time.Second, 1))
+	fx.advance(15 * time.Second)
+	tv.send(liveReport(fx.movieID, 35*time.Second, 1))
+	if got := onlyLive(t).Watched; got != 35 {
+		t.Fatalf("watched = %d, want 35", got)
+	}
+}
+
+// Une base lente à ouvrir la ligne : rien n'a été regardé pendant ce temps.
+func TestPlaybackActivityDoesNotCountTheOpening(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	reads := 0
+	playbackActivity.now = func() time.Time {
+		reads++
+		if reads > 1 {
+			return fx.clock.Add(4 * time.Second)
+		}
+		return fx.clock
+	}
+	tv.send(liveReport(fx.movieID, 0, 1))
+	if got := onlyLive(t).Watched; got != 0 {
+		t.Fatalf("watched = %d, want 0", got)
+	}
+}
+
+// Un appareil qui enchaîne a deux lecteurs un instant. Le dernier battement du
+// premier, resté en route, fermait le second et rouvrait le premier.
+func TestPlaybackActivityIgnoresTheReplacedPlayer(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	signal := func(play string, mediaID int, event string) {
+		t.Helper()
+		req := liveReport(mediaID, 10*time.Second, 1)
+		req.PlayID, req.Event = play, event
+		tv.send(req)
+	}
+	playing := func(want int) {
+		t.Helper()
+		if got := onlyLive(t).MediaID; got != want {
+			t.Fatalf("en cours = %d, want %d", got, want)
+		}
+	}
+	signal("un", fx.movieID, "start")
+	fx.advance(40 * time.Second)
+	signal("deux", fx.episodeID, "start")
+	before := liveRevision()
+	signal("un", fx.movieID, "progress")
+	playing(fx.episodeID)
+	signal("un", fx.movieID, "stop")
+	playing(fx.episodeID)
+	if liveRevision() != before {
+		t.Fatal("un signal périmé a réveillé les écrans")
+	}
+	if row := readHistory(t); row.count != 2 || row.watched != 40 {
+		t.Fatalf("history = %+v, want both rows and 40 s", row)
+	}
+
+	// Le même média rouvert (« Réessayer », relais) : l'arrêt du premier
+	// lecteur fermait la séance du second.
+	signal("trois", fx.episodeID, "start")
+	signal("deux", fx.episodeID, "stop")
+	playing(fx.episodeID)
+	signal("trois", fx.episodeID, "stop")
+	if live, _ := playbackActivity.live(); len(live.Sessions) != 0 {
+		t.Fatalf("sessions = %d, want 0 : son propre arrêt compte", len(live.Sessions))
+	}
+}
+
+// Un lecteur qui parle encore une minute après avoir été remplacé lit vraiment
+// (deux onglets d'un même navigateur) : il reprend la place, comme avant.
+func TestPlaybackActivityLetsAReplacedPlayerComeBack(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	signal := func(play string, mediaID int) {
+		t.Helper()
+		req := liveReport(mediaID, 10*time.Second, 1)
+		req.PlayID = play
+		tv.send(req)
+	}
+	signal("un", fx.movieID)
+	signal("deux", fx.episodeID)
+	fx.advance(playbackReplacedWindow - 30*time.Second)
+	signal("deux", fx.episodeID)
+	fx.advance(30*time.Second + time.Second)
+	signal("un", fx.movieID)
+	if got := onlyLive(t).MediaID; got != fx.movieID {
+		t.Fatalf("en cours = %d, want the first player", got)
+	}
+}
+
+// Une valeur énorme débordait en devenant une durée : la position repassait
+// par un nombre négatif, et le battement par zéro.
+func TestActivityLiveBoundsWhatItReceives(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	const huge = int64(1) << 62
+	req := liveReport(fx.movieID, 0, 1)
+	req.Duration, req.PositionMs, req.BeatMs = 0, ptr(huge), huge
+	tv.send(req)
+	if got := onlyLive(t).Live.PositionMs; got != activityMaxLength.Milliseconds() {
+		t.Errorf("position = %d, want the bound", got)
+	}
+	fx.advance(activityMaxBeat + activityBeatGrace - time.Second)
+	if onlyLive(t).Silent {
+		t.Error("le battement énorme n'a pas été ramené à la borne")
+	}
+
+	// En secondes : dix milliards deviennent négatifs en débordant, et cette
+	// durée-ci se replie sur trois dixièmes de seconde.
+	for name, c := range map[string]struct {
+		sent PlaybackReport
+		want time.Duration
+	}{
+		"position en secondes": {PlaybackReport{MediaID: fx.movieID, Position: 10_000_000_000}, activityMaxLength},
+		"durée":                {PlaybackReport{MediaID: fx.movieID, Position: 100, Duration: 18_446_744_074}, 100 * time.Second},
+		"position négative":    {PlaybackReport{MediaID: fx.movieID, PositionMs: ptr(-huge), Rate: ptr(1.0)}, 0},
+	} {
+		playbackActivity.dropSession(tv.key)
+		tv.send(c.sent)
+		playbackActivity.mu.Lock()
+		got := playbackActivity.byKey[tv.key].positionAt(fx.clock)
+		playbackActivity.mu.Unlock()
+		if got != c.want {
+			t.Errorf("%s : position = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
 // La base n'écrit pas trois fois plus parce que les signaux sont trois fois
 // plus fréquents ; une pause, elle, s'écrit tout de suite.
 func TestPlaybackActivityWritesHistoryAtItsOwnRhythm(t *testing.T) {

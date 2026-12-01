@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:onyx/models/server_activity.dart';
+import 'package:onyx/screens/player/hooks/announced_position.dart';
 import 'package:onyx/screens/player/hooks/playback_reporter.dart';
 import 'package:onyx/screens/player/playback/playback_stats.dart';
 import 'package:onyx/services/api_client.dart';
@@ -16,6 +17,7 @@ typedef _Signal = ({
   bool paused,
   double rate,
   Duration beat,
+  String playId,
 });
 
 /// Un serveur qui note ce qu'on lui envoie, dans l'ordre.
@@ -25,6 +27,12 @@ class _RecordingApi extends ApiClient {
 
   /// Posé, le serveur ne répond aux signaux qu'une fois complété.
   Completer<void>? slow;
+
+  /// Vrai : aucun signal n'arrive, comme un réseau coupé.
+  bool failSignals = false;
+
+  /// Posé, l'envoi d'un journal ne se termine qu'une fois complété.
+  Completer<void>? slowLogs;
   bool? lastFinished;
   bool failUploads = false;
   final List<int?> historyIds = [];
@@ -47,7 +55,9 @@ class _RecordingApi extends ApiClient {
       paused: paused,
       rate: pace.rate,
       beat: pace.beat,
+      playId: pace.playId,
     ));
+    if (failSignals) throw StateError('hors ligne');
     await slow?.future;
   }
 
@@ -56,6 +66,7 @@ class _RecordingApi extends ApiClient {
       {Map<String, dynamic>? stats, int? historyId}) async {
     calls.add('logs');
     historyIds.add(historyId);
+    await slowLogs?.future;
     if (failUploads) throw Exception('hors ligne');
     return 42;
   }
@@ -461,6 +472,189 @@ void main() {
       player.stop();
     });
 
+    // Perdue, la pause n'était redite qu'au battement suivant : le tableau de
+    // bord défilait jusqu'à quinze secondes derrière un film arrêté.
+    testWidgets('une pause perdue se redit aussitôt', (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      api.failSignals = true;
+      player.pause();
+      await tester.pump();
+      api.failSignals = false;
+      final before = api.signals.length;
+      await player.wait(tester, const Duration(seconds: 1));
+      expect(api.signals, hasLength(before + 1));
+      expect(api.signals.last.paused, isTrue);
+      await player.wait(tester, const Duration(seconds: 10));
+      expect(api.signals, hasLength(before + 1), reason: 'reçue, elle suffit');
+      player.stop();
+    });
+
+    testWidgets('une pause perdue deux fois se redit encore', (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      api.failSignals = true;
+      player.pause();
+      await player.wait(tester, const Duration(seconds: 2));
+      api.failSignals = false;
+      final before = api.signals.length;
+      await player.wait(tester, const Duration(seconds: 5));
+      expect(api.signals.length, greaterThan(before));
+      expect(api.signals.last.paused, isTrue);
+      player.stop();
+    });
+
+    // Un film téléchargé, lu dans un train : chaque essai raté est une ligne
+    // d'erreur au journal de la lecture.
+    testWidgets('sans réseau, il ne reste que le battement de quinze secondes',
+        (tester) async {
+      api.failSignals = true;
+      player.start();
+      await player.play(tester, const Duration(seconds: 10));
+      expect(api.signals, hasLength(PlaybackReporter.signalTries));
+      await player.play(tester, const Duration(seconds: 60));
+      expect(api.signals, hasLength(PlaybackReporter.signalTries + 4));
+
+      api.failSignals = false;
+      await player.play(tester, const Duration(seconds: 15));
+      final back = api.signals.length;
+      await player.play(tester, const Duration(seconds: 10));
+      expect(api.signals, hasLength(back + 2),
+          reason: 'le serveur revenu, le rythme court revient');
+      player.stop();
+    });
+
+    testWidgets('un « start » perdu se redit en « start »', (tester) async {
+      api.failSignals = true;
+      player.start();
+      await tester.pump();
+      expect(player.reporter.announcing, isTrue,
+          reason: 'le serveur ne le sait pas encore');
+      api.failSignals = false;
+      await player.play(tester, const Duration(seconds: 1));
+      expect(api.signals.map((s) => s.event), ['start', 'start']);
+      expect(player.reporter.announcing, isFalse);
+      player.stop();
+    });
+
+    // Un évènement parti avant la redite ne doit pas la remplacer par un
+    // simple « progress » : les autres appareils ne se mettraient pas en pause.
+    testWidgets('un « start » perdu reste un « start » si autre chose part',
+        (tester) async {
+      api.failSignals = true;
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      api.failSignals = false;
+      player.pause();
+      expect(api.signals.last.paused, isTrue);
+      expect(api.signals.last.event, 'start');
+      player.stop();
+    });
+
+    testWidgets('un « start » qui attend derrière un autre signal se sait',
+        (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      expect(player.reporter.announcing, isFalse);
+      final announcements = player.reporter.announcements;
+      final slow = api.slow = Completer<void>();
+      player.pause();
+      player.reporter.announceHere(mediaId: 1, apiClient: api);
+      expect(player.reporter.announcing, isTrue);
+      expect(player.reporter.announcements, greaterThan(announcements));
+      api.slow = null;
+      slow.complete();
+      await tester.pump();
+      expect(api.signals.last.event, 'start');
+      expect(player.reporter.announcing, isFalse);
+      player.stop();
+    });
+
+    // Une TV qui se réveille sur un réseau pas encore revenu : l'envoi du
+    // journal tenait l'arrêt, qui tenait le premier signal de la reprise.
+    testWidgets('un journal qui n\'en finit pas ne retient pas la reprise',
+        (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      ClientLog.error('une ligne à envoyer');
+      final logs = api.slowLogs = Completer<void>();
+      unawaited(player.reporter.suspend(mediaId: 1, apiClient: api));
+      player.reporter.startHeartbeat(
+          mediaId: 1, apiClient: api, announce: false);
+      await player.wait(tester, const Duration(seconds: 11));
+      expect(api.signals.map((s) => s.event),
+          containsAllInOrder(['stop', 'progress']));
+      logs.complete();
+      api.slowLogs = null;
+      await tester.pump();
+      player.stop();
+      await tester.pump();
+    });
+
+    // L'arrêt raté d'une séance refermée n'est pas à redire sur celle qui
+    // vient de rouvrir.
+    testWidgets('un arrêt perdu ne ferme pas la séance rouverte',
+        (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      api.failSignals = true;
+      player.stop();
+      player.start();
+      await tester.pump();
+      api.failSignals = false;
+      await player.play(tester, const Duration(seconds: 10));
+      expect(api.signals.where((s) => s.event == 'stop'), hasLength(1));
+      player.stop();
+    });
+
+    testWidgets('un lecteur porte le même nom du début à la fin, et le sien',
+        (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 6));
+      player.stop();
+      await tester.pump();
+      expect(api.signals.map((s) => s.playId).toSet(), hasLength(1));
+      expect(api.signals.first.playId, isNotEmpty);
+      expect(_Player(api).reporter.playId, isNot(api.signals.first.playId));
+    });
+
+    // Retour en Direct Play : l'ancienne session HLS parle encore, lue sans
+    // son décalage ; mpv annonce 0:00 ; AetherEngine rend la main avant
+    // d'avoir chargé. Chacune passait pour un saut arrière.
+    testWidgets('un changement de source n\'annonce que l\'endroit où il va',
+        (tester) async {
+      player.start();
+      await player.play(tester, const Duration(seconds: 2));
+      final target = player.position;
+      final reopened = Completer<void>();
+      final reopening =
+          player.announced.hold(target, () => reopened.future);
+      player
+        ..playing = false
+        ..waiting = true
+        ..seek(const Duration(seconds: 7));
+      await player.wait(tester, const Duration(seconds: 2));
+      player.seek(Duration.zero);
+      await player.wait(tester, const Duration(seconds: 2));
+      player.seek(target);
+      reopened.complete();
+      await reopening;
+      player.seek(const Duration(seconds: 9));
+      await player.wait(tester, const Duration(seconds: 2));
+      expect(api.signals.map((s) => s.position),
+          everyElement(greaterThanOrEqualTo(const Duration(seconds: 120))));
+
+      player
+        ..playing = true
+        ..waiting = false
+        ..seek(target + const Duration(milliseconds: 40));
+      await player.play(tester, const Duration(seconds: 6));
+      expect(api.signals.last.rate, 1);
+      expect(api.signals.last.position - target,
+          lessThanOrEqualTo(const Duration(seconds: 7)));
+      player.stop();
+    });
+
     testWidgets('une fois la séance fermée, plus rien ne part',
         (tester) async {
       player.start();
@@ -483,7 +677,7 @@ class _Player {
   _Player(this.api) {
     reporter = PlaybackReporter(
       moment: () => (
-        position: position,
+        position: announced.of(position),
         durationSeconds: 7200,
         playing: playing,
         paused: paused,
@@ -502,6 +696,7 @@ class _Player {
 
   final _RecordingApi api;
   late final PlaybackReporter reporter;
+  late final AnnouncedPosition announced = AnnouncedPosition(clock: () => now);
 
   Duration now = const Duration(hours: 3);
   Duration position = const Duration(seconds: 120);

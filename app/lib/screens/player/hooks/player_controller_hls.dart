@@ -174,6 +174,7 @@ extension PlayerControllerHls on PlayerController {
     // playback was BEFORE the seek, and the user cannot see what they clicked
     // until the video finally starts.
     position = Duration(seconds: startSeconds);
+    announced.begin(position);
     _onPositionChanged?.call();
     if (!quiet) _onQualitySwitchingChanged?.call();
 
@@ -269,6 +270,7 @@ extension PlayerControllerHls on PlayerController {
       _forceDuration(hls.totalDuration);
       position = Duration(seconds: startSeconds);
       _hlsSwapInFlight = false;
+      announced.settle();
       _onPositionChanged?.call();
 
       _reapplySelectionsAfterLoad();
@@ -288,6 +290,7 @@ extension PlayerControllerHls on PlayerController {
       // Must reopen even on failure: leaving the gate shut would freeze the
       // reported position for the rest of the session.
       _hlsSwapInFlight = false;
+      announced.release();
       if (!_disposed) _onQualitySwitchingChanged?.call();
     } finally {
       _hlsQualityInFlight = null;
@@ -318,7 +321,10 @@ extension PlayerControllerHls on PlayerController {
   ///
   /// [quiet] : c'est l'Auto qui remonte. Ni sablier ni durée remise à zéro —
   /// celle de la session était déjà celle du fichier.
-  Future<void> switchToDirectPlay({bool quiet = false}) async {
+  Future<void> switchToDirectPlay({bool quiet = false}) =>
+      announced.hold(position, () => _reopenDirectPlay(quiet: quiet));
+
+  Future<void> _reopenDirectPlay({required bool quiet}) async {
     if (_media == null || _apiClient == null) return;
     if (currentQuality == null) return;
 
@@ -463,6 +469,7 @@ extension PlayerControllerHls on PlayerController {
   /// segments.
   Future<void> seekToAbsoluteSeconds(int absoluteSeconds) async {
     final target = absoluteSeconds < 0 ? 0 : absoluteSeconds;
+    announced.retarget(Duration(seconds: target));
     _noteDisturbance();
     _stats.noteSeek();
     _rescue?.noteSeek(target);
@@ -500,6 +507,7 @@ extension PlayerControllerHls on PlayerController {
   /// ensuite par la vitesse.
   Future<void> seekToAbsolutePosition(Duration target) async {
     if (target.isNegative) target = Duration.zero;
+    announced.retarget(target);
     _noteDisturbance();
     _stats.noteSeek();
     _rescue?.noteSeek(target.inSeconds);

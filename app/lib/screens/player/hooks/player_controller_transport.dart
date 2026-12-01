@@ -60,7 +60,7 @@ extension PlayerControllerTransport on PlayerController {
     final waiting =
         _hlsSwapInFlight || isSwitchingQuality || session.isBuffering;
     return (
-      position: position,
+      position: announced.of(position),
       durationSeconds: durSeconds,
       playing: session.isPlaying,
       paused: !isPlaying && !(_playbackStarted && wantsPlay && waiting),

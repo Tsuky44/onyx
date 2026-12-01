@@ -50,6 +50,10 @@ const (
 	// Plays shorter than this are an accidental open, not a viewing: they are
 	// dropped from the history once they end.
 	playbackMinSeconds = 30
+	// Le temps qu'un signal du lecteur remplacé peut encore être en route. Au
+	// delà, qu'il parle encore veut dire qu'il lit vraiment (deux onglets d'un
+	// même navigateur), et il reprend la place.
+	playbackReplacedWindow = time.Minute
 )
 
 // PlaybackReport is what the player sends (POST /api/playing).
@@ -71,6 +75,10 @@ type PlaybackReport struct {
 	// BeatMs est le délai au bout duquel ce lecteur redonnera signe de vie
 	// quoi qu'il arrive : passé ce délai, il est muet.
 	BeatMs int64 `json:"beat_ms"`
+	// PlayID nomme le lecteur qui parle. Un appareil qui enchaîne en a deux un
+	// instant, et les derniers signaux du premier peuvent arriver après ceux du
+	// second : voir [activePlayback.replaced].
+	PlayID string `json:"play_id"`
 }
 
 // NowPlaying is one live playback, as shown on the dashboard.
@@ -118,6 +126,12 @@ type activePlayback struct {
 	pace       pace
 	jump       uint64
 	toldSilent bool
+	// playID est le lecteur qui tient cette séance ; replaced, celui dont il a
+	// pris la place, dont un signal resté en route ne doit plus rien changer
+	// jusqu'à replacedUntil.
+	playID        string
+	replaced      string
+	replacedUntil time.Time
 	// handedOffTo names the device another start of the same title moved the
 	// play to (see playback_handoff.go); handedOffBy is that device's session.
 	handedOffTo string
@@ -223,6 +237,10 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 	// leur heure, sans quoi un instant serait compté deux fois.
 	now := t.now()
 	entry := t.byKey[key]
+	if entry != nil && req.PlayID != "" && entry.replaced == req.PlayID && now.Before(entry.replacedUntil) {
+		t.mu.Unlock()
+		return nil
+	}
 	var ended *activePlayback
 	// L'arrêt de l'épisode qu'on quitte part après l'envoi de son journal, et
 	// peut arriver derrière le début du suivant : il ne ferme que le sien.
@@ -258,6 +276,12 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 		} else {
 			t.jumps++
 			created.jump = t.jumps
+			// La lecture commence quand elle entre dans la liste : le temps
+			// que la base a pris à l'ouvrir n'a pas été regardé.
+			created.UpdatedAt = t.now()
+			if ended != nil {
+				created.playID, created.replaced, created.replacedUntil = ended.playID, ended.replaced, ended.replacedUntil
+			}
 			t.byKey[key] = created
 			t.changedLocked()
 			entry = created
@@ -268,8 +292,15 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 	t.mu.Lock()
 	now = t.now()
 	before := entry.NowPlaying
-	moved := t.movePaceLocked(entry, paceOf(req), now)
+	if req.PlayID != "" && entry.playID != req.PlayID {
+		entry.replaced, entry.replacedUntil = entry.playID, now.Add(playbackReplacedWindow)
+		entry.playID = req.PlayID
+	}
+	// Le temps écoulé se juge sur ce que le signal précédent disait, donc avant
+	// que celui-ci ne le remplace.
+	expected := entry.positionAt(now)
 	t.countWatchedLocked(entry, now)
+	moved := t.movePaceLocked(entry, paceOf(req), expected)
 	entry.Position = req.Position
 	if req.Duration > 0 {
 		entry.Duration = req.Duration
@@ -308,10 +339,13 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 }
 
 // countWatchedLocked credits the time since the last report, if the player was
-// playing during it.
+// playing during it. Un lecteur qui annonce une position immobile charge ou
+// remplit son tampon : personne ne regarde rien pendant ce temps, et quarante
+// secondes de chargement ne font pas une lecture.
 func (t *playbackTracker) countWatchedLocked(entry *activePlayback, now time.Time) {
 	gap := now.Sub(entry.UpdatedAt)
-	if !entry.Paused && gap > 0 && gap <= playbackMaxCountedGap {
+	still := entry.pace.known && entry.pace.rate == 0
+	if !entry.Paused && !still && gap > 0 && gap <= playbackMaxCountedGap {
 		// Le reste de l'arrondi passe au signal suivant : arrondir chaque
 		// écart à part perdrait tout d'une suite de signaux rapprochés.
 		total := entry.watchedPart + gap

@@ -207,16 +207,22 @@ class PlaybackPace {
   /// arrive. Passé ce délai, le serveur le sait muet.
   final Duration beat;
 
+  /// Le lecteur qui parle, pour que ses derniers signaux ne se prennent pas
+  /// pour ceux du suivant sur le même appareil.
+  final String playId;
+
   const PlaybackPace({
     required this.position,
     required this.rate,
     required this.beat,
+    required this.playId,
   });
 
   Map<String, Object> toJson() => {
         'position_ms': position.inMilliseconds,
         'rate': rate,
         'beat_ms': beat.inMilliseconds,
+        'play_id': playId,
       };
 }
 

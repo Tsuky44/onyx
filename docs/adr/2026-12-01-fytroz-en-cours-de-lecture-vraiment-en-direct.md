@@ -5,8 +5,8 @@
   passent ; le Dart est écrit sans Flutter sur la machine : **ni compilé, ni vu sur un appareil**.
 - **Date :** 2026-12-01
 - **Portée :** `server/handlers/activity.go`, `activity_live.go` (nouveau), `playback_handoff.go`,
-  `ping.go` ; `app/lib/screens/player/hooks/playback_reporter.dart`,
-  `player_controller_transport.dart`, `player_controller_startup.dart` ;
+  `ping.go` ; `app/lib/screens/player/hooks/playback_reporter.dart`, `announced_position.dart`
+  (nouveau), `player_controller_{transport,startup,hls,cut}.dart`, `use_playback_handoff.dart` ;
   `app/lib/services/live_activity_watch.dart`, `app/lib/utils/live_playback_clock.dart` (nouveaux) ;
   `app/lib/screens/settings/pages/dashboard_page.dart` et les widgets qui en sortent.
 
@@ -51,11 +51,29 @@ app tuée gardait sa carte une minute.
     lien. La barre ne s'anime que pour un saut : d'une seconde à l'autre elle bouge de moins d'un point.
     Le voyant ne bat que si une lecture avance. Le lecteur d'écran entend l'état et les minutes.
 
+11. **Pendant un changement de source, c'est l'endroit où l'on va qui s'annonce** (`AnnouncedPosition`) :
+    l'ancienne session HLS parle encore sans son décalage, mpv annonce 0:00, et AetherEngine rend la main
+    avant d'avoir chargé. La position tient jusqu'à ce que le moteur y soit, 30 s au plus ; une recherche
+    entre-temps la déplace. Vaut aussi pour la progression envoyée au même moment.
+12. **Un signal perdu se redit** 0,8 s puis 5 s plus tard. Au troisième échec de suite, le serveur est
+    tenu pour injoignable et il ne reste que le battement de 15 s, celui d'avant : hors ligne, chaque
+    essai est une ligne d'erreur au journal.
+13. **Chaque lecteur porte un nom** (`play_id`). Un appareil qui enchaîne en a deux un instant : le
+    serveur ignore pendant une minute les signaux de celui qui vient d'être remplacé, restés en route.
+    Au-delà, qu'il parle encore veut dire qu'il lit vraiment (deux onglets), et il reprend la place.
+14. **« Reprendre ici » se sait en attente** (`announcing`) : le sondage des relais n'interroge pas le
+    serveur tant que le « start » ne lui est pas arrivé, et ignore une réponse demandée avant.
+15. **L'envoi du journal ne retient pas le signal d'arrêt plus de 10 s.** Sans borne, une TV qui se
+    réveille restait jusqu'à 45 s sans signal, et le titre en lecture redevenait supprimable.
+
 ### Ce que cela garde
 
 - **Le temps regardé** ne dépend plus du nombre de signaux : le reste de l'arrondi passe au suivant.
   Arrondi à chaque écart, comme avant, des signaux à 400 ms n'en auraient compté aucun. Le plafond de
-  45 s, la reprise d'une ligne dans les 5 minutes et les 30 s minimales ne changent pas.
+  45 s, la reprise d'une ligne dans les 5 minutes et les 30 s minimales ne changent pas. Une image qui
+  n'avance pas (chargement, tampon vide) n'est pas regardée. C'était déjà le cas sous ExoPlayer et
+  AetherEngine, qui s'y disent à l'arrêt ; **c'est nouveau sous mpv**, qui s'y dit en lecture et dont les
+  remises en tampon comptaient.
 - **La base n'écrit pas plus** : la ligne d'historique se réécrit toutes les 14 s au plus tôt, ou à un
   changement, quel que soit le battement.
 - **La reprise sur un autre appareil** (`livePlayback`) suit le rythme annoncé : juste à 2×, et sans le
