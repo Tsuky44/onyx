@@ -29,6 +29,8 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | `releases_arr.json` | MediaHub → Onyx | la même route quand Radarr/Sonarr cherchent : guid et adresse de téléchargement, pas de verdict |
 | `release_grab.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec sorraa : le jeton suffit |
 | `release_grab_arr.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec Radarr/Sonarr : la release en entier |
+| (pas de fichier) | Onyx → MediaHub | `POST /library/removals` `{tmdbId, mediaType, season?}` : le titre (ou la saison) quitte son gestionnaire, qui en efface les fichiers, et ses demandes partent. `502` quand le gestionnaire refuse : Onyx ne supprime rien (ADR-0128) |
+| (pas de fichier) | Onyx → MediaHub | `POST /library/removals/requests`, même corps et même réponse : seules les demandes partent, le gestionnaire garde le titre. Annoncée par `removal-keep-tracking` dans le ping ; un MediaHub plus ancien répond `404` |
 | `event_*.json` | MediaHub → Onyx | `POST {Onyx}/api/integrations/mediahub/events`. `media.imported` peut porter `settled: true` (sorraa) : le fichier est en place, le moniteur le regarde tout de suite |
 
 En-têtes de chaque appel d'Onyx : `Authorization: Bearer <clé d'intégration>` et, au nom d'un

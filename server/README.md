@@ -287,7 +287,12 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   Radarr/Sonarr et d'en supprimer les demandes, puis efface les fichiers → `{ "files_removed",
   "bytes_freed", "mediahub": { "manager", "managerRemoved", "requestsRemoved" } | null }` (`null` sans
   MediaHub configuré ou sans TMDB). `502` si MediaHub échoue, est trop ancien ou refuse : rien n'est
-  supprimé. `409` (fichier hors bibliothèque) est rendu avant tout appel à MediaHub.
+  supprimé. `409` (fichier hors bibliothèque, ou titre que quelqu'un regarde) est rendu avant tout
+  appel à MediaHub. La liste dit aussi qui regarde chaque titre (`"playing_by": [noms]`) et si la case
+  « Arrêter le suivi » a un sens (`"tracking_choice"`, la fonction `removal-keep-tracking` du ping de
+  MediaHub). `DELETE …?stop_tracking=false` garde le titre chez le gestionnaire : MediaHub n'oublie que
+  les demandes (`POST /library/removals/requests`) et Onyx efface les fichiers, après avoir vérifié
+  qu'il peut écrire ; `502` avec un MediaHub qui ne connaît pas cette route.
 * `POST /api/integrations/onyxhub/imported` (sans compte, `Authorization: Bearer <mediahub_api_key>`,
   ADR-0074) — l'équivalent pour OnyxHub : `{ "tmdbId", "mediaType", "paths": [...] }` (100 au plus)
   → `202 { "status": "queued" }`. Capacité `onyxhub_import_signal`.

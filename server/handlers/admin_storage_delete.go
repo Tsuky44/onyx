@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"project-player/server/database"
@@ -42,7 +43,9 @@ type adminStorageDeleteResponse struct {
 }
 
 // AdminDeleteStorage supprime le film, la série ou la saison :id partout
-// (DELETE /api/admin/storage/:id).
+// (DELETE /api/admin/storage/:id). Avec ?stop_tracking=false, le gestionnaire
+// garde le titre (la case « Arrêter le suivi » de MediaHub, décochée) : seuls
+// les fichiers et les demandes partent, et c'est à Onyx de les effacer.
 func AdminDeleteStorage(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	id, err := strconv.Atoi(ps.ByName("id"))
 	if err != nil || id <= 0 {
@@ -59,19 +62,19 @@ func AdminDeleteStorage(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
-	if err := indexer.CheckDeletable(id); err != nil {
-		writeStorageDeleteError(w, "AdminDeleteStorage", err)
+	keepTracking := r.URL.Query().Get("stop_tracking") == "false"
+	if !storageDeletionAllowed(w, id, keepTracking) {
 		return
 	}
 
 	var removal *mediahub.Removal
 	if target.tmdbID > 0 {
-		got, err := forgetInMediaHub(r.Context(), userID, target)
+		got, err := forgetInMediaHub(r.Context(), userID, target, keepTracking)
 		switch {
 		case errors.Is(err, mediahub.ErrNotConfigured):
 			// Pas de MediaHub : ni gestionnaire ni demandes à prévenir.
 		case err != nil:
-			writeForgetFailure(w, err)
+			writeForgetFailure(w, err, keepTracking)
 			return
 		default:
 			removal = &got
@@ -88,6 +91,32 @@ func AdminDeleteStorage(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(adminStorageDeleteResponse{DeleteReport: report, MediaHub: removal})
+}
+
+// storageDeletionAllowed vérifie, avant de toucher à quoi que ce soit, que
+// personne ne regarde le titre et qu'Onyx a le droit de le supprimer. Suivi
+// gardé, le gestionnaire n'effacera rien : il faut en plus qu'Onyx puisse
+// écrire sur le disque (ADR-0128). Faux : la réponse est écrite.
+func storageDeletionAllowed(w http.ResponseWriter, id int, keepTracking bool) bool {
+	family, err := storageFamily(id)
+	if err != nil {
+		log.Printf("AdminDeleteStorage: family %d: %v", id, err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return false
+	}
+	if viewers := playbackActivity.viewersOf(family); len(viewers) > 0 {
+		writeJSONError(w, http.StatusConflict, "{0} regarde ce contenu en ce moment : rien n'a été supprimé.", strings.Join(viewers, ", "))
+		return false
+	}
+	check := indexer.CheckDeletable
+	if keepTracking {
+		check = indexer.CheckErasable
+	}
+	if err := check(id); err != nil {
+		writeStorageDeleteError(w, "AdminDeleteStorage", err)
+		return false
+	}
+	return true
 }
 
 // loadStorageTarget lit le type et le TMDB du média ; une saison prend ceux
@@ -112,23 +141,29 @@ func loadStorageTarget(id int) (storageTarget, error) {
 	}
 }
 
-func forgetInMediaHub(parent context.Context, userID int, target storageTarget) (mediahub.Removal, error) {
+func forgetInMediaHub(parent context.Context, userID int, target storageTarget, keepTracking bool) (mediahub.Removal, error) {
 	account, err := mediaHubAccount(userID)
 	if err != nil {
 		return mediahub.Removal{}, err
 	}
 	ctx, cancel := context.WithTimeout(parent, adminStorageForgetTimeout)
 	defer cancel()
-	return mediaHubClient(mediaHubHTTPClient).ForgetMedia(ctx, account, target.tmdbID, target.mediaType, target.season)
+	client := mediaHubClient(mediaHubHTTPClient)
+	if keepTracking {
+		return client.ForgetRequests(ctx, account, target.tmdbID, target.mediaType, target.season)
+	}
+	return client.ForgetMedia(ctx, account, target.tmdbID, target.mediaType, target.season)
 }
 
 // writeForgetFailure : rien n'a été supprimé. Toujours 502, jamais le 401
 // de MediaHub tel quel, que l'app prendrait pour une session expirée.
-func writeForgetFailure(w http.ResponseWriter, err error) {
+func writeForgetFailure(w http.ResponseWriter, err error, keepTracking bool) {
 	var status *mediahub.StatusError
 	message := i18n.Key("{0} ne répond pas : rien n'a été supprimé.")
 	args := []any{companionLabel()}
 	switch {
+	case keepTracking && (errors.Is(err, mediahub.ErrUnsupported) || errors.As(err, &status) && status.Status == http.StatusNotFound):
+		message = i18n.Key("{0} ne sait pas garder le suivi d'un titre supprimé. Rien n'a été supprimé.")
 	case errors.As(err, &status) && status.Status == http.StatusNotFound:
 		message = i18n.Key("MediaHub est trop ancien pour retirer le titre de sorraa ou de Radarr/Sonarr : mettez-le à jour. Rien n'a été supprimé.")
 	case errors.As(err, &status) && (status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden):

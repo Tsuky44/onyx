@@ -32,13 +32,19 @@ type adminStorageItem struct {
 	mediaHubStorageItem
 	PosterURL string                `json:"poster_url,omitempty"`
 	Requests  []adminStorageRequest `json:"requests"`
+	// PlayingBy : les comptes qui le regardent en ce moment. Non vide, il ne
+	// se supprime pas.
+	PlayingBy []string `json:"playing_by"`
 }
 
 // adminStorageList : RequestsAvailable dit si MediaHub a répondu. Faux,
 // « aucune demande » ne veut rien dire et l'app n'affiche pas la colonne.
+// TrackingChoice dit si MediaHub sait garder le suivi d'un titre supprimé :
+// faux, l'app ne propose pas la case « Arrêter le suivi ».
 type adminStorageList struct {
 	Items             []adminStorageItem `json:"items"`
 	RequestsAvailable bool               `json:"requests_available"`
+	TrackingChoice    bool               `json:"tracking_choice"`
 }
 
 // adminStorageRequestsTimeout : la liste vient du disque et ne doit pas
@@ -63,10 +69,16 @@ func AdminStorage(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 		return
 	}
 
-	lots, available := loadStorageRequests(r.Context(), userID)
-	items := attachStorageRequests(append(movies, shows...), posters, lots)
+	hub := loadStorageHub(r.Context(), userID)
+	items := attachStorageRequests(append(movies, shows...), posters, hub.lots)
+	viewers := playbackActivity.viewersByTitle()
+	for i := range items {
+		if names := viewers[items[i].ID]; names != nil {
+			items[i].PlayingBy = names
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(adminStorageList{Items: items, RequestsAvailable: available})
+	_ = json.NewEncoder(w).Encode(adminStorageList{Items: items, RequestsAvailable: hub.available, TrackingChoice: hub.keepsTracking})
 }
 
 func loadStoragePosters() (map[int]string, error) {
@@ -88,25 +100,37 @@ func loadStoragePosters() (map[int]string, error) {
 	return posters, rows.Err()
 }
 
-// loadStorageRequests lit toutes les demandes au nom de l'administrateur.
-// Un serveur sans MediaHub n'est pas une panne : il n'a simplement pas de
+// storageHub : ce que MediaHub dit au gestionnaire de stockage. available dit
+// si lots est sa réponse, keepsTracking s'il sait garder le suivi d'un titre
+// dont les fichiers partent.
+type storageHub struct {
+	lots          []mediahub.Lot
+	available     bool
+	keepsTracking bool
+}
+
+// loadStorageHub lit toutes les demandes au nom de l'administrateur. Un
+// serveur sans MediaHub n'est pas une panne : il n'a simplement pas de
 // demandes à montrer.
-func loadStorageRequests(parent context.Context, userID int) ([]mediahub.Lot, bool) {
+func loadStorageHub(parent context.Context, userID int) storageHub {
 	account, err := mediaHubAccount(userID)
 	if err != nil {
 		log.Printf("AdminStorage: account %d: %v", userID, err)
-		return nil, false
+		return storageHub{}
 	}
 	ctx, cancel := context.WithTimeout(parent, adminStorageRequestsTimeout)
 	defer cancel()
-	lots, err := mediaHubClient(mediaHubHTTPClient).Requests(ctx, account, mediahub.ScopeAll)
+	client := mediaHubClient(mediaHubHTTPClient)
+	lots, err := client.Requests(ctx, account, mediahub.ScopeAll)
 	if err != nil {
 		if !errors.Is(err, mediahub.ErrNotConfigured) && !errors.Is(err, mediahub.ErrUnsupported) {
 			log.Printf("AdminStorage: requests: %v", err)
 		}
-		return nil, false
+		// Le compte peut supprimer sans lire toutes les demandes : la case du
+		// suivi ne dépend pas d'elles.
+		lots = nil
 	}
-	return lots, true
+	return storageHub{lots: lots, available: err == nil, keepsTracking: client.KeepsTracking(ctx, account)}
 }
 
 // storageRequestKey rapproche une ligne du disque d'une demande MediaHub :
@@ -136,7 +160,7 @@ func attachStorageRequests(rows []mediaHubStorageItem, posters map[int]string, l
 	}
 	items := make([]adminStorageItem, 0, len(rows))
 	for _, row := range rows {
-		item := adminStorageItem{mediaHubStorageItem: row, PosterURL: posters[row.ID], Requests: []adminStorageRequest{}}
+		item := adminStorageItem{mediaHubStorageItem: row, PosterURL: posters[row.ID], Requests: []adminStorageRequest{}, PlayingBy: []string{}}
 		if row.TMDBID > 0 {
 			if requests := byKey[storageRequestKey(row.Type, row.TMDBID)]; requests != nil {
 				item.Requests = requests
