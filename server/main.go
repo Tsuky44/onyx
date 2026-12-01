@@ -452,6 +452,9 @@ func main() {
 	// déclenche un téléchargement.
 	router.GET("/api/requests/releases", handlers.RequirePermission(models.PermManageSettings, handlers.MediaHubReleases))
 	router.POST("/api/requests/releases/grab", handlers.RequirePermission(models.PermManageSettings, handlers.MediaHubGrabRelease))
+	// Relancer un import échoué est un geste sur le gestionnaire de
+	// téléchargement : réservé à qui règle le serveur, comme le choix d'une release.
+	router.POST("/api/requests/transfers/:id/import", handlers.RequirePermission(models.PermManageSettings, handlers.MediaHubRetryImport))
 	// Les demandes de tous les comptes, pour la notification « Nouvelle
 	// demande » (ADR-0077) : réservé à qui administre les réglages, comme
 	// OnyxHub, qui fait de manage_settings son administrateur.

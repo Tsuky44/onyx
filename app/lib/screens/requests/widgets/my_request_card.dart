@@ -306,6 +306,7 @@ class MyRequestCard extends StatelessWidget {
         RequestStepper(
           status: request.status,
           transfer: transfer,
+          waiting: request.waitingMessage != null,
           progress: share,
           labels: labelledSteps,
         ),

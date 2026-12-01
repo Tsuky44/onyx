@@ -197,6 +197,10 @@ class MediaRequestsProvider extends ChangeNotifier {
     return apiClient.getRequestProgress(tmdbId, type);
   }
 
+  /// Relance l'import d'une release du suivi dont l'import a échoué.
+  Future<void> retryImport(int transferId) =>
+      apiClient.retryRequestImport(transferId);
+
   Future<List<RequestEpisode>> loadSeasonEpisodes(
       int tmdbId, int seasonNumber) {
     return apiClient.getRequestSeasonEpisodes(tmdbId, seasonNumber);

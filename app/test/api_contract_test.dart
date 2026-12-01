@@ -383,6 +383,7 @@ void main() {
     expect(access.linked, isTrue);
     expect(access.canModerate && access.canReadAll && access.canDelete, isTrue);
     expect(access.canInteractiveSearch, isTrue);
+    expect(access.canRetryImport, isTrue);
     expect(access.seasonChoice, isTrue);
 
     // La recherche interactive (ADR-0098).
@@ -457,6 +458,23 @@ void main() {
     expect(job.attempts, greaterThan(0));
     expect(job.lastError, 'lastError-value');
     expect(job.failure, 'failure-value');
+
+    // Ce qui est arrivé depuis peu, avec le temps mis à chaque étape.
+    final finished = progress.finished.single;
+    expect(finished.id, greaterThan(0));
+    expect(finished.releaseName, 'releaseName-value');
+    expect(finished.season, greaterThan(0));
+    expect(finished.episode, greaterThan(0));
+    expect(finished.size, greaterThan(0));
+    expect(finished.files, greaterThan(0));
+    expect(finished.client, 'client-value');
+    expect(finished.indexer, 'indexer-value');
+    expect(finished.protocol, 'protocol-value');
+    expect(finished.recap.waitSeconds, greaterThan(0));
+    expect(finished.recap.downloadSeconds, greaterThan(0));
+    expect(finished.recap.importSeconds, greaterThan(0));
+    expect(finished.recap.transferSeconds, greaterThan(0));
+    expect(finished.recap.totalSeconds, greaterThan(0));
 
     final summary = progress.download!;
     expect(summary.progress, greaterThan(0));

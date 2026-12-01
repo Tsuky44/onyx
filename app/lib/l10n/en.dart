@@ -4999,4 +4999,36 @@ const Map<String, String> kEnglish = <String, String>{
       '+ {0} more release on its way',
   '+ {0} autres releases en route':
       '+ {0} more releases on their way',
+  '{0} min {1} s':
+      '{0} min {1} s',
+  'Attente {0}':
+      'Waiting {0}',
+  'Téléchargement {0}':
+      'Download {0}',
+  'Import {0}':
+      'Import {0}',
+  'Téléchargement et import {0}':
+      'Download and import {0}',
+  'Total {0}':
+      'Total {0}',
+  'Arrivé à {0}':
+      'Arrived at {0}',
+  'Arrivé hier à {0}':
+      'Arrived yesterday at {0}',
+  'Ajout à la bibliothèque':
+      'Adding to the library',
+  'Importé':
+      'Imported',
+  'Onyx ne voit pas encore le fichier dans sa bibliothèque.':
+      'Onyx does not see the file in its library yet.',
+  'Import relancé.':
+      'Import restarted.',
+  'L’import n’a pas pu être relancé.':
+      'The import could not be restarted.',
+  'Relancer l’import':
+      'Retry import',
+  '+ {0} autre release arrivée depuis peu':
+      '+ {0} more release arrived recently',
+  '+ {0} autres releases arrivées depuis peu':
+      '+ {0} more releases arrived recently',
 };

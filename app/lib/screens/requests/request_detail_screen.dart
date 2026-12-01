@@ -23,7 +23,6 @@ import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/poster_rail.dart';
 import '../../utils/responsive.dart';
 import 'widgets/request_detail_actions.dart';
-import 'widgets/request_detail_hero.dart';
 import 'widgets/request_info_table.dart';
 import 'widgets/request_media_card.dart';
 import 'widgets/request_progress_panel.dart';
@@ -313,8 +312,13 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   Widget _content(RequestMediaDetails details) {
     final isTv = details.mediaType == RequestMediaType.tv;
     final waiting = details.waitingMessage;
-    final tracked = details.status != RequestMediaStatus.available &&
-        details.status != RequestMediaStatus.unknown;
+    // La bibliothèque d'Onyx détient le titre, en entier ou en partie : ce qui
+    // vient d'arriver y est lisible.
+    final available = details.status == RequestMediaStatus.available ||
+        details.status == RequestMediaStatus.partial;
+    // Un titre disponible garde son suivi : ce qui est arrivé depuis peu y
+    // reste, avec le temps mis à chaque étape.
+    final tracked = details.status != RequestMediaStatus.unknown;
 
     if (isTv &&
         details.nextEpisodeToAir == null &&
@@ -390,30 +394,30 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           ),
           // Sous l'en-tête et non dedans : sa hauteur est fixe, et le suivi d'une
           // demande a la taille qu'il veut.
-          if ((waiting != null &&
-                  details.status != RequestMediaStatus.available) ||
-              tracked)
+          if (tracked)
             SliverToBoxAdapter(
               child: TvRegion.section(
                 id: 'progress',
                 child: Padding(
                   padding: AppLayout.pageInsets(context, top: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (waiting != null &&
-                          details.status != RequestMediaStatus.available)
-                        RequestImportNotice(message: waiting),
-                      // Le suivi vient de MediaHub : un titre disponible n'a plus
-                      // rien à montrer, les autres sont interrogés tant que l'écran
-                      // est ouvert.
-                      if (tracked)
-                        RequestProgressPanel(
-                          tmdbId: details.id,
-                          mediaType: details.mediaType,
-                          onChanged: _refreshQuietly,
-                        ),
-                    ],
+                  // Le suivi vient de MediaHub. Il dit aussi pourquoi rien ne
+                  // se télécharge encore : la raison d'attente s'écrit sous
+                  // le même parcours que partout ailleurs, arrêté entre
+                  // « Demandé » et « Téléchargement ». Aligné au bord : sous
+                  // une largeur imposée, les cartes ignoreraient leur largeur
+                  // maximale et s'étireraient sur toute la page.
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: RequestProgressPanel(
+                      tmdbId: details.id,
+                      mediaType: details.mediaType,
+                      available: available,
+                      waitingMessage:
+                          details.status == RequestMediaStatus.available
+                              ? null
+                              : waiting,
+                      onChanged: _refreshQuietly,
+                    ),
                   ),
                 ),
               ),

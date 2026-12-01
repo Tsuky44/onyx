@@ -44,8 +44,12 @@ type Progress struct {
 	Active      bool       `json:"active"`
 	Downloading bool       `json:"downloading"`
 	Transfers   []Transfer `json:"transfers"`
-	Download    *Download  `json:"download"`
-	Imports     []Import   `json:"imports"`
+	// Finished : les releases arrivées depuis moins de dix heures, avec le
+	// temps mis à chaque étape. À part de Transfers : une app d'avant ne les
+	// prend pas pour des releases en route.
+	Finished []FinishedTransfer `json:"finished"`
+	Download *Download          `json:"download"`
+	Imports  []Import           `json:"imports"`
 }
 
 // Progress rend le suivi d'un titre au nom du compte. ErrUnsupported dit que
@@ -78,6 +82,9 @@ func (c Client) Progress(ctx context.Context, as Account, tmdbID int, mediaType 
 	}
 	if progress.Transfers == nil {
 		progress.Transfers = []Transfer{}
+	}
+	if progress.Finished == nil {
+		progress.Finished = []FinishedTransfer{}
 	}
 	return progress, nil
 }

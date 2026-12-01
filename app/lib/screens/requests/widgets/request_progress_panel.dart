@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../l10n/tr.dart';
@@ -8,6 +9,7 @@ import '../../../models/request_progress.dart';
 import '../../../models/request_transfer.dart';
 import '../../../providers/media_requests_provider.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/on_screen.dart';
 import '../request_stage.dart';
@@ -32,11 +34,28 @@ class RequestProgressPanel extends StatefulWidget {
     this.interval = const Duration(seconds: 5),
     this.activeInterval = const Duration(seconds: 3),
     this.importInterval = const Duration(seconds: 2),
+    this.available = false,
+    this.waitingMessage,
     this.onChanged,
   });
 
   final int tmdbId;
   final RequestMediaType mediaType;
+
+  /// Pourquoi rien ne se télécharge encore, tel que le compagnon le dit. Sans
+  /// rien en route, le panneau l'écrit sous un parcours arrêté entre
+  /// « Demandé » et « Téléchargement », le même que dans « Mes demandes ».
+  final String? waitingMessage;
+
+  /// La bibliothèque d'Onyx détient le titre : il est lisible. Onyx ne le dit
+  /// qu'une fois le fichier indexé, quelques secondes après l'import ; d'ici
+  /// là, la dernière étape d'une release arrivée est encore en cours.
+  final bool available;
+
+  /// Après son arrivée chez le gestionnaire, combien de temps la fiche est
+  /// relue de près pour voir la bibliothèque d'Onyx la prendre. Au-delà, la
+  /// carte dit que le fichier n'est pas encore vu, sans plus insister.
+  static const Duration libraryWait = Duration(minutes: 10);
 
   /// Le pas du sondage quand rien n'est en route.
   final Duration interval;
@@ -88,6 +107,18 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
   /// fin du suivi.
   int _settling = 0;
 
+  /// Le compte peut relancer un import échoué. Null tant que ses droits
+  /// n'ont pas été lus : ils ne le sont que si un import est à relancer.
+  bool? _canRetry;
+
+  /// La release dont la relance part, par son identifiant.
+  int? _retrying;
+
+  /// Un import échoué, ou un téléchargement terminé que rien n'importe : ce
+  /// qu'une relance peut débloquer.
+  static bool _retryable(RequestTransfer transfer) =>
+      transfer.stage == 'import_failed' || transfer.stage == 'import_unplanned';
+
   @override
   void initState() {
     super.initState();
@@ -103,15 +134,38 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
   }
 
   @override
+  void didUpdateWidget(RequestProgressPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // La bibliothèque vient de prendre le titre (ou l'inverse) : le pas du
+    // sondage n'est plus le même.
+    if (oldWidget.available != widget.available) _schedule();
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
   }
 
+  /// Arrivée chez le gestionnaire depuis moins de
+  /// [RequestProgressPanel.libraryWait].
+  static bool _isFresh(RequestFinishedTransfer finished) {
+    final at = finished.importedAt;
+    return at != null &&
+        DateTime.now().difference(at) < RequestProgressPanel.libraryWait;
+  }
+
+  /// Une release vient d'arriver et la bibliothèque d'Onyx ne l'a pas
+  /// encore : la fiche est relue de près jusqu'à ce qu'elle la voie.
+  bool _awaitsLibrary(RequestProgress? progress) =>
+      !widget.available && (progress?.finished.any(_isFresh) ?? false);
+
   /// Le pas voulu : de près pendant un import, un peu moins tant qu'une
-  /// release est en route, tranquille sinon.
-  Duration get _wanted {
-    final transfers = _progress?.transfers ?? const <RequestTransfer>[];
+  /// release est en route ou qu'on attend la bibliothèque, tranquille sinon.
+  /// Null quand il n'y a plus rien à sonder.
+  Duration? get _wanted {
+    final progress = _progress;
+    final transfers = progress?.transfers ?? const <RequestTransfer>[];
     if (transfers.any((transfer) =>
         transfer.step == RequestTransferStep.importing &&
         transfer.state == RequestTransferState.active)) {
@@ -120,6 +174,12 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     if (transfers
         .any((transfer) => transfer.state != RequestTransferState.failed)) {
       return widget.activeInterval;
+    }
+    if (_awaitsLibrary(progress)) return widget.activeInterval;
+    // Le titre est là et rien n'est en route : le récap d'une release arrivée
+    // ne bouge plus, il n'y a plus rien à relire.
+    if (widget.available && _loaded && (progress == null || progress.isIdle)) {
+      return null;
     }
     return widget.interval;
   }
@@ -139,27 +199,31 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
   /// entière a peut-être changé d'état.
   static String _shapeOf(RequestProgress? progress) {
     if (progress == null) return '';
-    if (progress.transfers.isNotEmpty) {
-      return [
-        for (final transfer in progress.transfers)
-          '${transfer.id}:${transfer.stage}'
-      ].join(',');
-    }
-    return '${progress.download == null ? 0 : 1}:${progress.imports.length}';
+    return [
+      for (final transfer in progress.transfers)
+        '${transfer.id}:${transfer.stage}',
+      // Une release qui arrive change de liste : la fiche a changé d'état.
+      for (final finished in progress.finished) '${finished.id}:arrivée',
+      if (progress.transfers.isEmpty && !progress.isIdle)
+        '${progress.download == null ? 0 : 1}:${progress.imports.length}',
+    ].join(',');
   }
 
   Future<void> _refresh() async {
     if (_busy) return;
     _busy = true;
+    final provider = context.read<MediaRequestsProvider>();
     RequestProgress? progress;
     try {
-      progress = await context
-          .read<MediaRequestsProvider>()
-          .loadProgress(widget.tmdbId, widget.mediaType);
+      progress = await provider.loadProgress(widget.tmdbId, widget.mediaType);
     } finally {
       _busy = false;
     }
     if (!mounted) return;
+    // Un import à relancer : les droits du compte disent s'il peut le faire.
+    if (_canRetry == null && (progress?.transfers.any(_retryable) ?? false)) {
+      unawaited(_loadRights(provider));
+    }
     final shape = _shapeOf(progress);
     final changed = _loaded && shape != _shape;
     // Tout vient d'arriver : la fiche se relit maintenant, puis encore
@@ -171,29 +235,75 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     }
     final settling = !changed && shape.isEmpty && _settling > 0;
     if (settling) _settling--;
+    // Arrivé chez le gestionnaire, pas encore dans la bibliothèque d'Onyx :
+    // la fiche se relit à chaque sondage pour le voir dès qu'il y est.
+    final awaiting = _awaitsLibrary(progress);
     _shape = shape;
     _loaded = true;
     setState(() => _progress = progress);
     _schedule();
-    if (changed || settling) widget.onChanged?.call();
+    if (changed || settling || awaiting) widget.onChanged?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final progress = _progress;
-    if (progress == null) return const SizedBox.shrink();
+    final message = widget.waitingMessage;
     final labels = MediaQuery.sizeOf(context).width >=
         RequestProgressPanel.labelsFromScreen;
+    final List<Widget> inFlight = progress == null
+        ? const []
+        : progress.transfers.isNotEmpty
+            ? _transferCards(progress.transfers, labels)
+            : _summaryCards(progress, labels);
+    final arrived = progress?.finished ?? const <RequestFinishedTransfer>[];
+    // Rien n'est en route et le compagnon dit pourquoi : le parcours
+    // s'arrête entre « Demandé » et « Téléchargement », la raison dessous.
+    final waits = inFlight.isEmpty && message != null;
+    if (inFlight.isEmpty && arrived.isEmpty && !waits) {
+      return const SizedBox.shrink();
+    }
+    // Ce qui est arrivé depuis peu reste là, sous ce qui est encore en route.
+    final room = RequestProgressPanel.maxShown - inFlight.length;
+    final finished = arrived.take(room < 1 ? 1 : room).toList(growable: false);
+    final hidden = arrived.length - finished.length;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 580),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: progress.transfers.isNotEmpty
-            ? _transferCards(progress.transfers, labels)
-            : _summaryCards(progress, labels),
+        children: [
+          if (waits)
+            _JourneyCard(
+              label: tr('En attente'),
+              steps: RequestTimeline.waitingSteps(),
+              progress: 0,
+              details: const [],
+              note: message,
+              labels: labels,
+            ),
+          ...inFlight,
+          for (final item in finished) _finishedCard(item, labels),
+          if (hidden > 0)
+            _more(trPlural(
+              hidden,
+              '+ {0} autre release arrivée depuis peu',
+              '+ {0} autres releases arrivées depuis peu',
+            )),
+        ],
       ),
     );
   }
+
+  Widget _more(String text) => Padding(
+        padding: const EdgeInsets.only(top: 10, left: 4),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: AppColors.textMuted,
+            fontSize: AppType.footnote,
+          ),
+        ),
+      );
 
   /// Une carte par release, comme MediaHub les range (l'import d'abord).
   List<Widget> _transferCards(List<RequestTransfer> transfers, bool labels) {
@@ -202,25 +312,81 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     return [
       for (final transfer in shown) _transferCard(transfer, labels),
       if (hidden > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 10, left: 4),
-          child: Text(
-            trPlural(
-              hidden,
-              '+ {0} autre release en route',
-              '+ {0} autres releases en route',
-            ),
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: AppType.footnote,
-            ),
-          ),
-        ),
+        _more(trPlural(
+          hidden,
+          '+ {0} autre release en route',
+          '+ {0} autres releases en route',
+        )),
     ];
+  }
+
+  /// Une release arrivée : ses étapes franchies et le temps mis à chacune.
+  /// La dernière, « Disponible », suit la bibliothèque d'Onyx : en cours tant
+  /// qu'elle indexe le fichier, franchie quand le titre est lisible.
+  Widget _finishedCard(RequestFinishedTransfer finished, bool labels) {
+    final indexed = widget.available;
+    final fresh = _isFresh(finished);
+    final String label;
+    final RequestStepState library;
+    if (indexed) {
+      label = tr('Disponible');
+      library = RequestStepState.done;
+    } else if (fresh) {
+      label = tr('Ajout à la bibliothèque');
+      library = RequestStepState.active;
+    } else {
+      label = tr('Importé');
+      library = RequestStepState.waiting;
+    }
+    return _JourneyCard(
+      unit: RequestTransferWords.unitLabel(finished.season, finished.episode),
+      title: finished.releaseName,
+      label: label,
+      steps: RequestTimeline.finishedSteps(library),
+      progress: 0,
+      details: RequestTransferWords.recap(finished),
+      note: indexed || fresh
+          ? RequestTransferWords.arrived(finished)
+          : tr('Onyx ne voit pas encore le fichier dans sa bibliothèque.'),
+      origin: RequestTransferWords.finishedOrigin(finished),
+      done: indexed,
+      labels: labels,
+    );
+  }
+
+  Future<void> _loadRights(MediaRequestsProvider provider) async {
+    final access = await provider.loadAccess();
+    if (mounted) setState(() => _canRetry = access.canRetryImport);
+  }
+
+  /// Relance l'import d'une release : le gestionnaire le remet en file, et le
+  /// suivi le montre tourner au sondage suivant.
+  Future<void> _retryImport(RequestTransfer transfer) async {
+    if (_retrying != null) return;
+    final provider = context.read<MediaRequestsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _retrying = transfer.id);
+    try {
+      await provider.retryImport(transfer.id);
+      messenger
+          .showSnackBar(SnackBar(content: Text(tr('Import relancé.'))));
+      unawaited(_refresh());
+    } catch (error) {
+      // Le compagnon dit pourquoi il refuse (droit, plus rien à relancer) :
+      // son message passe tel quel.
+      final data = error is DioException ? error.response?.data : null;
+      final message = data is Map && data['error'] is String
+          ? data['error'] as String
+          : tr('L’import n’a pas pu être relancé.');
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _retrying = null);
+    }
   }
 
   Widget _transferCard(RequestTransfer transfer, bool labels) {
     final words = RequestTransferWords.of(transfer);
+    final retry = _canRetry == true && _retryable(transfer);
     return _JourneyCard(
       unit: RequestTransferWords.unit(transfer),
       title: transfer.releaseName,
@@ -232,16 +398,35 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
       origin: RequestTransferWords.origin(transfer),
       failed: transfer.state == RequestTransferState.failed,
       labels: labels,
+      // Qui règle le serveur relance d'ici un import échoué, une fois sa
+      // cause levée (chemin, place, droits).
+      action: !retry
+          ? null
+          : TextButton.icon(
+              onPressed:
+                  _retrying == null ? () => _retryImport(transfer) : null,
+              icon: const Icon(AppIcons.refresh, size: 16),
+              label: Text(tr('Relancer l’import')),
+            ),
     );
   }
+
+  /// Une taille déjà mise en forme par le compagnon, et lisible.
+  static bool _readable(String size) =>
+      size.isNotEmpty && !size.contains('NaN') && !size.contains('undefined');
 
   /// Le résumé d'un compagnon qui ne détaille pas ses releases (Radarr,
   /// Sonarr, Seerr, un MediaHub plus ancien) : un téléchargement, des
   /// imports, sur le même parcours.
   List<Widget> _summaryCards(RequestProgress progress, bool labels) {
     final download = progress.download;
+    // Un compagnon d'avant le suivi par release compte pour entier un
+    // téléchargement terminé qui attend son import : sa barre « 100 % », sans
+    // titre ni vitesse, doublait la carte de l'import. À 100 %, il n'est plus
+    // au téléchargement.
+    final downloaded = download != null && download.progress >= 100;
     return [
-      if (download != null)
+      if (download != null && !downloaded)
         _JourneyCard(
           title: download.releaseTitle,
           label: tr('Téléchargement'),
@@ -254,6 +439,16 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
             if (download.sizeLeft case final left?) tr('reste {0}', [left]),
             if (download.timeLeft case final time?) tr('{0} restant', [time]),
           ],
+          labels: labels,
+        )
+      else if (download != null && progress.imports.isEmpty)
+        _JourneyCard(
+          title: download.releaseTitle,
+          label: tr('En attente d’import'),
+          steps: RequestTimeline.transferSteps(
+              RequestTransferStep.importing, RequestTransferState.waiting),
+          progress: 0,
+          details: [tr('le téléchargement est terminé')],
           labels: labels,
         ),
       for (final item in progress.imports)
@@ -269,7 +464,11 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
           details: [
             tr('{0} %', [item.progress.round()]),
             tr('{0} sur {1} fichiers copiés', [item.filesDone, item.files]),
-            tr('{0} sur {1}', [item.sizeDone, item.size]),
+            // Un MediaHub d'avant écrivait « NaN undefined » pour zéro octet.
+            if (_readable(item.sizeDone) && _readable(item.size))
+              tr('{0} sur {1}', [item.sizeDone, item.size])
+            else if (_readable(item.size))
+              item.size,
           ],
           note: item.failed
               ? item.message
@@ -298,7 +497,12 @@ class _JourneyCard extends StatelessWidget {
     this.note,
     this.origin,
     this.failed = false,
+    this.done = false,
+    this.action,
   });
+
+  /// Ce qu'on peut faire de la release d'ici : relancer un import échoué.
+  final Widget? action;
 
   /// « S02E05 » ou « Saison 2 » ; null pour un film.
   final String? unit;
@@ -318,10 +522,18 @@ class _JourneyCard extends StatelessWidget {
   /// L'indexeur, le client et le protocole.
   final String? origin;
   final bool failed;
+
+  /// Tout est franchi : la release est arrivée et le titre est lisible.
+  final bool done;
   final bool labels;
 
   @override
   Widget build(BuildContext context) {
+    final ink = failed
+        ? AppColors.error
+        : done
+            ? AppColors.success
+            : AppColors.warning;
     const muted = TextStyle(
       color: AppColors.textMuted,
       fontSize: AppType.micro,
@@ -368,7 +580,7 @@ class _JourneyCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: failed ? AppColors.error : AppColors.warning,
+                    color: ink,
                     fontWeight: FontWeight.w700,
                     fontSize: AppType.footnote,
                   ),
@@ -402,7 +614,7 @@ class _JourneyCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               noteText,
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: failed ? AppColors.error : AppColors.textMuted,
@@ -418,6 +630,10 @@ class _JourneyCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: muted,
             ),
+          ],
+          if (action case final button?) ...[
+            const SizedBox(height: 6),
+            button,
           ],
         ],
       ),

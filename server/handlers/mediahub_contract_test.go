@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/julienschmidt/httprouter"
+
 	"project-player/server/database"
 	"project-player/server/httpx"
 	"project-player/server/mediahub"
@@ -493,5 +495,38 @@ func TestMyRequestsCarryWhereTheTitleStandsOnItsJourney(t *testing.T) {
 	transfer := got.Requests[0].Transfer
 	if transfer == nil || transfer.Step != "download" || transfer.State != "active" || transfer.Progress != 80.8 || transfer.Count != 2 {
 		t.Fatalf("parcours du lot = %+v", transfer)
+	}
+}
+
+// Relancer un import échoué : Onyx demande à MediaHub, au nom du compte, de
+// le remettre en file ; le refus de MediaHub (rien à relancer) passe tel quel.
+func TestRetryImportAsksMediaHubInTheNameOfTheAccount(t *testing.T) {
+	seedRequestUser(t, 1, "admin")
+	asked := ""
+	v1Stub(t, map[string]http.HandlerFunc{
+		"POST /transfers/812/import": func(w http.ResponseWriter, r *http.Request) {
+			asked = r.Header.Get("X-Player-Username")
+			_, _ = w.Write([]byte(`{"success":true}`))
+		},
+		"POST /transfers/813/import": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":"L’import ne peut pas être relancé.","code":"conflict"}`))
+		},
+	})
+
+	retry := func(id string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		MediaHubRetryImport(recorder, httptest.NewRequest(http.MethodPost, "/api/requests/transfers/"+id+"/import", nil),
+			httprouter.Params{{Key: "id", Value: id}}, 1)
+		return recorder
+	}
+	if done := retry("812"); done.Code != http.StatusOK || asked != "admin" {
+		t.Fatalf("HTTP %d pour %q : %s", done.Code, asked, done.Body.String())
+	}
+	if refused := retry("813"); refused.Code != http.StatusConflict || !strings.Contains(refused.Body.String(), "relancé") {
+		t.Fatalf("refus de MediaHub non relayé : HTTP %d %s", refused.Code, refused.Body.String())
+	}
+	if bad := retry("abc"); bad.Code != http.StatusBadRequest {
+		t.Fatalf("identifiant invalide accepté : HTTP %d", bad.Code)
 	}
 }

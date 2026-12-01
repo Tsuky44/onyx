@@ -50,8 +50,32 @@
       }
     }
   ],
+  "finished": [
+    {
+      "id": 24,
+      "releaseName": "releaseName-value",
+      "season": 25,
+      "episode": 26,
+      "size": 27,
+      "files": 28,
+      "client": "client-value",
+      "indexer": "indexer-value",
+      "protocol": "protocol-value",
+      "requestedAt": "requestedAt-value",
+      "grabbedAt": "grabbedAt-value",
+      "downloadedAt": "downloadedAt-value",
+      "importedAt": "importedAt-value",
+      "recap": {
+        "waitSeconds": 29,
+        "downloadSeconds": 30,
+        "importSeconds": 31,
+        "transferSeconds": 32,
+        "totalSeconds": 33
+      }
+    }
+  ],
   "download": {
-    "progress": 24.5,
+    "progress": 34.5,
     "timeleft": "timeleft-value",
     "speed": "speed-value",
     "size": "size-value",
@@ -61,9 +85,9 @@
   "imports": [
     {
       "releaseName": "releaseName-value",
-      "progress": 25.5,
-      "files": 26,
-      "filesDone": 27,
+      "progress": 35.5,
+      "files": 36,
+      "filesDone": 37,
       "size": "size-value",
       "sizeDone": "sizeDone-value",
       "sizeLeft": "sizeLeft-value",

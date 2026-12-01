@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/my_request.dart';
 import '../../../models/request_transfer.dart';
+import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
 import '../request_stage.dart';
 import 'request_journey_track.dart';
@@ -19,6 +20,7 @@ class RequestStepper extends StatelessWidget {
     super.key,
     required this.status,
     this.transfer,
+    this.waiting = false,
     this.progress,
     this.labels = true,
   });
@@ -28,6 +30,10 @@ class RequestStepper extends StatelessWidget {
   /// L'étape en cours selon le compagnon (téléchargement ou import) et son
   /// état ; null, le parcours se lit du statut.
   final RequestTransferSummary? transfer;
+
+  /// Le compagnon dit pourquoi rien ne se télécharge encore : le parcours
+  /// s'arrête entre « Demandé » et « Téléchargement ».
+  final bool waiting;
 
   /// De 0 à 1 : l'avancement de l'étape en cours, dessiné sur son trait.
   final double? progress;
@@ -52,8 +58,13 @@ class RequestStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final steps = RequestTimeline.steps(status, transfer);
+    final steps =
+        RequestTimeline.steps(status, transfer: transfer, waiting: waiting);
     final current = _current(steps);
+    // Une étape attendue ne se nomme pas : dire « Téléchargement » quand
+    // aucune release n'est encore à télécharger laissait croire qu'il tournait.
+    final awaited = current.state == RequestStepState.awaited;
+    final name = awaited ? tr('En attente') : current.label;
     final track = RequestJourneyTrack(
       steps: steps,
       progress: progress,
@@ -61,7 +72,7 @@ class RequestStepper extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      label: tr('Étape : {0}', [current.label]),
+      label: tr('Étape : {0}', [name]),
       child: ExcludeSemantics(
         child: labels
             ? track
@@ -81,13 +92,15 @@ class RequestStepper extends StatelessWidget {
                   Flexible(
                     flex: 2,
                     child: Text(
-                      current.label,
+                      name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: AppType.footnote,
                         fontWeight: FontWeight.w700,
-                        color: requestStepInk(current.state),
+                        color: awaited
+                            ? AppColors.warning
+                            : requestStepInk(current.state),
                       ),
                     ),
                   ),

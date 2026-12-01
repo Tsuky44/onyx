@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/media_request.dart';
+import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/providers/media_requests_provider.dart';
@@ -22,17 +23,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// L'exemple lu ici est celui du contrat de MediaHub
 /// (`contract/mediahub/progress.json`), que le serveur relaie sans y toucher
 /// (`TestMediaHubContractProgressRelaysEachReleaseUntouched`) : une release
-/// qui s'importe, une autre qui se télécharge.
+/// qui s'importe, une autre qui se télécharge, une troisième arrivée depuis
+/// peu.
 RequestProgress _example() {
   final file = File('../contract/mediahub/progress.json');
   return RequestProgress.fromJson(
       jsonDecode(file.readAsStringSync()) as Map<String, dynamic>);
 }
 
+/// La release arrivée de l'exemple, seule : plus rien n'est en route.
+RequestProgress _arrived() =>
+    RequestProgress(finished: _example().finished);
+
 class _Api extends ApiClient {
-  _Api(this.progress);
+  _Api(this.progress, {this.access = RequestAccess.basic});
 
   final RequestProgress? progress;
+  final RequestAccess access;
+
+  /// Les imports qu'on a demandé de relancer.
+  final retried = <int>[];
 
   @override
   Future<RequestProgress?> getRequestProgress(
@@ -40,25 +50,41 @@ class _Api extends ApiClient {
     RequestMediaType mediaType,
   ) async =>
       progress;
+
+  @override
+  Future<RequestAccess> getRequestAccess() async => access;
+
+  @override
+  Future<void> retryRequestImport(int transferId) async {
+    retried.add(transferId);
+  }
 }
 
-Future<void> _pumpPanel(WidgetTester tester, RequestProgress? progress,
-    {Size size = const Size(1000, 900)}) async {
+Future<_Api> _pumpPanel(
+  WidgetTester tester,
+  RequestProgress? progress, {
+  Size size = const Size(1000, 900),
+  bool available = false,
+  String? waitingMessage,
+  RequestAccess access = RequestAccess.basic,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = _Api(progress);
+  final api = _Api(progress, access: access);
   await tester.pumpWidget(MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: api),
       ChangeNotifierProvider(create: (_) => MediaRequestsProvider(api)),
     ],
-    child: const MaterialApp(
+    child: MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
           child: RequestProgressPanel(
             tmdbId: 1399,
             mediaType: RequestMediaType.tv,
+            available: available,
+            waitingMessage: waitingMessage,
           ),
         ),
       ),
@@ -66,6 +92,7 @@ Future<void> _pumpPanel(WidgetTester tester, RequestProgress? progress,
   ));
   // La première lecture part à l'ouverture : on la laisse revenir.
   await tester.pump();
+  return api;
 }
 
 void main() {
@@ -189,23 +216,24 @@ void main() {
       (tester) async {
     await _pumpPanel(tester, _example());
 
-    expect(find.byType(RequestJourneyTrack), findsNWidgets(2));
+    // Deux releases en route, et celle arrivée depuis peu sous elles.
+    expect(find.byType(RequestJourneyTrack), findsNWidgets(3));
     expect(find.text('S01E01'), findsOneWidget);
     expect(find.text('S01E02'), findsOneWidget);
+    expect(find.text('S01E03'), findsOneWidget);
     // Chaque parcours nomme ses quatre étapes sur un écran large.
-    expect(find.text('Demandé'), findsNWidgets(2));
-    expect(find.text('Disponible'), findsNWidgets(2));
+    expect(find.text('Demandé'), findsNWidgets(3));
     expect(find.bySemanticsLabel('Étape : Copie'), findsOneWidget);
     expect(find.bySemanticsLabel('Étape : Téléchargement'), findsOneWidget);
     expect(find.text('Copie de Show - S01E01.mkv (40 %)'), findsOneWidget);
-    expect(find.text('Indexeur A • qBittorrent • torrent'), findsNWidgets(2));
+    expect(find.text('Indexeur A • qBittorrent • torrent'), findsNWidgets(3));
   });
 
   testWidgets('sur un téléphone, le parcours ne garde que ses points',
       (tester) async {
     await _pumpPanel(tester, _example(), size: const Size(360, 800));
 
-    expect(find.byType(RequestJourneyTrack), findsNWidgets(2));
+    expect(find.byType(RequestJourneyTrack), findsNWidgets(3));
     expect(find.text('Demandé'), findsNothing);
     expect(find.text('Copie'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -240,6 +268,163 @@ void main() {
     expect(find.byType(RequestJourneyTrack), findsNothing);
   });
 
+  test('une release arrivée dit le temps mis à chaque étape, et en tout', () {
+    final finished = _example().finished.single;
+    expect((finished.season, finished.episode), (1, 3));
+    expect(finished.importedAt, isNotNull);
+    // Demandée à 20:04:48, prise à 20:05:00, téléchargée à 20:06:32,
+    // importée à 20:06:46.
+    expect(RequestTransferWords.recap(finished), [
+      'Attente 12 s',
+      'Téléchargement 1 min 32 s',
+      'Import 14 s',
+      'Total 1 min 58 s',
+    ]);
+    expect(RequestTransferWords.unitLabel(finished.season, finished.episode),
+        'S01E03');
+    expect(RequestTransferWords.exactSpan(3725), '1h 2min');
+    expect(RequestTransferWords.exactSpan(120), '2 min');
+
+    // La fin du téléchargement n'a pas été vue passer : téléchargement et
+    // import sont dits ensemble.
+    const unseen = RequestFinishedTransfer(
+      id: 1,
+      releaseName: 'Film.2026',
+      recap: RequestTransferRecap(transferSeconds: 106, totalSeconds: 106),
+    );
+    expect(RequestTransferWords.recap(unseen),
+        ['Téléchargement et import 1 min 46 s', 'Total 1 min 46 s']);
+  });
+
+  testWidgets(
+      'une release arrivée reste affichée, étapes franchies, avec son récap',
+      (tester) async {
+    await _pumpPanel(tester, _arrived(), available: true);
+
+    expect(find.byType(RequestJourneyTrack), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : Disponible'), findsOneWidget);
+    expect(
+        find.text('Attente 12 s • Téléchargement 1 min 32 s • Import 14 s • '
+            'Total 1 min 58 s'),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'tant qu’Onyx n’a pas le fichier, la dernière étape n’est pas franchie',
+      (tester) async {
+    // L'import de l'exemple date de plus de dix minutes : la carte ne dit
+    // pas « Disponible » pour un titre que la bibliothèque n'a pas.
+    await _pumpPanel(tester, _arrived());
+
+    expect(find.bySemanticsLabel('Étape : Disponible'), findsNothing);
+    expect(find.bySemanticsLabel('Étape : Importé'), findsOneWidget);
+    expect(
+        find.text('Onyx ne voit pas encore le fichier dans sa bibliothèque.'),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'sans rien en route, la raison d’attente s’écrit sous un parcours '
+      'arrêté avant « Téléchargement »', (tester) async {
+    await _pumpPanel(tester, null,
+        waitingMessage: 'release non disponible au téléchargement');
+
+    expect(find.byType(RequestJourneyTrack), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : En attente'), findsOneWidget);
+    expect(
+        find.text('release non disponible au téléchargement'), findsOneWidget);
+    final track = tester
+        .widget<RequestJourneyTrack>(find.byType(RequestJourneyTrack));
+    expect([
+      for (final step in track.steps) step.state
+    ], [
+      RequestStepState.done,
+      RequestStepState.awaited,
+      RequestStepState.todo,
+      RequestStepState.todo
+    ]);
+  });
+
+  testWidgets(
+      'un compagnon d’avant ne double plus la carte d’un import échoué',
+      (tester) async {
+    // Ce qu'un MediaHub d'avant le suivi par release rend pendant un import :
+    // un téléchargement « 100 % » sans titre, et l'import lui-même.
+    await _pumpPanel(
+      tester,
+      RequestProgress.fromJson({
+        'active': true,
+        'download': {'progress': 100},
+        'imports': [
+          {
+            'releaseName': 'Evil.Dead.Burn.2026.2160p',
+            'progress': 0,
+            'files': 1,
+            'filesDone': 0,
+            'size': '30.38 GB',
+            'sizeDone': 'NaN undefined',
+            'failed': true,
+            'message': 'the import failed',
+          },
+        ],
+      }),
+    );
+
+    expect(find.byType(RequestJourneyTrack), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : Import échoué'), findsOneWidget);
+    expect(find.textContaining('NaN'), findsNothing);
+    expect(find.text('0 % • 0 sur 1 fichiers copiés • 30.38 GB'),
+        findsOneWidget);
+  });
+
+  group('relancer un import échoué', () {
+    RequestProgress failedImport() => RequestProgress.fromJson({
+          'transfers': [
+            {
+              'id': 812,
+              'releaseName': 'Evil.Dead.Burn.2026.2160p',
+              'stage': 'import_failed',
+              'step': 'import',
+              'state': 'failed',
+              'progress': 0,
+              'message': 'the import failed',
+            },
+          ],
+        });
+
+    testWidgets('qui règle le serveur relance l’import depuis la carte',
+        (tester) async {
+      final api = await _pumpPanel(
+        tester,
+        failedImport(),
+        access: const RequestAccess(
+          service: 'mediahub',
+          linked: true,
+          canRequest: true,
+          canReadAll: true,
+          canModerate: true,
+          canDelete: true,
+          canRetryImport: true,
+        ),
+      );
+      // Les droits du compte se lisent après le suivi.
+      await tester.pump();
+
+      await tester.tap(find.text('Relancer l’import'));
+      await tester.pump();
+      expect(api.retried, [812]);
+      expect(find.text('Import relancé.'), findsOneWidget);
+    });
+
+    testWidgets('les autres comptes n’ont pas le bouton', (tester) async {
+      await _pumpPanel(tester, failedImport());
+      await tester.pump();
+
+      expect(find.text('the import failed'), findsOneWidget);
+      expect(find.text('Relancer l’import'), findsNothing);
+    });
+  });
+
   testWidgets(
       'quand tout est arrivé, les cartes s’effacent et la fiche est prévenue',
       (tester) async {
@@ -268,7 +453,7 @@ void main() {
       ),
     ));
     await tester.pump();
-    expect(find.byType(RequestJourneyTrack), findsNWidgets(2));
+    expect(find.byType(RequestJourneyTrack), findsNWidgets(3));
     expect(changes, 0, reason: 'la première lecture ne change rien');
 
     // Un import tourne : la fiche relit de près, toutes les 2 secondes.
