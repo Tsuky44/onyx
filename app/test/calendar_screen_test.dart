@@ -249,58 +249,75 @@ void main() {
     await tester.tap(find.text('Tout'));
     await tester.pumpAndSettle();
 
-    // Bascule vers Mois + navigation et bulle de détail du jour.
+    // Bascule vers Mois : la grille et le panneau du jour sélectionné.
     await tester.tap(find.text('Mois'));
     await tester.pumpAndSettle();
     expect(find.text('Novembre 2026'), findsOneWidget);
     expect(find.text('LUN'), findsOneWidget);
+    expect(find.text('ENSUITE'), findsOneWidget);
 
+    // Le mois suivant ne contient pas aujourd'hui : la sélection passe au 1er.
     await tester.tap(find.byTooltip('Mois suivant'));
     await tester.pumpAndSettle();
     expect(find.text('Décembre 2026'), findsOneWidget);
+    expect(find.text('Mardi 1 déc.'), findsOneWidget);
+    expect(find.text('S1 · É7 · La passe'), findsOneWidget);
 
     await tester.tap(find.text('Aujourd’hui').first);
     await tester.pumpAndSettle();
     expect(find.text('Novembre 2026'), findsOneWidget);
+    expect(find.text('Vendredi 27 nov.'), findsOneWidget);
 
-    // Vue Mois épurée : lignes de titres intégrées, aucune pastille +1.
-    expect(find.text('+1'), findsNothing);
-    expect(find.text('Les Veilleurs'), findsNWidgets(2));
-    expect(find.text('Orbite basse'), findsOneWidget);
-    expect(find.text('Cendres'), findsNWidgets(2));
-    expect(find.text('Le Dernier Phare'), findsOneWidget);
-
-    // Survol à la souris sur le 27 novembre : affiche les détails du jour.
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    addTearDown(mouse.removePointer);
-    await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.text('Orbite basse')));
-    await tester.pump(const Duration(milliseconds: 120));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Fermer'), findsOneWidget);
+    // Deux œuvres le 27 : la case montre la première et « +1 » ; le panneau
+    // met Les Veilleurs en avant (déjà là : Lecture) et Orbite basse en ligne.
+    expect(find.text('+1'), findsOneWidget);
     expect(find.text('S2 · É9 · Le signal'), findsOneWidget);
+    expect(find.text('Lecture'), findsOneWidget);
+    expect(find.text('S1 · É4 · Apogée'), findsOneWidget);
 
-    // Déplacement vers le 28 novembre : la bulle suit la journée survolée.
-    await mouse.moveTo(tester.getCenter(find.text('Cendres').first));
-    await tester.pump(const Duration(milliseconds: 120));
+    // La flèche du panneau saute au jour suivant qui a une sortie.
+    await tester.tap(find.byTooltip('Jour suivant avec une sortie'));
     await tester.pumpAndSettle();
+    expect(find.text('Samedi 28 nov.'), findsOneWidget);
     expect(find.text('S3 · É1 · Ce qui reste'), findsOneWidget);
 
-    // Sortie de la grille : la bulle se referme d'elle-même.
-    await mouse.moveTo(const Offset(10, 10));
-    await tester.pump(const Duration(milliseconds: 220));
+    // Un jour vide propose la prochaine sortie, qui sélectionne son jour.
+    // Le 29 octobre ouvre aussi la grille de novembre : le dernier est le bon.
+    await tester.tap(find.text('29').last);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Fermer'), findsNothing);
+    expect(find.text('Rien de prévu ce jour-là'), findsOneWidget);
+    await tester.tap(find.text('PROCHAINE SORTIE · LUN. 30 NOV.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lundi 30 nov.'), findsOneWidget);
 
-    // Clic tactile / accessibilité : ouvre aussi la bulle puis fermeture.
-    await tester.tap(find.text('Orbite basse'));
+    // La souris qui s'arrête sur une case du mois sélectionne son jour…
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(5, 5));
+    await mouse.moveTo(tester.getCenter(find.text('Cendres').first));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Lundi 30 nov.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Fermer'), findsOneWidget);
-    expect(find.text('S2 · É9 · Le signal'), findsOneWidget);
+    expect(find.text('Samedi 28 nov.'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Fermer'));
+    // … mais un simple passage, en allant vers le panneau, ne change rien.
+    await mouse.moveTo(tester.getCenter(find.text('24')));
+    await tester.pump(const Duration(milliseconds: 50));
+    await mouse.moveTo(tester.getCenter(find.text('25')));
+    await tester.pump(const Duration(milliseconds: 50));
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Fermer'), findsNothing);
+    expect(find.text('Samedi 28 nov.'), findsOneWidget);
+
+    // Un jour du mois voisin ne se sélectionne qu'au clic : au survol, la
+    // grille changeait de mois sous la souris.
+    await mouse.moveTo(tester.getCenter(find.text('Halcyon').first));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Novembre 2026'), findsOneWidget);
+    expect(find.text('Samedi 28 nov.'), findsOneWidget);
   });
 
   testWidgets('tablette étroite (720 px) rend Programme et Mois sans débordement',

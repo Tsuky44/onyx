@@ -5,14 +5,13 @@ import '../../../l10n/tr.dart';
 import '../../../models/calendar.dart';
 import '../../../providers/calendar_provider.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/poster_url.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
-import '../calendar_entry_launch.dart';
 import 'calendar_poster_ambient.dart';
 import 'calendar_shared.dart';
+import 'calendar_spotlight_actions.dart';
 
 /// Bandeau 16:9 mettant en avant la prochaine sortie dans la vue Programme.
 class ProgramSpotlight extends StatelessWidget {
@@ -47,25 +46,27 @@ class ProgramSpotlight extends StatelessWidget {
         : null;
     final daysLeft = entry.date.difference(today).inDays;
     final countdown = daysLeft <= 0 ? tr('Jour J') : tr('J-{0}', [daysLeft]);
-    final canRewatchSeason = entry.kind == CalendarEntryKind.show &&
-        entry.mediaId != null &&
-        (entry.seasonNumber ?? 0) > 1;
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.medium;
-    final colors = calendarHueGradient(entry.hue);
+    final hasImage = heroUrl != null || fallbackPosterUrl != null;
 
+    // Ni contour ni dégradé de teinte sous une image : l'anticrénelage du
+    // coin arrondi laissait passer le dégradé (violet, vert…) en un liseré
+    // coloré en haut et en bas du bandeau. Le dégradé ne reste que pour un
+    // titre sans aucune image.
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Container(
         constraints: const BoxConstraints(minHeight: 236),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.glassBorder),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-            stops: const [0.0, 0.7, 1.0],
-          ),
+          color: AppColors.surface,
+          gradient: hasImage
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: calendarHueGradient(entry.hue),
+                  stops: const [0.0, 0.7, 1.0],
+                ),
         ),
         child: Stack(
           children: [
@@ -150,7 +151,7 @@ class ProgramSpotlight extends StatelessWidget {
                               ),
                               TextSpan(
                                 text: (entry.ready
-                                        ? tr('Disponible')
+                                        ? tr('Prêt à regarder')
                                         : CalendarFormat.whyLabel(entry.source))
                                     .toUpperCase(),
                                 style: TextStyle(
@@ -187,47 +188,7 @@ class ProgramSpotlight extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: [
-                            if (entry.ready) ...[
-                              _SpotlightButton(
-                                icon: AppIcons.play,
-                                label: tr('Lecture'),
-                                primary: true,
-                                onPressed: () =>
-                                    playCalendarEntry(context, entry),
-                              ),
-                              _SpotlightButton(
-                                icon: AppIcons.info,
-                                label: tr('Voir la fiche'),
-                                primary: false,
-                                onPressed: () =>
-                                    openCalendarEntry(context, entry),
-                              ),
-                            ] else ...[
-                              _SpotlightButton(
-                                icon: AppIcons.info,
-                                label: tr('Voir la fiche'),
-                                primary: true,
-                                onPressed: () =>
-                                    openCalendarEntry(context, entry),
-                              ),
-                              if (canRewatchSeason)
-                                _SpotlightButton(
-                                  icon: AppIcons.play,
-                                  label: tr(
-                                    'Revoir la saison {0}',
-                                    [entry.seasonNumber! - 1],
-                                  ),
-                                  primary: false,
-                                  onPressed: () =>
-                                      openCalendarRewatchSeason(context, entry),
-                                ),
-                            ],
-                          ],
-                        ),
+                        ProgramSpotlightActions(entry: entry),
                       ],
                     ),
                   ),
@@ -292,66 +253,6 @@ class ProgramSpotlight extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SpotlightButton extends StatelessWidget {
-  const _SpotlightButton({
-    required this.icon,
-    required this.label,
-    required this.primary,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool primary;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: primary
-            ? AppColors.textPrimary
-            : Colors.white.withValues(alpha: 0.1),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: primary ? Colors.transparent : AppColors.glassBorder,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const StadiumBorder(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 14,
-                  color: primary ? AppColors.background : AppColors.textPrimary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: AppType.subhead,
-                    fontWeight: FontWeight.w700,
-                    color:
-                        primary ? AppColors.background : AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

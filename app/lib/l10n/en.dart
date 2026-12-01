@@ -4799,6 +4799,20 @@ const Map<String, String> kEnglish = <String, String>{
   'Suivie par vous': 'Followed by you',
   'Demandé par vous': 'Requested by you',
   'Dans la bibliothèque': 'In the library',
+  'Prêt à regarder': 'Ready to watch',
+  'Vous suivez': 'Following',
+  'Votre demande': 'Your request',
+  'Déjà sur le serveur : vous pouvez le lancer.':
+      'Already on the server: you can play it.',
+  'Ajoutée d’office : vous avez regardé cette série cette année.':
+      'Added automatically: you watched this series this year.',
+  'Vous avez choisi de suivre cette série.':
+      'You chose to follow this series.',
+  'Vous avez demandé ce titre.': 'You requested this title.',
+  'Ajoutée d’office : la série est dans la bibliothèque et reçoit '
+          'encore des épisodes.':
+      'Added automatically: the series is in the library and still gets new '
+          'episodes.',
   'Suivre': 'Follow',
   'Suivie car vous la regardez': 'Followed because you’re watching it',
   'Suivie car vous l’avez demandée': 'Followed because you requested it',
@@ -4825,6 +4839,10 @@ const Map<String, String> kEnglish = <String, String>{
   'Programme': 'Schedule',
   'Prochaine sortie': 'Next release',
   'Revoir la saison {0}': 'Rewatch season {0}',
+  'Reprendre S{0} · É{1}': 'Resume S{0} · E{1}',
+  'Regarder S{0} · É{1}': 'Watch S{0} · E{1}',
+  '14 jours précédents': 'Previous 14 days',
+  '14 jours suivants': 'Next 14 days',
   'auj.': 'today',
   'Aujourd’hui {0}': 'Today {0}',
   '{0} sortie': '{0} release',
@@ -4861,4 +4879,37 @@ const Map<String, String> kEnglish = <String, String>{
       'Couldn’t follow this show right now.',
   'Impossible de retirer cette série pour le moment.':
       'Couldn’t remove this show right now.',
+  // Calendrier, vue Mois : panneau du jour.
+  'Fiche de {0}':
+      '{0} details',
+  'É{0}':
+      'E{0}',
+  '{0}, {1} {2} {3}':
+      '{0}, {1} {2} {3}',
+  'Ensuite':
+      'Coming next',
+  'Détail du jour':
+      'Day details',
+  'Aucune sortie':
+      'No releases',
+  '{0} disponible':
+      '{0} available',
+  '{0} disponibles':
+      '{0} available',
+  'Jour précédent avec une sortie':
+      'Previous day with a release',
+  'Jour suivant avec une sortie':
+      'Next day with a release',
+  'Rien de prévu ce jour-là':
+      'Nothing planned that day',
+  'Aucune sortie parmi les séries suivies, en cours ou demandées.':
+      'No releases from the shows you follow, watch or requested.',
+  '{0}, rien de prévu':
+      '{0}, nothing planned',
+  '+{0}':
+      '+{0}',
+  '{0} déjà disponible':
+      '{0} already available',
+  '{0} déjà disponibles':
+      '{0} already available',
 };

@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,9 +10,11 @@ import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import 'calendar_shared.dart';
 
-/// Case d'une journée de la vue Mois : numéro du jour, une ligne par œuvre
-/// (regroupée par `showId`) et le reste replié sur « + N autres ». Le survol
-/// et le toucher sont remontés à [CalendarMonthView], qui ouvre la bulle.
+/// Case d'une journée de la vue Mois : numéro du jour, point vert quand une
+/// sortie est déjà sur le serveur, affiches des œuvres en éventail et titre
+/// de la première. Le détail se lit dans le panneau du jour
+/// (`MonthDayPanel`) : la souris qui s'arrête sur une case le remplit, et un
+/// clic (ou un toucher) aussi.
 class MonthDayCell extends StatefulWidget {
   const MonthDayCell({
     super.key,
@@ -20,22 +22,28 @@ class MonthDayCell extends StatefulWidget {
     required this.isOutsideMonth,
     required this.isToday,
     required this.isSelected,
-    required this.isPopoverOpen,
     required this.entries,
-    required this.onMouseEnter,
-    required this.onMouseExit,
     required this.onTap,
+    this.onHoverSelect,
   });
 
   final DateTime day;
   final bool isOutsideMonth;
   final bool isToday;
   final bool isSelected;
-  final bool isPopoverOpen;
   final List<CalendarEntry> entries;
-  final VoidCallback onMouseEnter;
-  final VoidCallback onMouseExit;
+
+  /// Sélectionne le jour au clic ou au toucher.
   final VoidCallback onTap;
+
+  /// Sélectionne le jour quand la souris reste sur la case, ou null pour ne
+  /// rien faire au survol (jours du mois voisin, voir `CalendarMonthView`).
+  final VoidCallback? onHoverSelect;
+
+  /// Temps que la souris doit rester sur une case pour la sélectionner. Sans
+  /// ce délai, aller de la grille au panneau sélectionnait chaque jour
+  /// traversé en route, et le panneau montrait le dernier, pas celui visé.
+  static const Duration hoverSelectDelay = AppMotion.micro;
 
   @override
   State<MonthDayCell> createState() => _MonthDayCellState();
@@ -43,165 +51,269 @@ class MonthDayCell extends StatefulWidget {
 
 class _MonthDayCellState extends State<MonthDayCell> {
   bool _hovered = false;
+  Timer? _hoverSelect;
 
-  void _setHover(bool hovered) {
-    if (_hovered != hovered) {
-      setState(() => _hovered = hovered);
+  @override
+  void dispose() {
+    _hoverSelect?.cancel();
+    super.dispose();
+  }
+
+  void _setHover(PointerEvent event, bool hovered) {
+    if (event.kind == PointerDeviceKind.touch || _hovered == hovered) return;
+    _hoverSelect?.cancel();
+    if (hovered && !widget.isSelected && widget.onHoverSelect != null) {
+      _hoverSelect = Timer(MonthDayCell.hoverSelectDelay, () {
+        if (mounted && _hovered) widget.onHoverSelect?.call();
+      });
     }
-    if (hovered) {
-      widget.onMouseEnter();
-    } else {
-      widget.onMouseExit();
-    }
+    setState(() => _hovered = hovered);
   }
 
   @override
   Widget build(BuildContext context) {
     final entries = widget.entries;
-    final hasReleases = entries.isNotEmpty;
     final groups = groupCalendarEntriesByShow(entries);
-    final outside = widget.isOutsideMonth;
-    final active = _hovered || widget.isPopoverOpen;
+    final hasReleases = groups.isNotEmpty;
+    final hasReady = entries.any((e) => e.ready);
+    final selected = widget.isSelected;
 
-    // Une journée sans sortie s'efface pour que l'œil aille aux jours qui
-    // en ont : sur un mois plein, des cases pleines à l'identique faisaient
-    // une grille de boîtes vides.
-    final Color backgroundColor;
-    if (active && hasReleases) {
-      backgroundColor = outside
-          ? AppColors.surface.withValues(alpha: 0.7)
-          : AppColors.surfaceHover;
-    } else if (outside) {
-      backgroundColor =
-          AppColors.surface.withValues(alpha: hasReleases ? 0.4 : 0.12);
-    } else if (hasReleases || widget.isToday) {
-      backgroundColor = AppColors.surface;
+    // Une journée sans sortie reste transparente pour que l'œil aille aux
+    // jours qui en ont ; la sélection, elle, se voit partout.
+    final Color background;
+    if (selected) {
+      background = AppColors.surfaceHover;
+    } else if (_hovered) {
+      background = hasReleases ? AppColors.surfaceElevated : AppColors.glassFill;
     } else {
-      backgroundColor = AppColors.surface.withValues(alpha: 0.45);
+      background = hasReleases ? AppColors.surface : Colors.transparent;
     }
 
-    // Le contour clair ne marque plus que la journée ouverte : posé aussi
-    // sur aujourd'hui et sur la sélection, il en restait deux à l'écran et
-    // on ne savait plus laquelle était ouverte.
-    final Color borderColor;
-    final double borderWidth;
-    if (widget.isPopoverOpen) {
-      borderColor = AppColors.focus.withValues(alpha: 0.85);
-      borderWidth = 1.4;
-    } else if (_hovered && hasReleases) {
-      borderColor = AppColors.focus.withValues(alpha: 0.32);
-      borderWidth = 1;
+    // Un seul contour fort à l'écran, celui de la sélection ; aujourd'hui
+    // garde un liseré d'accent quand il n'est pas sélectionné.
+    final Border border;
+    if (selected) {
+      border = Border.all(color: AppColors.focus.withValues(alpha: 0.9), width: 1.5);
+    } else if (widget.isToday) {
+      border = Border.all(color: AppColors.accent.withValues(alpha: 0.65), width: 1.5);
     } else {
-      borderColor = Colors.white.withValues(alpha: outside ? 0.03 : 0.06);
-      borderWidth = 1;
+      border = Border.all(
+        color: Colors.white.withValues(alpha: hasReleases ? 0.07 : 0.04),
+      );
     }
 
     final semantic = !hasReleases
-        ? CalendarFormat.dayHeader(widget.day, widget.day)
-        : '${CalendarFormat.dayHeader(widget.day, widget.day)}, '
-            '${trPlural(entries.length, '{0} sortie', '{0} sorties')}';
+        ? tr('{0}, rien de prévu', [
+            CalendarFormat.dayHeader(widget.day, widget.day),
+          ])
+        : tr('{0}, {1}', [
+            CalendarFormat.dayHeader(widget.day, widget.day),
+            trPlural(entries.length, '{0} sortie', '{0} sorties'),
+          ]);
 
     return Semantics(
       button: true,
-      selected: widget.isSelected,
+      selected: selected,
       label: semantic,
+      onTap: widget.onTap,
+      excludeSemantics: true,
       child: MouseRegion(
-        cursor: hasReleases ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (event) {
-          if (event.kind != PointerDeviceKind.touch) {
-            _setHover(true);
-          }
-        },
-        onExit: (event) {
-          if (event.kind != PointerDeviceKind.touch) {
-            _setHover(false);
-          }
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: widget.onTap,
-              borderRadius: BorderRadius.circular(12),
-              child: AnimatedContainer(
-                duration: AppMotion.fade(context, AppMotion.micro),
-                curve: AppMotion.curve,
-                padding: const EdgeInsets.fromLTRB(7, 6, 7, 6),
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: borderColor, width: borderWidth),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const headerHeight = 22.0;
-                    const topGap = 4.0;
-                    const rowPitch = 21.0;
-                    final available = math.max(
-                      0.0,
-                      constraints.maxHeight - headerHeight - topGap,
-                    );
-                    final maxRows =
-                        math.max(1, ((available + 3.0) / rowPitch).floor());
-                    final hasOverflow = groups.length > maxRows;
-                    final shownCount =
-                        hasOverflow ? math.max(1, maxRows - 1) : groups.length;
-                    final remaining = groups.length - shownCount;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: headerHeight,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: _MonthDayNumber(
-                              day: widget.day,
-                              isToday: widget.isToday,
-                              isOutsideMonth: outside,
-                              hasReleases: hasReleases,
-                            ),
-                          ),
-                        ),
-                        if (hasReleases) ...[
-                          const SizedBox(height: topGap),
-                          for (var i = 0; i < shownCount; i++) ...[
-                            if (i > 0) const SizedBox(height: 3),
-                            _MonthEntryLine(
-                              entries: groups[i],
-                              dimmed: outside,
-                            ),
-                          ],
-                          if (hasOverflow) ...[
-                            const SizedBox(height: 3),
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                trPlural(
-                                  remaining,
-                                  '+ {0} autre',
-                                  '+ {0} autres',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: AppType.micro,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textSecondary,
+        cursor: SystemMouseCursors.click,
+        onEnter: (event) => _setHover(event, true),
+        onExit: (event) => _setHover(event, false),
+        child: Opacity(
+          opacity: widget.isOutsideMonth ? 0.5 : 1,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(12),
+            hoverColor: Colors.transparent,
+            child: AnimatedContainer(
+              duration: AppMotion.fade(context, AppMotion.micro),
+              curve: AppMotion.curve,
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(12),
+                border: border,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final posterWidth = _CellReleases.posterWidthFor(
+                    constraints.biggest,
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      SizedBox(
+                        height: 22,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: _MonthDayNumber(
+                                  day: widget.day,
+                                  isToday: widget.isToday,
+                                  hasReleases: hasReleases,
                                 ),
                               ),
                             ),
+                            if (hasReady) const _ReadyDot(),
                           ],
-                        ],
-                      ],
-                    );
-                  },
-                ),
+                        ),
+                      ),
+                      if (hasReleases)
+                        _CellReleases(groups: groups, posterWidth: posterWidth),
+                    ],
+                  );
+                },
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Affiches en éventail (trois au plus) et titre de la première œuvre,
+/// suivi de « +N » pour les autres ou du nombre d'épisodes d'une saison
+/// sortie d'un coup.
+class _CellReleases extends StatelessWidget {
+  const _CellReleases({required this.groups, required this.posterWidth});
+
+  final List<List<CalendarEntry>> groups;
+
+  /// Largeur des affiches, ou null quand elles ne tiennent pas.
+  final double? posterWidth;
+
+  /// Hauteur prise par l'en-tête de la case, le titre et les écarts.
+  static const double _reserved = 22 + 5 + 16;
+  static const double _minPosterWidth = 24;
+  static const double _maxPosterWidth = 60;
+
+  /// Part de chaque affiche recouverte par la suivante.
+  static const double _overlapRatio = 0.35;
+
+  /// Les affiches prennent la place que la case leur laisse : à 24 px fixes,
+  /// elles restaient minuscules dans les grandes cases d'un écran de bureau.
+  /// En dessous de 24 px (fenêtre basse), le titre seul reste.
+  static double? posterWidthFor(Size content) {
+    final byHeight = (content.height - _reserved) / 1.5;
+    // Trois affiches en éventail doivent tenir dans la largeur de la case.
+    final byWidth = content.width / (3 - 2 * _overlapRatio);
+    final width =
+        [byHeight, byWidth, _maxPosterWidth].reduce((a, b) => a < b ? a : b);
+    return width < _minPosterWidth ? null : width.floorToDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final first = groups.first;
+    final shown = groups.take(3).toList(growable: false);
+    final String extra;
+    if (groups.length > 1) {
+      extra = tr('+{0}', [groups.length - 1]);
+    } else if (first.length > 1) {
+      extra = tr('{0} ép.', [first.length]);
+    } else {
+      extra = '';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (posterWidth case final pw?) ...[
+          SizedBox(
+            height: pw * 1.5,
+            width: pw + (shown.length - 1) * pw * (1 - _overlapRatio),
+            child: Stack(
+              children: [
+                // La première œuvre passe au-dessus : on peint à l'envers.
+                for (var i = shown.length - 1; i >= 0; i--)
+                  Positioned(
+                    left: i * pw * (1 - _overlapRatio),
+                    top: 0,
+                    width: pw,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: AppColors.surface, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: CalendarPoster(
+                        title: shown[i].first.title,
+                        hue: shown[i].first.hue,
+                        posterUrl: shown[i].first.posterUrl,
+                        borderRadius: 4,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+        ],
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                first.first.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: AppType.caption,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            if (extra.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              Text(
+                extra,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: AppType.caption,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ReadyDot extends StatelessWidget {
+  const _ReadyDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 7,
+      height: 7,
+      decoration: BoxDecoration(
+        color: AppColors.success,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.success.withValues(alpha: 0.25),
+            spreadRadius: 3,
+          ),
+        ],
       ),
     );
   }
@@ -213,13 +325,11 @@ class _MonthDayNumber extends StatelessWidget {
   const _MonthDayNumber({
     required this.day,
     required this.isToday,
-    required this.isOutsideMonth,
     required this.hasReleases,
   });
 
   final DateTime day;
   final bool isToday;
-  final bool isOutsideMonth;
   final bool hasReleases;
 
   @override
@@ -236,12 +346,14 @@ class _MonthDayNumber extends StatelessWidget {
           borderRadius: BorderRadius.circular(11),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 10),
             child: Text(
               label,
               textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: AppType.footnote,
                 fontWeight: FontWeight.w800,
@@ -253,92 +365,15 @@ class _MonthDayNumber extends StatelessWidget {
         ),
       );
     }
-    final Color color;
-    if (isOutsideMonth) {
-      color = AppColors.textMuted.withValues(alpha: hasReleases ? 0.8 : 0.45);
-    } else {
-      color = hasReleases ? AppColors.textPrimary : AppColors.textMuted;
-    }
-    return Padding(
-      padding: const EdgeInsets.only(left: 2),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: AppType.subhead,
-          fontWeight: FontWeight.w800,
-          height: 1.1,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-/// Une œuvre dans une case : pastille de provenance, titre, et le nombre
-/// d'épisodes quand la série en sort plusieurs ce jour-là.
-class _MonthEntryLine extends StatelessWidget {
-  const _MonthEntryLine({
-    required this.entries,
-    required this.dimmed,
-  });
-
-  final List<CalendarEntry> entries;
-  final bool dimmed;
-
-  @override
-  Widget build(BuildContext context) {
-    final entry = entries.first;
-    final ready = entries.every((e) => e.ready);
-    final count = entries.length;
-    return Container(
-      height: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color:
-            dimmed ? Colors.white.withValues(alpha: 0.03) : AppColors.glassFill,
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Row(
-        children: [
-          CalendarSourceDot(
-            source: entry.source,
-            ready: ready,
-            size: 6,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              entry.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppType.caption,
-                fontWeight: FontWeight.w600,
-                height: 1.1,
-                color: dimmed
-                    ? AppColors.textSecondary.withValues(alpha: 0.65)
-                    : AppColors.textPrimary,
-              ),
-            ),
-          ),
-          if (count > 1) ...[
-            const SizedBox(width: 4),
-            Text(
-              tr('{0} ép.', [count]),
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: AppType.micro,
-                fontWeight: FontWeight.w700,
-                height: 1.1,
-                color: dimmed
-                    ? AppColors.textMuted.withValues(alpha: 0.7)
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ],
+    return Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: AppType.subhead,
+        fontWeight: FontWeight.w800,
+        height: 1.1,
+        color: hasReleases ? AppColors.textPrimary : AppColors.textMuted,
       ),
     );
   }

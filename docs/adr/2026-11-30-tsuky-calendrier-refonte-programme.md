@@ -40,6 +40,11 @@ Contredit le choix de la vue Semaine dans `2026-11-27-tsuky-calendrier-sorties-u
    - `programSubtitle` ignore le nom générique « Épisode N » que TMDB donne aux épisodes pas encore titrés.
    - La frise lit la position des jours après la frame (et sous `topInset`) : elle surlignait le jour précédent, ou le dernier construit.
 
+6. **Bandeau et frise d'après ce qui a été vu :**
+   - Le bouton secondaire du bandeau ne propose plus « Revoir la saison N-1 » à l'aveugle. Il lit le point de reprise du serveur (`GET /api/shows/:id/resume`, via `LibraryProvider.loadResume`) : un épisode d'avant la sortie reste à voir → « Reprendre / Regarder S1 · É4 » en action principale ; tout est vu et la sortie ouvre une saison → « Revoir la saison N-1 » ; sinon rien. La règle est dans `spotlightCatchUpFor` (`calendar_spotlight_actions.dart`) ; tant que le serveur n'a pas répondu, aucun bouton.
+   - Le bandeau perd son contour et son dégradé de teinte sous une image : l'anticrénelage du coin arrondi les faisait voir en liseré coloré.
+   - La frise n'est plus bornée aux 14 premiers jours : flèches de part et d'autre pour passer aux 14 jours suivants ou précédents (jusqu'à la dernière sortie), pages alignées sur aujourd'hui (`programStripPageStart`), et la fenêtre suit le défilement de la liste. Un saut vers un jour pas encore construit avance par bonds d'un écran jusqu'à ce qu'il le soit, au lieu d'estimer une hauteur moyenne de ligne.
+
 ## Conséquences
 
 - `CalendarViewMode.week` et `calendar_week_view.dart` sont remplacés par `CalendarViewMode.program` et `calendar_program_view.dart`.

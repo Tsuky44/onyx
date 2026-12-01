@@ -45,6 +45,9 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
 
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<DateTime> _selectedDay = ValueNotifier(DateTime(2000));
+
+  /// Premier jour de la fenêtre de 14 jours que montre la frise.
+  final ValueNotifier<DateTime> _windowStart = ValueNotifier(DateTime(2000));
   final Map<DateTime, GlobalKey> _dayKeys = {};
   final Map<DateTime, GlobalKey> _gapKeys = {};
 
@@ -65,6 +68,7 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _selectedDay.dispose();
+    _windowStart.dispose();
     super.dispose();
   }
 
@@ -79,8 +83,9 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
       _lastToday = today;
       _lastOpenTabVersion = openTabVersion;
       final delta = providerSelected.difference(today).inDays;
-      final next = (delta >= 0 && delta < 14) ? providerSelected : today;
+      final next = delta >= 0 ? providerSelected : today;
       _selectedDay.value = next;
+      _windowStart.value = programStripPageStart(next, today);
       if (tabRequested &&
           wasMountedBefore &&
           !providerSelected.isBefore(today)) {
@@ -108,7 +113,8 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
       return;
     }
     if (_scrollController.offset <= 24) {
-      if (_selectedDay.value != _lastToday) _selectedDay.value = _lastToday;
+      _selectedDay.value = _lastToday;
+      _windowStart.value = _lastToday;
       return;
     }
     final scrollBox = context.findRenderObject() as RenderBox?;
@@ -123,8 +129,7 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
     DateTime? topVisibleDay;
     for (final row in _rows) {
       if (row is! _ProgramDayRow) continue;
-      final delta = row.day.difference(_lastToday).inDays;
-      if (delta < 0 || delta >= 14) continue;
+      if (row.day.isBefore(_lastToday)) continue;
       final rowCtx = _dayKeys[row.day]?.currentContext;
       if (rowCtx == null) continue;
       final box = rowCtx.findRenderObject() as RenderBox?;
@@ -138,13 +143,32 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
         break;
       }
     }
-    if (topVisibleDay != null && _selectedDay.value != topVisibleDay) {
+    if (topVisibleDay != null) {
       _selectedDay.value = topVisibleDay;
+      // Au-delà des 14 premiers jours, la frise suit : elle passe à la page
+      // qui contient le jour en tête de liste.
+      _windowStart.value = programStripPageStart(topVisibleDay, _lastToday);
     }
+  }
+
+  /// Flèches de la frise : elles feuillettent seulement la frise, 14 jours
+  /// plus loin ou plus tôt. La liste ne bouge pas et le jour surligné reste
+  /// celui en tête de liste : c'est le clic sur un jour qui y emmène. Le
+  /// défilement, lui, ramène la frise sur la page du jour en tête.
+  void _shiftWindow(int direction) {
+    final start = _windowStart.value;
+    var next = DateTime(
+      start.year,
+      start.month,
+      start.day + direction * kProgramStripDays,
+    );
+    if (next.isBefore(_lastToday)) next = _lastToday;
+    _windowStart.value = next;
   }
 
   Future<void> _jumpToStripDay(DateTime day) async {
     _selectedDay.value = day;
+    _windowStart.value = programStripPageStart(day, _lastToday);
     if (_rows.isEmpty || !_scrollController.hasClients) return;
 
     // On cherche la journée si elle a des sorties, sinon le bloc vide qui la
@@ -184,17 +208,51 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
       return;
     }
 
-    // Hors du cache de construction : on s'approche par estimation, puis on
-    // recale exactement dès que le sliver est construit.
-    final approx = (360.0 + targetIndex * 140.0)
-        .clamp(0.0, _scrollController.position.maxScrollExtent);
-    _scrollController.jumpTo(approx);
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    // Hors du cache de construction : on avance par bonds d'un écran vers la
+    // ligne jusqu'à ce qu'elle soit construite, puis on recale exactement.
+    // Une estimation par hauteur moyenne tombait court dès que les jours
+    // portaient plusieurs cartes, et la liste restait des semaines avant le
+    // jour demandé. Ces sauts sont les nôtres : sans le drapeau, la frise se
+    // recalait sur le jour traversé et revenait à la fenêtre d'avant.
+    _programmaticScroll = true;
+    try {
+      for (var step = 0;
+          step < 40 && targetKey.currentContext == null;
+          step++) {
+        final position = _scrollController.position;
+        final direction = _builtIndexDirection(targetIndex);
+        if (direction == 0) break;
+        final next =
+            (position.pixels + direction * position.viewportDimension * 0.9)
+                .clamp(0.0, position.maxScrollExtent);
+        if (next == position.pixels) break;
+        _scrollController.jumpTo(next);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
+    } finally {
+      _programmaticScroll = false;
+    }
     final resolvedCtx = targetKey.currentContext;
     if (resolvedCtx != null && resolvedCtx.mounted) {
       await _animateReveal(resolvedCtx);
     }
+  }
+
+  /// +1 si la ligne [targetIndex] est plus bas que les lignes construites,
+  /// -1 si elle est plus haut, 0 si on ne sait pas.
+  int _builtIndexDirection(int targetIndex) {
+    for (var i = 0; i < _rows.length; i++) {
+      final row = _rows[i];
+      final key = switch (row) {
+        _ProgramDayRow() => _dayKeys[row.day],
+        _ProgramGapRow() => _gapKeys[row.start],
+      };
+      if (key?.currentContext != null) {
+        return targetIndex > i ? 1 : -1;
+      }
+    }
+    return 0;
   }
 
   Future<void> _animateReveal(BuildContext targetContext) async {
@@ -369,9 +427,12 @@ class _CalendarProgramViewState extends State<CalendarProgramView> {
                 height: _stripExtent,
                 horizontalPadding: pad,
                 today: today,
+                lastDay: upcoming.isEmpty ? today : upcoming.last.date,
                 countsByDay: countsByDay,
                 selectedDay: _selectedDay,
+                windowStart: _windowStart,
                 onSelectDay: (d) => unawaited(_jumpToStripDay(d)),
+                onShiftWindow: _shiftWindow,
               ),
             ),
             if (rows.isEmpty)

@@ -166,13 +166,33 @@ abstract final class CalendarFormat {
     ]);
   }
 
+  /// Libellé de la pastille : « Prêt à regarder » quand l'épisode est déjà
+  /// sur le serveur, sinon la raison de sa présence dans le calendrier.
+  /// « Disponible » et « Sur le serveur » se lisaient pareil, et « En cours »
+  /// se confondait avec une série encore diffusée.
   static String sourceLabel(CalendarSource source, {bool ready = false}) {
-    if (ready) return tr('Disponible');
+    if (ready) return tr('Prêt à regarder');
     return switch (source) {
-      CalendarSource.watching => tr('En cours'),
-      CalendarSource.followed => tr('Suivie'),
-      CalendarSource.request => tr('Demandé'),
-      CalendarSource.server => tr('Sur le serveur'),
+      CalendarSource.watching => tr('Vous regardez'),
+      CalendarSource.followed => tr('Vous suivez'),
+      CalendarSource.request => tr('Votre demande'),
+      CalendarSource.server => tr('Dans la bibliothèque'),
+    };
+  }
+
+  /// Phrase d'explication de la pastille, en info-bulle.
+  static String sourceHint(CalendarSource source, {bool ready = false}) {
+    if (ready) {
+      return tr('Déjà sur le serveur : vous pouvez le lancer.');
+    }
+    return switch (source) {
+      CalendarSource.watching =>
+        tr('Ajoutée d’office : vous avez regardé cette série cette année.'),
+      CalendarSource.followed => tr('Vous avez choisi de suivre cette série.'),
+      CalendarSource.request => tr('Vous avez demandé ce titre.'),
+      CalendarSource.server =>
+        tr('Ajoutée d’office : la série est dans la bibliothèque et reçoit '
+            'encore des épisodes.'),
     };
   }
 
@@ -183,13 +203,15 @@ abstract final class CalendarFormat {
         CalendarSource.server => tr('Dans la bibliothèque'),
       };
 
+  /// Le vert est réservé à « Prêt à regarder » : une série de la bibliothèque
+  /// dont l'épisode n'est pas encore arrivé n'est pas lisible.
   static Color sourceColor(CalendarSource source, {bool ready = false}) {
-    if (ready || source == CalendarSource.server) return AppColors.success;
+    if (ready) return AppColors.success;
     return switch (source) {
       CalendarSource.request => AppColors.accentMuted,
       CalendarSource.watching => AppColors.textPrimary,
       CalendarSource.followed => AppColors.textSecondary,
-      CalendarSource.server => AppColors.success,
+      CalendarSource.server => AppColors.textMuted,
     };
   }
 }
@@ -472,8 +494,9 @@ class CalendarSourceDot extends StatelessWidget {
   }
 }
 
-/// Pastille de statut / provenance d'une sortie (« En cours », « Suivie »,
-/// « Demandé », « Sur le serveur », « Disponible »).
+/// Pastille de statut / provenance d'une sortie (« Prêt à regarder », ou la
+/// raison de sa présence : « Vous regardez », « Vous suivez », « Votre
+/// demande », « Dans la bibliothèque »), expliquée en info-bulle.
 class CalendarSourcePill extends StatelessWidget {
   const CalendarSourcePill({
     super.key,
@@ -496,31 +519,34 @@ class CalendarSourcePill extends StatelessWidget {
         ? AppColors.request.withValues(alpha: 0.35)
         : AppColors.glassBorder;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: borderColor),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CalendarSourceDot(source: source, ready: ready, size: 6),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppType.caption,
-                fontWeight: FontWeight.w700,
-                color: textColor,
+    return Tooltip(
+      message: CalendarFormat.sourceHint(source, ready: ready),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: borderColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CalendarSourceDot(source: source, ready: ready, size: 6),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppType.caption,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
