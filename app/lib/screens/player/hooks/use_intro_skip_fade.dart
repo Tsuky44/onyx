@@ -90,8 +90,9 @@ class IntroSkipFade {
   /// soit noire : la pastille pressée, ou un fondu interrompu en route.
   static const Duration closing = AppMotion.standard;
 
-  /// Le temps que l'image d'arrivée met à s'ouvrir, de la pastille à tout
-  /// l'écran. Le saut ne part qu'ensuite : la recherche ne se voit pas.
+  /// Le temps que l'image d'arrivée met à grandir, de la pastille à tout
+  /// l'écran. Elle part au saut, et la recherche ne part qu'ensuite : elle ne
+  /// se voit pas.
   static const Duration opening = AppMotion.reveal;
 
   /// Ce qu'on laisse au voile, sa durée écoulée, pour que son dernier noir
@@ -194,22 +195,11 @@ class IntroSkipFade {
     if (_phase != _Phase.idle || _spent || !_canFade) return;
 
     final left = Duration(seconds: nav.introCountdownSeconds);
-    final target = Duration(seconds: nav.introSkipTarget);
-    final wait = left - opening - painted;
-    if (wait > Duration.zero && _arrivalFor(target)) {
-      // L'image garde sa lumière : seul le son s'éteint, et l'image d'arrivée
-      // finit de s'ouvrir à l'heure du saut.
+    if (_arrivalFor(Duration(seconds: nav.introSkipTarget))) {
+      // L'image garde sa lumière jusqu'au bout : seul le son s'éteint. Au
+      // saut, l'image d'arrivée grandit depuis la pastille ([beginSkip]).
       _phase = _Phase.fading;
-      _rampTo(0, left - painted);
-      _dusk?.cancel();
-      _dusk = Timer(wait, () {
-        // La pastille a pu perdre sa pellicule entre-temps : le noir, alors.
-        if (_arrivalFor(target)) {
-          _open(target);
-        } else {
-          _darken(opening);
-        }
-      });
+      _rampTo(0, left);
       _arm(left + const Duration(seconds: 1));
       return;
     }
@@ -224,8 +214,9 @@ class IntroSkipFade {
 
   /// Le saut vers [target] est demandé, par le compte à rebours ou par la
   /// pastille pressée. Répond quand il peut partir : tout de suite si l'image
-  /// est déjà noire, sinon au bout d'un fondu court. Le noir tient ensuite
-  /// jusqu'à l'atterrissage.
+  /// est déjà noire, sinon quand l'écran est couvert, par l'image d'arrivée
+  /// qui grandit depuis la pastille ([opening]) ou par un fondu court au noir.
+  /// L'écran reste couvert jusqu'à l'atterrissage.
   ///
   /// Répond non quand autre chose a pris la lecture pendant ce fondu (une
   /// recherche, une pause, l'épisode suivant, la sortie) : le saut est annulé.

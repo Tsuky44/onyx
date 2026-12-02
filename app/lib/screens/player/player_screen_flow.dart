@@ -13,8 +13,31 @@ extension _PlayerFlow on _PlayerScreenState {
       pictureShown: _playerController.hasFirstFrame && !_introFade.holdsScreen,
     );
     _introFade.notePosition(_playerController.position);
+    _prepareSkipArrivals();
     unawaited(_syncMediaSession());
     _refreshPositionUi();
+  }
+
+  /// L'image où chaque saut à venir arrive, demandée dès que la lecture a ses
+  /// images : quand la pastille se montre, sa fenêtre l'a déjà. Une seule
+  /// demande par cible (`SkipArrival.prepare`).
+  void _prepareSkipArrivals() {
+    final previews = _playerController.timelinePreviews;
+    final arrival = previews?.arrival;
+    final nav = _episodeNav;
+    // Sans images de la barre, la pastille n'a pas de fenêtre d'où grandir.
+    if (previews?.manifest == null ||
+        arrival == null ||
+        nav == null ||
+        nav.isLoading) {
+      return;
+    }
+    final now = _playerController.position.inSeconds;
+    for (final target in nav.skipTargets(
+      mediaDurationSeconds: _playerController.duration.inSeconds,
+    )) {
+      if (target > now) unawaited(arrival.prepare(target));
+    }
   }
 
   void _onPlaybackCompleted() {

@@ -119,7 +119,7 @@ abstract final class OnyxChromeTheme {
     colors: [Color(0xD9000000), Color(0x00000000)],
   );
 
-  /// Le fond d'une image qui n'est pas encore là (la pellicule de « Passer
+  /// Le fond d'une image qui n'est pas encore là (la fenêtre de « Passer
   /// l'intro »).
   static const Color stage = Color(0xFF0A0A0A);
 

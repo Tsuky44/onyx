@@ -7,7 +7,7 @@ import 'package:onyx/screens/player/widgets/onyx/onyx_chrome_theme.dart';
 import 'package:onyx/screens/player/playback/skip_segments.dart';
 import 'package:onyx/screens/player/playback/timeline_previews.dart';
 import 'package:onyx/screens/player/widgets/onyx/onyx_skip_intro_button.dart';
-import 'package:onyx/screens/player/widgets/onyx/onyx_skip_intro_strip.dart';
+import 'package:onyx/screens/player/widgets/onyx/onyx_skip_intro_peek.dart';
 
 /// A 1x1 transparent PNG: enough for [Image] to decode in a widget test.
 final _png = Uint8List.fromList(const [
@@ -103,17 +103,27 @@ void main() {
     expect(holds, [true, false]);
   });
 
-  group('en pellicule', () {
-    // Une image toutes les 10 s : une intro de 0:42 à 1:58 en tient huit.
+  group('avec sa fenêtre', () {
+    // Une image toutes les 10 s : l'intro finit à 1:58, la vignette qui suit
+    // est la 13e.
     const manifest = {'interval': 10, 'count': 300, 'width': 320, 'height': 180};
+    const arrivalAt = Duration(seconds: 118);
 
-    Future<TimelinePreviews> previewsFor(WidgetTester tester) async {
+    Future<TimelinePreviews> previewsFor(
+      WidgetTester tester, {
+      bool withArrival = false,
+    }) async {
       final previews = TimelinePreviews(
         open: () async => manifest,
         fetch: (index) async => _png,
+        fetchExact: (second) async => _png,
       );
       addTearDown(previews.dispose);
       await previews.start();
+      if (withArrival) {
+        // Le décodage d'une image est un vrai travail asynchrone.
+        await tester.runAsync(() => previews.arrival!.prepare(arrivalAt.inSeconds));
+      }
       return previews;
     }
 
@@ -121,7 +131,7 @@ void main() {
       WidgetTester tester,
       TimelinePreviews? previews, {
       Duration? autoSkipIn = const Duration(seconds: 5),
-      Duration target = const Duration(seconds: 118),
+      Duration target = arrivalAt,
       SkipSegment segment = SkipSegment.intro,
       VoidCallback? onPressed,
       ValueChanged<bool>? onHoldChanged,
@@ -140,7 +150,6 @@ void main() {
               autoSkipIn: autoSkipIn,
               onHoldChanged: onHoldChanged,
               previews: previews,
-              position: const Duration(seconds: 42),
               target: target,
               segment: segment,
             ),
@@ -151,177 +160,98 @@ void main() {
       await tester.pump();
     }
 
-    final pellicule = find.byKey(const ValueKey('skip-intro-pellicule'));
+    final peek = find.byKey(const ValueKey('skip-intro-peek'));
+    final window = find.byType(SkipIntroPeekWindow);
+    final exact = find.byKey(const ValueKey('skip-intro-arrival-frame'));
     String seconds(WidgetTester tester) => tester
         .widget<Text>(find.byKey(const ValueKey('skip-intro-seconds')))
         .data!;
+    double exactOpacity(WidgetTester tester) => tester
+        .widget<AnimatedOpacity>(
+            find.descendant(of: window, matching: find.byType(AnimatedOpacity)))
+        .opacity;
 
-    testWidgets(
-        'avec les images de la barre, le compte à rebours défile en pellicule '
-        'et dit les secondes qui restent', (tester) async {
-      await pumpPill(tester, await previewsFor(tester));
+    testWidgets('la fenêtre montre la suite du film, plus le passage sauté',
+        (tester) async {
+      await pumpPill(tester, await previewsFor(tester, withArrival: true));
 
-      expect(pellicule, findsOneWidget);
+      expect(peek, findsOneWidget);
       expect(find.text('Passer l’intro'), findsOneWidget);
       expect(seconds(tester), '5');
-      // De 0:42 à 1:58 : les images 4 à 12, huit au plus dans la pellicule.
-      expect(
-        find.descendant(
-          of: find.byType(SkipIntroStripWindow),
-          matching: find.byType(Image),
-        ),
-        findsNWidgets(SkipIntroStrip.maxFrames),
-      );
-
-      final row = find.descendant(
-        of: find.byType(SkipIntroStripWindow),
-        matching: find.byType(Row),
-      );
-      final start = tester.getTopLeft(row).dx;
+      expect(tester.getSize(window), SkipIntroPeekWindow.size);
+      expect(tester.widget<RawImage>(exact).image, isNotNull);
+      expect(exactOpacity(tester), 1);
       await tester.pump(const Duration(milliseconds: 2500));
       expect(seconds(tester), '3');
-      // La pellicule file vers la gauche.
-      expect(tester.getTopLeft(row).dx, lessThan(start - 100));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sans images, ou pour un passage trop court, la pastille '
-        'garde son simple remplissage', (tester) async {
-      await pumpPill(tester, null);
-      expect(pellicule, findsNothing);
-      expect(find.byType(FractionallySizedBox), findsOneWidget);
-
-      // 0:42 à 0:50 : deux images, pas de quoi défiler.
-      await pumpPill(
-        tester,
-        await previewsFor(tester),
-        target: const Duration(seconds: 50),
+    testWidgets('le temps que l’image exacte arrive, la vignette d’après la '
+        'cible tient sa place, puis l’image apparaît en fondu', (tester) async {
+      final previews = await previewsFor(tester);
+      await pumpPill(tester, previews);
+      // La vignette demandée par la fenêtre arrive, et la fenêtre se redessine.
+      await tester.pump();
+      expect(SkipIntroPeekWindow.standInIndex(previews.manifest, arrivalAt), 13);
+      expect(previews.hasExact(13), isTrue, reason: 'demandée par la fenêtre');
+      expect(
+        find.descendant(of: window, matching: find.byType(Image)),
+        findsOneWidget,
       );
-      expect(pellicule, findsNothing);
+      expect(exactOpacity(tester), 0);
+
+      await tester.runAsync(() => previews.arrival!.prepare(arrivalAt.inSeconds));
+      await tester.pump();
+      expect(exactOpacity(tester), 1);
+      expect(tester.widget<RawImage>(exact).image, isNotNull);
     });
 
-    testWidgets('sans compte à rebours, pas de pellicule', (tester) async {
+    testWidgets('sans images, la pastille garde son simple remplissage',
+        (tester) async {
+      await pumpPill(tester, null);
+      expect(peek, findsNothing);
+      expect(find.byType(FractionallySizedBox), findsOneWidget);
+    });
+
+    testWidgets('sans compte à rebours, pas de fenêtre', (tester) async {
       await pumpPill(tester, await previewsFor(tester), autoSkipIn: null);
-      expect(pellicule, findsNothing);
+      expect(peek, findsNothing);
       expect(find.text('Passer l’intro'), findsOneWidget);
     });
 
-    /// Les images de la barre de lecture sont toutes dans la fenêtre de la
-    /// pastille, à leur taille de vignette : aucune sur la vidéo.
-    void expectNoImageOutside(WidgetTester tester) {
-      final images = find.byType(Image);
-      expect(
-        find
-            .descendant(
-              of: find.byType(SkipIntroStripWindow),
-              matching: images,
-            )
-            .evaluate()
-            .length,
-        images.evaluate().length,
-      );
-      for (final image in images.evaluate()) {
-        expect((image.renderObject! as RenderBox).size,
-            SkipIntroStripWindow.frame);
-      }
-    }
+    testWidgets('l’image grandit depuis la fenêtre entière, tant qu’elle est '
+        'à l’écran', (tester) async {
+      final previews = await previewsFor(tester, withArrival: true);
+      await pumpPill(tester, previews);
+      final arrival = previews.arrival!;
 
-    testWidgets(
-        'au bout du compte à rebours et après, aucune image ne sort de la '
-        'pastille', (tester) async {
-      await pumpPill(tester, await previewsFor(tester));
-      for (var i = 0; i < 70; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-        expectNoImageOutside(tester);
-      }
-      expect(find.byType(Image), findsNWidgets(SkipIntroStrip.maxFrames));
+      expect(arrival.canFlyTo(arrivalAt.inSeconds), isTrue);
+      expect(arrival.canFlyTo(60), isFalse, reason: 'une autre cible');
+      final origin = arrival.origin()!;
+      final shown = tester.getRect(window);
+      expect(origin.left, closeTo(shown.left, 0.5));
+      expect(origin.top, closeTo(shown.top, 0.5));
+      expect(origin.width, closeTo(SkipIntroPeekWindow.size.width, 0.5));
+      expect(origin.height, closeTo(SkipIntroPeekWindow.size.height, 0.5));
+
+      await pumpPill(tester, previews, autoSkipIn: null);
+      expect(arrival.canFlyTo(arrivalAt.inSeconds), isFalse,
+          reason: 'sans fenêtre à l’écran, rien n’en sort');
+      await tester.pumpWidget(const SizedBox());
+      expect(arrival.origin(), isNull);
     });
 
-    testWidgets('pressée, la pastille saute, et aucune image n’en sort',
-        (tester) async {
+    testWidgets('pressée, la pastille saute', (tester) async {
       var pressed = 0;
       await pumpPill(
         tester,
-        await previewsFor(tester),
+        await previewsFor(tester, withArrival: true),
         onPressed: () => pressed++,
       );
       await tester.pump(const Duration(seconds: 1));
-
-      await tester.tap(pellicule);
-      for (var i = 0; i < 15; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-        expectNoImageOutside(tester);
-      }
+      await tester.tap(peek);
+      await tester.pump();
       expect(pressed, 1);
-    });
-
-    group('avec l’image exacte de l’arrivée', () {
-      final arrivalFrame = find.byKey(const ValueKey('skip-intro-arrival-frame'));
-
-      Future<TimelinePreviews> previewsWithArrival(WidgetTester tester) async {
-        final previews = TimelinePreviews(
-          open: () async => manifest,
-          fetch: (index) async => _png,
-          fetchExact: (second) async => _png,
-        );
-        addTearDown(previews.dispose);
-        await previews.start();
-        // Le décodage d'une image est un vrai travail asynchrone.
-        await tester.runAsync(() => previews.arrival!.prepare(118));
-        return previews;
-      }
-
-      testWidgets('la dernière case la montre, à la place de l’image de la '
-          'barre', (tester) async {
-        final previews = await previewsWithArrival(tester);
-        await pumpPill(tester, previews);
-
-        expect(arrivalFrame, findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byType(SkipIntroStripWindow),
-            matching: find.byType(Image),
-          ),
-          findsNWidgets(SkipIntroStrip.maxFrames - 1),
-        );
-        expect(tester.getSize(arrivalFrame), SkipIntroStripWindow.frame);
-      });
-
-      testWidgets('elle part de sa case une fois la pellicule posée, de la '
-          'fenêtre entière avant', (tester) async {
-        final previews = await previewsWithArrival(tester);
-        await pumpPill(tester, previews);
-        final arrival = previews.arrival!;
-        final window = tester.getRect(find.byType(SkipIntroStripWindow));
-
-        expect(arrival.canFlyTo(118), isTrue);
-        expect(arrival.canFlyTo(60), isFalse, reason: 'une autre cible');
-        final early = arrival.origin()!;
-        expect(early.width, closeTo(window.width, 0.5));
-        expect(early.center.dx, closeTo(window.center.dx, 0.5));
-
-        await tester.pump(const Duration(seconds: 5));
-        final settled = arrival.origin()!;
-        expect(settled.width, closeTo(SkipIntroStripWindow.frame.width, 0.5));
-        expect(settled.height, closeTo(SkipIntroStripWindow.frame.height, 0.5));
-        expect(settled.center.dx, closeTo(window.center.dx, 0.5));
-        expect(
-          settled.center.dx,
-          closeTo(tester.getCenter(arrivalFrame).dx, 0.5),
-          reason: 'l’image s’ouvre de là où on la voit',
-        );
-      });
-
-      testWidgets('sans pellicule à l’écran, rien ne peut en sortir',
-          (tester) async {
-        final previews = await previewsWithArrival(tester);
-        await pumpPill(tester, previews, autoSkipIn: null);
-        expect(arrivalFrame, findsNothing);
-        expect(previews.arrival!.canFlyTo(118), isFalse);
-
-        await tester.pumpWidget(const SizedBox());
-        expect(previews.arrival!.origin(), isNull);
-      });
     });
 
     testWidgets(
@@ -345,8 +275,8 @@ void main() {
     });
 
     testWidgets(
-        'sous la souris la pellicule s’arrête ; elle s’en va, tout repart '
-        'du début', (tester) async {
+        'sous la souris le compte à rebours s’arrête ; elle s’en va, tout '
+        'repart du début', (tester) async {
       final holds = <bool>[];
       await pumpPill(
         tester,
@@ -358,7 +288,7 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(tester.getCenter(pellicule));
+      await mouse.moveTo(tester.getCenter(peek));
       await tester.pump();
       await tester.pump(const Duration(seconds: 10));
       expect(seconds(tester), '3', reason: 'en attente sous la souris');

@@ -236,32 +236,34 @@ void main() {
   });
 
   group('l’image d’arrivée', () {
-    // Du début de la fenêtre du fondu à l'ouverture de l'image : elle finit de
-    // s'ouvrir, et d'être à l'écran, à l'heure du saut.
-    final untilOpening =
-        IntroSkipFade.window - IntroSkipFade.opening - IntroSkipFade.painted;
+    /// Le temps que l'image grandisse et soit à l'écran : la recherche ne part
+    /// qu'ensuite.
+    final covered = IntroSkipFade.opening + IntroSkipFade.painted;
 
-    test('a le temps de s’ouvrir dans les deux dernières secondes', () {
-      expect(untilOpening, greaterThan(Duration.zero));
-    });
-
-    onBench('prête, c’est elle qui couvre la vidéo : pas de noir, et elle a '
-        'fini de s’ouvrir à l’heure du saut', (tester, bench) async {
+    onBench('prête, l’intro garde sa lumière jusqu’au bout : seul le son '
+        's’éteint', (tester, bench) async {
       bench.arrivalReady = true;
       bench.enterIntro();
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 4999));
       expect(bench.dark, isFalse);
       expect(bench.arrival, isNull, reason: 'l’intro se voit encore');
+      expect(bench.gain, lessThan(0.2), reason: 'le son s’éteint');
+      expect(bench.skips, 0);
+    });
 
-      await tester.pump(untilOpening - _ms);
-      expect(bench.arrival, isNull);
-      await tester.pump(_ms);
+    onBench('au saut elle grandit depuis la pastille, et la recherche part '
+        'quand elle couvre l’écran', (tester, bench) async {
+      bench.arrivalReady = true;
+      bench.enterIntro();
+      await tester.pump(const Duration(seconds: 5));
+      expect(bench.skips, 1);
       expect(bench.arrival, bench.nav.introSkipTarget);
       expect(bench.fade.arrival.value.over, IntroSkipFade.opening);
-      expect(bench.skips, 0, reason: 'elle s’ouvre avant le saut');
+      expect(bench.departures, 0, reason: 'la recherche se verrait');
 
-      await tester.pump(IntroSkipFade.opening + IntroSkipFade.painted);
-      expect(bench.skips, 1);
+      await tester.pump(covered - _ms);
+      expect(bench.departures, 0);
+      await tester.pump(_ms);
       expect(bench.departures, 1);
       expect(bench.dark, isFalse, reason: 'jamais de noir avec elle');
       expect(bench.gain, 0);
@@ -273,7 +275,7 @@ void main() {
       bench.arrivalReady = true;
       bench.enterIntro();
       bench.play(25);
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5) + covered);
       expect(bench.departures, 1);
 
       bench.play(100);
@@ -285,8 +287,8 @@ void main() {
       expect(bench.gain, 1);
     });
 
-    onBench('pressée, la pastille l’ouvre aussitôt, et le saut attend qu’elle '
-        'couvre l’écran', (tester, bench) async {
+    onBench('pressée, la pastille la fait grandir aussitôt, et le saut attend '
+        'qu’elle couvre l’écran', (tester, bench) async {
       bench.arrivalReady = true;
       bench.enterIntro();
       await tester.pump(const Duration(seconds: 1));
@@ -295,20 +297,18 @@ void main() {
       expect(bench.arrival, isNotNull);
       expect(bench.dark, isFalse);
       expect(bench.fade.awaitsBlack, isTrue);
-      await tester.pump(
-        IntroSkipFade.opening + IntroSkipFade.painted - _ms,
-      );
+      await tester.pump(covered - _ms);
       expect(bench.departures, 0, reason: 'la recherche se verrait');
       await tester.pump(_ms);
       expect(bench.departures, 1);
       expect(bench.arrival, isNotNull);
     });
 
-    onBench('interrompue, elle s’efface et le son revient',
-        (tester, bench) async {
+    onBench('interrompue en grandissant, elle s’efface, le son revient et le '
+        'saut ne part pas', (tester, bench) async {
       bench.arrivalReady = true;
       bench.enterIntro();
-      await tester.pump(const Duration(seconds: 3) + untilOpening);
+      await tester.pump(const Duration(seconds: 5));
       expect(bench.arrival, isNotNull);
 
       bench.fade.interrupt();
@@ -316,13 +316,14 @@ void main() {
       expect(bench.fade.arrival.value.over, IntroSkipFade.back);
       await tester.pump(IntroSkipFade.back + IntroSkipFade.step);
       expect(bench.gain, 1);
+      expect(bench.departures, 0);
     });
 
     onBench('un saut qui n’arrive jamais la retire au bout de son délai',
         (tester, bench) async {
       bench.arrivalReady = true;
       bench.enterIntro();
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5) + covered);
       expect(bench.departures, 1);
       await tester.pump(IntroSkipFade.landingLimit - _ms);
       expect(bench.arrival, isNotNull);

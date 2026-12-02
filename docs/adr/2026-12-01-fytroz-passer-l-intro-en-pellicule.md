@@ -1,6 +1,7 @@
 # « Passer l'intro » compte à rebours en pellicule
 
-- **Statut :** accepté. Maquette animée « Intro 2 · Pellicule » choisie par l'utilisateur le
+- **Statut :** accepté, la pellicule remplacée le 2026-12-02 : la fenêtre montre la suite du film
+  (`2026-12-02-fytroz-la-pastille-montre-la-suite.md`). Maquette animée « Intro 2 · Pellicule » choisie par l'utilisateur le
   2026-12-01, moins son image d'arrivée en plein écran (point 3), retirée le même jour sur retour de
   l'utilisateur. Vérifié par les tests de widget ; ceux de cette correction, écrits sans Flutter sur la
   machine, **n'ont pas été lancés ici**.

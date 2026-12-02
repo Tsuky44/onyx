@@ -33,7 +33,7 @@ void main() {
       'widgets/intro_fade_veil.dart',
       'widgets/skip_arrival_flight.dart',
       'widgets/onyx/onyx_skip_intro_button.dart',
-      'widgets/onyx/onyx_skip_intro_strip.dart',
+      'widgets/onyx/onyx_skip_intro_peek.dart',
     ]) {
       expect(read(name), isNot(matches(RegExp(r'\bOverlay(Entry|Portal)?\b'))),
           reason: 'Posée sur la page, une image survivrait au lecteur et '
@@ -53,7 +53,7 @@ void main() {
         .toSet();
     expect(
       shownBy,
-      {'onyx_progress_bar.dart', 'onyx_skip_intro_strip.dart'},
+      {'onyx_progress_bar.dart', 'onyx_skip_intro_peek.dart'},
       reason: 'Les images de la barre de lecture se montrent en vignette, sous '
           'le pointeur et dans la pastille. Ailleurs, elles passeraient pour '
           'l’image du film, dont elles n’ont ni l’instant ni le cadrage.',
@@ -76,9 +76,11 @@ void main() {
         reason: 'Une question posée reste au-dessus de tout.');
     expect(screen, contains('hasArrival: (target) =>'),
         reason: 'Sans elle le fondu ne sait pas qu’une image est prête.');
-    expect(read('player_screen_overlays.dart'),
-        contains('?.prepare(nav.introSkipTarget)'),
-        reason: 'Demandée au moment du saut, elle arriverait après lui.');
+    expect(read('player_screen_flow.dart'),
+        contains('if (target > now) unawaited(arrival.prepare(target));'),
+        reason: 'Demandée au moment du saut, elle arriverait après lui : la '
+            'pastille doit l’avoir dès qu’elle se montre.');
+    expect(read('player_screen_flow.dart'), contains('_prepareSkipArrivals();'));
     expect(read('player_screen_chrome.dart'),
         contains('fit: engineVideoFit(_displayMode.fit),'),
         reason: 'À une autre place que l’image du film, elle sauterait en lui '

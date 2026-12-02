@@ -157,12 +157,6 @@ extension _PlayerOverlays on _PlayerScreenState {
       _tabs.close();
     }
     _nextEpisodePageWasVisible = visible;
-    // L'image où le saut arrive se charge pendant le compte à rebours.
-    final nav = _episodeNav;
-    if (nav != null && nav.showSkipIntro && nav.introAutoSkipActive) {
-      unawaited(_playerController.timelinePreviews?.arrival
-          ?.prepare(nav.introSkipTarget));
-    }
     _introFade.follow(_episodeNav);
     _safeSetState(() {});
   }

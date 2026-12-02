@@ -85,7 +85,6 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
                         autoSkipIn: skipIntroCountdown,
                         onHoldChanged: onSkipIntroHold,
                         previews: previews,
-                        position: position,
                         target: skipIntroTarget,
                         segment: skipSegment,
                         capsule: true,

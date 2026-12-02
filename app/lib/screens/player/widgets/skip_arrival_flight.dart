@@ -6,7 +6,7 @@ import '../../../theme/app_motion.dart';
 import '../hooks/use_intro_skip_fade.dart';
 import '../playback/native_video_framing.dart';
 import '../playback/skip_arrival.dart';
-import 'onyx/onyx_skip_intro_strip.dart';
+import 'onyx/onyx_skip_intro_peek.dart';
 
 /// L'image d'arrivée d'un saut d'intro, qui sort de la pastille et s'ouvre
 /// sur tout l'écran, y tient le temps que la lecture se pose dessous, puis
@@ -203,7 +203,7 @@ class _SkipArrivalFlightState extends State<SkipArrivalFlight>
       window,
       picture,
       opacity: shown,
-      radius: SkipIntroStripWindow.frameRadius * (1 - t),
+      radius: SkipIntroPeekWindow.radius * (1 - t),
       backed: backed,
     );
   }

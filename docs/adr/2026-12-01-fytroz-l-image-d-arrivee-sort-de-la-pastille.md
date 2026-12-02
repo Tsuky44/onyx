@@ -1,6 +1,8 @@
 # L'image d'arrivée sort de la pastille
 
-- **Statut :** accepté. Demande de l'utilisateur du 2026-12-01 : pendant le compte à rebours, charger
+- **Statut :** accepté, points 3 et 4 remplacés le 2026-12-02
+  (`2026-12-02-fytroz-la-pastille-montre-la-suite.md`) : l'image se charge dès que le passage est
+  connu, la fenêtre ne montre qu'elle, et elle grandit au saut. Demande de l'utilisateur du 2026-12-01 : pendant le compte à rebours, charger
   le moment où la lecture reprend, puis faire aller l'image de la pastille sur l'écran, sans
   chargement visible. Écrit sans Flutter ni FFmpeg sur la machine : le Go est testé (arguments,
   forme, route), **le Dart n'est ni compilé, ni joué, ni vu sur un appareil**.

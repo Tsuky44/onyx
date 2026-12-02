@@ -330,11 +330,32 @@ class EpisodeNavigationController extends ChangeNotifier {
     bool inside(({int start, int end}) r) =>
         positionSeconds >= r.start && positionSeconds < r.end;
 
-    final recap = _recapFromChapters(mediaDurationSeconds: mediaDurationSeconds);
+    final (:recap, :intro) =
+        _skipRanges(mediaDurationSeconds: mediaDurationSeconds);
     if (recap != null && inside(recap)) {
       return (kind: SkipSegment.recap, end: recap.end);
     }
+    if (intro != null && inside(intro)) {
+      return (kind: SkipSegment.intro, end: intro.end);
+    }
+    return null;
+  }
 
+  /// Où finissent les passages que la lecture sautera d'elle-même : seule
+  /// leur pastille a une fenêtre, et l'image où chaque saut arrive s'y
+  /// prépare d'avance (`SkipArrival`).
+  List<int> skipTargets({int? mediaDurationSeconds}) {
+    final (:recap, :intro) =
+        _skipRanges(mediaDurationSeconds: mediaDurationSeconds);
+    return [
+      if (recap != null && PlaybackPreferencesStorage.autoSkipRecap) recap.end,
+      if (intro != null && PlaybackPreferencesStorage.autoSkipIntro) intro.end,
+    ];
+  }
+
+  ({({int start, int end})? recap, ({int start, int end})? intro}) _skipRanges(
+      {int? mediaDurationSeconds}) {
+    final recap = _recapFromChapters(mediaDurationSeconds: mediaDurationSeconds);
     final db = timestamps;
     final dbIntro = db != null &&
             db.isPlausibleIntro(mediaDurationSeconds: mediaDurationSeconds) &&
@@ -344,10 +365,7 @@ class EpisodeNavigationController extends ChangeNotifier {
     // Les chapitres du fichier d'abord, la base ne comble que leur absence.
     final intro = _bestIntroFromChapters(mediaDurationSeconds: mediaDurationSeconds) ??
         dbIntro;
-    if (intro != null && inside(intro)) {
-      return (kind: SkipSegment.intro, end: intro.end);
-    }
-    return null;
+    return (recap: recap, intro: intro);
   }
 
   ({int start, int end})? _firstPlausibleChapter(
