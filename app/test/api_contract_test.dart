@@ -14,6 +14,7 @@ import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
 import 'package:onyx/models/request_feed.dart';
 import 'package:onyx/models/request_release.dart';
+import 'package:onyx/models/server_activity.dart';
 import 'package:onyx/services/api_types.dart';
 import 'package:onyx/services/hls_session.dart';
 
@@ -183,6 +184,7 @@ void main() {
     expect(info.supports(ServerCapabilities.watchedByCredits), isTrue);
     expect(info.supports(ServerCapabilities.libraries), isTrue);
     expect(info.supports(ServerCapabilities.announcements), isTrue);
+    expect(info.supports(ServerCapabilities.activityLive), isTrue);
     expect(info.supports('une_capacite_inconnue'), isFalse);
 
     // Un serveur d'avant cette annonce : il répond, sans rien promettre.
@@ -194,6 +196,54 @@ void main() {
 
     expect(ServerCapabilities.tryParse('<html>'), isNull);
     expect(ServerCapabilities.tryParse({'status': 'down'}), isNull);
+  });
+
+  test('lectures en cours, en direct : position, rythme et silence', () {
+    final live = LiveActivity.fromJson(_contract('activity_live'));
+    expect(live.revision, 'revision-value');
+    expect(live.hold, greaterThan(Duration.zero));
+
+    final session = live.sessions.single;
+    expect(session.sessionId, 'session_id-value');
+    expect(session.mediaId, greaterThan(0));
+    expect(session.positionSeconds, greaterThan(0));
+    expect(session.durationSeconds, greaterThan(0));
+    expect(session.paused, isTrue);
+    expect(session.silent, isTrue);
+    expect(session.live!.position, greaterThan(Duration.zero));
+    expect(session.live!.rate, greaterThan(0));
+    expect(session.live!.jump, greaterThan(0));
+
+    // Un serveur ou un lecteur d'avant : rien à faire défiler.
+    final legacy = NowPlayingSession.fromJson(
+        {'session_id': 'tv', 'position_seconds': 75, 'duration_seconds': 3515});
+    expect(legacy.live, isNull);
+    expect(legacy.silent, isFalse);
+    expect(LivePosition.tryParse({'position_ms': 75000}), isNull);
+  });
+
+  // L'autre sens : ce que le lecteur envoie, sous les noms que lit
+  // `PlaybackReport` dans server/handlers/activity.go.
+  test('signal d’activité : l’avancée du lecteur', () {
+    expect(
+      const PlaybackPace(
+        position: Duration(milliseconds: 75250),
+        rate: 1.25,
+        beat: Duration(seconds: 5),
+        playId: 'ab12',
+      ).toJson(),
+      {
+        'position_ms': 75250,
+        'rate': 1.25,
+        'beat_ms': 5000,
+        'play_id': 'ab12',
+      },
+    );
+    final source =
+        File('../server/handlers/activity.go').readAsStringSync();
+    for (final key in ['position_ms', 'rate', 'beat_ms', 'play_id']) {
+      expect(source, contains('json:"$key"'));
+    }
   });
 
   test('session HLS : le barreau servi, celui demandé, et l’avertissement', () {

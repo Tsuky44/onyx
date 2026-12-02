@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../utils/on_screen.dart';
 import '../../../utils/win32_video_window_io.dart';
+import 'visible_part.dart';
 
 /// La surface vidéo de Windows quand mpv dessine lui-même avec `gpu-next`.
 ///
@@ -16,10 +17,14 @@ import '../../../utils/win32_video_window_io.dart';
 /// mpv ouvre sa fenêtre lui-même (sans `wid`) : elle a son propre fil et sa
 /// propre boucle de messages, que rien dans l'app n'a à faire tourner.
 class MpvWindowHost extends StatefulWidget {
-  const MpvWindowHost({super.key, required this.setProperty});
+  const MpvWindowHost({super.key, required this.setProperty, this.onVisible});
 
   /// Pose une option de la sortie vidéo de mpv, hors du thread de l'interface.
   final Future<void> Function(String name, String value) setProperty;
+
+  /// Ce qui se voit de la surface a changé : la fenêtre de mpv n'en couvre que
+  /// cette part, et son cadrage doit le savoir. Nul : toute la surface.
+  final ValueChanged<Rect?>? onVisible;
 
   @override
   State<MpvWindowHost> createState() => _MpvWindowHostState();
@@ -38,6 +43,9 @@ class _MpvWindowHostState extends State<MpvWindowHost>
   int _videoWindow = 0;
   List<int>? _placed;
   bool _visible = true;
+
+  /// La part de la surface que la fenêtre de mpv couvre, ou nul : entière.
+  Rect? _shown;
 
   /// Le trou n'est percé qu'une fois mpv en place : avant, on verrait le
   /// bureau à travers l'app.
@@ -123,8 +131,19 @@ class _MpvWindowHostState extends State<MpvWindowHost>
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     final ratio = View.of(context).devicePixelRatio;
-    final origin = box.localToGlobal(Offset.zero) * ratio;
-    final size = box.size * ratio;
+    // Les deux coins, pas le coin et la taille : rangée dans une vignette, la
+    // surface est mise à l'échelle par un parent, et sa taille de mise en page
+    // reste celle de l'écran. La fenêtre gardait alors toute sa taille, et la
+    // vignette montrait le coin de l'image au lieu de l'image.
+    final shown = visiblePartOf(box);
+    if (shown != _shown) {
+      _shown = shown;
+      widget.onVisible?.call(shown);
+    }
+    final part = shown ?? Offset.zero & box.size;
+    final origin = box.localToGlobal(part.topLeft) * ratio;
+    final end = box.localToGlobal(part.bottomRight) * ratio;
+    final size = end - origin;
     // La taille de la mise en page en cours, pas celle de la fenêtre : pendant
     // un redimensionnement, Windows et même `View.physicalSize` ont une image
     // d'avance sur elle, et l'écart passait pour une marge — mesuré, la vidéo
@@ -140,8 +159,8 @@ class _MpvWindowHostState extends State<MpvWindowHost>
     final insets = [
       left,
       top,
-      laidOut.width.round() - left - size.width.round(),
-      laidOut.height.round() - top - size.height.round(),
+      laidOut.width.round() - left - size.dx.round(),
+      laidOut.height.round() - top - size.dy.round(),
     ];
     // Le rang et la place se revérifient à chaque passage : une autre
     // fenêtre peut s'être glissée entre les deux, et mpv peut avoir bougé la

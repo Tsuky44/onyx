@@ -9,7 +9,7 @@ import '../../../../tv/nav/tv_region.dart';
 import '../../playback/skip_segments.dart';
 import '../../playback/timeline_previews.dart';
 import 'onyx_chrome_theme.dart';
-import 'onyx_skip_intro_strip.dart';
+import 'onyx_skip_intro_peek.dart';
 
 /// Skip-intro affordance: a bordered pill above the controls, shown
 /// only while an intro — or the recap before it — is playing.
@@ -19,10 +19,12 @@ import 'onyx_skip_intro_strip.dart';
 /// before the intro skips itself.
 ///
 /// Quand le fichier a les images de la barre de lecture ([previews]), ce
-/// compte à rebours se montre en pellicule : les images du passage filent
-/// dans une fenêtre de la pastille, et celle de l'arrivée s'ouvre en plein
-/// écran au moment du saut. Voir
-/// `docs/adr/2026-12-01-fytroz-passer-l-intro-en-pellicule.md`.
+/// compte à rebours a une fenêtre : le passage sauté y file en avance rapide,
+/// puis elle se pose sur la suite du film, l'image où le saut arrive
+/// (`SkipIntroPeekWindow`). Au saut, cette image grandit
+/// jusqu'à devenir celle du film (`SkipArrivalFlight`) ; sans elle, l'image
+/// s'éteint et revient (`IntroSkipFade`). Voir
+/// `docs/adr/2026-12-02-fytroz-la-pastille-montre-la-suite.md`.
 class OnyxSkipIntroButton extends StatefulWidget {
   final VoidCallback onPressed;
   final OnyxChromeMetrics metrics;
@@ -54,13 +56,15 @@ class OnyxSkipIntroButton extends StatefulWidget {
     this.target,
   });
 
-  /// Les images de la barre de lecture, pour la pellicule. Nul : la pastille
-  /// garde son simple remplissage.
+  /// Les images de la lecture, pour la fenêtre. Nul : la pastille garde son
+  /// simple remplissage.
   final TimelinePreviews? previews;
 
-  /// Où en est la lecture, et où le saut arrive : les deux bouts de la
-  /// pellicule. [position] n'est lue qu'à l'apparition de la pastille.
+  /// Où en est la lecture : l'avance rapide de la fenêtre part de là. Lue
+  /// seulement quand le compte à rebours part.
   final Duration? position;
+
+  /// Où le saut arrive : l'image que la fenêtre montre.
   final Duration? target;
 
   /// La capsule de verre du lecteur d'Apple, sur téléviseur (ADR-0124), au
@@ -84,16 +88,21 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
 
   BorderRadius get _radius => widget.capsule ? _round : _square;
 
-  /// La pellicule de ce passage, prise une fois : les images ne glissent pas
-  /// sous le défilement à mesure que la lecture avance.
-  SkipIntroStrip? _strip;
+  /// La fenêtre est à l'écran : l'image d'arrivée peut en sortir.
+  bool _peeking = false;
+
+  /// La fenêtre : c'est de là que l'image d'arrivée part.
   final GlobalKey _windowKey = GlobalKey();
+
+  /// Où en était la lecture au départ du compte à rebours : le début de
+  /// l'avance rapide, qui ne doit pas glisser avec la lecture.
+  Duration? _from;
 
   @override
   void initState() {
     super.initState();
-    _fill.addListener(_onFill);
     widget.previews?.addListener(_onPreviews);
+    widget.previews?.arrival?.attachOrigin(_arrivalOrigin);
     _syncFill();
   }
 
@@ -102,79 +111,46 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     super.didUpdateWidget(oldWidget);
     if (widget.previews != oldWidget.previews) {
       oldWidget.previews?.removeListener(_onPreviews);
+      oldWidget.previews?.arrival?.detachOrigin(_arrivalOrigin);
       widget.previews?.addListener(_onPreviews);
-      _strip = null;
+      widget.previews?.arrival?.attachOrigin(_arrivalOrigin);
     }
-    // Une autre cible, c'est un autre passage (le récap, puis l'intro).
-    if (widget.target != oldWidget.target) _strip = null;
-    if (widget.autoSkipIn != oldWidget.autoSkipIn) _syncFill();
+    // Un récap sauté débouche sur l'intro, parfois dans la même image : la
+    // durée n'a pas changé, mais c'est un compte à rebours neuf. Sans repartir
+    // du début, la pastille restait pleine, sur « 1 », pendant cinq secondes.
+    if (widget.autoSkipIn != oldWidget.autoSkipIn ||
+        widget.segment != oldWidget.segment) {
+      _syncFill();
+    }
   }
 
-  /// Le serveur vient de dire quelles images il a : la pellicule, qui
-  /// l'attendait, peut se monter.
+  /// Le serveur vient de dire s'il a des images : la fenêtre, qui
+  /// l'attendait, peut se monter. Les images elles-mêmes ne redessinent que
+  /// la fenêtre.
   void _onPreviews() {
-    if (mounted && _strip == null && widget.autoSkipIn != null) {
-      setState(() {});
-    }
+    if (mounted && _wantsPeek != _peeking) setState(() {});
   }
 
-  /// La pellicule, tant qu'un compte à rebours court et que le fichier a de
-  /// quoi la remplir.
-  SkipIntroStrip? _resolveStrip() {
-    if (widget.autoSkipIn == null) return null;
-    final position = widget.position;
-    final target = widget.target;
-    if (position == null || target == null) return null;
-    return _strip ??= SkipIntroStrip.between(
-      widget.previews,
-      from: position,
-      to: target,
+  /// Une fenêtre, tant qu'un compte à rebours court et que la lecture a des
+  /// images.
+  bool get _wantsPeek =>
+      widget.autoSkipIn != null &&
+      widget.target != null &&
+      widget.previews?.manifest != null;
+
+  /// Où la fenêtre est, dans les coordonnées de l'écran. Nul sans fenêtre à
+  /// l'écran : rien n'en sort.
+  Rect? _arrivalOrigin() {
+    final box = _windowKey.currentContext?.findRenderObject();
+    if (!_peeking || box is! RenderBox || !box.attached || !box.hasSize) {
+      return null;
+    }
+    // Deux coins plutôt qu'un coin et la taille : au focus de la télécommande,
+    // la pastille grossit (`TvFocusable`), et la fenêtre avec elle.
+    return Rect.fromPoints(
+      box.localToGlobal(Offset.zero),
+      box.localToGlobal(box.size.bottomRight(Offset.zero)),
     );
-  }
-
-  /// À partir d'où l'arrivée s'ouvre. Un peu avant la fin : le lecteur retire
-  /// la pastille à l'instant du saut, parfois une image avant que son
-  /// remplissage n'ait fini, et l'arrivée ne se serait alors jamais ouverte.
-  /// La pellicule est déjà posée sur sa dernière image à ce moment-là.
-  static const double _arrivalAt = 0.96;
-  bool _arrived = false;
-
-  void _onFill() {
-    if (_fill.value < _arrivalAt) {
-      _arrived = false;
-      return;
-    }
-    if (_arrived || !_fill.isAnimating) return;
-    _arrived = true;
-    _playArrival();
-  }
-
-  /// L'image d'arrivée s'ouvre depuis sa place dans la fenêtre. Sans elle
-  /// (pas de pellicule, ou pas encore chargée), le saut coupe comme avant.
-  void _playArrival() {
-    final image = _strip?.arrivalImage;
-    final window = _windowKey.currentContext;
-    if (image == null || window == null) return;
-    final from = SkipIntroArrival.rectOf(
-      window,
-      within: SkipIntroStripWindow.arrivalRect,
-    );
-    if (from == null) return;
-    SkipIntroArrival.play(context, image: image, from: from);
-  }
-
-  void _press() {
-    // Pressée en route, la pellicule n'est pas sur l'arrivée : l'image s'ouvre
-    // depuis toute la fenêtre.
-    final image = _strip?.arrivalImage;
-    final window = _windowKey.currentContext;
-    if (image != null && window != null) {
-      final from = SkipIntroArrival.rectOf(window);
-      if (from != null) {
-        SkipIntroArrival.play(context, image: image, from: from);
-      }
-    }
-    widget.onPressed();
   }
 
   void _syncFill() {
@@ -184,6 +160,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
       _fill.value = 0;
       return;
     }
+    _from = widget.position;
     _fill.duration = duration;
     _fill.forward(from: 0);
   }
@@ -193,6 +170,8 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     if (held) {
       _fill.stop();
     } else {
+      // Le compte à rebours repart de zéro, l'avance rapide d'où l'on est.
+      setState(() => _from = widget.position);
       _fill.forward(from: 0);
     }
     widget.onHoldChanged?.call(held);
@@ -201,6 +180,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
   @override
   void dispose() {
     widget.previews?.removeListener(_onPreviews);
+    widget.previews?.arrival?.detachOrigin(_arrivalOrigin);
     _fill.dispose();
     super.dispose();
   }
@@ -212,8 +192,8 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
 
   @override
   Widget build(BuildContext context) {
-    final strip = _resolveStrip();
-    if (strip != null) return _buildPellicule(strip);
+    _peeking = _wantsPeek;
+    if (_peeking) return _buildPeek(widget.previews!, widget.target!);
     return TvFocusable(
       onSelect: widget.onPressed,
       borderRadius: _radius,
@@ -270,17 +250,17 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     );
   }
 
-  /// La pastille en pellicule : une fenêtre de verre, le libellé et les
-  /// secondes à gauche, les images qui filent à droite, et un trait qui
-  /// s'allonge au pied.
-  Widget _buildPellicule(SkipIntroStrip strip) {
+  /// La pastille à fenêtre : du verre, le libellé et les secondes à gauche,
+  /// l'avance rapide vers la suite du film à droite, et un trait qui s'allonge
+  /// au pied.
+  Widget _buildPeek(TimelinePreviews previews, Duration target) {
     final seconds = widget.autoSkipIn!.inSeconds;
     return TvFocusable(
-      onSelect: _press,
+      onSelect: widget.onPressed,
       borderRadius: _window,
       focusScale: 1.06,
       child: Material(
-        key: const ValueKey('skip-intro-pellicule'),
+        key: const ValueKey('skip-intro-peek'),
         color: OnyxChromeTheme.glassSurfaceDense,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
@@ -289,7 +269,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
         ),
         child: InkWell(
           borderRadius: _window,
-          onTap: _press,
+          onTap: widget.onPressed,
           onHover: _hold,
           child: Stack(
             children: [
@@ -315,9 +295,11 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
                     const SizedBox(width: 10),
                     _SecondsLeft(fill: _fill, seconds: seconds),
                     const SizedBox(width: 12),
-                    SkipIntroStripWindow(
+                    SkipIntroPeekWindow(
                       key: _windowKey,
-                      strip: strip,
+                      previews: previews,
+                      from: _from ?? widget.position ?? target,
+                      target: target,
                       progress: _fill,
                     ),
                   ],

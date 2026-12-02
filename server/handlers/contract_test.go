@@ -192,6 +192,17 @@ func TestAPIContract(t *testing.T) {
 	linkTest.Service = "mediahub"
 	tmdbKeyTest := filled[tmdbKeyTestResult]()
 	tmdbKeyTest.Reason = tmdbReasonOK
+	// Le stockage de l'administration : la ligne est une struct embarquée non
+	// exportée, que le remplissage ne voit pas ; ses dates sont de vraies dates.
+	adminStorage := filled[adminStorageList]()
+	adminStorage.Items[0].mediaHubStorageItem = filled[mediaHubStorageItem]()
+	adminStorage.Items[0].Type = "show"
+	adminStorage.Items[0].AddedAt = "2026-01-02T03:04:05Z"
+	adminStorage.Items[0].LastPlayedAt = "2026-01-03T03:04:05Z"
+	adminStorage.Items[0].Requests[0].RequestedAt = "2026-01-01T03:04:05Z"
+	adminStorage.Items[0].Requests[0].Status = "available"
+	adminDeleted := filled[adminStorageDeleteResponse]()
+	adminDeleted.MediaHub.Manager = "sorraa"
 	// À la racine, parent est null : le contrat montre le cas d'un sous-dossier
 	// (parent rempli), et l'app lit aussi null.
 
@@ -233,6 +244,10 @@ func TestAPIContract(t *testing.T) {
 		"retro_status":         filled[RetroStatus](),
 		"retro_report":         filled[RetroReport](),
 		"calendar":             calendarResp,
+		"activity_live":        filled[ActivityLive](),
+		"admin_storage":        adminStorage,
+		"admin_storage_delete": adminDeleted,
+		"admin_storage_failed": filled[storageDeleteFailure](),
 	}
 
 	update := os.Getenv("ONYX_UPDATE_CONTRACT") != ""

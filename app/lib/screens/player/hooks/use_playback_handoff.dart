@@ -104,6 +104,12 @@ class PlaybackHandoffWatch extends ChangeNotifier {
     if (client == null || inParty() || handedOffTo != null || isLeaving()) {
       return;
     }
+    // « Reprendre ici » n'est pas encore arrivé au serveur : il nous dirait
+    // passés à l'autre appareil, et la lecture qu'on vient de relancer se
+    // remettrait en pause. Pareil d'une question posée juste avant.
+    final reporter = controller.reporter;
+    if (reporter.announcing) return;
+    final announcements = reporter.announcements;
     final PlaybackHandoff? handoff;
     try {
       handoff = await client.getPlaybackHandoff();
@@ -111,6 +117,7 @@ class PlaybackHandoffWatch extends ChangeNotifier {
       return; // Serveur plus ancien, ou réseau absent : on lit, simplement.
     }
     if (handoff == null || isLeaving() || handedOffTo != null) return;
+    if (reporter.announcing || reporter.announcements != announcements) return;
     pause();
     // Sa position d'ici est désormais en retard : quitter le lecteur ne doit
     // pas l'écrire par-dessus celle de l'appareil qui lit.

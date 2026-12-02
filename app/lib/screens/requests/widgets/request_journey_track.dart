@@ -39,6 +39,12 @@ class RequestJourneyTrack extends StatelessWidget {
   /// La largeur sous laquelle quatre noms ne tiennent plus côte à côte.
   static const double labelsFrom = 4 * labelWidth + 24;
 
+  /// L'abscisse du centre du premier point depuis le bord du parcours : ce qui
+  /// s'écrit dessous s'aligne sur lui. Une étape nommée centre son point sur
+  /// son nom ; sans les noms, le parcours commence par le point.
+  static double firstDotCenter({required bool labels}) =>
+      (labels ? labelWidth : dot) / 2;
+
   /// L'étape qui suit [index] est celle qu'on attend sans que rien n'y mène
   /// encore : le trait s'arrête entre les deux.
   bool _stopsShort(int index) =>

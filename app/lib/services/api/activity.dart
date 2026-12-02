@@ -13,6 +13,9 @@ mixin _ActivityEndpoints {
   /// Signal de lecture : ce que ce lecteur lit, où il en est, en pause ou non.
   /// Le serveur en tire les lectures en cours du tableau de bord et
   /// l'historique. Voir `server/handlers/activity.go`.
+  ///
+  /// [pace] dit en plus comment la position avance ; un serveur plus ancien
+  /// l'ignore.
   Future<void> reportPlayback({
     required int mediaId,
     required int positionSeconds,
@@ -21,6 +24,7 @@ mixin _ActivityEndpoints {
     required PlayMethod playMethod,
     String quality = '',
     String event = 'progress',
+    PlaybackPace? pace,
   }) async {
     await _dio.post('/api/playing', data: {
       'media_id': mediaId,
@@ -30,6 +34,7 @@ mixin _ActivityEndpoints {
       'play_method': playMethod.wire,
       if (quality.isNotEmpty) 'quality': quality,
       'event': event,
+      ...?pace?.toJson(),
     });
   }
 
@@ -79,6 +84,30 @@ mixin _ActivityEndpoints {
     return (response.data as List)
         .map((e) => NowPlayingSession.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Le serveur tient une requête ouverte sur les lectures en cours
+  /// ([pollLiveActivity]). Un serveur d'avant n'a que [getNowPlaying].
+  Future<bool> supportsLiveActivity() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null && info.supports(ServerCapabilities.activityLive);
+  }
+
+  /// Les lectures en cours, dès qu'elles changent. Sans [since], tout de
+  /// suite ; avec, le serveur garde la requête jusqu'à ce que la révision s'en
+  /// écarte, une dizaine de secondes au plus. Voir
+  /// `server/handlers/activity_live.go`.
+  Future<LiveActivity> pollLiveActivity({
+    String? since,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _dio.get(
+      '/api/admin/activity/live',
+      queryParameters: {if (since != null) 'since': since},
+      cancelToken: cancelToken,
+    );
+    return LiveActivity.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<List<PlaybackHistoryEntry>> getPlaybackHistory({

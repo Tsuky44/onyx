@@ -9,6 +9,7 @@ package mediahub
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,11 @@ import (
 
 // V1Path est la base de l'API d'intégration v1 de MediaHub.
 const V1Path = "/api/integrations/player/v1"
+
+// playerFeatures annonce à MediaHub ce que ce serveur sait lire
+// (X-Player-Features, séparé par des virgules) : `request-state` pour
+// Availability.RequestState.
+const playerFeatures = "request-state"
 
 // maxResponseSize borne ce qu'on lit d'une réponse : une page de demandes
 // tient en quelques dizaines de Ko.
@@ -43,6 +49,19 @@ type StatusError struct {
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("mediahub: HTTP %d", e.Status)
+}
+
+// Refusal rend ce que le compagnon lui-même a répondu : { error, code }. Faux
+// quand le corps n'est pas le sien : la page d'un proxy posé devant lui.
+func (e *StatusError) Refusal() (message, code string, ok bool) {
+	var body struct {
+		Error string `json:"error"`
+		Code  string `json:"code"`
+	}
+	if json.Unmarshal(e.Body, &body) != nil || body.Error == "" {
+		return "", "", false
+	}
+	return body.Error, body.Code, true
 }
 
 // Account est le compte Onyx au nom duquel un appel est fait. Le zéro est un
@@ -75,6 +94,10 @@ func (c Client) Configured() bool { return c.base() != "" && c.key() != "" }
 func (c Client) do(ctx context.Context, method, path string, as Account, query url.Values, body []byte) (int, []byte, error) {
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+c.key())
+	// Ce que ce serveur sait lire. Sans cette annonce, MediaHub ne dit pas
+	// « en attente » d'un titre qui n'a qu'une demande : un Onyx qui ignore
+	// requestState en ferait perdre « Lire » à un titre de sa bibliothèque.
+	header.Set("X-Player-Features", playerFeatures)
 	if as.Username != "" {
 		header.Set("X-Player-Username", as.Username)
 	}
@@ -110,12 +133,12 @@ func (c Client) roundTrip(ctx context.Context, method, path string, header http.
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
+		return 0, nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
 	if err != nil {
-		return 0, nil, fmt.Errorf("%w: read body: %v", ErrUnreachable, err)
+		return 0, nil, fmt.Errorf("%w: read body: %w", ErrUnreachable, err)
 	}
 	return resp.StatusCode, raw, nil
 }

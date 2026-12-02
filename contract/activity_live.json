@@ -1,0 +1,36 @@
+{
+  "revision": "revision-value",
+  "hold_ms": 1,
+  "sessions": [
+    {
+      "session_id": "session_id-value",
+      "user_id": 2,
+      "username": "username-value",
+      "device_name": "device_name-value",
+      "client": "client-value",
+      "address": "address-value",
+      "is_local": true,
+      "media_id": 3,
+      "media_type": "episode",
+      "title": "title-value",
+      "subtitle": "subtitle-value",
+      "show_title": "show_title-value",
+      "poster_url": "poster_url-value",
+      "position_seconds": 4,
+      "duration_seconds": 5,
+      "paused": true,
+      "play_method": "play_method-value",
+      "quality": "quality-value",
+      "started_at": "2026-01-02T03:04:05Z",
+      "updated_at": "2026-01-02T03:04:05Z",
+      "watched_seconds": 6,
+      "age_ms": 7,
+      "silent": true,
+      "live": {
+        "position_ms": 8,
+        "rate": 9.5,
+        "jump": 10
+      }
+    }
+  ]
+}

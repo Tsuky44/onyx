@@ -4,10 +4,10 @@
   "requestedAt": "2026-10-29T10:00:00.000Z", "updatedAt": "2026-10-29T11:30:00.000Z",
   "progress": null, "awaitingRelease": false, "waiting": null, "note": null, "requester": "lea",
   "availability": {
-    "status": "partial", "available": true, "awaitingRelease": false, "waiting": null, "expectedReleaseDate": null,
+    "status": "partial", "available": true, "awaitingRelease": false, "waiting": null, "expectedReleaseDate": null, "requestState": null,
     "seasons": [
-      { "seasonNumber": 1, "status": "available", "available": true, "totalEpisodes": 10 },
-      { "seasonNumber": 2, "status": "processing", "available": false, "totalEpisodes": 8 }
+      { "seasonNumber": 1, "status": "available", "available": true, "totalEpisodes": 10, "requestState": null },
+      { "seasonNumber": 2, "status": "processing", "available": false, "totalEpisodes": 8, "requestState": null }
     ]
   }
 }

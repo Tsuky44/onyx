@@ -1,0 +1,13 @@
+{
+  "requests": [
+    {
+      "id": 12, "mediaType": "movie", "tmdbId": 7, "title": "Closer", "posterPath": "/closer.jpg",
+      "seasons": [], "status": "approved", "statusCode": 2,
+      "requestedAt": "2026-05-08T18:20:00.000Z", "updatedAt": "2026-05-08T18:20:00.000Z",
+      "progress": null, "transfer": null, "arrived": null, "awaitingRelease": false,
+      "waiting": { "message": "Cette demande n’est pas encore partie au téléchargement.", "releaseDate": null, "nextAttemptAt": null },
+      "note": null
+    }
+  ],
+  "nextBefore": null
+}

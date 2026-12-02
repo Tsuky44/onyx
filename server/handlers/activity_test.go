@@ -27,6 +27,10 @@ func setupActivityTestDB(t *testing.T) *activityFixture {
 	if _, err := database.InitDB(filepath.Join(t.TempDir(), "activity.db")); err != nil {
 		t.Fatalf("InitDB: %v", err)
 	}
+	// Refermée avant que le dossier ne s'efface : Windows refuse d'effacer une
+	// base ouverte, et tous ces tests y échouaient pour cette seule raison.
+	db := database.DB
+	t.Cleanup(func() { _ = db.Close() })
 	mustExec := func(query string, args ...any) int {
 		t.Helper()
 		res, err := database.DB.Exec(query, args...)

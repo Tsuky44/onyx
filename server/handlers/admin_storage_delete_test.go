@@ -115,7 +115,7 @@ func TestAdminDeleteKeepsTheFilesWhenMediaHubCannotForgetTheShow(t *testing.T) {
 	bodies := mediaHubRemovals(t, http.StatusBadGateway, `{"error":"sorraa injoignable.","code":"manager_failed"}`)
 
 	rec := callAdminDelete(show, admin)
-	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "sorraa injoignable.") {
+	if rec.Code != http.StatusFailedDependency || !strings.Contains(rec.Body.String(), "sorraa injoignable.") {
 		t.Fatalf("HTTP %d %s", rec.Code, rec.Body.String())
 	}
 	if len(*bodies) != 1 || strings.Contains((*bodies)[0], "season") {

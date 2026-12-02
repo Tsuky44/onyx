@@ -147,6 +147,56 @@ void main() {
     expect(held.offer, RequestOffer.complete);
   });
 
+  test(
+      'une demande jamais partie est en attente, avec sa raison, et se '
+      'redemande', () {
+    final film = RequestMediaDetails.fromJson({
+      'id': 7,
+      'mediaType': 'movie',
+      'title': 'Closer',
+      'status': 'pending',
+      'resendable': true,
+      'waiting': {
+        'message': 'Cette demande n’est pas encore partie au téléchargement.',
+      },
+    });
+    expect(film.status, pending);
+    expect(film.resendable, isTrue);
+    expect(film.waitingMessage, contains('pas encore partie'));
+    // « Demander » ne revient pas : le titre a bien été demandé.
+    expect(film.offer, RequestOffer.none);
+    expect(film.resendableSeasons, isEmpty);
+
+    final show = RequestMediaDetails.fromJson({
+      'id': 8,
+      'mediaType': 'tv',
+      'title': 'Série',
+      'status': 'pending',
+      'resendable': true,
+      'seasons': [
+        {'number': 1, 'status': 'unknown'},
+        {'number': 2, 'status': 'pending', 'resendable': true},
+      ],
+    });
+    expect(show.resendableSeasons.map((s) => s.number), [2]);
+    // Les autres saisons restent à demander.
+    expect(show.requestableSeasons.map((s) => s.number), [1]);
+    expect(show.offer, RequestOffer.complete);
+  });
+
+  test('un serveur plus ancien ne propose jamais de redemander', () {
+    final show = RequestMediaDetails.fromJson({
+      'id': 8,
+      'mediaType': 'tv',
+      'status': 'pending',
+      'seasons': [
+        {'number': 1, 'status': 'pending'},
+      ],
+    });
+    expect(show.resendable, isFalse);
+    expect(show.resendableSeasons, isEmpty);
+  });
+
   test('un film se demande, ne se complète jamais', () {
     expect(_details(type: RequestMediaType.movie).offer, RequestOffer.request);
     expect(_details(type: RequestMediaType.movie, status: pending).offer,

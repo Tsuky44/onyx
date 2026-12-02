@@ -33,6 +33,7 @@
     "retro",
     "calendar",
     "request_withdraw",
-    "account_profile"
+    "account_profile",
+    "activity_live"
   ]
 }

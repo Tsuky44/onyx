@@ -6,15 +6,18 @@ import '../../../models/my_request.dart';
 import '../../../models/request_transfer.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
-import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/long_date.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
-import '../../../widgets/global/status_motion.dart';
 import '../request_stage.dart';
 import '../request_transfer_words.dart';
+import '../season_ranges.dart';
+import 'my_request_status_pill.dart';
+import 'request_journey_track.dart';
+import 'request_season_pills.dart';
 import 'request_stepper.dart';
+import 'request_waiting_note.dart';
 
 /// Ce que la modération propose sur une carte, ou null pour aucune action.
 class MyRequestActions {
@@ -31,9 +34,12 @@ class MyRequestActions {
 /// Une demande du compte, à la manière des cartes « Mes demandes » d'OnyxHub
 /// (`RequestCard`) : l'affiche à gauche, le type en surtitre, le titre, les
 /// saisons demandées et la date de la demande. Avec MediaHub (ADR-0089), la
-/// carte dit aussi le statut de chaque saison quand elles diffèrent, la raison
+/// carte dit aussi où en sont les saisons quand elles diffèrent, la raison
 /// d'attente ou le motif de refus, qui a demandé dans la liste de tous les
 /// comptes, et les décisions de qui modère.
+///
+/// Une série de vingt-trois saisons a la même carte qu'un film : ses saisons
+/// tiennent sur une ligne ([RequestSeasonPills]), elle a le même parcours.
 ///
 /// Une demande encore en route montre son parcours ([RequestStepper]) au lieu
 /// d'une pastille : « Approuvée » ne disait pas ce qui restait à venir. Une
@@ -75,9 +81,13 @@ class MyRequestCard extends StatelessWidget {
   /// parcours dix heures au lieu de se réduire à « Disponible ».
   bool get _followed => request.isInFlight || request.justArrived;
 
-  /// Le parcours ne se dessine que pour une demande suivie dont les saisons
-  /// en sont au même point : sinon chaque saison a sa pastille.
-  bool get _showsSteps => _followed && !request.hasMixedSeasons;
+  /// Sous le parcours d'un lot dont une partie est là et dont rien ne se
+  /// télécharge : le compagnon ne dit pas pourquoi le reste attend (le serveur
+  /// retire la raison d'un lot partiel), alors la carte dit qu'il attend.
+  String? get _stillMissing => request.waitingMessage == null &&
+          RequestTimeline.journeyStatus(request) == MyRequestStatus.partial
+      ? RequestTimeline.sentence(request)
+      : null;
 
   /// Sous le parcours franchi d'une demande arrivée depuis peu : quand elle
   /// est arrivée, et le temps mis à chaque étape puis en tout.
@@ -255,21 +265,10 @@ class MyRequestCard extends StatelessWidget {
   List<Widget> _identity({required bool compact}) {
     final isTv = request.mediaType == RequestMediaType.tv;
     final marks = <Widget>[
-      if (request.hasMixedSeasons)
-        // Des saisons à des stades différents : une pastille par saison dit
-        // lesquelles sont là.
-        for (final season in request.seasonStatuses)
-          MyRequestStatusPill(
-            status: season.status,
-            prefix: tr('S{0}', ['${season.number}']),
-            showTrack: request.progress == null,
-          )
-      else ...[
-        // Le parcours dit déjà où en est une demande en route.
-        if (!_showsSteps) MyRequestStatusPill(status: request.status),
-        if (isTv && request.seasons.isNotEmpty)
-          _SeasonsChip(seasons: request.seasons),
-      ],
+      // Le parcours dit déjà où en est une demande suivie.
+      if (!_followed) MyRequestStatusPill(status: request.status),
+      if (isTv && request.seasons.isNotEmpty)
+        _SeasonsChip(seasons: request.seasons),
     ];
     return [
       _TypeLabel(isTv: isTv),
@@ -297,7 +296,11 @@ class MyRequestCard extends StatelessWidget {
           ),
         ),
       ],
-      if (marks.isNotEmpty) ...[
+      if (request.hasMixedSeasons) ...[
+        // Des saisons à des stades différents : lesquelles sont là.
+        const SizedBox(height: 10),
+        RequestSeasonPills(seasons: request.seasonStatuses),
+      ] else if (marks.isNotEmpty) ...[
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -319,9 +322,9 @@ class MyRequestCard extends StatelessWidget {
     final importing = transfer?.step == RequestTransferStep.importing;
     final failed = transfer?.state == RequestTransferState.failed;
     return [
-      if (_showsSteps)
+      if (_followed)
         RequestStepper(
-          status: request.status,
+          status: RequestTimeline.journeyStatus(request),
           transfer: transfer,
           waiting: request.waitingMessage != null,
           progress: share,
@@ -358,10 +361,10 @@ class MyRequestCard extends StatelessWidget {
           ],
         ),
       ],
-      if (_recap case final recap?) ...[
+      if (_recap ?? _stillMissing case final line?) ...[
         const SizedBox(height: 10),
         Text(
-          recap,
+          line,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -372,17 +375,24 @@ class MyRequestCard extends StatelessWidget {
       ],
       if (_detail case final detail?) ...[
         const SizedBox(height: 10),
-        Text(
-          detail,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: AppType.caption,
-            color: request.status == MyRequestStatus.declined
-                ? AppColors.error
-                : AppColors.textSecondary,
+        if (request.status == MyRequestStatus.declined)
+          Text(
+            detail,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: AppType.caption,
+              color: AppColors.error,
+            ),
+          )
+        else
+          // Une raison d'attente ne se lit que d'une demande suivie : elle a
+          // toujours son parcours au-dessus, saisons inégales comprises.
+          RequestWaitingNote(
+            message: detail,
+            dotCenter:
+                RequestJourneyTrack.firstDotCenter(labels: labelledSteps),
           ),
-        ),
       ],
     ];
   }
@@ -436,9 +446,6 @@ class _SeasonsChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = seasons.length == 1
-        ? tr('Saison {0}', ['${seasons.first}'])
-        : tr('Saisons {0}', [seasons.join(', ')]);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -447,7 +454,9 @@ class _SeasonsChip extends StatelessWidget {
         border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
       ),
       child: Text(
-        label,
+        SeasonRanges.label(seasons),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontSize: AppType.caption,
           fontWeight: FontWeight.w700,
@@ -493,110 +502,6 @@ class _ModerationBar extends StatelessWidget {
             label: Text(tr('Approuver')),
           ),
       ],
-    );
-  }
-}
-
-/// La pastille de statut d'une demande, au code d'OnyxHub : un fond sourd,
-/// l'icône seule en couleur, un faisceau qui traverse une fois « Disponible »
-/// et une mince barre qui court sous « En cours ». [prefix] la fait précéder
-/// de sa saison quand les saisons d'une série diffèrent.
-class MyRequestStatusPill extends StatelessWidget {
-  const MyRequestStatusPill({
-    super.key,
-    required this.status,
-    this.prefix,
-    this.showTrack = true,
-  });
-
-  final MyRequestStatus status;
-  final String? prefix;
-
-  /// La barre indéterminée sous « En cours ».
-  final bool showTrack;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, icon, tint) = switch (status) {
-      MyRequestStatus.available => (
-          tr('Disponible'),
-          AppIcons.watched,
-          AppColors.success
-        ),
-      MyRequestStatus.partial => (
-          tr('Partiellement disponible'),
-          AppIcons.pending,
-          AppColors.warning
-        ),
-      MyRequestStatus.processing => (
-          tr('En cours'),
-          AppIcons.download,
-          AppColors.warning
-        ),
-      MyRequestStatus.approved => (
-          tr('Approuvée'),
-          AppIcons.check,
-          AppColors.textSecondary
-        ),
-      MyRequestStatus.pending => (
-          tr('En attente'),
-          AppIcons.schedule,
-          AppColors.warning
-        ),
-      MyRequestStatus.declined => (
-          tr('Refusée'),
-          AppIcons.close,
-          AppColors.error
-        ),
-    };
-    final available = status == MyRequestStatus.available;
-    // La barre court sans fin : en mode léger elle disparaît plutôt que de
-    // garder le moteur en train de dessiner (ADR-0086).
-    final track = showTrack &&
-        status == MyRequestStatus.processing &&
-        !AppMotion.reduced(context);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: available ? 0.06 : 0.04),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: available ? 0.15 : 0.1),
-          ),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: tint),
-                const SizedBox(width: 6),
-                Text(
-                  (prefix == null ? label : '$prefix · $label').toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: AppType.micro,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-            if (available) const Positioned.fill(child: StatusBeam()),
-            if (track)
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: -4,
-                child: StatusTrack(),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

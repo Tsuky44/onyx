@@ -1,0 +1,12 @@
+{
+  "status": "pending",
+  "available": false,
+  "awaitingRelease": false,
+  "waiting": { "message": "Cette demande n’est pas encore partie au téléchargement.", "releaseDate": null, "nextAttemptAt": null },
+  "expectedReleaseDate": null,
+  "requestState": "not_sent",
+  "seasons": [
+    { "seasonNumber": 1, "status": "unknown", "available": false, "totalEpisodes": 10, "requestState": null },
+    { "seasonNumber": 2, "status": "pending", "available": false, "totalEpisodes": null, "requestState": "not_sent" }
+  ]
+}

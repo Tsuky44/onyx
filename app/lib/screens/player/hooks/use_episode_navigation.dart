@@ -195,11 +195,15 @@ class EpisodeNavigationController extends ChangeNotifier {
           ? const Duration(seconds: autoSkipIntroSeconds)
           : null;
 
-  /// The intro has skipped itself and the seek has not landed yet. Position
-  /// ticks keep reporting the intro meanwhile — several seconds of them when
-  /// the seek rebuilds an HLS session — and each would bring the pill back
-  /// with a fresh countdown.
-  SkipSegment? _autoSkippedSegment;
+  /// Le passage qui vient d'être sauté, seul ou par la pastille, et que la
+  /// lecture n'a pas encore quitté pour de bon. Ses positions continuent
+  /// d'arriver entre-temps, plusieurs secondes durant quand le saut
+  /// reconstruit une session HLS, et chacune ramènerait la pastille avec un
+  /// compte à rebours neuf.
+  SkipSegment? _skippedSegment;
+
+  /// La seconde où la lecture a été vue hors de [_skippedSegment].
+  int? _leftSkippedAt;
 
   EpisodeNavigationController({
     required ApiClient apiClient,
@@ -326,11 +330,32 @@ class EpisodeNavigationController extends ChangeNotifier {
     bool inside(({int start, int end}) r) =>
         positionSeconds >= r.start && positionSeconds < r.end;
 
-    final recap = _recapFromChapters(mediaDurationSeconds: mediaDurationSeconds);
+    final (:recap, :intro) =
+        _skipRanges(mediaDurationSeconds: mediaDurationSeconds);
     if (recap != null && inside(recap)) {
       return (kind: SkipSegment.recap, end: recap.end);
     }
+    if (intro != null && inside(intro)) {
+      return (kind: SkipSegment.intro, end: intro.end);
+    }
+    return null;
+  }
 
+  /// Où finissent les passages que la lecture sautera d'elle-même : seule
+  /// leur pastille a une fenêtre, et l'image où chaque saut arrive s'y
+  /// prépare d'avance (`SkipArrival`).
+  List<int> skipTargets({int? mediaDurationSeconds}) {
+    final (:recap, :intro) =
+        _skipRanges(mediaDurationSeconds: mediaDurationSeconds);
+    return [
+      if (recap != null && PlaybackPreferencesStorage.autoSkipRecap) recap.end,
+      if (intro != null && PlaybackPreferencesStorage.autoSkipIntro) intro.end,
+    ];
+  }
+
+  ({({int start, int end})? recap, ({int start, int end})? intro}) _skipRanges(
+      {int? mediaDurationSeconds}) {
+    final recap = _recapFromChapters(mediaDurationSeconds: mediaDurationSeconds);
     final db = timestamps;
     final dbIntro = db != null &&
             db.isPlausibleIntro(mediaDurationSeconds: mediaDurationSeconds) &&
@@ -340,10 +365,7 @@ class EpisodeNavigationController extends ChangeNotifier {
     // Les chapitres du fichier d'abord, la base ne comble que leur absence.
     final intro = _bestIntroFromChapters(mediaDurationSeconds: mediaDurationSeconds) ??
         dbIntro;
-    if (intro != null && inside(intro)) {
-      return (kind: SkipSegment.intro, end: intro.end);
-    }
-    return null;
+    return (recap: recap, intro: intro);
   }
 
   ({int start, int end})? _firstPlausibleChapter(
@@ -407,7 +429,7 @@ class EpisodeNavigationController extends ChangeNotifier {
       }
     }
 
-    if (segment?.kind != _autoSkippedSegment) _autoSkippedSegment = null;
+    _noteSkippedSegment(segment?.kind, positionSeconds);
 
     if (segment == null) {
       if (showSkipIntro) {
@@ -415,7 +437,7 @@ class EpisodeNavigationController extends ChangeNotifier {
         _cancelIntroAutoSkip();
         notifyListeners();
       }
-    } else if (segment.kind == _autoSkippedSegment) {
+    } else if (segment.kind == _skippedSegment) {
       // Already skipped, still seeking: nothing to offer.
     } else if (!showSkipIntro || segment.kind != _skipSegment) {
       // Un récap regardé jusqu'au bout débouche sur l'intro : c'est une autre
@@ -460,6 +482,33 @@ class EpisodeNavigationController extends ChangeNotifier {
     }
   }
 
+  /// Le passage sauté est-il derrière la lecture ? Une position dehors ne le
+  /// dit pas : un saut annonce sa cible avant d'y être, et les positions
+  /// d'avant peuvent suivre cette annonce. Il faut que la seconde y avance.
+  void _noteSkippedSegment(SkipSegment? here, int positionSeconds) {
+    if (_skippedSegment == null) return;
+    final leftAt = _leftSkippedAt;
+    if (here == _skippedSegment) {
+      _leftSkippedAt = null;
+    } else if (leftAt == null || positionSeconds < leftAt) {
+      _leftSkippedAt = positionSeconds;
+    } else if (positionSeconds > leftAt) {
+      _skippedSegment = null;
+      _leftSkippedAt = null;
+    }
+  }
+
+  void _markSkipped() {
+    _skippedSegment = _skipSegment;
+    _leftSkippedAt = null;
+  }
+
+  /// Le saut demandé n'a pas eu lieu : le passage se propose de nouveau.
+  void forgetSkip() {
+    _skippedSegment = null;
+    _leftSkippedAt = null;
+  }
+
   /// Retient le passage à l'épisode suivant quand il lui manque la langue
   /// qu'on suit, et lève la carte qui pose la question. Rend vrai tant que
   /// l'enchaînement ne doit pas se faire.
@@ -489,28 +538,36 @@ class EpisodeNavigationController extends ChangeNotifier {
   /// nothing unless that segment's preference is on: the button then simply
   /// waits to be pressed.
   void _startIntroAutoSkip() {
-    final enabled = switch (_skipSegment) {
-      SkipSegment.recap => PlaybackPreferencesStorage.autoSkipRecap,
-      SkipSegment.intro => PlaybackPreferencesStorage.autoSkipIntro,
-    };
-    if (!enabled) return;
+    if (!_autoSkipEnabled) return;
     introAutoSkipActive = true;
     introAutoSkipFrozen = false;
     introAutoSkipHeld = false;
     _runIntroCountdown();
   }
 
+  bool get _autoSkipEnabled => switch (_skipSegment) {
+        SkipSegment.recap => PlaybackPreferencesStorage.autoSkipRecap,
+        SkipSegment.intro => PlaybackPreferencesStorage.autoSkipIntro,
+      };
+
   /// Le compte à rebours de l'intro, depuis le début.
   void _runIntroCountdown() {
     _introCountdownSeconds = autoSkipIntroSeconds;
     _introTimer?.cancel();
     _introTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      // Le réglage vient d'être coupé, peut-être depuis un autre appareil du
+      // compte : la proposition reste, sans compte à rebours.
+      if (!_autoSkipEnabled) {
+        _cancelIntroAutoSkip();
+        notifyListeners();
+        return;
+      }
       _introCountdownSeconds--;
       if (_introCountdownSeconds <= 0) {
         timer.cancel();
         introAutoSkipActive = false;
         showSkipIntro = false;
-        _autoSkippedSegment = _skipSegment;
+        _markSkipped();
         onAutoSkipIntro?.call();
         notifyListeners();
         return;
@@ -716,6 +773,7 @@ class EpisodeNavigationController extends ChangeNotifier {
   }
 
   void skipIntro() {
+    if (showSkipIntro) _markSkipped();
     showSkipIntro = false;
     _cancelIntroAutoSkip();
     notifyListeners();

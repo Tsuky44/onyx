@@ -24,7 +24,9 @@ import (
 // position par compte et par média, écrasée à chaque battement, et elle ne sait
 // ni sur quel appareil ni combien de temps on a réellement regardé. Le lecteur
 // envoie donc en plus un signal de lecture (POST /api/playing) — au démarrage,
-// toutes les 15 secondes, pause comprise, et à l'arrêt.
+// à chaque pause, reprise, saut ou changement de vitesse, à chaque battement
+// (cinq secondes en lecture, quinze en pause) et à l'arrêt. Ce qu'un écran en
+// direct en fait est dans activity_live.go.
 //
 // Les lectures en cours vivent en mémoire, une par session (donc par appareil).
 // Chacune tient une ligne de playback_history à jour : un redémarrage du
@@ -38,11 +40,20 @@ const (
 	// Time between two reports counts as watched only if the gap is plausible
 	// for a 15 s heartbeat. A longer gap is a suspended app, not a film.
 	playbackMaxCountedGap = 45 * time.Second
+	// La ligne d'historique d'une lecture qui se déroule se réécrit à ce
+	// rythme, pas à chaque signal : ils arrivent toutes les cinq secondes pour
+	// le direct, et la base n'a pas à en écrire trois fois plus. Un peu sous
+	// quinze secondes, pour qu'un battement à l'heure ne soit jamais sauté.
+	playbackHistoryEvery = 14 * time.Second
 	// A play reopened on the same device within this window continues its row.
 	playbackResumeWindow = 5 * time.Minute
 	// Plays shorter than this are an accidental open, not a viewing: they are
 	// dropped from the history once they end.
 	playbackMinSeconds = 30
+	// Le temps qu'un signal du lecteur remplacé peut encore être en route. Au
+	// delà, qu'il parle encore veut dire qu'il lit vraiment (deux onglets d'un
+	// même navigateur), et il reprend la place.
+	playbackReplacedWindow = time.Minute
 )
 
 // PlaybackReport is what the player sends (POST /api/playing).
@@ -56,6 +67,18 @@ type PlaybackReport struct {
 	Quality    string `json:"quality"`
 	// Event is "start", "progress" (default) or "stop".
 	Event string `json:"event"`
+	// PositionMs et Rate disent comment la position avance : à quel rythme, et
+	// d'où, à la milliseconde (la seconde entière sautait d'un affichage à
+	// l'autre). Absents d'une app plus ancienne. Voir [LivePosition].
+	PositionMs *int64   `json:"position_ms"`
+	Rate       *float64 `json:"rate"`
+	// BeatMs est le délai au bout duquel ce lecteur redonnera signe de vie
+	// quoi qu'il arrive : passé ce délai, il est muet.
+	BeatMs int64 `json:"beat_ms"`
+	// PlayID nomme le lecteur qui parle. Un appareil qui enchaîne en a deux un
+	// instant, et les derniers signaux du premier peuvent arriver après ceux du
+	// second : voir [activePlayback.replaced].
+	PlayID string `json:"play_id"`
 }
 
 // NowPlaying is one live playback, as shown on the dashboard.
@@ -81,12 +104,34 @@ type NowPlaying struct {
 	StartedAt  time.Time `json:"started_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 	Watched    int       `json:"watched_seconds"`
+	// AgeMs est l'âge du dernier signal, mesuré par l'horloge du serveur :
+	// l'heure d'un appareil ne se compare jamais à la sienne. Silent dit que
+	// le lecteur aurait dû se manifester depuis.
+	AgeMs  int64 `json:"age_ms"`
+	Silent bool  `json:"silent"`
+	// Live est absent quand le lecteur n'annonce pas son avancée.
+	Live *LivePosition `json:"live,omitempty"`
 }
 
 type activePlayback struct {
 	NowPlaying
 	showID    sql.NullInt64
 	historyID int64
+	// writtenAt date la dernière écriture de la ligne d'historique.
+	writtenAt time.Time
+	// watchedPart est le temps regardé qui ne fait pas encore une seconde.
+	watchedPart time.Duration
+	// L'avancée annoncée par le dernier signal, le numéro de son dernier saut
+	// arrière, et ce qui a déjà été dit du silence. Voir activity_live.go.
+	pace       pace
+	jump       uint64
+	toldSilent bool
+	// playID est le lecteur qui tient cette séance ; replaced, celui dont il a
+	// pris la place, dont un signal resté en route ne doit plus rien changer
+	// jusqu'à replacedUntil.
+	playID        string
+	replaced      string
+	replacedUntil time.Time
 	// handedOffTo names the device another start of the same title moved the
 	// play to (see playback_handoff.go); handedOffBy is that device's session.
 	handedOffTo string
@@ -97,6 +142,11 @@ type playbackTracker struct {
 	mu    sync.Mutex
 	now   func() time.Time
 	byKey map[[32]byte]*activePlayback
+
+	// Ce qu'attendent les tableaux de bord ouverts. Voir activity_live.go.
+	revision uint64
+	jumps    uint64
+	changed  chan struct{}
 }
 
 var playbackActivity = &playbackTracker{now: time.Now, byKey: make(map[[32]byte]*activePlayback)}
@@ -182,18 +232,27 @@ func normalizePlayMethod(raw string) string {
 // report applies one heartbeat. Database work happens outside the lock: a slow
 // write must not stall every other device's report.
 func (t *playbackTracker) report(key [32]byte, userID int, username string, client sessionClient, req PlaybackReport) error {
-	now := t.now()
-
 	t.mu.Lock()
+	// Lue sous le verrou : deux signaux rapprochés s'appliquent dans l'ordre de
+	// leur heure, sans quoi un instant serait compté deux fois.
+	now := t.now()
 	entry := t.byKey[key]
+	if entry != nil && req.PlayID != "" && entry.replaced == req.PlayID && now.Before(entry.replacedUntil) {
+		t.mu.Unlock()
+		return nil
+	}
 	var ended *activePlayback
-	if entry != nil && (entry.MediaID != req.MediaID || req.Event == "stop") {
+	// L'arrêt de l'épisode qu'on quitte part après l'envoi de son journal, et
+	// peut arriver derrière le début du suivant : il ne ferme que le sien.
+	lateStop := req.Event == "stop" && entry != nil && entry.MediaID != req.MediaID
+	if entry != nil && !lateStop && (entry.MediaID != req.MediaID || req.Event == "stop") {
 		t.countWatchedLocked(entry, now)
 		if req.Event == "stop" && entry.MediaID == req.MediaID {
 			entry.Position = req.Position
 		}
 		ended = entry
 		delete(t.byKey, key)
+		t.changedLocked()
 		entry = nil
 	}
 	t.mu.Unlock()
@@ -215,14 +274,33 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 			// A concurrent report won the race; keep its entry.
 			entry = existing
 		} else {
+			t.jumps++
+			created.jump = t.jumps
+			// La lecture commence quand elle entre dans la liste : le temps
+			// que la base a pris à l'ouvrir n'a pas été regardé.
+			created.UpdatedAt = t.now()
+			if ended != nil {
+				created.playID, created.replaced, created.replacedUntil = ended.playID, ended.replaced, ended.replacedUntil
+			}
 			t.byKey[key] = created
+			t.changedLocked()
 			entry = created
 		}
 		t.mu.Unlock()
 	}
 
 	t.mu.Lock()
+	now = t.now()
+	before := entry.NowPlaying
+	if req.PlayID != "" && entry.playID != req.PlayID {
+		entry.replaced, entry.replacedUntil = entry.playID, now.Add(playbackReplacedWindow)
+		entry.playID = req.PlayID
+	}
+	// Le temps écoulé se juge sur ce que le signal précédent disait, donc avant
+	// que celui-ci ne le remplace.
+	expected := entry.positionAt(now)
 	t.countWatchedLocked(entry, now)
+	moved := t.movePaceLocked(entry, paceOf(req), expected)
 	entry.Position = req.Position
 	if req.Duration > 0 {
 		entry.Duration = req.Duration
@@ -241,18 +319,39 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 	if req.Event == "start" {
 		t.handOffLocked(key, entry)
 	}
+	// Ce qui bouge à chaque signal ne change rien à ce qu'on en montre.
+	before.Position, before.UpdatedAt, before.Watched = entry.Position, entry.UpdatedAt, entry.Watched
+	changed := before != entry.NowPlaying
+	if moved || changed {
+		t.changedLocked()
+	}
+	write := changed || req.Event == "start" || now.Sub(entry.writtenAt) >= playbackHistoryEvery
+	if write {
+		entry.writtenAt = now
+	}
 	snapshot := *entry
 	t.mu.Unlock()
 
+	if !write {
+		return nil
+	}
 	return writeHistoryRow(&snapshot)
 }
 
 // countWatchedLocked credits the time since the last report, if the player was
-// playing during it.
+// playing during it. Un lecteur qui annonce une position immobile charge ou
+// remplit son tampon : personne ne regarde rien pendant ce temps, et quarante
+// secondes de chargement ne font pas une lecture.
 func (t *playbackTracker) countWatchedLocked(entry *activePlayback, now time.Time) {
 	gap := now.Sub(entry.UpdatedAt)
-	if !entry.Paused && gap > 0 && gap <= playbackMaxCountedGap {
-		entry.Watched += int(gap.Round(time.Second).Seconds())
+	still := entry.pace.known && entry.pace.rate == 0
+	if !entry.Paused && !still && gap > 0 && gap <= playbackMaxCountedGap {
+		// Le reste de l'arrondi passe au signal suivant : arrondir chaque
+		// écart à part perdrait tout d'une suite de signaux rapprochés.
+		total := entry.watchedPart + gap
+		whole := total.Round(time.Second)
+		entry.Watched += int(whole / time.Second)
+		entry.watchedPart = total - whole
 	}
 	entry.UpdatedAt = now
 }
@@ -357,6 +456,9 @@ func (t *playbackTracker) reap() {
 			delete(t.byKey, key)
 		}
 	}
+	if len(ended) > 0 {
+		t.changedLocked()
+	}
 	t.mu.Unlock()
 	for _, entry := range ended {
 		finishHistoryRow(entry)
@@ -367,6 +469,9 @@ func (t *playbackTracker) dropSession(key [32]byte) {
 	t.mu.Lock()
 	entry := t.byKey[key]
 	delete(t.byKey, key)
+	if entry != nil {
+		t.changedLocked()
+	}
 	t.mu.Unlock()
 	if entry != nil {
 		finishHistoryRow(entry)
@@ -374,17 +479,18 @@ func (t *playbackTracker) dropSession(key [32]byte) {
 }
 
 func (t *playbackTracker) list() []NowPlaying {
-	now := t.now()
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.listLocked(t.now())
+}
+
+func (t *playbackTracker) listLocked(now time.Time) []NowPlaying {
 	out := make([]NowPlaying, 0, len(t.byKey))
 	for _, entry := range t.byKey {
 		if now.Sub(entry.UpdatedAt) > playbackStaleAfter {
 			continue
 		}
-		item := entry.NowPlaying
-		item.UpdatedAt = item.UpdatedAt.UTC()
-		out = append(out, item)
+		out = append(out, entry.describe(now))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
 	return out

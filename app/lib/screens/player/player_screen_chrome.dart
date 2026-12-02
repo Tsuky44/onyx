@@ -45,6 +45,7 @@ extension _PlayerChrome on _PlayerScreenState {
       _popups.dismissTop();
       _tabs.close();
       _controlsTimer?.cancel();
+      _introFade.interrupt();
     }
     _safeSetState(() {
       _inPip = inPip;
@@ -259,6 +260,7 @@ extension _PlayerChrome on _PlayerScreenState {
   void _holdChromeWhile(bool holding) {
     if (holding) {
       _controlsTimer?.cancel();
+      _introFade.interrupt();
       _safeSetState(() => _showControls = true);
     } else {
       _hideControlsWithDelay();
@@ -301,18 +303,9 @@ extension _PlayerChrome on _PlayerScreenState {
   bool get _endCardVisible => _episodeNav?.showEndCard ?? false;
 
   /// How much of the screen the video keeps. It gives way to an end card
-  /// without ever being hidden: the credits stay visible and playing.
-  double get _videoScale => _nextEpisodePageVisible
-      ? PlayerVideoStage.nextEpisodeScale
-      : _endCardVisible
-          ? 0.34
-          : 1.0;
-
-  /// Le coin où l'image se range : en haut à droite devant l'épisode suivant,
-  /// à mi-hauteur devant une carte de fin.
-  Alignment get _videoAlignment => _nextEpisodePageVisible
-      ? PlayerVideoStage.nextEpisodeAlignment
-      : Alignment.centerLeft;
+  /// without ever being hidden: the credits stay visible and playing. Devant
+  /// l'épisode suivant, elle se range autrement : voir [_videoThumbnail].
+  double get _videoScale => _endCardVisible ? 0.34 : 1.0;
 
   void _showControlsTransient({bool byUser = true, bool pointer = false}) {
     // Nearly everything that raises the chrome does so because someone asked
@@ -446,7 +439,10 @@ extension _PlayerChrome on _PlayerScreenState {
     final inPip = DesktopPictureInPicture.shrinksWindow &&
         DesktopPictureInPicture.active.value;
     if (!mounted || _inDesktopPip == inPip) return;
-    if (inPip) _controlsTimer?.cancel();
+    if (inPip) {
+      _controlsTimer?.cancel();
+      _introFade.interrupt();
+    }
     _safeSetState(() {
       _inDesktopPip = inPip;
       if (inPip) _showControls = false;
@@ -571,7 +567,15 @@ extension _PlayerChrome on _PlayerScreenState {
   ///
   /// Une lecture figée que rien n'a relancée n'attend plus : elle a son
   /// panneau, comme un démarrage qui a dépassé son délai.
-  bool get _awaitingPicture =>
+  ///
+  /// Derrière un saut d'intro couvert (`IntroSkipFade.holdsScreen`), l'attente
+  /// ne se montre pas : l'écran est au fondu, qui ne se rend qu'une fois le
+  /// moteur reparti ([_engineWaits]). Allumé dessous, l'anneau restait le
+  /// temps de son propre fondu sur le film qui reprenait.
+  bool get _awaitingPicture => _engineWaits && !_introFade.holdsScreen;
+
+  /// Le moteur attend son image, que cela se montre ou non.
+  bool get _engineWaits =>
       !_playerController.rescueExhausted &&
       playerAwaitsPicture(
         hasFirstFrame: _playerController.hasFirstFrame,
@@ -588,6 +592,18 @@ extension _PlayerChrome on _PlayerScreenState {
         visible: _awaitingPicture,
         isTv: isTv,
         centreAt: _handheld ? OnyxChromeTheme.handheldCentreAt : 0.5,
+      );
+
+  /// L'image d'arrivée d'un saut d'intro, à la place exacte de l'image du
+  /// film : le cadrage que le moteur d'ici applique vraiment.
+  Widget _buildSkipArrival() => SkipArrivalFlight(
+        fade: _introFade,
+        arrival: _playerController.timelinePreviews?.arrival,
+        fit: engineVideoFit(_displayMode.fit),
+        aspectRatio: _playerController.videoAspectRatio,
+        activeArea: engineFramesActiveArea
+            ? _playerController.mediaTracks?.activeArea
+            : null,
       );
 
   Widget _buildChrome(bool isTv) {

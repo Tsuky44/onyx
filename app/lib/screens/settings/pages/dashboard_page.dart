@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../models/server_activity.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/live_activity_watch.dart';
 import '../../../theme/app_colors.dart';
 import '../../../utils/format.dart';
 import '../../../utils/on_screen.dart';
@@ -14,6 +15,7 @@ import '../settings_sections.dart';
 import '../widgets/admin/admin_pending.dart';
 import '../widgets/admin/dashboard_widgets.dart';
 import '../widgets/history_tile.dart';
+import '../widgets/live_activity_section.dart';
 import '../widgets/settings_ui.dart';
 import '../../../l10n/tr.dart';
 
@@ -29,14 +31,32 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> with OnScreenState {
-  static const _refreshEvery = Duration(seconds: 5);
+  /// Le rythme de ce qui n'est pas en direct : mémoire, base, transcodages.
+  /// Un écran de tableau de bord reste ouvert longtemps, et ce relevé compte
+  /// toute la bibliothèque ; les lectures en cours ont leur propre suivi
+  /// ([_activity]), qui relance aussi ce relevé quand une lecture commence ou
+  /// s'arrête.
+  static const _refreshEvery = Duration(seconds: 15);
 
   ServerInfo? _server;
-  List<NowPlayingSession>? _nowPlaying;
   List<PlaybackHistoryEntry>? _recent;
   AdminPending? _todo;
   String? _error;
   Timer? _timer;
+
+  late final LiveActivityWatch _activity = LiveActivityWatch(
+    supportsLive: () => context.read<ApiClient>().supportsLiveActivity(),
+    poll: (since, cancelToken) => context
+        .read<ApiClient>()
+        .pollLiveActivity(since: since, cancelToken: cancelToken),
+    list: () => context.read<ApiClient>().getNowPlaying(),
+  )..addListener(_followActivity);
+
+  /// Ce qui se lisait à la dernière réponse, et comment.
+  String? _playingKey;
+
+  bool get _canSeeActivity =>
+      context.read<AuthProvider>().permissions.manageUsers;
 
   @override
   void initState() {
@@ -45,16 +65,27 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     _loadTodo();
   }
 
-  /// Assez souvent pour suivre une barre de progression, pas au point de
-  /// charger le serveur : un écran de tableau de bord reste ouvert longtemps.
-  /// Seulement quand on le regarde — recouvert par l'historique ou fenêtre
-  /// réduite, il n'a rien à suivre ; au retour, il se remet à jour aussitôt.
+  /// Le droit de voir l'activité peut arriver après la page.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (isOnScreen && _canSeeActivity && !_activity.isRunning) {
+      _activity.start();
+    }
+  }
+
+  /// Seulement quand on le regarde : recouvert par l'historique ou fenêtre
+  /// réduite, il n'a rien à suivre. Au retour, il se remet à jour aussitôt.
   @override
   void didChangeOnScreen(bool onScreen) {
     final wasPaused = _timer == null;
     _timer?.cancel();
     _timer = null;
-    if (!onScreen) return;
+    if (!onScreen) {
+      _activity.stop();
+      return;
+    }
+    if (_canSeeActivity) _activity.start();
     _timer = Timer.periodic(_refreshEvery, (_) => _load(live: true));
     if (wasPaused && _server != null) {
       WidgetsBinding.instance
@@ -65,17 +96,37 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
   @override
   void dispose() {
     _timer?.cancel();
+    _activity.dispose();
     super.dispose();
+  }
+
+  /// « En lecture » et « Transcodages » suivent les lectures en direct au lieu
+  /// d'attendre le prochain relevé : deux chiffres qui se contredisent sur le
+  /// même écran se lisent comme une panne.
+  void _followActivity() {
+    final sessions = _activity.sessions;
+    if (sessions == null) return;
+    final key = [
+      for (final session in sessions)
+        '${session.sessionId}/${session.mediaId}/${session.playMethod.wire}',
+    ].join(' ');
+    final previous = _playingKey;
+    _playingKey = key;
+    if (previous != null && previous != key && mounted) _load(live: true);
+  }
+
+  Future<void> _refresh() async {
+    if (isOnScreen && _canSeeActivity) _activity.start();
+    await Future.wait([_load(), _loadTodo()]);
   }
 
   Future<void> _load({bool live = false}) async {
     final api = context.read<ApiClient>();
-    final canSeeActivity = context.read<AuthProvider>().permissions.manageUsers;
+    final canSeeActivity = _canSeeActivity;
     try {
       final results = await Future.wait<Object?>([
         api.getServerInfo(),
-        canSeeActivity ? api.getNowPlaying() : Future.value(null),
-        // L'activité récente bouge moins vite que les barres de progression.
+        // L'activité récente bouge moins vite que les lectures en cours.
         canSeeActivity && (!live || _recent == null)
             ? api.getPlaybackHistory(limit: 6)
             : Future.value(_recent),
@@ -83,8 +134,7 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
       if (!mounted) return;
       setState(() {
         _server = results[0] as ServerInfo;
-        _nowPlaying = results[1] as List<NowPlayingSession>?;
-        _recent = results[2] as List<PlaybackHistoryEntry>?;
+        _recent = results[1] as List<PlaybackHistoryEntry>?;
         _error = null;
       });
     } catch (e) {
@@ -104,7 +154,6 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     if (mounted) setState(() => _todo = pending);
   }
 
-  Future<void> _refresh() => Future.wait([_load(), _loadTodo()]);
 
   String _uptime(int seconds) {
     final days = seconds ~/ 86400;
@@ -207,25 +256,8 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
         ],
       );
 
-  Widget _nowPlayingGroup() {
-    final playing = _nowPlaying;
-    return SettingsGroup(
-      icon: Icons.play_circle_outline_rounded,
-      title: tr('En cours de lecture'),
-      subtitle: playing == null || playing.isEmpty
-          ? null
-          : trPlural(playing.length, '{0} lecture', '{0} lectures'),
-      children: [
-        if (playing == null)
-          const SettingsLoading()
-        else if (playing.isEmpty)
-          SettingsEmptyNote(tr('Aucune lecture en cours.'),
-              icon: Icons.nights_stay_outlined)
-        else
-          for (final session in playing) NowPlayingRow(session),
-      ],
-    );
-  }
+  /// Les lectures en cours suivent le serveur en direct ([_activity]).
+  Widget _nowPlayingGroup() => LiveActivitySection(_activity);
 
   Widget _serverGroup(ServerInfo server) {
     return SettingsGroup(

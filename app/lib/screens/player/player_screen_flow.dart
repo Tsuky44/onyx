@@ -9,10 +9,35 @@ extension _PlayerFlow on _PlayerScreenState {
     _episodeNav?.checkPosition(
       _playerController.position.inSeconds,
       mediaDurationSeconds: _playerController.duration.inSeconds,
-      pictureShown: _playerController.hasFirstFrame,
+      // Derrière le noir d'un saut, l'image d'arrivée n'est pas là non plus.
+      pictureShown: _playerController.hasFirstFrame && !_introFade.holdsScreen,
     );
+    _introFade.notePosition(_playerController.position);
+    _prepareSkipArrivals();
     unawaited(_syncMediaSession());
     _refreshPositionUi();
+  }
+
+  /// L'image où chaque saut à venir arrive, demandée dès que la lecture a ses
+  /// images : quand la pastille se montre, sa fenêtre l'a déjà. Une seule
+  /// demande par cible (`SkipArrival.prepare`).
+  void _prepareSkipArrivals() {
+    final previews = _playerController.timelinePreviews;
+    final arrival = previews?.arrival;
+    final nav = _episodeNav;
+    // Sans images de la barre, la pastille n'a pas de fenêtre d'où grandir.
+    if (previews?.manifest == null ||
+        arrival == null ||
+        nav == null ||
+        nav.isLoading) {
+      return;
+    }
+    final now = _playerController.position.inSeconds;
+    for (final target in nav.skipTargets(
+      mediaDurationSeconds: _playerController.duration.inSeconds,
+    )) {
+      if (target > now) unawaited(arrival.prepare(target));
+    }
   }
 
   void _onPlaybackCompleted() {
@@ -88,7 +113,11 @@ extension _PlayerFlow on _PlayerScreenState {
   /// Toute recherche voulue par la personne devant l'écran passe ici, pour que
   /// la séance, s'il y en a une, suive. Les recalages venus de la séance, eux,
   /// vont droit au contrôleur (voir [PlayerWatchParty]).
-  Future<void> _seekTo(int absoluteSeconds) async {
+  ///
+  /// [introSkip] pour le saut de l'intro lui-même : toute autre recherche rend
+  /// l'image et le son que son fondu éteignait.
+  Future<void> _seekTo(int absoluteSeconds, {bool introSkip = false}) async {
+    if (!introSkip) _introFade.interrupt();
     final target = absoluteSeconds < 0 ? 0 : absoluteSeconds;
     // Annoncé avant d'attendre : une reconstruction de session HLS peut
     // prendre plusieurs secondes, les autres n'ont pas à les attendre.
@@ -97,7 +126,7 @@ extension _PlayerFlow on _PlayerScreenState {
       unawaited(party.sendSeek(Duration(seconds: target),
           playing: _playerController.wantsPlay));
     }
-    await _playerController.seekToAbsoluteSeconds(target);
+    await _playerController.seekToAbsoluteSeconds(target, quiet: introSkip);
   }
 
   /// La lecture s'arrête parce qu'on l'a décidé (minuterie, autre appareil,
@@ -108,6 +137,7 @@ extension _PlayerFlow on _PlayerScreenState {
   void _pauseByChoice() => _playerController.pause();
 
   void _togglePlayPause() {
+    if (_introFade.awaitsBlack) return;
     // En pause parce que la lecture est passée ailleurs : relancer ici, c'est
     // la reprendre, pas lire en double.
     if (_handoff.handedOffTo != null) {
@@ -153,16 +183,43 @@ extension _PlayerFlow on _PlayerScreenState {
   Future<void> _autoSkipIntro() async {
     final nav = _episodeNav;
     if (nav == null || _isDisposing || !mounted) return;
-    await _seekTo(nav.introSkipTarget);
+    await _seekPastIntro(nav.introSkipTarget);
   }
 
   Future<void> _skipIntroFromControl() async {
     final nav = _episodeNav;
     if (nav == null || !nav.showSkipIntro) return;
-    final end = nav.introSkipTarget;
-    await _seekTo(end);
+    final skip = _seekPastIntro(nav.introSkipTarget);
+    // Rangée dès la pression : l'image s'éteint derrière, puis se cherche.
     nav.skipIntro();
+    try {
+      await skip;
+    } on Object {
+      // Demandé à la main, il peut se redemander. Le saut automatique, lui, ne
+      // se repropose pas : il échouerait en boucle, un noir toutes les cinq
+      // secondes.
+      nav.forgetSkip();
+      rethrow;
+    }
+    if (!mounted || _isDisposing || _isLeaving) return;
     _showControlsTransient();
+  }
+
+  /// Le saut de l'intro, seul ou demandé. Il attend que l'image soit noire :
+  /// ni l'ancienne ni la nouvelle ne se voient sauter. Refusé, l'image et le
+  /// son reviennent tout de suite, sans attendre la garde du fondu.
+  Future<void> _seekPastIntro(int target) async {
+    final nav = _episodeNav;
+    if (!await _introFade.beginSkip(Duration(seconds: target))) {
+      nav?.forgetSkip();
+      return;
+    }
+    try {
+      await _seekTo(target, introSkip: true);
+    } on Object {
+      _introFade.interrupt();
+      rethrow;
+    }
   }
 
   /// L'épisode suivant, lancé par le lecteur et non par quelqu'un : la fin du
@@ -376,6 +433,7 @@ extension _PlayerFlow on _PlayerScreenState {
     _tabs.close();
     _isEpisodeTransition = true;
     _isLeaving = true;
+    _introFade.cut();
     // La séance passe à l'épisode avec ce lecteur.
     if (_party.carryTo(next.media.id, fromParty: fromParty)) {
       resumeAtSeconds ??= 0;
@@ -436,6 +494,7 @@ extension _PlayerFlow on _PlayerScreenState {
   /// portrait sur iPhone (1.1.52). `test/player_handover_guard_test.dart`
   /// refuse un `pushReplacement` ailleurs dans le lecteur.
   void _replaceWithPlayer(PlayerScreen next) {
+    _introFade.cut();
     _isEpisodeTransition = true;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -510,7 +569,9 @@ extension _PlayerFlow on _PlayerScreenState {
         isWaiting: () => playerExitCannotWait(
           startupDone: _isInitialized,
           hasFirstFrame: _playerController.hasFirstFrame,
-          awaitingPicture: _awaitingPicture,
+          // L'attente du moteur, même cachée derrière un saut couvert : une
+          // sortie qui ne l'attend pas reste figée sur le serveur.
+          awaitingPicture: _engineWaits,
         ),
         cancelPending: _playerController.cancelStreams,
         // Tout de suite, pas à la destruction de l'écran : celle-ci n'arrive
@@ -528,6 +589,7 @@ extension _PlayerFlow on _PlayerScreenState {
           // Le délai de démarrage n'a plus rien à annoncer : sans cela son
           // panneau pouvait tomber au milieu du fondu de sortie.
           _startupWatchdog?.cancel();
+          _introFade.cut();
           _safeSetState(() => _isLeaving = true);
           // Quitter le lecteur, c'est quitter la séance : les autres
           // continuent.

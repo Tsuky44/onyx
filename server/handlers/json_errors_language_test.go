@@ -74,7 +74,7 @@ func TestErrorsWithoutMiddlewareStayFrench(t *testing.T) {
 
 func TestMediaHubErrorsFollowTheLanguageOfTheRequest(t *testing.T) {
 	handler := i18n.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeMediaHubError(w, http.StatusBadGateway, "{0} ne répond pas", "MediaHub")
+		writeMediaHubError(w, statusDependencyFailed, "{0} ne répond pas", "MediaHub")
 	}))
 	req := httptest.NewRequest(http.MethodGet, "/api/mediahub/anything", nil)
 	req.Header.Set("Accept-Language", "en")
@@ -90,7 +90,7 @@ func TestMediaHubErrorsFollowTheLanguageOfTheRequest(t *testing.T) {
 func TestWriteJSONFailureTranslatesOnlyOurOwnErrors(t *testing.T) {
 	respond := func(err error) string {
 		handler := i18n.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeJSONFailure(w, http.StatusBadGateway, err)
+			writeJSONFailure(w, statusDependencyFailed, err)
 		}))
 		req := httptest.NewRequest(http.MethodGet, "/api/x", nil)
 		req.Header.Set("Accept-Language", "en")

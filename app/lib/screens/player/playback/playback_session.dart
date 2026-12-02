@@ -264,6 +264,12 @@ abstract interface class PlaybackSession {
   Future<void> pause();
   Future<void> seek(Duration position);
   Future<void> setVolume(double volume);
+
+  /// Un gain (0 à 1) par-dessus le volume, pour un fondu. [volume] n'en sait
+  /// rien : il rend toujours ce que [setVolume] a posé. Un moteur qui ne règle
+  /// pas son volume là où il joue (son envoyé tel quel à un ampli, navigateur
+  /// qui le réserve au système) l'accepte sans effet. Voir `GainedVolume`.
+  Future<void> setGain(double gain);
   Future<void> setRate(double rate);
   Future<void> setAudioTrack(PlaybackTrack track);
   Future<void> setSubtitles(SubtitleSelection selection);

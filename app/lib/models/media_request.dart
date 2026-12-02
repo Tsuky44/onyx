@@ -1,5 +1,6 @@
 import '../l10n/tr.dart';
 import 'media_details.dart' show EpisodeAirRef;
+import 'tmdb_image_url.dart';
 
 enum RequestMediaType { movie, tv }
 
@@ -82,9 +83,7 @@ class RequestMediaItem {
     );
   }
 
-  String? get posterUrl => posterPath == null || posterPath!.isEmpty
-      ? null
-      : 'https://image.tmdb.org/t/p/w500$posterPath';
+  String? get posterUrl => tmdbImageUrl(posterPath, 'w500');
   String? get backdropUrl => backdropPath == null || backdropPath!.isEmpty
       ? null
       : 'https://image.tmdb.org/t/p/original$backdropPath';
@@ -139,6 +138,10 @@ class RequestSeason {
   /// d'elle-même).
   final bool requested;
 
+  /// Demandée, mais jamais partie chez le gestionnaire de téléchargement : le
+  /// serveur propose de la redemander, ce qui l'y envoie.
+  final bool resendable;
+
   const RequestSeason({
     required this.number,
     required this.name,
@@ -149,6 +152,7 @@ class RequestSeason {
     this.overview = '',
     this.availableEpisodes = 0,
     this.requested = false,
+    this.resendable = false,
   });
 
   factory RequestSeason.fromJson(Map<String, dynamic> json) {
@@ -162,6 +166,7 @@ class RequestSeason {
       overview: json['overview'] as String? ?? '',
       availableEpisodes: json['availableEpisodes'] as int? ?? 0,
       requested: json['requested'] as bool? ?? false,
+      resendable: json['resendable'] as bool? ?? false,
     );
   }
 
@@ -277,6 +282,13 @@ extension RequestMediaDetailsOffer on RequestMediaDetails {
             season,
       ];
 
+  /// Les saisons que « Redemander » renvoie : demandées, jamais parties. Vide
+  /// pour un film, et pour une série demandée sans dire ses saisons.
+  List<RequestSeason> get resendableSeasons => [
+        for (final season in seasons)
+          if (season.resendable) season,
+      ];
+
   RequestOffer get offer {
     final touched = status != RequestMediaStatus.unknown ||
         seasons.any((season) => season.status != RequestMediaStatus.unknown);
@@ -317,6 +329,12 @@ class RequestMediaDetails extends RequestMediaItem {
   /// Why the request has no download yet (already in French), or null.
   final String? waitingMessage;
 
+  /// Demandé, mais jamais parti chez le gestionnaire de téléchargement (une
+  /// demande faite avant qu'il ne remplace Radarr, par exemple) : la fiche le
+  /// dit en attente et propose « Redemander ». Faux avec un serveur ou un
+  /// MediaHub plus ancien, et avec OnyxHub ou Seerr.
+  final bool resendable;
+
   const RequestMediaDetails({
     required super.id,
     required super.mediaType,
@@ -352,6 +370,7 @@ class RequestMediaDetails extends RequestMediaItem {
     this.recommendations = const [],
     this.similar = const [],
     this.waitingMessage,
+    this.resendable = false,
   });
 
   factory RequestMediaDetails.fromJson(Map<String, dynamic> json) {
@@ -405,6 +424,7 @@ class RequestMediaDetails extends RequestMediaItem {
           json['lastEpisodeToAir'] ?? json['last_episode_to_air']),
       waitingMessage:
           (json['waiting'] as Map<String, dynamic>?)?['message'] as String?,
+      resendable: json['resendable'] as bool? ?? false,
       recommendations: recommendations
           .map(
               (item) => RequestMediaItem.fromJson(item as Map<String, dynamic>))

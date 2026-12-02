@@ -63,6 +63,15 @@ class NowPlayingSession {
   final DateTime startedAt;
   final int watchedSeconds;
 
+  /// Le lecteur aurait dû se manifester depuis : app tuée, réseau coupé,
+  /// appareil endormi. Faux aussi pour un serveur qui ne le dit pas encore.
+  final bool silent;
+
+  /// Où en est la lecture et comment elle avance, pour compter entre deux
+  /// réponses. Null quand le serveur ou le lecteur ne le dit pas encore : la
+  /// position est alors celle du dernier signal, et rien ne défile.
+  final LivePosition? live;
+
   const NowPlayingSession({
     required this.sessionId,
     required this.userId,
@@ -84,6 +93,8 @@ class NowPlayingSession {
     required this.quality,
     required this.startedAt,
     required this.watchedSeconds,
+    this.silent = false,
+    this.live,
   });
 
   /// « Severance » pour un épisode, le titre pour un film.
@@ -120,7 +131,99 @@ class NowPlayingSession {
         quality: _str(json['quality']),
         startedAt: _date(json['started_at']),
         watchedSeconds: _int(json['watched_seconds']),
+        silent: json['silent'] as bool? ?? false,
+        live: LivePosition.tryParse(json['live']),
       );
+}
+
+/// Où en est une lecture à l'instant où le serveur a répondu, et à quel rythme
+/// elle avance. Aucune heure : l'app compte depuis la réception, quelle que
+/// soit l'horloge de chacun. Miroir de `server/handlers/activity_live.go`.
+class LivePosition {
+  final Duration position;
+
+  /// 1 en lecture, 1,25 ou 2 en accéléré, 0 en pause ou pendant que le lecteur
+  /// remplit son tampon.
+  final double rate;
+
+  /// Change à chaque vrai saut arrière et à chaque séance. Le même numéro avec
+  /// une position plus basse est un recalage, pas un retour voulu.
+  final int jump;
+
+  const LivePosition({
+    required this.position,
+    required this.rate,
+    required this.jump,
+  });
+
+  static LivePosition? tryParse(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final position = json['position_ms'];
+    final rate = json['rate'];
+    if (position is! num || rate is! num) return null;
+    return LivePosition(
+      position: Duration(milliseconds: position.toInt()),
+      rate: rate.toDouble(),
+      jump: _int(json['jump']),
+    );
+  }
+}
+
+/// La réponse de `GET /api/admin/activity/live`.
+class LiveActivity {
+  /// Opaque : se renvoie telle quelle pour attendre le changement suivant.
+  final String revision;
+
+  /// Le temps que le serveur peut garder la prochaine requête.
+  final Duration hold;
+
+  final List<NowPlayingSession> sessions;
+
+  const LiveActivity({
+    required this.revision,
+    required this.hold,
+    required this.sessions,
+  });
+
+  factory LiveActivity.fromJson(Map<String, dynamic> json) => LiveActivity(
+        revision: _str(json['revision']),
+        hold: Duration(milliseconds: _int(json['hold_ms'])),
+        sessions: (json['sessions'] as List? ?? const [])
+            .map((e) => NowPlayingSession.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// Ce qu'un lecteur annonce de son avancée dans son signal d'activité.
+class PlaybackPace {
+  /// À la milliseconde : la seconde entière faisait hésiter le temps affiché
+  /// d'un signal au suivant.
+  final Duration position;
+
+  /// Voir [LivePosition.rate].
+  final double rate;
+
+  /// Le délai au bout duquel ce lecteur redonnera signe de vie quoi qu'il
+  /// arrive. Passé ce délai, le serveur le sait muet.
+  final Duration beat;
+
+  /// Le lecteur qui parle, pour que ses derniers signaux ne se prennent pas
+  /// pour ceux du suivant sur le même appareil.
+  final String playId;
+
+  const PlaybackPace({
+    required this.position,
+    required this.rate,
+    required this.beat,
+    required this.playId,
+  });
+
+  Map<String, Object> toJson() => {
+        'position_ms': position.inMilliseconds,
+        'rate': rate,
+        'beat_ms': beat.inMilliseconds,
+        'play_id': playId,
+      };
 }
 
 class PlaybackHistoryEntry {

@@ -255,6 +255,11 @@ jobs:
         working-directory: app
         run: flutter pub get
 
+      # Gradle le telecharge sinon au milieu du build, en une seule tentative :
+      # une archive abimee faisait echouer toute la publication.
+      - name: Installer le NDK Android
+        run: bash scripts/ci/install-ndk.sh
+
       - name: Build APK
         working-directory: app
         run: |

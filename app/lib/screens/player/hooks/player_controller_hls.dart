@@ -119,13 +119,19 @@ extension PlayerControllerHls on PlayerController {
 
   /// Reload the HLS session at a new absolute position (large seeks in HLS mode,
   /// where segments outside the sliding window no longer exist).
-  Future<void> reloadHlsAtPosition(int newPositionSeconds) async {
+  ///
+  /// [quiet] : voir [seekToAbsoluteSeconds]. Porté jusqu'à l'ouverture de la
+  /// session, 3 à 6 s plus tard : la fenêtre posée à la recherche serait
+  /// passée, et le changement de qualité affiché tiendrait l'écran couvert.
+  Future<void> reloadHlsAtPosition(int newPositionSeconds,
+      {bool quiet = false}) async {
     if (_media == null || _apiClient == null || currentQuality == null) return;
     // Pendant un changement de qualité, la qualité visée est celle qui arrive,
     // pas celle qui s'en va.
     await _openHlsSession(
         quality: _hlsQualityInFlight ?? currentQuality!,
-        startSeconds: newPositionSeconds);
+        startSeconds: newPositionSeconds,
+        quiet: quiet);
   }
 
   /// Core HLS (re)launch: ask the server for a fresh session, open its master
@@ -174,6 +180,7 @@ extension PlayerControllerHls on PlayerController {
     // playback was BEFORE the seek, and the user cannot see what they clicked
     // until the video finally starts.
     position = Duration(seconds: startSeconds);
+    announced.begin(position);
     _onPositionChanged?.call();
     if (!quiet) _onQualitySwitchingChanged?.call();
 
@@ -269,6 +276,7 @@ extension PlayerControllerHls on PlayerController {
       _forceDuration(hls.totalDuration);
       position = Duration(seconds: startSeconds);
       _hlsSwapInFlight = false;
+      announced.settle();
       _onPositionChanged?.call();
 
       _reapplySelectionsAfterLoad();
@@ -288,6 +296,7 @@ extension PlayerControllerHls on PlayerController {
       // Must reopen even on failure: leaving the gate shut would freeze the
       // reported position for the rest of the session.
       _hlsSwapInFlight = false;
+      announced.release();
       if (!_disposed) _onQualitySwitchingChanged?.call();
     } finally {
       _hlsQualityInFlight = null;
@@ -318,7 +327,10 @@ extension PlayerControllerHls on PlayerController {
   ///
   /// [quiet] : c'est l'Auto qui remonte. Ni sablier ni durée remise à zéro —
   /// celle de la session était déjà celle du fichier.
-  Future<void> switchToDirectPlay({bool quiet = false}) async {
+  Future<void> switchToDirectPlay({bool quiet = false}) =>
+      announced.hold(position, () => _reopenDirectPlay(quiet: quiet));
+
+  Future<void> _reopenDirectPlay({required bool quiet}) async {
     if (_media == null || _apiClient == null) return;
     if (currentQuality == null) return;
 
@@ -461,8 +473,16 @@ extension PlayerControllerHls on PlayerController {
   /// current one can serve. Rewinding — the common case, and previously a full
   /// re-transcode with a spinner — is now a plain seek through already-produced
   /// segments.
-  Future<void> seekToAbsoluteSeconds(int absoluteSeconds) async {
+  ///
+  /// [quiet] : la recherche se fait sous une image qui la couvre (le saut
+  /// d'une intro). Le sablier s'y tait comme derrière un changement de source
+  /// préparé : mpv se dit encore en tampon une fois reparti, et l'anneau
+  /// surgissait sur le film qui reprenait.
+  Future<void> seekToAbsoluteSeconds(int absoluteSeconds,
+      {bool quiet = false}) async {
     final target = absoluteSeconds < 0 ? 0 : absoluteSeconds;
+    if (quiet) _quietSwapUntil = DateTime.now().add(_quietSwapWindow);
+    announced.retarget(Duration(seconds: target));
     _noteDisturbance();
     _stats.noteSeek();
     _rescue?.noteSeek(target);
@@ -482,7 +502,7 @@ extension PlayerControllerHls on PlayerController {
         "-> ${within ? 'seek in session' : 'rebuild session'}");
 
     if (!within) {
-      await reloadHlsAtPosition(target);
+      await reloadHlsAtPosition(target, quiet: quiet);
       return;
     }
     // Reflect the target before awaiting mpv, so the bar tracks the click even
@@ -500,6 +520,7 @@ extension PlayerControllerHls on PlayerController {
   /// ensuite par la vitesse.
   Future<void> seekToAbsolutePosition(Duration target) async {
     if (target.isNegative) target = Duration.zero;
+    announced.retarget(target);
     _noteDisturbance();
     _stats.noteSeek();
     _rescue?.noteSeek(target.inSeconds);

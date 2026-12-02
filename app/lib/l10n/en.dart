@@ -606,10 +606,24 @@ const Map<String, String> kEnglish = <String, String>{
   'Détection automatique terminée': 'Automatic detection finished',
   'Détection impossible — essayez le choix manuel TMDB':
       'Detection failed — try picking manually on TMDB',
-  'Détection terminée': 'Detection finished',
-  'Détruire après lecture': 'Destroy after viewing',
-  'Détruit après lecture': 'Destroyed after viewing',
-  'EN DIRECT': 'LIVE',
+  'Détection terminée':
+      'Detection finished',
+  'Détruire après lecture':
+      'Destroy after viewing',
+  'Détruit après lecture':
+      'Destroyed after viewing',
+  'EN DIRECT':
+      'LIVE',
+  'CONNEXION…':
+      'CONNECTING…',
+  'CONNEXION PERDUE':
+      'CONNECTION LOST',
+  'Chargement de la vidéo':
+      'Loading video',
+  'Plus de nouvelles de cet appareil':
+      'No news from this device',
+  'à {0} min sur {1}':
+      'at {0} of {1} min',
   'Effacer ce compte et ses données de ce serveur':
       'Erase this account and its data from this server',
   'Effacer la clé': 'Clear the key',
@@ -3120,8 +3134,10 @@ const Map<String, String> kEnglish = <String, String>{
       '+ {0} more release arrived recently',
   '+ {0} autres releases arrivées depuis peu':
       '+ {0} more releases arrived recently',
-  '{0} release': '{0} release',
-  '{0} releases': '{0} releases',
+  '{0} release':
+      '{0} release',
+  '{0} releases':
+      '{0} releases',
   'Après un premier téléchargement': 'After a first download',
   'Au bout de 5 secondes ; un geste annule le saut.':
       'After 5 seconds; any input cancels the skip.',
@@ -3285,7 +3301,110 @@ const Map<String, String> kEnglish = <String, String>{
   'Mémoire': 'Memory',
   'Méthode': 'Method',
   'Regarde {0}': 'Watching {0}',
-  'Regardé': 'Watched',
+  '{0} à {1}':
+      '{0} to {1}',
+  'Approuvées':
+      'Approved',
+  'Partielles':
+      'Partial',
+  'Une partie est là, le reste attend':
+      'Part of it is here, the rest is waiting',
+  'Redemander':
+      'Request again',
+  'Désélectionner':
+      'Deselect',
+  'Sélectionner':
+      'Select',
+  'Supprimer la sélection ({0})':
+      'Delete selection ({0})',
+  '{0} série':
+      '{0} show',
+  '{0} séries':
+      '{0} shows',
+  'La suppression continue : interrompez-la pour fermer.':
+      'Deletion is still running: stop it to close.',
+  'Suppression en cours':
+      'Deleting',
+  'Supprimé':
+      'Deleted',
+  'En échec':
+      'Failed',
+  'Non traité':
+      'Not processed',
+  'Suppression interrompue : {0} sur {1} supprimés.':
+      'Deletion stopped: {0} of {1} deleted.',
+  'Suppression en cours…':
+      'Deleting…',
+  'Suppression interrompue':
+      'Deletion stopped',
+  'Suppression terminée':
+      'Deletion finished',
+  'Vous êtes sur le point de supprimer {0}, soit {1}.':
+      'You are about to delete {0}, {1} in total.',
+  '{0} en échec':
+      '{0} failed',
+  'Espace récupéré':
+      'Space freed',
+  'Arrêt après le média en cours…':
+      'Stopping after the current title…',
+  'Finalisation…':
+      'Finishing…',
+  'Suppression de {0}':
+      'Deleting {0}',
+  'Supprimer ({0})':
+      'Delete ({0})',
+  'Termine le média en cours puis s’arrête':
+      'Finishes the current title, then stops',
+  'Interrompre':
+      'Stop',
+  '{0} média supprimé':
+      '{0} title deleted',
+  '{0} médias supprimés':
+      '{0} titles deleted',
+  'Supprimer {0} média':
+      'Delete {0} title',
+  'Supprimer {0} médias':
+      'Delete {0} titles',
+  '{0} série complète':
+      '{0} complete show',
+  '{0} séries complètes':
+      '{0} complete shows',
+  '{0} média en cours de lecture ne peut pas être supprimé.':
+      '{0} title is being watched and can’t be deleted.',
+  '{0} médias en cours de lecture ne peuvent pas être supprimés.':
+      '{0} titles are being watched and can’t be deleted.',
+  '{0} non traité':
+      '{0} not processed',
+  '{0} non traités':
+      '{0} not processed',
+  'Les fichiers ({0}) seront effacés du disque et retirés d’Onyx, pour tous les comptes.':
+      'The files ({0}) will be erased from disk and removed from Onyx for every account.',
+  'Suppression des fichiers…':
+      'Deleting files…',
+  'Suppression des fichiers et arrêt du suivi…':
+      'Deleting files and stopping tracking…',
+  'Suppression…':
+      'Deleting…',
+  'Cette action est irréversible et supprimera les fichiers.':
+      'This can’t be undone and will delete the files.',
+  'Arrêter le suivi (recommandé)':
+      'Stop tracking (recommended)',
+  'Retire aussi la surveillance du gestionnaire (Sorraa, Radarr ou Sonarr) pour éviter le retéléchargement.':
+      'Also stops the manager (Sorraa, Radarr or Sonarr) from monitoring it, so it isn’t downloaded again.',
+  'La suppression est en cours : attendez qu’elle se termine.':
+      'Deletion in progress: wait for it to finish.',
+  'Note : {0} sur 10':
+      'Rating: {0} out of 10',
+  'Voir plus':
+      'Show more',
+  'Emplacement':
+      'Location',
+  'Dernière lecture {0}':
+      'Last played {0}',
+  'Saison {0} : {1} épisodes vus sur {2}':
+      'Season {0}: {1} of {2} episodes watched',
+  'Regardé':
+      'Watched',
   'Rien en attente.': 'Nothing waiting.',
   'Réinitialiser les deux étapes': 'Reset two-step verification',
   'Sans code à la connexion': 'No code at sign-in',
@@ -3303,4 +3422,124 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} fiche mal identifiée ou incomplète': '{0} title misidentified or incomplete',
   '{0} fiches mal identifiées ou incomplètes': '{0} titles misidentified or incomplete',
   'À traiter': 'To do',
+  'Ajouté':
+      'Added',
+  'Réinitialiser ({0})':
+      'Reset ({0})',
+  'Filtre {0}':
+      '{0} filter',
+  'peu importe':
+      'any',
+  '{0} résultat':
+      '{0} result',
+  '{0} résultats':
+      '{0} results',
+  'Un mois de moins':
+      'One month less',
+  'Nombre de mois':
+      'Number of months',
+  'Un mois de plus':
+      'One month more',
+  '{1} sur {0} média':
+      '{1} of {0} title',
+  '{1} sur {0} médias':
+      '{1} of {0} titles',
+  'par {0}':
+      'by {0}',
+  'il y a {0} h':
+      '{0} h ago',
+  'hier':
+      'yesterday',
+  'Jamais':
+      'Never',
+  'Jamais regardé':
+      'Never watched',
+  'Regardé {0}':
+      'Watched {0}',
+  'Jamais demandé':
+      'Never requested',
+  'Demandé {0}':
+      'Requested {0}',
+  'Demandé {0} par {1}':
+      'Requested {0} by {1}',
+  'Jamais ou il y a plus de':
+      'Never or more than',
+  'Il y a plus de':
+      'More than',
+  'Dans les derniers':
+      'Within the last',
+  'Aucun filtre':
+      'No filter',
+  'Jamais lu par aucun utilisateur':
+      'Never played by any user',
+  'Jamais regardé, ou pas depuis {0} mois':
+      'Never watched, or not in the last {0} month(s)',
+  'Regardé, mais pas depuis {0} mois':
+      'Watched, but not in the last {0} month(s)',
+  'Regardé au cours des {0} derniers mois':
+      'Watched in the last {0} month(s)',
+  'Présent sans aucune demande':
+      'Here without any request',
+  'Jamais demandé, ou demandé il y a plus de {0} mois':
+      'Never requested, or requested more than {0} month(s) ago',
+  'Demandé il y a plus de {0} mois':
+      'Requested more than {0} month(s) ago',
+  'Demandé au cours des {0} derniers mois':
+      'Requested in the last {0} month(s)',
+  'Ajouté au serveur il y a plus de {0} mois':
+      'Added to the server more than {0} month(s) ago',
+  'Ajouté au cours des {0} derniers mois':
+      'Added in the last {0} month(s)',
+  '{0} Go et plus':
+      '{0} GB and over',
+  'jamais':
+      'never',
+  'jamais ou > {0} mois':
+      'never or > {0} mo',
+  '> {0} mois':
+      '> {0} mo',
+  '< {0} mois':
+      '< {0} mo',
+  'Trier par taille':
+      'Sort by size',
+  'Trier par date de dernière lecture':
+      'Sort by last played date',
+  'Trier par date de demande':
+      'Sort by request date',
+  'Le serveur actif a changé : rien n’a été supprimé.':
+      'The active server has changed: nothing was deleted.',
+  'Le serveur met trop de temps à répondre : la suppression se termine peut-être encore. Actualisez dans un instant.':
+      'The server is taking too long to answer: the deletion may still be finishing. Refresh in a moment.',
+  'Le serveur ne répond pas.':
+      'The server isn’t responding.',
+  '{1} regarde ce contenu en ce moment':
+      '{1} is watching this right now',
+  '{1} regardent ce contenu en ce moment':
+      '{1} are watching this right now',
+  'Média':
+      'Title',
+  'Ordre décroissant':
+      'Descending order',
+  'Ordre croissant':
+      'Ascending order',
+  'Espace libéré si la sélection est supprimée':
+      'Space freed if the selection is deleted',
+  '{0}, {1} à libérer':
+      '{0}, {1} to free',
+  'Supprimer la sélection':
+      'Delete selection',
+  'La connexion au serveur s’est coupée : la suppression se termine peut-être encore. Actualisez dans un instant.':
+      'The connection to the server was lost: the deletion may still be finishing. Refresh in a moment.',
+  'Compte supprimé':
+      'Deleted account',
+  'La réponse du serveur est illisible : le titre est peut-être déjà supprimé. Actualisez dans un instant.':
+      'The server’s answer could not be read: the title may already be deleted. Refresh in a moment.',
+  'Le proxy devant le serveur n’arrive pas à le joindre (code {0}) : rien n’a été supprimé.':
+      'The proxy in front of the server can’t reach it (code {0}): nothing was deleted.',
+  'Un proxy a répondu 502 à la place du serveur, et son explication s’est perdue : la suppression a été refusée, ou se termine encore. Actualisez dans un instant, et mettez le serveur Onyx à jour pour lire la raison.':
+      'A proxy answered 502 instead of the server, and its explanation was lost: the deletion was refused, or is still finishing. Refresh in a moment, and update the Onyx server to read the reason.',
+  'Un proxy a répondu {0} à la place du serveur, sans explication : la suppression se termine peut-être encore. Actualisez dans un instant.':
+      'A proxy answered {0} instead of the server, without saying why: the deletion may still be finishing. Refresh in a moment.',
+  'La demande a été refusée sans explication (code {0}), sans doute par un proxy devant le serveur : rien n’a été supprimé.':
+      'The request was refused without saying why (code {0}), probably by a proxy in front of the server: nothing was deleted.',
 };

@@ -1,16 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:onyx/models/models.dart';
 import 'package:onyx/screens/player/pause_info_content.dart';
 import 'package:onyx/screens/player/player_media_info.dart';
-import 'package:onyx/screens/player/widgets/onyx/onyx_chrome_theme.dart';
-import 'package:onyx/screens/player/widgets/pause_clock_veil.dart';
-import 'package:onyx/screens/player/widgets/pause_info_overlay.dart';
 
-/// Ce que dit l'écran « Vous regardez » d'un titre en pause (ADR-0137), et
-/// son dessin du 2026-12-01 : l'heure découpée dans l'image, la barre à
-/// chapitres.
+/// Ce que dit l'écran « Vous regardez » d'un titre en pause (ADR-0137). Son
+/// dessin est dans `pause_info_overlay_test.dart` et
+/// `pause_info_layout_test.dart`.
 void main() {
   final now = DateTime(2026, 11, 17, 22, 0);
 
@@ -83,6 +79,7 @@ void main() {
     );
 
     expect(content.title, 'Dune');
+    expect(content.markName, 'Dune');
     expect(content.overview, 'Sur Arrakis.');
     expect(content.rating, isNull);
     expect(content.tagline, isNull);
@@ -159,172 +156,7 @@ void main() {
     expect(content.logoUrl, 'https://image.tmdb.org/t/p/w500/lignes.png');
     expect(content.ratingLabel, '8.2');
     expect(content.endClock, '22:31');
-  });
-
-  testWidgets('l’écran tient en largeur d’ordinateur et ne prend aucun geste',
-      (tester) async {
-    tester.view.physicalSize = const Size(1280, 720);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    const content = PauseInfoContent(
-      isEpisode: false,
-      title: 'Le Dernier Phare',
-      meta: ['2024', 'Drame', '2h 7min'],
-      rating: 7.8,
-      tagline: 'Une accroche.',
-      overview: 'Un résumé assez long pour remplir plusieurs lignes. '
-          'Un résumé assez long pour remplir plusieurs lignes. '
-          'Un résumé assez long pour remplir plusieurs lignes.',
-      director: 'Claire Varenne',
-      cast: 'Inès Morel, Thomas Ardent',
-      remaining: '1h 12min restantes',
-      endClock: '23:41',
-      progress: 0.43,
-    );
-    var tapped = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: Stack(children: [
-        Positioned.fill(
-          child: GestureDetector(onTap: () => tapped++),
-        ),
-        const Positioned.fill(
-          child: PauseInfoOverlay(content: content, visible: true, isTv: true),
-        ),
-      ]),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const ValueKey('pause-info-title')), findsOneWidget);
-    expect(find.text('OK'), findsOneWidget);
-    // Un clic traverse jusqu'à l'image, qui relance la lecture.
-    await tester.tapAt(const Offset(640, 360));
-    expect(tapped, 1);
-  });
-
-  group('l’heure découpée et la barre à chapitres', () {
-    const episode = PauseInfoContent(
-      isEpisode: true,
-      title: 'Marée basse',
-      showTitle: 'Les Veilleurs',
-      episodeLine: 'Saison 2 · Épisode 4',
-      meta: ['52min', 'Drame'],
-      overview: 'Un résumé.',
-      remaining: '31min restantes',
-      endClock: '22:47',
-      progress: 0.41,
-      chapterMarks: [0, 0.12, 0.27, 0.58, 0.79],
-      nextEpisodeTitle: 'Le Phare',
-      nextEpisodeMeta: 'S02E05 · 47min',
-    );
-
-    Future<void> pump(
-      WidgetTester tester, {
-      required Size size,
-      required DateTime Function() clock,
-      bool visible = true,
-    }) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: Material(
-          type: MaterialType.transparency,
-          child: PauseInfoOverlay(
-            content: episode,
-            visible: visible,
-            isTv: true,
-            clock: clock,
-          ),
-        ),
-      ));
-      await tester.pump();
-    }
-
-    PauseClockVeil veil(WidgetTester tester) => tester
-        .widget<PauseClockVeil>(find.byKey(const ValueKey('pause-info-clock')));
-
-    testWidgets(
-        'l’heure qu’il est tient le haut de l’écran, la fiche dessous, la fin '
-        'du titre en haut à droite', (tester) async {
-      await pump(
-        tester,
-        size: const Size(1280, 720),
-        clock: () => DateTime(2026, 12, 1, 22, 16, 30),
-      );
-
-      expect(veil(tester).time, '22:16');
-      expect(find.text('LES VEILLEURS · SAISON 2 · ÉPISODE 4'), findsOneWidget);
-      expect(find.text('Fin vers 22:47'), findsOneWidget);
-      expect(find.text('Le Phare'), findsOneWidget);
-      // La fiche commence sous les chiffres, jamais dedans.
-      final clockBottom = veil(tester).origin.dy +
-          PauseClockVeil.heightFor(veil(tester).fontSize);
-      expect(tester.getRect(find.text('Marée basse')).top,
-          greaterThan(clockBottom));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('l’heure avance à la minute, sans attendre un geste',
-        (tester) async {
-      var now = DateTime(2026, 12, 1, 22, 16, 30);
-      await pump(tester, size: const Size(1280, 720), clock: () => now);
-      expect(veil(tester).time, '22:16');
-
-      now = DateTime(2026, 12, 1, 22, 17);
-      await tester.pump(const Duration(seconds: 30));
-      expect(veil(tester).time, '22:17');
-    });
-
-    testWidgets('invisible, l’écran ne tient aucune horloge', (tester) async {
-      await pump(
-        tester,
-        size: const Size(1280, 720),
-        clock: () => DateTime(2026, 12, 1, 22, 16, 30),
-        visible: false,
-      );
-      // Aucun réveil en attente : la pause entière peut durer sans rien
-      // rallumer.
-      expect(tester.binding.transientCallbackCount, 0);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('la barre du bas porte les chapitres du lecteur',
-        (tester) async {
-      await pump(
-        tester,
-        size: const Size(1280, 720),
-        clock: () => DateTime(2026, 12, 1, 22, 16),
-      );
-      final bar = find.byKey(const ValueKey('pause-info-bar'));
-      // Toute la largeur, moins les marges (6 % de chaque côté).
-      expect(tester.getSize(bar).width, closeTo(1280 - 2 * 1280 * 0.06, 0.1));
-      // Cinq chapitres : cinq traits, dont trois entamés à 41 %.
-      expect(
-        bar,
-        paints
-          ..rrect(color: OnyxChromeTheme.progressTrack)
-          ..rrect(color: OnyxChromeTheme.progressPlayed)
-          ..rrect(color: OnyxChromeTheme.progressTrack)
-          ..rrect(color: OnyxChromeTheme.progressPlayed)
-          ..rrect(color: OnyxChromeTheme.progressTrack)
-          ..rrect(color: OnyxChromeTheme.progressPlayed)
-          ..rrect(color: OnyxChromeTheme.progressTrack)
-          ..rrect(color: OnyxChromeTheme.progressTrack),
-      );
-    });
-
-    testWidgets(
-        'dans une fenêtre étroite la carte de l’épisode suivant s’efface, '
-        'la fiche garde sa colonne', (tester) async {
-      await pump(
-        tester,
-        size: const Size(700, 520),
-        clock: () => DateTime(2026, 12, 1, 22, 16),
-      );
-      expect(find.text('Le Phare'), findsNothing);
-      expect(find.text('Marée basse'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    // Sans logo, c'est la série qui s'écrit à sa place, pas l'épisode.
+    expect(content.markName, 'Lignes Parallèles');
   });
 }

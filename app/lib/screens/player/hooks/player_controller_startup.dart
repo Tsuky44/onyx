@@ -86,16 +86,19 @@ extension PlayerControllerStartup on PlayerController {
         _maybeMarkFirstFrame();
       }
       onPositionChanged();
+      _reporter.notice();
     });
 
     _playingSubscription = session.playingChanges.listen((playing) {
       if (_disposed) return;
       _setPlaying(playing);
+      _reporter.notice();
     });
 
     _bufferingSubscription = session.bufferingChanges.listen((buffering) {
       if (_disposed) return;
       _setBuffering(buffering);
+      _reporter.notice();
     });
     isBuffering = session.isBuffering;
 
@@ -165,7 +168,12 @@ extension PlayerControllerStartup on PlayerController {
       duration = Duration(seconds: _knownDurationSeconds);
     }
     _onDurationChanged = onDurationChanged;
-    _onPositionChanged = onPositionChanged;
+    // Un saut pose sa cible ici, des secondes avant que le moteur n'y soit
+    // quand la session HLS se reconstruit : le serveur l'apprend aussitôt.
+    _onPositionChanged = () {
+      onPositionChanged();
+      _reporter.notice();
+    };
     _onPlayingChanged = onPlayingChanged;
     _onQualitySwitchingChanged = onQualitySwitchingChanged;
     _onBufferingChanged = onBufferingChanged;

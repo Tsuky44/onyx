@@ -332,7 +332,7 @@ void main() {
     expect(find.byType(RequestJourneyTrack), findsOneWidget);
     expect(find.bySemanticsLabel('Étape : En attente'), findsOneWidget);
     expect(
-        find.text('release non disponible au téléchargement'), findsOneWidget);
+        find.text('Release non disponible au téléchargement'), findsOneWidget);
     final track = tester
         .widget<RequestJourneyTrack>(find.byType(RequestJourneyTrack));
     expect([

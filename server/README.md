@@ -182,6 +182,9 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
 * Le catalogue de demandes lit les disponibilités d'une page en un appel (`POST …/availability`,
   `{ "items": [{ "tmdbId", "mediaType" }] }`) ; un OnyxHub ancien qui répond `404`/`405` fait
   retomber sur l'appel par carte, et le lot n'est retenté qu'au bout de 10 minutes.
+* `GET /api/requests/media/:id` porte `resendable` (titre et saison) quand le titre est demandé chez
+  MediaHub sans que le gestionnaire de téléchargement le suive : la fiche propose de le redemander.
+  Ce `pending`-là ne pèse rien face à un fichier de la bibliothèque.
 * `POST /api/requests` (`request_media`) — relaie le corps `{ "tmdbId", "mediaType", "title",
   "posterPath", "seasons" }` au nom du compte ; statut et corps de la réponse reviennent tels quels.
 * `GET /api/requests/mine` (`request_media`, ADR-0073, ADR-0089) — les demandes du compte en lots,
@@ -191,6 +194,8 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "note"?, "requester"? }] }`. Un lot regroupe les lignes par saison d'une même série et d'un même
   compte ; `status` est `pending`, `approved`, `processing`, `partial`, `available` ou `declined`,
   `note` le motif d'un refus. Capacité `my_requests` (format en lots : `mediahub_requests`).
+  `posterPath` est un chemin TMDB, ou l'adresse complète d'un autre hôte. Quand le compagnon n'en
+  donne pas, Onyx le lit chez TMDB en tâche de fond : `null` à une première lecture, là ensuite.
   Avec sorraa, un lot en route porte `"transfer": { "step", "state", "progress", "count" }`, et un
   lot devenu disponible depuis moins de dix heures `"arrived": { "count", "importedAt", "recap":
   { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce
@@ -248,6 +253,15 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   prend `{ "mediahub_url"?, "mediahub_api_key"? }` (`400` adresse non http(s) ou clé de moins de 32
   caractères) : présenter la clé actuelle suffit pour en poser une nouvelle. `401` sans la bonne clé.
   Capacité `mediahub_directory`.
+* `POST /api/integrations/mediahub/holdings` (sans compte, `Authorization: Bearer <mediahub_api_key>`,
+  ADR 2026-12-01-fytroz-ce-qu-onyx-detient-tout-ou-rien) : ce que la bibliothèque détient des titres
+  nommés, tout ou rien. Corps `{ "movies": [tmdb], "shows": [tmdb] }` (500 au plus en tout) → `{ "movies":
+  [{ "tmdb_id", "files" }], "shows": [{ "tmdb_id", "seasons": [{ "season_number", "episodes" }] }],
+  "unidentified": { "movies": [titres], "shows": [titres] }, "totals": { "movies", "episodes" } }`. Chaque
+  identifiant demandé a sa ligne ; `unidentified` liste les titres lisibles sans identifiant TMDB. MediaHub
+  supprime une demande sur cette réponse : `500` à la première ligne illisible, `503` pendant un parcours,
+  sans bibliothèque déclarée, ou si un dossier de bibliothèque est absent ou vide ; `400` sans titre, avec
+  un identifiant impossible ou trop de titres. Rien n'est écrit. Un serveur plus ancien répond `404`.
 * `GET /api/integrations/mediahub/storage`, `GET|DELETE /api/integrations/mediahub/storage/:id`
   (sans compte, `Authorization: Bearer <mediahub_api_key>`, ADR-0114) — le gestionnaire de stockage de
   MediaHub. La liste → `{ "movies": [...], "shows": [...] }`, chaque ligne `{ "id", "type", "title",
@@ -272,8 +286,17 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   saison) demande d'abord à MediaHub (`POST /library/removals`) de retirer le titre de sorraa ou de
   Radarr/Sonarr et d'en supprimer les demandes, puis efface les fichiers → `{ "files_removed",
   "bytes_freed", "mediahub": { "manager", "managerRemoved", "requestsRemoved" } | null }` (`null` sans
-  MediaHub configuré ou sans TMDB). `502` si MediaHub échoue, est trop ancien ou refuse : rien n'est
-  supprimé. `409` (fichier hors bibliothèque) est rendu avant tout appel à MediaHub.
+  MediaHub configuré ou sans TMDB). `424` `{ "error", "uncertain"? }` si MediaHub échoue, est trop ancien ou
+  refuse : Onyx n'efface rien. `uncertain` : le retrait est parti sans qu'on en sache l'issue (pas de réponse à
+  temps, page d'un proxy), et ce n'est pas un échec. Jamais `502` ni `504`, dont un proxy remplace le corps.
+  `409` (fichier hors bibliothèque, film ou série que quelqu'un regarde, toutes versions comprises, titre déjà en
+  cours de suppression : `uncertain`) est rendu avant tout appel à MediaHub. Une suppression partie va à son terme même si l'app raccroche. La liste porte
+  `"deletion_blocked"?`, prêt à afficher : pourquoi aucun titre ayant un TMDB ne pourra être supprimé (MediaHub
+  sans la route du retrait, OnyxHub, clé absente ou refusée, compte sans le droit). L'app grise alors ses boutons. La liste dit aussi qui regarde chaque titre (`"playing_by": [noms]`) et si la case
+  « Arrêter le suivi » a un sens (`"tracking_choice"`, la fonction `removal-keep-tracking` du ping de
+  MediaHub). `DELETE …?stop_tracking=false` garde le titre chez le gestionnaire : MediaHub n'oublie que
+  les demandes (`POST /library/removals/requests`) et Onyx efface les fichiers, après avoir vérifié
+  qu'il peut écrire ; `424` avec un MediaHub qui ne connaît pas cette route.
 * `POST /api/integrations/onyxhub/imported` (sans compte, `Authorization: Bearer <mediahub_api_key>`,
   ADR-0074) — l'équivalent pour OnyxHub : `{ "tmdbId", "mediaType", "paths": [...] }` (100 au plus)
   → `202 { "status": "queued" }`. Capacité `onyxhub_import_signal`.
@@ -766,6 +789,31 @@ Exige `manage_library`. Détails : `docs/adr/0068-affiche-choisie-parmi-tmdb-et-
 * **Santé d'une session :** `GET /api/v1/stream/:id/:session/health?ticket=…` rend `ahead_seconds` (avance de l'encodeur sur le dernier segment demandé), `speed` (sa vitesse rapportée à la lecture, 0 tant qu'elle n'est pas mesurable) et `suggested_quality`, le barreau que le serveur conseille d'ouvrir : plus bas quand la session est sous 1× depuis 20 s (le plus haut qui tient 1,3× sans elle) ; plus haut quand la marge est revenue depuis 30 s (le plus haut `ok`, au plus le barreau que l'Auto avait demandé avant d'être descendu) ; le barreau en cours quand une recette plus légère y tient. C'est une suggestion : l'Auto décide, un choix manuel n'en fait qu'un message. Absent quand il n'y a rien à suggérer ou sans profil. Contrat : `contract/hls_health.json`.
 
 ---
+
+#### 📡 Lectures en cours
+
+* **Le signal du lecteur :** `POST /api/playing` (compte connecté), réponse `204`. Il part au début (`"event": "start"`), à la fin (`"stop"`), à chaque pause, reprise, saut ou changement de vitesse, et au battement (`"progress"`, toutes les 5 s en lecture, 15 s en pause).
+  ```json
+  {
+    "media_id": 12,
+    "position_seconds": 75,
+    "duration_seconds": 3515,
+    "paused": false,
+    "play_method": "direct",
+    "quality": "",
+    "event": "progress",
+    "position_ms": 75250,
+    "rate": 1.25,
+    "beat_ms": 5000,
+    "play_id": "9f3c1a7be04d52c6"
+  }
+  ```
+  * `position_ms`, `rate`, `beat_ms` et `play_id` sont facultatifs : une app plus ancienne ne les envoie pas. `play_id` nomme le lecteur : pendant une minute, un signal de celui qu'un autre vient de remplacer sur le même appareil est ignoré. `rate` est le rythme de la position (0 en pause ou pendant que le lecteur remplit son tampon) ; `beat_ms`, le délai au bout duquel le lecteur redonnera signe de vie quoi qu'il arrive.
+  * Le temps regardé se compte entre deux signaux, hors pause et hors chargement (`rate` nul), et ne dépend pas de leur nombre. La ligne d'historique se réécrit au plus toutes les 14 s, et tout de suite à un changement. Un `stop` ne ferme que la lecture de son propre média.
+* **La liste :** `GET /api/admin/activity` (permission `manage_users`), tableau des lectures. Chacune porte `age_ms` (âge de son dernier signal, à l'horloge du serveur), `silent` (elle aurait dû se manifester depuis : son battement plus 7 s) et, si le lecteur annonce son avancée, `live` : `position_ms` (avancée à l'instant de la réponse), `rate`, et `jump`, qui change à chaque vrai saut arrière. Une lecture muette depuis 60 s quitte la liste.
+* **En direct :** `GET /api/admin/activity/live?since=<révision>` (permission `manage_users`, capacité `activity_live`).
+  * Sans `since` : répond tout de suite. Avec (long-poll) : attend qu'une lecture commence, s'arrête, se mette en pause, reprenne, saute, change de vitesse ou devienne muette, au plus `hold_ms` (10 s), puis répond la même révision. Un battement conforme à ce que le serveur attendait ne réveille personne.
+  * Réponse : `{"revision": "…", "hold_ms": 10000, "sessions": [...]}`. Contrat : `contract/activity_live.json`. Voir `docs/adr/2026-12-01-fytroz-en-cours-de-lecture-vraiment-en-direct.md`.
 
 #### 🧾 Exporter les journaux de lecture
 

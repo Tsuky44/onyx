@@ -56,10 +56,6 @@ abstract final class AppType {
   /// Compte à rebours du prochain épisode sur écran compact (téléphone).
   static const double countdownCompact = 52;
 
-  /// Titre de l'épisode suivant, posé sur son image en plein écran au
-  /// générique : la seule chose à lire de loin sur la page.
-  static const double stageTitle = 56;
-
   /// Chiffre géant épuré du compte à rebours d'un épisode (« J-6 »).
   static const double countdown = 64;
 
@@ -80,7 +76,6 @@ abstract final class AppType {
     largeTitle,
     hero,
     countdownCompact,
-    stageTitle,
     countdown,
   ];
 }

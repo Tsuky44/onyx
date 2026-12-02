@@ -179,6 +179,8 @@ type previewSet struct {
 	dir      string
 	tonemap  ToneMapper
 	manifest PreviewManifest
+	// De quoi tirer l'image d'arrivée d'un saut (previews_arrival.go).
+	arrival arrivalShape
 }
 
 func (s *previewSet) path(index int) string {
@@ -274,8 +276,10 @@ func newPreviewSet(root string, mediaID int, filePath string, info os.FileInfo, 
 	interval := previewInterval(duration)
 	width, height := 0, 0
 	var tonemap ToneMapper
+	arrival := arrivalShapeFor(nil)
 	if probe != nil && probe.Video != nil {
 		width, height = probe.Video.Width, probe.Video.Height
+		arrival = arrivalShapeFor(probe.Video)
 		if probe.Video.IsHDR() {
 			tonemap = toneMapperFor(probe.Video)
 		}
@@ -296,6 +300,7 @@ func newPreviewSet(root string, mediaID int, filePath string, info os.FileInfo, 
 		modTime:  info.ModTime(),
 		dir:      filepath.Join(root, fmt.Sprintf("%d-%x", mediaID, sum[:6])),
 		tonemap:  tonemap,
+		arrival:  arrival,
 		manifest: PreviewManifest{
 			Interval: interval,
 			Count:    previewCount(duration, interval),
@@ -669,7 +674,8 @@ func (h *Handler) PreviewManifest(w http.ResponseWriter, r *http.Request, ps htt
 
 // PreviewImage answers GET /api/v1/media/:id/previews/:file, where file is
 // "<index>.jpg", extracting the still on the spot when the background pass
-// has not reached it yet.
+// has not reached it yet. "at-<seconde>.jpg" est l'image d'arrivée d'un saut
+// (previews_arrival.go).
 func (h *Handler) PreviewImage(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	writeCORS(w)
 	if r.Method == http.MethodOptions {
@@ -681,7 +687,12 @@ func (h *Handler) PreviewImage(w http.ResponseWriter, r *http.Request, ps httpro
 		http.Error(w, "invalid media id", http.StatusBadRequest)
 		return
 	}
-	index, err := strconv.Atoi(strings.TrimSuffix(ps.ByName("file"), ".jpg"))
+	file := strings.TrimSuffix(ps.ByName("file"), ".jpg")
+	if at, ok := strings.CutPrefix(file, arrivalPrefix); ok {
+		h.serveArrival(w, r, mediaID, at)
+		return
+	}
+	index, err := strconv.Atoi(file)
 	if err != nil || index < 0 {
 		http.Error(w, "invalid preview index", http.StatusBadRequest)
 		return

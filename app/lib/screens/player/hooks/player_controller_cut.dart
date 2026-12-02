@@ -64,7 +64,10 @@ extension PlayerControllerCut on PlayerController {
     unawaited(_recoverCut(cuts, position.inSeconds));
   }
 
-  Future<bool> _reopenAfterCut(int seconds) async {
+  Future<bool> _reopenAfterCut(int seconds) => announced.hold(
+      Duration(seconds: seconds), () => _reopenSource(seconds));
+
+  Future<bool> _reopenSource(int seconds) async {
     final media = _media;
     final api = _apiClient;
     if (media == null || api == null || _disposed) return false;

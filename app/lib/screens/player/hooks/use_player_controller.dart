@@ -25,6 +25,7 @@ import '../playback/series_track_memory.dart';
 import '../playback/startup_timeline.dart';
 import '../playback/playback_rescue.dart';
 import '../playback/stream_cut_recovery.dart';
+import 'announced_position.dart';
 import 'playback_reporter.dart';
 import 'use_auto_quality.dart';
 import '../playback/timeline_previews.dart';
@@ -198,6 +199,8 @@ class PlayerController {
       open: () => api.openTimelinePreviews(media.id, access: current()),
       fetch: (index) =>
           api.fetchTimelinePreview(media.id, index, access: current()),
+      fetchExact: (second) =>
+          api.fetchSkipArrival(media.id, second, access: current()),
     );
     timelinePreviews = previews;
     unawaited(previews.start());
@@ -254,8 +257,8 @@ class PlayerController {
   HlsPreload? _hlsPreload;
 
   /// Jusqu'à quand le sablier se tait derrière un changement de source
-  /// préparé : le moteur regarnit son tampon, et ça ne se montre que si ça
-  /// dure.
+  /// préparé, ou une recherche couverte : le moteur regarnit son tampon, et ça
+  /// ne se montre que si ça dure.
   DateTime? _quietSwapUntil;
 
   /// La vitesse de lecture choisie, que l'écran tient à jour : à 2×, le
@@ -264,6 +267,10 @@ class PlayerController {
 
   /// Les mesures de cette séance. Voir [PlaybackStatsCollector].
   final PlaybackStatsCollector _stats = PlaybackStatsCollector();
+
+  /// La position annoncée pendant un changement de source. Voir
+  /// [AnnouncedPosition].
+  final AnnouncedPosition announced = AnnouncedPosition();
 
   /// Ce que le lecteur dit au serveur pendant qu'il lit. Voir
   /// [PlaybackReporter].
@@ -618,16 +625,23 @@ class PlayerController {
       _quietSwapUntil = null;
       final left = quietUntil.difference(DateTime.now());
       if (left > Duration.zero) {
-        final seen = position;
-        Timer(left, () {
-          // mpv se dit encore « en tampon » deux secondes après avoir repris,
-          // pendant que l'image défile : seul un film qui n'avance pas mérite
-          // le sablier.
-          final moving =
-              position - seen > const Duration(milliseconds: 500);
-          if (!_disposed && session.isBuffering && !moving) {
-            _setBuffering(true);
-          }
+        // Regardé sur la dernière seconde du délai : une recherche annonce son
+        // tampon avant sa nouvelle position, et le saut passait pour un film
+        // qui avance.
+        const watch = Duration(seconds: 1);
+        final from = left > watch ? left - watch : Duration.zero;
+        Timer(from, () {
+          final seen = position;
+          Timer(left - from, () {
+            // mpv se dit encore « en tampon » deux secondes après avoir
+            // repris, pendant que l'image défile : seul un film qui n'avance
+            // pas mérite le sablier.
+            final moving =
+                position - seen > const Duration(milliseconds: 500);
+            if (!_disposed && session.isBuffering && !moving) {
+              _setBuffering(true);
+            }
+          });
         });
         return;
       }
@@ -645,22 +659,6 @@ class PlayerController {
     if (_localFilePath != null) return PlayMethod.local;
     if (currentQuality == null) return PlayMethod.direct;
     return _hlsVideoMode == 'copy' ? PlayMethod.directStream : PlayMethod.transcode;
-  }
-
-  /// L'instant de la lecture pour [PlaybackReporter]. La durée retombe sur
-  /// celle que le serveur connaît tant que le moteur n'a pas donné la sienne.
-  PlaybackMoment _playbackMoment() {
-    var durSeconds = duration.inSeconds;
-    if (durSeconds <= 0 && _knownDurationSeconds > 0) {
-      durSeconds = _knownDurationSeconds;
-    }
-    return (
-      positionSeconds: position.inSeconds,
-      durationSeconds: durSeconds,
-      playing: session.isPlaying,
-      method: playMethod,
-      quality: currentQuality ?? '',
-    );
   }
 
   /// Annonce que la lecture reprend ici : le serveur met en pause, chez les

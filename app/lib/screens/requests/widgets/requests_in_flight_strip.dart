@@ -9,6 +9,7 @@ import '../../../utils/responsive.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../request_stage.dart';
 import 'request_journey_track.dart';
+import 'request_waiting_note.dart';
 
 /// « Vos demandes en cours », en tête du catalogue : ce qu'on a demandé et
 /// qui n'est pas encore là, avec son avancement.
@@ -111,7 +112,10 @@ class _InFlightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = request.status == MyRequestStatus.pending;
+    // Une raison d'attente se lit dans la couleur de l'attente, l'étiquette
+    // aussi.
+    final waiting = request.status == MyRequestStatus.pending ||
+        request.waitingMessage != null;
     final label = RequestTimeline.shortLabel(request);
     return Material(
       color: AppColors.surface,
@@ -189,21 +193,31 @@ class _InFlightCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      others > 0
-                          ? trPlural(
-                              others,
-                              '+ {0} autre demande en cours',
-                              '+ {0} autres demandes en cours',
-                            )
-                          : RequestTimeline.sentence(request),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: AppType.footnote,
-                        color: AppColors.textSecondary,
+                    if (others == 0 && request.waitingMessage != null)
+                      // Deux lignes : coupée à « Pas encore sorti, le… », la
+                      // raison ne disait plus ce qu'on attend.
+                      RequestWaitingNote(
+                        message: RequestTimeline.sentence(request),
+                        dotCenter:
+                            RequestJourneyTrack.firstDotCenter(labels: false),
+                        maxLines: 2,
+                      )
+                    else
+                      Text(
+                        others > 0
+                            ? trPlural(
+                                others,
+                                '+ {0} autre demande en cours',
+                                '+ {0} autres demandes en cours',
+                              )
+                            : RequestTimeline.sentence(request),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: AppType.footnote,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

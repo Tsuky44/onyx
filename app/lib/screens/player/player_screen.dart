@@ -44,6 +44,7 @@ import 'hooks/use_playback_handoff.dart';
 import 'hooks/use_player_controller.dart';
 import 'hooks/use_player_exit.dart';
 import 'hooks/use_episode_navigation.dart';
+import 'hooks/use_intro_skip_fade.dart';
 import 'hooks/use_player_media_keys.dart';
 import 'hooks/use_player_popup.dart';
 import 'hooks/use_player_stats.dart';
@@ -53,8 +54,11 @@ import 'hooks/use_player_invite.dart';
 import 'hooks/use_pause_info.dart';
 import 'hooks/use_window_focus.dart';
 import 'widgets/desktop_pip_overlay.dart';
+import 'widgets/intro_fade_veil.dart';
+import 'widgets/skip_arrival_flight.dart';
 import 'widgets/seek_feedback_overlay.dart';
 import 'widgets/video_zoom_hint.dart';
+import 'widgets/next_episode_layout.dart';
 import 'widgets/next_episode_page.dart';
 import 'widgets/next_season_overlay.dart';
 import 'widgets/language_gap_overlay.dart';
@@ -70,6 +74,7 @@ import 'widgets/player_screen_lock.dart';
 import 'widgets/player_status_panels.dart';
 import 'widgets/player_tap_zones.dart';
 import 'widgets/player_video_stage.dart';
+import 'widgets/video_thumbnail.dart';
 import 'widgets/still_watching_prompt.dart';
 import 'widgets/pause_info_overlay.dart';
 import 'widgets/tabs/player_chapters_tab.dart';
@@ -80,6 +85,8 @@ import 'widgets/tabs/player_watch_party_tab.dart';
 import 'widgets/watch_party_overlay.dart';
 import 'widgets/player_invite_overlay.dart';
 import 'playback/live_subtitles.dart';
+import 'playback/native_video_framing.dart';
+import 'playback/playback_engine.dart';
 import 'playback/resume_settle.dart';
 import 'playback/relay_trigger.dart';
 import 'playback/remote_seek.dart';
@@ -153,6 +160,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final PlayerWatchParty _party;
   late final PlayerInviteWatch _invite;
   late final PauseInfoWatch _pauseInfo = _createPauseInfo();
+
+  /// L'image et le son qui s'éteignent avant que l'intro ne se passe.
+  late final IntroSkipFade _introFade;
 
   /// L'écran natif d'Apple TV, ou null là où l'interface Onyx reste seule.
   final GestureHints _hints = GestureHints();
@@ -398,6 +408,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
     StillWatching.instance.retain();
     SleepTimer.instance.addListener(_applySleepTimer);
     _playerController = PlayerController(wantsPlay: !widget.startPaused);
+    _introFade = IntroSkipFade(
+      setGain: (gain) => _playerController.session.setGain(gain),
+      position: () => _playerController.position,
+      mayFade: () =>
+          mounted &&
+          !_isDisposing &&
+          !_isLeaving &&
+          _wantsPlayback &&
+          !_inPip &&
+          !_inDesktopPip &&
+          !MediaQuery.disableAnimationsOf(context),
+      hasArrival: (target) =>
+          _playerController.timelinePreviews?.arrival
+              ?.canFlyTo(target.inSeconds) ??
+          false,
+      waiting: () => _engineWaits,
+    );
+    // L'anneau se cache derrière un saut couvert : l'écran doit se redessiner
+    // quand le fondu rend l'image, même sur un film qui ne repart pas.
+    _introFade.veil.addListener(_rebuild);
+    _introFade.arrival.addListener(_rebuild);
     _party = PlayerWatchParty(
       controller: _playerController,
       api: () => _apiClient,
@@ -533,6 +564,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _episodeNav!.removeListener(_episodeNavListener!);
     }
     _episodeNav?.dispose();
+    // Avant le moteur : c'est à lui qu'il rend le son.
+    _introFade.veil.removeListener(_rebuild);
+    _introFade.arrival.removeListener(_rebuild);
+    _introFade.dispose();
     _playerController.dispose();
     super.dispose();
   }
@@ -563,7 +598,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 children: [
                   PlayerVideoStage(
                     scale: _videoScale,
-                    alignment: _videoAlignment,
+                    thumbnail: _videoThumbnail(isTv),
                     // Le widget de rendu appartient au moteur : mpv
                     // dessine dans une texture, ExoPlayer dans une
                     // SurfaceView composée par le plan vidéo de l'écran.
@@ -598,6 +633,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   // and re-attach the surface, which is a blink in the corner of
                   // the home screen for nothing.
                   if (!_inPip && !_inDesktopPip) ...[
+                    // Juste au-dessus de l'image et de ses sous-titres, sous
+                    // la pastille « Passer l'intro » qui reste nette.
+                    Positioned.fill(child: IntroFadeVeil(fade: _introFade)),
                     // Dimming scrim for a session rebuild. It sits here — directly
                     // above the video and BELOW the controls — so it veils the
                     // stale frame without also greying out the buttons the user
@@ -697,6 +735,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     // posé : c'est lui qui s'efface quand l'attente cesse
                     // (`_awaitingPicture`, dans `_buildLoadingRing`).
                     _buildLoadingRing(isTv),
+                    // L'image d'arrivée d'un saut d'intro, sortie de la
+                    // pastille : au-dessus du chrome et de l'anneau, le temps
+                    // que la lecture se pose dessous.
+                    Positioned.fill(child: _buildSkipArrival()),
                     if (_stillWatchingAsked)
                       PlayerTvScale.layer(
                         isTv: isTv,

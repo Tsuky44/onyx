@@ -112,6 +112,26 @@ void main() {
     expect(nav.showSkipIntro, isFalse);
   });
 
+  testWidgets(
+      'le réglage coupé en route arrête le compte à rebours, la pastille '
+      'reste', (tester) async {
+    await PlaybackPreferencesStorage.setAutoSkipIntro(true);
+    var skipped = 0;
+    final nav = buildController(onAutoSkipIntro: () => skipped++);
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    await tester.pump(const Duration(seconds: 3));
+    await PlaybackPreferencesStorage.setAutoSkipIntro(false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(nav.introAutoSkipActive, isFalse);
+    expect(nav.introAutoSkipCountdown, isNull);
+
+    await tester.pump(const Duration(seconds: 10));
+    expect(skipped, 0);
+    expect(nav.showSkipIntro, isTrue);
+  });
+
   testWidgets('does nothing at all while the preference is off',
       (tester) async {
     var skipped = 0;
@@ -160,11 +180,66 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(skipped, 1);
 
-    // Landed, then brought back by hand: it is an intro like any other again.
+    // Landed and playing, then brought back by hand: it is an intro like any
+    // other again.
     nav.checkPosition(100, mediaDurationSeconds: 3000);
+    nav.checkPosition(101, mediaDurationSeconds: 3000);
     nav.checkPosition(20, mediaDurationSeconds: 3000);
     expect(nav.showSkipIntro, isTrue);
     nav.skipIntro();
+  });
+
+  testWidgets(
+      'la cible annoncée ne vaut pas arrivée : une position d’avant ne ramène '
+      'pas la pastille', (tester) async {
+    await PlaybackPreferencesStorage.setAutoSkipIntro(true);
+    var skipped = 0;
+    final nav = buildController(onAutoSkipIntro: () => skipped++);
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    await tester.pump(const Duration(seconds: 5));
+    expect(skipped, 1);
+
+    for (final second in [100, 26, 27, 100, 99, 100]) {
+      nav.checkPosition(second, mediaDurationSeconds: 3000);
+      expect(nav.showSkipIntro, isFalse, reason: 'à $second s');
+    }
+    await tester.pump(const Duration(seconds: 10));
+    expect(skipped, 1);
+  });
+
+  testWidgets('pressée, la pastille ne revient pas pendant que le saut atterrit',
+      (tester) async {
+    await PlaybackPreferencesStorage.setAutoSkipIntro(true);
+    var skipped = 0;
+    final nav = buildController(onAutoSkipIntro: () => skipped++);
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    await tester.pump(const Duration(seconds: 2));
+    nav.skipIntro();
+    for (final second in [22, 23, 100, 24]) {
+      nav.checkPosition(second, mediaDurationSeconds: 3000);
+      expect(nav.showSkipIntro, isFalse, reason: 'à $second s');
+    }
+    await tester.pump(const Duration(seconds: 10));
+    expect(skipped, 0);
+  });
+
+  testWidgets('un saut qui n’a pas eu lieu repropose la pastille',
+      (tester) async {
+    final nav = buildController(onAutoSkipIntro: () {});
+    addTearDown(nav.dispose);
+
+    nav.checkPosition(20, mediaDurationSeconds: 3000);
+    nav.skipIntro();
+    nav.checkPosition(21, mediaDurationSeconds: 3000);
+    expect(nav.showSkipIntro, isFalse, reason: 'le saut est en route');
+
+    nav.forgetSkip();
+    nav.checkPosition(22, mediaDurationSeconds: 3000);
+    expect(nav.showSkipIntro, isTrue);
   });
 
   testWidgets('an intro that opens the episode waits for the picture',

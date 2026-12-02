@@ -211,6 +211,17 @@ class _RequestSeasonPanelState extends State<RequestSeasonPanel>
               status: season.status,
               remaining: season.remainingEpisodes,
             ),
+          // Demandée, jamais partie chez le gestionnaire : le statut seul
+          // laisserait croire qu'elle arrive.
+          if (season.resendable)
+            HeroPill(
+              label: tr('Redemander'),
+              icon: AppIcons.download,
+              style: HeroPillStyle.request,
+              dense: true,
+              loading: _requesting,
+              onPressed: _requestThisSeason,
+            ),
           if (_canSearch)
             HeroPill(
               label: tr('Recherche interactive'),

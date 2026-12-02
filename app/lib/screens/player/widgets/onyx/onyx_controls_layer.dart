@@ -151,8 +151,8 @@ class OnyxControlsLayer extends StatelessWidget {
   /// rebours attend, puis repart de zéro.
   final ValueChanged<bool>? onSkipIntroHold;
 
-  /// Où le saut arrive : avec [position] et [previews], de quoi montrer le
-  /// compte à rebours en pellicule.
+  /// Où le saut arrive : avec [previews], de quoi montrer la suite du film
+  /// dans la pastille.
   final Duration? skipIntroTarget;
 
   /// Le passage que [onSkipIntro] saute : le récap ou l'intro.

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/mediahub"
 	"project-player/server/models"
 )
 
@@ -112,6 +113,59 @@ func TestAvailableMeansOnyxSeesIt(t *testing.T) {
 	}
 	if got := showStatusFor("processing", true, []string{"available", "processing"}); got != "processing" {
 		t.Errorf("série dont une saison s'importe : %q", got)
+	}
+}
+
+// Une vieille demande jamais partie chez le gestionnaire ne fait pas perdre
+// « Lire » à un titre que la bibliothèque détient ; absente d'Onyx, elle reste
+// une demande en attente.
+func TestARequestNeverSentWeighsNothingAgainstTheLibrary(t *testing.T) {
+	seedLibraryPresence(t)
+	items := []catalogItem{
+		{ID: 603, MediaType: "movie", Status: "pending", requestState: mediahub.RequestNotSent},
+		{ID: 1399, MediaType: "tv", Status: "pending", requestState: mediahub.RequestUnconfirmed},
+		{ID: 9, MediaType: "movie", Status: "pending", requestState: mediahub.RequestNotSent},
+		{ID: 603, MediaType: "movie", Status: "pending"}, // suivie par le gestionnaire
+	}
+
+	applyLibraryPresence(items)
+
+	want := []string{"available", "available", "pending", "pending"}
+	for i, item := range items {
+		if item.Status != want[i] {
+			t.Errorf("carte %d (%s %d) : statut %q, attendu %q", i, item.MediaType, item.ID, item.Status, want[i])
+		}
+	}
+
+	// Saison par saison : trois épisodes là sur dix, la saison est entamée.
+	if got := seasonPresence(hubStatusBesideLibrary("pending", mediahub.RequestNotSent, true), 3, 10); got != "partial" {
+		t.Errorf("saison jamais partie, entamée : %q", got)
+	}
+	if got := seasonPresence(hubStatusBesideLibrary("pending", mediahub.RequestNotSent, false), 0, 10); got != "pending" {
+		t.Errorf("saison jamais partie, absente : %q", got)
+	}
+}
+
+// La fiche ne propose de redemander que ce qui n'est jamais parti : ni une
+// demande qui attend une décision, ni une panne, ni ce qui est arrivé.
+func TestOnlyARequestNeverSentCanBeSentAgain(t *testing.T) {
+	cases := []struct {
+		state  mediahub.RequestState
+		status string
+		want   bool
+	}{
+		{mediahub.RequestNotSent, "pending", true},
+		{mediahub.RequestNotSent, "partial", true},
+		{mediahub.RequestNotSent, "available", false},
+		{mediahub.RequestUnconfirmed, "pending", false},
+		{mediahub.RequestAwaitingApproval, "pending", false},
+		{"", "pending", false},
+		{"", "unknown", false},
+	}
+	for _, c := range cases {
+		if got := resendable(c.state, c.status); got != c.want {
+			t.Errorf("resendable(%q, %q) = %v", c.state, c.status, got)
+		}
 	}
 }
 

@@ -292,7 +292,7 @@ class MediaRequestsProvider extends ChangeNotifier {
   /// comme sans le droit request_media.
   ///
   /// Lu une fois par serveur, au premier appel. Tant que la réponse n'est pas
-  /// là, et après une panne passagère (502, réseau), l'onglet reste : seul le
+  /// là, et après une panne passagère (424, réseau), l'onglet reste : seul le
   /// 503 « pas de compagnon » du serveur le retire (ADR-0077).
   bool get companionConfigured {
     if (_companionConfigured == null && !_checkingCompanion) {

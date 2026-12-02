@@ -165,6 +165,11 @@ class ApiClient
   /// instead of spending ten seconds timing out against 10.0.2.2.
   bool _serverChosen = false;
 
+  /// La clé d'`extra` par laquelle un appel dit combien de temps son serveur
+  /// peut mettre à répondre. L'intercepteur pose 30 s sur tous les autres,
+  /// quoi que dise leur `Options.receiveTimeout`.
+  static const String receiveTimeoutKey = 'receiveTimeout';
+
   /// Loads persisted server URL and auth token. Call once at app startup.
   Future<void> initialize() async {
     await _loadConfig();
@@ -203,7 +208,8 @@ class ApiClient
       options.headers['Accept-Language'] = AppLanguage.current.code;
 
       options.connectTimeout = const Duration(seconds: 10);
-      options.receiveTimeout = const Duration(seconds: 30);
+      options.receiveTimeout = options.extra[receiveTimeoutKey] as Duration? ??
+          const Duration(seconds: 30);
 
       return handler.next(options);
     }, onResponse: (response, handler) {

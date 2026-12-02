@@ -316,6 +316,9 @@ List<_Setting> _settings(Permissions p) {
       _s(SettingsSections.library, tr('Maintenance'),
           tr('Extraire les sous-titres'), 'subtitles srt ass'),
     ],
+    if (p.deleteMedia)
+      _s(SettingsSections.storage, tr('Stockage'), tr('Supprimer des médias'),
+          'storage disk space delete free sorraa radarr sonarr'),
     _s(SettingsSections.users, tr('Demandes d’accès'), tr('Demandes d’accès'),
         'access requests inscription'),
     _s(SettingsSections.users, tr('Invitations'), tr('Invitations'),

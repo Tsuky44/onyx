@@ -32,6 +32,7 @@ class RequestDetailActions extends StatefulWidget {
     required this.listTitle,
     required this.onRequest,
     required this.onComplete,
+    required this.onResend,
     required this.onPlay,
     required this.onTrailer,
     this.submitting = false,
@@ -48,6 +49,10 @@ class RequestDetailActions extends StatefulWidget {
 
   /// « Compléter » : les saisons pas encore demandées.
   final VoidCallback onComplete;
+
+  /// « Redemander » : ce qui est demandé et n'est jamais parti chez le
+  /// gestionnaire ([RequestMediaDetails.resendable]).
+  final VoidCallback onResend;
 
   /// « Lire » : le titre est déjà, au moins en partie, dans la bibliothèque.
   final VoidCallback onPlay;
@@ -191,6 +196,15 @@ class _RequestDetailActionsState extends State<RequestDetailActions> {
 
     if (status == RequestMediaStatus.pending ||
         status == RequestMediaStatus.processing) {
+      // La demande n'est jamais partie : « En cours de traitement » mentirait,
+      // et sans bouton plus rien ne pourrait l'envoyer. La raison se lit sous
+      // le parcours de la fiche.
+      if (details.resendable) {
+        return [
+          request(tr('Redemander'), widget.onResend),
+          if (canComplete) request(tr('Compléter'), widget.onComplete),
+        ];
+      }
       final release = DateTime.tryParse(details.releaseDate ?? '');
       return [
         state(details.isAwaitingRelease()

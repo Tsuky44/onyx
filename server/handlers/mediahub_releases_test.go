@@ -269,7 +269,7 @@ func TestGrabRelaysRadarrOrSonarrRefusalFromMediaHub(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	MediaHubGrabRelease(recorder, httptest.NewRequest(http.MethodPost, "/api/requests/releases/grab",
 		strings.NewReader(string(mediaHubContract(t, "release_grab.json")))), nil, 3)
-	if recorder.Code != http.StatusBadGateway || !strings.Contains(recorder.Body.String(), "refusé") {
+	if recorder.Code != http.StatusFailedDependency || !strings.Contains(recorder.Body.String(), "refusé") {
 		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
 	}
 }

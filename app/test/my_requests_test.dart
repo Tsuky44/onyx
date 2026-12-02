@@ -84,6 +84,16 @@ void main() {
     expect(request.toRequestItem().status, RequestMediaStatus.processing);
   });
 
+  test('une affiche en adresse complète n’est pas préfixée une seconde fois',
+      () {
+    const full = 'https://artworks.thetvdb.com/banners/got.jpg';
+    final request = MyRequest.fromJson({'tmdbId': 1399, 'posterPath': full});
+    expect(request.posterUrl, full);
+    expect(request.toRequestItem().posterUrl, full);
+    expect(MyRequest.fromJson({'posterPath': ''}).posterUrl, isNull);
+    expect(MyRequest.fromJson({'posterPath': null}).posterUrl, isNull);
+  });
+
   test(
       'un statut inconnu d’OnyxHub se lit « en attente », pas comme une erreur',
       () {
@@ -551,8 +561,11 @@ void main() {
     expect(find.text('Tous les comptes'), findsNothing);
   });
 
-  testWidgets('une série aux saisons inégales montre chaque saison',
-      (tester) async {
+  // La taille de la carte, les plages et le « +N » : voir
+  // my_request_card_seasons_test.dart.
+  testWidgets(
+      'une série aux saisons inégales dit où en sont ses saisons, avec le '
+      'parcours des autres demandes', (tester) async {
     const lot = MyRequest(
       tmdbId: 1399,
       mediaType: RequestMediaType.tv,
@@ -572,8 +585,10 @@ void main() {
       child: const MaterialApp(home: MyRequestsScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('S1 · DISPONIBLE'), findsOneWidget);
-    expect(find.text('S2 · APPROUVÉE'), findsOneWidget);
+    expect(find.text('S1 · DISPONIBLE').hitTestable(), findsOneWidget);
+    expect(find.text('S2 · APPROUVÉE').hitTestable(), findsOneWidget);
+    expect(find.byType(RequestStepper), findsOneWidget);
+    expect(find.bySemanticsLabel('Étape : En attente'), findsOneWidget);
   });
 
   testWidgets('qui modère voit les demandes de tous et approuve un lot entier',

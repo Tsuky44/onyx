@@ -40,6 +40,34 @@ void main() {
     );
   });
 
+  // La vignette de l'épisode suivant : la fenêtre de mpv ne couvre que la part
+  // visible de la surface, et l'image doit y garder sa place (ADR-0061).
+  test('la fenêtre réduite à une part de la place y garde l’image', () {
+    const screen = Size(1920, 1536);
+    // Juste l'image, sans les bandes du haut et du bas : mpv la pose entière.
+    final bandless = MpvFraming.properties(
+      BoxFit.contain,
+      16 / 9,
+      box: screen,
+      window: const Rect.fromLTWH(0, 228, 1920, 1080),
+    );
+    expect(bandless['video-zoom'], '0.0000');
+    expect(bandless['video-pan-x'], '0.0000');
+    expect(bandless['video-pan-y'], '0.0000');
+
+    // Le quart haut gauche de l'image : deux fois plus grande, décalée d'un
+    // quart vers le bas à droite.
+    final corner = MpvFraming.properties(
+      BoxFit.contain,
+      16 / 9,
+      box: screen,
+      window: const Rect.fromLTWH(0, 228, 960, 540),
+    );
+    expect(corner['video-zoom'], '1.0000');
+    expect(corner['video-pan-x'], '0.2500');
+    expect(corner['video-pan-y'], '0.2500');
+  });
+
   test('sans place connue, seul cover rogne', () {
     expect(
       MpvFraming.properties(BoxFit.fitHeight, 2.39)['panscan'],

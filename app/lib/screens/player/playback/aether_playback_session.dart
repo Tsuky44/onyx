@@ -9,6 +9,7 @@ import '../playback_profile.dart';
 import 'aether_failure.dart';
 import 'aether_tracks.dart';
 import 'aether_video_fit.dart';
+import 'gained_volume.dart';
 import 'native_video_framing.dart';
 import 'playback_session.dart';
 import 'screen_awake.dart';
@@ -87,7 +88,10 @@ class AetherPlaybackSession implements PlaybackSession {
 
   /// L'app parle en 0..100, comme mpv ; le moteur en 0..1. Retenu ici, faute
   /// d'être relu du natif.
-  double _volume = 100;
+  late final GainedVolume _volume = GainedVolume(
+    apply: (volume) =>
+        _run((p) => p.setVolume((volume / 100).clamp(0.0, 1.0))),
+  );
 
   /// Les répliques texte à afficher maintenant, peintes par [SubtitleOverlay].
   final ValueNotifier<List<String>> cues = ValueNotifier(const []);
@@ -257,10 +261,10 @@ class AetherPlaybackSession implements PlaybackSession {
   Future<void> seek(Duration position) => _run((p) => p.seekTo(position));
 
   @override
-  Future<void> setVolume(double volume) {
-    _volume = volume;
-    return _run((p) => p.setVolume((volume / 100).clamp(0.0, 1.0)));
-  }
+  Future<void> setVolume(double volume) => _volume.choose(volume);
+
+  @override
+  Future<void> setGain(double gain) => _volume.fade(gain);
 
   @override
   Future<void> setRate(double rate) => _run((p) => p.setRate(rate));
@@ -326,7 +330,7 @@ class AetherPlaybackSession implements PlaybackSession {
   }
 
   @override
-  double get volume => _volume;
+  double get volume => _volume.chosen;
 
   @override
   PlaybackVideoParams get videoParams => _params.value;

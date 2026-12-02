@@ -110,6 +110,10 @@ const (
 	// /api/me/profile-pin/verify existent, et le compte dit created_at et
 	// profile_locked (ADR 2026-12-02-tsuky-mon-compte-et-son-profil).
 	CapabilityAccountProfile = "account_profile"
+	// GET /api/admin/activity/live?since=… tient la requête jusqu'à ce qu'une
+	// lecture en cours change, et dit où chacune en est à l'instant de la
+	// réponse (activity_live.go).
+	CapabilityActivityLive = "activity_live"
 )
 
 type pingResponse struct {
@@ -159,6 +163,7 @@ func pingPayload() pingResponse {
 			CapabilityCalendar,
 			CapabilityRequestWithdraw,
 			CapabilityAccountProfile,
+			CapabilityActivityLive,
 		},
 	}
 }

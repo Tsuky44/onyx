@@ -445,9 +445,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 12 sous le sélecteur de vue : les boutons du compte ne se
+            // collent plus à lui.
             Padding(
               padding: EdgeInsets.fromLTRB(
-                  horizontalPadding, topInset, horizontalPadding, 4),
+                  horizontalPadding, topInset, horizontalPadding, 12),
               child: _buildHeader(provider),
             ),
             Expanded(

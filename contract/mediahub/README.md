@@ -11,6 +11,8 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 |---|---|---|
 | `ping.json` | MediaHub → Onyx | `GET /ping` (test de liaison, dialecte, droits du compte) |
 | `availability.json` | MediaHub → Onyx | `GET /availability/:tmdbId?type=` |
+| `availability_not_sent.json` | MediaHub → Onyx | la même route pour un titre demandé que le gestionnaire ne suit pas : `pending`, sa raison, et `requestState` (titre et saisons). Absent d'un MediaHub plus ancien |
+| `requests_list_not_sent.json` | MediaHub → Onyx | `GET /requests` pour la même demande : `waiting` dit la même raison que la fiche |
 | `availability_batch_request.json` | Onyx → MediaHub | `POST /availability` |
 | `availability_batch.json` | MediaHub → Onyx | réponse de la précédente |
 | `request_create.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /requests` |
@@ -27,10 +29,14 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | `releases_arr.json` | MediaHub → Onyx | la même route quand Radarr/Sonarr cherchent : guid et adresse de téléchargement, pas de verdict |
 | `release_grab.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec sorraa : le jeton suffit |
 | `release_grab_arr.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec Radarr/Sonarr : la release en entier |
+| (pas de fichier) | Onyx → MediaHub | `POST /library/removals` `{tmdbId, mediaType, season?}` : le titre (ou la saison) quitte son gestionnaire, qui en efface les fichiers, et ses demandes partent. Toujours `{manager, managerRemoved, requestsRemoved}` : une réponse sans `manager` n'est pas lue comme un retrait. `424` quand le gestionnaire refuse (`manager_failed`) ou n'a pas répondu à temps (`manager_timeout` : il retire peut-être encore le titre) ; `502` chez un MediaHub plus ancien. Onyx n'efface alors rien (ADR-0128). Annoncée par `library-removals` et, pour le compte, par `can.deleteMedia` dans le ping |
+| (pas de corps) | Onyx → MediaHub | `GET /library/removals`, quand le ping n'annonce pas `library-removals` : `405` dit que la route existe (MediaHub la sert sans l'avoir annoncée), `404` qu'elle manque et que rien ne pourra être supprimé. Ne retire jamais rien |
+| (pas de fichier) | Onyx → MediaHub | `POST /library/removals/requests`, même corps et même réponse : seules les demandes partent, le gestionnaire garde le titre. Annoncée par `removal-keep-tracking` dans le ping ; un MediaHub plus ancien répond `404` |
 | `event_*.json` | MediaHub → Onyx | `POST {Onyx}/api/integrations/mediahub/events`. `media.imported` peut porter `settled: true` (sorraa) : le fichier est en place, le moniteur le regarde tout de suite |
 
 En-têtes de chaque appel d'Onyx : `Authorization: Bearer <clé d'intégration>` et, au nom d'un
-compte, `X-Player-Username` et `X-Player-Id` (l'id stable du compte Onyx, ADR-0090). Chaque évènement porte en plus
+compte, `X-Player-Username` et `X-Player-Id` (l'id stable du compte Onyx, ADR-0090). `X-Player-Features: request-state` annonce
+qu'Onyx lit `requestState` ; sans lui, MediaHub garde les statuts d'avant ce champ. Chaque évènement porte en plus
 `X-MediaHub-Event`, `X-MediaHub-Delivery` et `X-MediaHub-Signature: sha256=<HMAC-SHA256 du corps>`.
 
 Ce qu'Onyx rend à son app à partir de ces messages (les lots de demandes, le flux, les droits) est
@@ -60,6 +66,8 @@ désigné par `user.id`, jamais réutilisé ; `username` ne change pas et sert d
 |---|---|---|
 | `onyx_integration_users.json` | Onyx → MediaHub | `GET /api/integrations/mediahub/users` (import des comptes) |
 | `onyx_integration_link.json` | Onyx → MediaHub | `GET` et `PUT /api/integrations/mediahub/link` `{mediahub_url?, mediahub_api_key?}` |
+| `onyx_integration_holdings_request.json` | MediaHub → Onyx | `POST /api/integrations/mediahub/holdings` (relu par `mediahub_holdings_test.go`) |
+| `onyx_integration_holdings.json` | Onyx → MediaHub | réponse `200` de la précédente : ce que la bibliothèque détient de chaque titre demandé, tout ou rien (`500` à la moindre ligne illisible, `503` pendant un parcours ou disque démonté) |
 
 `GET /api/integrations/mediahub/movies` et `/shows` rendent la forme de `/api/movies` et
 `/api/shows` (« Ma médiathèque »), avec la progression du compte d'`X-Player-Id`.

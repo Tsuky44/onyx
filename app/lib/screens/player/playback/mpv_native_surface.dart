@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:onyx_mpv_macos/onyx_mpv_macos.dart';
 
 import '../../../utils/app_platform.dart';
+import '../../../utils/mpv_native_view.dart';
 import '../player_engine.dart';
 import 'mpv_subtitle_overlay.dart';
 import 'mpv_window_host.dart';
@@ -29,6 +29,10 @@ abstract final class MpvFraming {
     double? aspectRatio, {
     Size box = Size.zero,
     Rect? activeArea,
+    // La part de [box] que la fenêtre de mpv couvre, quand elle ne la couvre
+    // pas toute : l'image garde sa place dans [box], et c'est la fenêtre qui en
+    // montre moins. mpv cadrant dans sa fenêtre, tout s'y rapporte à elle.
+    Rect? window,
   }) {
     final aspectOverride =
         aspectRatio != null && aspectRatio > 0 ? '$aspectRatio' : 'no';
@@ -44,14 +48,17 @@ abstract final class MpvFraming {
       box,
       activeArea: activeArea,
     );
-    final whole = NativeVideoFraming.framedSize(BoxFit.contain, aspectRatio, box);
+    final view =
+        window == null || window.isEmpty ? Offset.zero & box : window;
+    final whole =
+        NativeVideoFraming.framedSize(BoxFit.contain, aspectRatio, view.size);
     return _options(
       'yes',
       '0.0',
       aspectOverride,
       zoom: math.log(rect.width / whole.width) / math.ln2,
-      panX: (rect.center.dx - box.width / 2) / rect.width,
-      panY: (rect.center.dy - box.height / 2) / rect.height,
+      panX: (rect.center.dx - view.center.dx) / rect.width,
+      panY: (rect.center.dy - view.center.dy) / rect.height,
     );
   }
 
@@ -78,6 +85,31 @@ abstract final class MpvFraming {
       'video-pan-x': fixed(panX),
       'video-pan-y': fixed(panY),
     };
+  }
+}
+
+/// Ce que la sortie native (gpu-next dans une vue AppKit) demande en plus.
+///
+/// Passe par [MpvNativeOutput] et non par les options du lecteur : ce sont
+/// celles de la sortie vidéo, appliquées hors du thread de l'interface.
+Future<void> applyMpvNativeOutputTuning(PlayerEngine engine) async {
+  if (!MpvNativeView.enabled) return;
+  final output = await engine.nativeOutput;
+  final properties = {
+    // Laisse gpu-next passer l'écran en HDR (EDR) quand la source l'est.
+    'target-colorspace-hint': 'yes',
+    // Les touches média appartiennent au NowPlayingController de l'app.
+    'input-media-keys': 'no',
+    // Chaque image calée sur le son : le mode par défaut de mpv, dit
+    // explicitement pour qu'aucun réglage de la texture ne s'y substitue.
+    'video-sync': 'audio',
+  };
+  for (final entry in properties.entries) {
+    try {
+      await output.setProperty(entry.key, entry.value);
+    } catch (e) {
+      debugPrint('mpv: option ${entry.key}=${entry.value} refusée: $e');
+    }
   }
 }
 
@@ -108,29 +140,48 @@ class _MpvNativeSurfaceState extends State<MpvNativeSurface> {
   /// mpv n'est appelé que quand le cadrage change vraiment.
   Map<String, String>? _applied;
 
+  Size _box = Size.zero;
+
+  /// La part de la surface que la fenêtre de mpv couvre (Windows), ou nul :
+  /// toute la surface.
+  Rect? _visible;
+
+  /// Les envois se suivent : pendant que l'image se range dans la vignette, il
+  /// en part un toutes les 16 ms, et deux qui se croiseraient laisseraient à
+  /// mpv le zoom de l'un et le décalage de l'autre.
+  Future<void> _sending = Future<void>.value();
+
+  void _handleVisible(Rect? visible) {
+    _visible = visible;
+    _syncFraming(_box);
+  }
+
   /// Recalculé à chaque mise en page : « Remplir la hauteur » rogne ou non
   /// selon la forme de la fenêtre, qu'on peut retailler en cours de film.
   void _syncFraming(Size box) {
+    _box = box;
     final properties = MpvFraming.properties(
       widget.fit,
       widget.aspectRatio,
       box: box,
       activeArea: widget.activeArea,
+      window: _visible,
     );
     if (mapEquals(properties, _applied)) return;
     _applied = properties;
     final engine = widget.engine;
-    unawaited(() async {
+    _sending = _sending.then((_) async {
+      // Un cadrage plus récent attend derrière : celui-ci ne se verrait pas.
+      if (!identical(_applied, properties)) return;
       final output = await engine.nativeOutput;
       for (final entry in properties.entries) {
         await output.setProperty(entry.key, entry.value);
       }
-    }()
-        .catchError((Object error) {
+    }).catchError((Object error) {
       debugPrint('mpv: cadrage refusé: $error');
       // Réessayé à la mise en page suivante plutôt que tenu pour appliqué.
       _applied = null;
-    }));
+    });
   }
 
   @override
@@ -150,6 +201,7 @@ class _MpvNativeSurfaceState extends State<MpvNativeSurface> {
           // Pas de vue native sous Windows : une fenêtre mpv sous celle de
           // l'app, vue à travers un trou (ADR-0061).
           MpvWindowHost(
+            onVisible: _handleVisible,
             setProperty: (name, value) async {
               final output = await engine.nativeOutput;
               await output.setProperty(name, value);

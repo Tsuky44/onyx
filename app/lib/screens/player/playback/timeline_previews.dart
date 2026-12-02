@@ -4,6 +4,8 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'skip_arrival.dart';
+
 /// How the server spaced a file's stills: still `i` shows second
 /// `i * interval`.
 @immutable
@@ -62,12 +64,26 @@ class TimelinePreviews extends ChangeNotifier {
   TimelinePreviews({
     required Future<Map<String, dynamic>> Function() open,
     required Future<Uint8List> Function(int index) fetch,
+    Future<Uint8List> Function(int second)? fetchExact,
     this.cacheSize = 240,
   })  : _open = open,
-        _fetch = fetch;
+        _fetch = fetch,
+        _fetchExact = fetchExact;
 
   final Future<Map<String, dynamic>> Function() _open;
   final Future<Uint8List> Function(int index) _fetch;
+  final Future<Uint8List> Function(int second)? _fetchExact;
+
+  /// L'image exacte où un saut d'intro arrive, à part des images de la barre :
+  /// même fichier, même ticket, même durée de vie. Nul quand rien ne sait la
+  /// demander. Son arrivée redessine ce qui écoute ces aperçus.
+  late final SkipArrival? arrival = _newArrival();
+
+  SkipArrival? _newArrival() {
+    final fetchExact = _fetchExact;
+    if (fetchExact == null) return null;
+    return SkipArrival(fetch: fetchExact, onReady: notifyListeners);
+  }
 
   /// Stills kept decoded-ready in memory. At ~20 KB each this is a few MB.
   final int cacheSize;
@@ -218,6 +234,7 @@ class TimelinePreviews extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    arrival?.dispose();
     _cache.clear();
     super.dispose();
   }

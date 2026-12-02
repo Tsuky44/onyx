@@ -228,7 +228,7 @@ func TestAMuteCompanionIsNamedInTheError(t *testing.T) {
 	t.Setenv("MEDIAHUB_URL", "http://127.0.0.1:1")
 	recorder := httptest.NewRecorder()
 	MediaHubMyRequests(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/mine", nil), nil, 3)
-	if recorder.Code != http.StatusBadGateway || !strings.Contains(recorder.Body.String(), "Jellyseerr ne répond pas") {
+	if recorder.Code != http.StatusFailedDependency || !strings.Contains(recorder.Body.String(), "Jellyseerr ne répond pas") {
 		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
 	}
 }

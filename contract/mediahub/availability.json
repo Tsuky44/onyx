@@ -4,8 +4,9 @@
   "awaitingRelease": false,
   "waiting": null,
   "expectedReleaseDate": null,
+  "requestState": null,
   "seasons": [
-    { "seasonNumber": 1, "status": "available", "available": true, "totalEpisodes": 10 },
-    { "seasonNumber": 2, "status": "processing", "available": false, "totalEpisodes": 8 }
+    { "seasonNumber": 1, "status": "available", "available": true, "totalEpisodes": 10, "requestState": null },
+    { "seasonNumber": 2, "status": "processing", "available": false, "totalEpisodes": 8, "requestState": null }
   ]
 }

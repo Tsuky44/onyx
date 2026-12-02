@@ -396,7 +396,7 @@ func LinkEmby(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userI
 	defer cancel()
 	auth, err := embyAuthenticate(ctx, base, deviceID, username, body.Password)
 	if err != nil {
-		writeJSONFailure(w, http.StatusBadGateway, err)
+		writeJSONFailure(w, statusDependencyFailed, err)
 		return
 	}
 	// Un nouveau lien renvoie tout l'historique : l'envoi ne réécrit rien
@@ -458,7 +458,7 @@ func SyncEmbyNow(w http.ResponseWriter, r *http.Request, _ httprouter.Params, us
 	result, err := syncEmby(ctx, &link, true)
 	embySyncMu.Unlock()
 	if err != nil {
-		writeJSONFailure(w, http.StatusBadGateway, err)
+		writeJSONFailure(w, statusDependencyFailed, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

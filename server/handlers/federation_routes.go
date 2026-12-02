@@ -308,7 +308,7 @@ func CreateAccountLink(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		// du réseau interne refuse la connexion, ne répond pas ou répond
 		// autre chose, depuis n'importe quel compte.
 		log.Printf("CreateAccountLink: fetch %s: %v", peerURL, err)
-		writeJSONError(w, http.StatusBadGateway,
+		writeJSONError(w, statusDependencyFailed,
 			"Ce serveur ne parvient pas à joindre {0} comme serveur Onyx. Les deux serveurs doivent pouvoir se joindre.", peerURL)
 		return
 	}
@@ -337,7 +337,7 @@ func CreateAccountLink(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		Secret: secret, Approved: known && existing.localApproved, UserID: userID, Username: username,
 	}, &claimed, nil)
 	if err != nil {
-		code := http.StatusBadGateway
+		code := statusDependencyFailed
 		if status == http.StatusBadRequest || status == http.StatusConflict {
 			code = http.StatusConflict
 		}
@@ -347,7 +347,7 @@ func CreateAccountLink(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		return
 	}
 	if claimed.ServerID != info.ServerID || claimed.UserID <= 0 {
-		writeJSONError(w, http.StatusBadGateway, "Réponse incohérente de l’autre serveur")
+		writeJSONError(w, statusDependencyFailed, "Réponse incohérente de l’autre serveur")
 		return
 	}
 
