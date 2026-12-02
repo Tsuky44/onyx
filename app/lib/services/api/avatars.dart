@@ -1,6 +1,7 @@
 part of '../api_client.dart';
 
-/// L'image de profil (ADR-0078).
+/// Le profil du compte : son image (ADR-0078), son nom et son code (ADR
+/// 2026-12-02-tsuky-mon-compte-et-son-profil).
 ///
 /// Chaque appel vise un compte du carnet et non le compte actif : depuis
 /// « Qui regarde ? », on change l'image de quelqu'un dont la session n'est pas
@@ -64,9 +65,49 @@ mixin _AvatarEndpoints {
     }
   }
 
+  /// Renomme le compte. C'est aussi son identifiant de connexion.
+  Future<User> renameAccount(ServerAccount account, String username) async {
+    final response = await _bareClient().put(
+      '${account.url}/api/me/username',
+      data: {'username': username},
+      options: await _optionsFor(account),
+    );
+    return _rememberAvatar(account, response.data);
+  }
+
+  /// Pose ou change le code du profil ; `null` le retire.
+  Future<User> setProfilePin(ServerAccount account, String? pin) async {
+    final response = await _bareClient().put(
+      '${account.url}/api/me/profile-pin',
+      data: {'pin': pin ?? ''},
+      options: await _optionsFor(account),
+    );
+    return _rememberAvatar(account, response.data);
+  }
+
+  /// Vrai quand [pin] ouvre le profil de [account]. Un mauvais code rend
+  /// faux ; trop d'essais, le réseau ou une session perdue lèvent l'erreur,
+  /// que l'écran dit telle quelle.
+  Future<bool> verifyProfilePin(ServerAccount account, String pin) async {
+    try {
+      await _bareClient().post(
+        '${account.url}/api/me/profile-pin/verify',
+        data: {'pin': pin},
+        options: await _optionsFor(account),
+      );
+      return true;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 403) return false;
+      rethrow;
+    }
+  }
+
   Future<User> _rememberAvatar(ServerAccount account, dynamic data) async {
     final user = User.fromJson(Map<String, dynamic>.from(data as Map));
-    await servers.setAvatar(account.id, user.avatar);
+    await servers.rememberProfile(account.id,
+        avatar: user.avatar,
+        username: user.username,
+        profileLocked: user.canEditProfile ? user.profileLocked : null);
     return user;
   }
 }

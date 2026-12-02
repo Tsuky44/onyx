@@ -4,6 +4,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
 import '../../../theme/focus_fill.dart';
 import '../../../tv/tv_mode.dart';
+import 'settings_switch_theme.dart';
 import 'settings_ui.dart' show SettingsIcon;
 
 /// Une ligne de réglage : un titre, une explication, et à droite sa valeur ou
@@ -81,6 +82,16 @@ class _SettingsTileState extends State<SettingsTile> {
         child: child,
       );
 
+  /// Un interrupteur sur le blanc du focus : sa piste allumée est blanche
+  /// elle aussi ([SettingsSwitchTheme]), elle passe à l'encre pour qu'on voie
+  /// encore s'il est ouvert.
+  Widget _onFill(BuildContext context, Widget child) => Theme(
+        data: Theme.of(context).copyWith(
+          switchTheme: SettingsSwitchTheme.onFocusFill,
+        ),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     final trailing = widget.trailing;
@@ -100,9 +111,9 @@ class _SettingsTileState extends State<SettingsTile> {
           : AppColors.primary.withValues(alpha: 0.16),
       hoverColor: Colors.white.withValues(alpha: 0.03),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: LayoutBuilder(builder: (context, constraints) {
             final stackControl = constraints.maxWidth < 440 &&
                 trailing != null &&
@@ -112,9 +123,11 @@ class _SettingsTileState extends State<SettingsTile> {
                 : KeyedSubtree(key: _trailingKey, child: trailing);
             final control = keyed == null
                 ? null
-                : filled && trailing is! Switch
-                    ? _inked(keyed)
-                    : keyed;
+                : !filled
+                    ? keyed
+                    : trailing is Switch
+                        ? _onFill(context, keyed)
+                        : _inked(keyed);
             return Row(
               children: [
                 if (widget.leading != null)
@@ -143,7 +156,7 @@ class _SettingsTileState extends State<SettingsTile> {
                         style: TextStyle(
                           color: titleColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: AppType.callout,
+                          fontSize: AppType.body,
                         ),
                       ),
                       if (widget.subtitle != null &&
@@ -155,7 +168,7 @@ class _SettingsTileState extends State<SettingsTile> {
                             color: filled
                                 ? FocusFill.ink.withValues(alpha: 0.72)
                                 : AppColors.textSecondary,
-                            fontSize: AppType.subhead,
+                            fontSize: AppType.footnote,
                             height: 1.35,
                           ),
                         ),

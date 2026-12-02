@@ -1,5 +1,6 @@
 {
   "avatar": "",
+  "created_at": "2026-01-01T00:00:00Z",
   "id": 1,
   "invite_grants": {
     "delete_media": false,
@@ -21,5 +22,6 @@
     "request_media": true,
     "share_media": false
   },
+  "profile_locked": false,
   "username": "lea"
 }

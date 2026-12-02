@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/request_service.dart';
 import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/screens/settings/pages/integrations_page.dart';
+import 'package:onyx/screens/settings/widgets/settings_segmented.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,7 +110,7 @@ Future<void> _open(WidgetTester tester, _Server server) async {
   await tester.pumpAndSettle();
 }
 
-Finder _chip(String label) => find.widgetWithText(ChoiceChip, label);
+Finder _chip(String label) => find.widgetWithText(SettingsSegmentButton, label);
 
 /// Le groupe du service de demandes est le dernier de la page.
 Future<void> _press(WidgetTester tester, String label) async {
@@ -159,7 +160,7 @@ void main() {
     }
     // Le service enregistré est celui qui est choisi, et le formulaire parle
     // de lui.
-    expect(tester.widget<ChoiceChip>(_chip('Overseerr')).selected, isTrue);
+    expect(tester.widget<SettingsSegmentButton>(_chip('Overseerr')).selected, isTrue);
     expect(find.text('Adresse de Overseerr'), findsOneWidget);
     expect(find.text('Clé API Overseerr'), findsOneWidget);
   });
@@ -183,7 +184,7 @@ void main() {
       'request_service': 'jellyseerr',
     });
     expect(find.text('Jellyseerr enregistré.'), findsOneWidget);
-    expect(tester.widget<ChoiceChip>(_chip('Jellyseerr')).selected, isTrue);
+    expect(tester.widget<SettingsSegmentButton>(_chip('Jellyseerr')).selected, isTrue);
   });
 
   testWidgets('changer de service sans sa clé ne garde pas celle de l’ancien',
@@ -233,7 +234,7 @@ void main() {
     final server = _Server(canChoose: false);
     await _open(tester, server);
 
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(SettingsSegmentButton), findsNothing);
     expect(find.text('Adresse de MediaHub'), findsOneWidget);
 
     await _typeKey(tester, 'Clé d’intégration MediaHub', 'cle-mediahub');

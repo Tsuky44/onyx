@@ -16,9 +16,15 @@ import '../../l10n/tr.dart';
 /// devant une lecture de quatre secondes. Les lignes viennent du client qui
 /// lisait, envoyées à la fin de la séance ; voir `playback_logs.go`.
 class PlaybackLogsScreen extends StatefulWidget {
-  const PlaybackLogsScreen(this.entry, {super.key});
+  const PlaybackLogsScreen(this.entry, {super.key}) : panel = false;
+
+  /// Le même journal dans une carte, à côté du tableau de l'Historique sur un
+  /// écran large : on passe d'une lecture à l'autre sans ouvrir ni fermer de
+  /// page. Ses lignes défilent dans une hauteur bornée.
+  const PlaybackLogsScreen.panel(this.entry, {super.key}) : panel = true;
 
   final PlaybackHistoryEntry entry;
+  final bool panel;
 
   @override
   State<PlaybackLogsScreen> createState() => _PlaybackLogsScreenState();
@@ -47,8 +53,8 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
       setState(() => _logs = logs);
     } catch (e) {
       if (!mounted) return;
-      setState(() =>
-          _error = settingsErrorText(e, tr('Impossible de charger ce journal.')));
+      setState(() => _error =
+          settingsErrorText(e, tr('Impossible de charger ce journal.')));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -78,62 +84,102 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
     showSettingsSnack(context, tr('Journal copié.'));
   }
 
+  List<Widget> get _actions => [
+        IconButton(
+          tooltip: tr('Copier'),
+          onPressed: _logs.isEmpty ? null : _copy,
+          icon: const Icon(Icons.copy_rounded),
+        ),
+        IconButton(
+          tooltip: tr('Actualiser'),
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
-    final entry = widget.entry;
+    if (widget.panel) return _panel();
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(tr('Journal de lecture')),
-        actions: [
-          IconButton(
-            tooltip: tr('Copier'),
-            onPressed: _logs.isEmpty ? null : _copy,
-            icon: const Icon(Icons.copy_rounded),
-          ),
-          IconButton(
-            tooltip: tr('Actualiser'),
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(tr('Journal de lecture')), actions: _actions),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
-          children: [
-            _Header(entry: entry, hasError: _logs.hasError),
-            const SizedBox(height: 16),
-            if (_loading)
-              const SettingsLoading()
-            else if (_error != null)
-              SettingsBanner(_error!, tone: BannerTone.error)
-            else if (_logs.isEmpty)
-              SettingsEmptyNote(
-                tr('Cette lecture n’a laissé ni journal ni mesures. Les '
-                    'lectures faites avant cette version n’en envoyaient '
-                    'pas, et une app fermée brutalement n’a pas le temps de '
-                    'le faire.'),
-                icon: Icons.receipt_long_rounded,
-              )
-            else ...[
-              if (_logs.stats != null && !_logs.stats!.isEmpty) ...[
-                _StatsCard(stats: _logs.stats!),
-                const SizedBox(height: 20),
-              ],
-              if (_logs.hasLines)
-                for (final line in _logs.lines) _LogLine(line: line)
-              else
-                SettingsEmptyNote(
-                  tr('Mesures sans journal : cette lecture s’est déroulée '
-                      'sans rien avoir à signaler.'),
-                  icon: Icons.check_circle_outline_rounded,
-                ),
-            ],
-          ],
+          children: _content(),
         ),
       ),
     );
+  }
+
+  Widget _panel() {
+    return SettingsCard(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('Journal de lecture'),
+                  style: const TextStyle(
+                    fontSize: AppType.callout,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              ..._actions,
+            ],
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ConstrainedBox(
+              // Assez pour lire une séance entière sans tirer la page plus bas
+              // que le tableau d'à côté.
+              constraints: const BoxConstraints(maxHeight: 640),
+              child: ListView(shrinkWrap: true, children: _content()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _content() {
+    final entry = widget.entry;
+    return [
+      _Header(entry: entry, hasError: _logs.hasError),
+      const SizedBox(height: 16),
+      if (_loading)
+        const SettingsLoading()
+      else if (_error != null)
+        SettingsBanner(_error!, tone: BannerTone.error)
+      else if (_logs.isEmpty)
+        SettingsEmptyNote(
+          tr('Cette lecture n’a laissé ni journal ni mesures. Les '
+              'lectures faites avant cette version n’en envoyaient '
+              'pas, et une app fermée brutalement n’a pas le temps de '
+              'le faire.'),
+          icon: Icons.receipt_long_rounded,
+        )
+      else ...[
+        if (_logs.stats != null && !_logs.stats!.isEmpty) ...[
+          _StatsCard(stats: _logs.stats!),
+          const SizedBox(height: 20),
+        ],
+        if (_logs.hasLines)
+          for (final line in _logs.lines) _LogLine(line: line)
+        else
+          SettingsEmptyNote(
+            tr('Mesures sans journal : cette lecture s’est déroulée '
+                'sans rien avoir à signaler.'),
+            icon: Icons.check_circle_outline_rounded,
+          ),
+      ],
+    ];
   }
 }
 
@@ -150,8 +196,11 @@ class _Header extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          entry.detail.isEmpty ? entry.headline : '${entry.headline} · ${entry.detail}',
-          style: const TextStyle(fontSize: AppType.headline, fontWeight: FontWeight.w600),
+          entry.detail.isEmpty
+              ? entry.headline
+              : '${entry.headline} · ${entry.detail}',
+          style: const TextStyle(
+              fontSize: AppType.headline, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -243,7 +292,9 @@ List<PlaybackMetric> describePlaybackStats(PlaybackSessionStats stats) {
       value < 10 ? '${value.toStringAsFixed(1)} s' : '${value.round()} s';
 
   String bitrate(double bps) {
-    if (bps >= 1000000) return tr('{0} Mb/s', [(bps / 1000000).toStringAsFixed(1)]);
+    if (bps >= 1000000) {
+      return tr('{0} Mb/s', [(bps / 1000000).toStringAsFixed(1)]);
+    }
     if (bps >= 1000) return '${(bps / 1000).round()} kb/s';
     return '${bps.round()} b/s';
   }
@@ -271,8 +322,8 @@ List<PlaybackMetric> describePlaybackStats(PlaybackSessionStats stats) {
       tone: tone,
     ));
   } else if (container != null) {
-    metrics
-        .add(PlaybackMetric(tr('Cadence du fichier'), container.toStringAsFixed(3)));
+    metrics.add(
+        PlaybackMetric(tr('Cadence du fichier'), container.toStringAsFixed(3)));
   }
 
   final ratio = stats.dropRatio;
@@ -381,7 +432,8 @@ class _StatsCard extends StatelessWidget {
         children: [
           Text(
             tr('Mesures de la lecture'),
-            style: TextStyle(fontSize: AppType.subhead, fontWeight: FontWeight.w700),
+            style: TextStyle(
+                fontSize: AppType.subhead, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           // Une grille qui se replie : deux colonnes sur un téléphone, quatre
@@ -404,7 +456,8 @@ class _StatsCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: AppType.caption, color: AppColors.textMuted),
+                              fontSize: AppType.caption,
+                              color: AppColors.textMuted),
                         ),
                         const SizedBox(height: 3),
                         Text(

@@ -10,8 +10,6 @@ abstract final class SettingsSections {
   static const playback = 'playback';
   static const downloads = 'downloads';
   static const servers = 'servers';
-  static const shares = 'shares';
-  static const emby = 'emby';
   static const device = 'device';
   static const dashboard = 'dashboard';
   static const activity = 'activity';

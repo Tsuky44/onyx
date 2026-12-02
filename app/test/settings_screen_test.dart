@@ -37,17 +37,21 @@ class _FakeApi extends ApiClient {
   @override
   Future<List<User>> getUsers() async => [User(id: 1, username: 'mathis')];
 
+  /// Le premier est celui-ci ; les suivants, les autres appareils du compte.
+  int deviceCount = 1;
+
   @override
   Future<List<ConnectedDevice>> getMyDevices() async => [
-        ConnectedDevice.fromJson({
-          'id': 1,
-          'user_id': 1,
-          'username': 'mathis',
-          'device_name': 'Salon',
-          'client': 'Android TV 1.4.2',
-          'last_seen_at': DateTime.now().toUtc().toIso8601String(),
-          'is_current': true,
-        }),
+        for (var i = 1; i <= deviceCount; i++)
+          ConnectedDevice.fromJson({
+            'id': i,
+            'user_id': 1,
+            'username': 'mathis',
+            'device_name': i == 1 ? 'Salon' : 'Appareil $i',
+            'client': 'Android TV 1.4.2',
+            'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+            'is_current': i == 1,
+          }),
       ];
 
   PlaybackStats _stats({required List<Map<String, Object>> topUsers}) =>
@@ -133,13 +137,14 @@ void main() {
   Future<_FakeApi> pump(WidgetTester tester,
       {required double width,
       required Permissions permissions,
-      String? initialSection}) async {
+      String? initialSection,
+      int devices = 1}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 900);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final api = _FakeApi();
+    final api = _FakeApi()..deviceCount = devices;
     await api.initialize();
     final auth = _FakeAuth(api, permissions);
     await tester.pumpWidget(MultiProvider(
@@ -173,7 +178,8 @@ void main() {
   // 2026-11-26-tsuky-statistiques-personnelles).
   testWidgets('un membre ouvre ses statistiques depuis leur entrée',
       (tester) async {
-    final api = await pump(tester, width: 1100, permissions: const Permissions());
+    final api =
+        await pump(tester, width: 1100, permissions: const Permissions());
 
     await tester.tap(find.text('Mes stats'));
     await tester.pumpAndSettle();
@@ -215,7 +221,10 @@ void main() {
       (tester) async {
     await pump(tester, width: 1100, permissions: const Permissions());
 
-    await tester.tap(find.text('Liens de partage'));
+    final received = find.text('Ouvrir un lien reçu', skipOffstage: false);
+    await tester.ensureVisible(received);
+    await tester.pumpAndSettle();
+    await tester.tap(received);
     await tester.pumpAndSettle();
     expect(find.text('Actifs'), findsNothing);
     expect(find.byTooltip('Actualiser'), findsNothing);
@@ -281,24 +290,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Le compte réunit ce qui le suit d'un appareil à l'autre : l'adresse d'une
-  // page (ici la synchro Emby) ouvre « Mon compte » sur son onglet.
-  testWidgets('la synchro Emby est un onglet de Mon compte', (tester) async {
+  // Mon compte tient sur une page de cartes : plus d'onglets Profil, Synchro
+  // Emby et Liens de partage, dont les cartes ouvrent la page entière (ADR
+  // 2026-12-02-tsuky-mon-compte-et-son-profil).
+  testWidgets('Mon compte est une seule page, sans onglets', (tester) async {
+    await pump(tester,
+        width: 1100,
+        permissions: const Permissions(shareMedia: true),
+        initialSection: SettingsSections.account);
+
+    expect(find.text('Profil'), findsNothing);
+    expect(find.text('Synchro Emby', skipOffstage: false), findsOneWidget,
+        reason: 'la carte, pas l’onglet');
+    expect(
+        find.text('Mes liens de partage', skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Une liste d'appareils peut s'allonger : quatre d'abord, celui-ci en tête.
+  testWidgets('les appareils connectés s’arrêtent à quatre, puis se déroulent',
+      (tester) async {
     await pump(tester,
         width: 1100,
         permissions: const Permissions(),
-        initialSection: SettingsSections.emby);
+        initialSection: SettingsSections.account,
+        devices: 6);
 
-    expect(find.text('Mon compte'), findsWidgets);
-    expect(find.text('Profil'), findsOneWidget);
-    expect(find.text('Liens de partage'), findsOneWidget);
-    expect(
-        find.text(
-            'Reprenez vos films et vos séries là où vous les avez '
-            'laissés',
-            findRichText: true,
-            skipOffstage: false),
-        findsNothing);
+    expect(find.text('Salon', skipOffstage: false), findsOneWidget);
+    expect(find.text('Appareil 4', skipOffstage: false), findsOneWidget);
+    expect(find.text('Appareil 5', skipOffstage: false), findsNothing);
+
+    final more = find.text('Afficher plus (2)', skipOffstage: false);
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Appareil 6', skipOffstage: false), findsOneWidget);
+    expect(find.text('Afficher moins', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -330,12 +359,11 @@ void main() {
     expect(categories.every((c) => !c.admin), isTrue);
   });
 
-  test('les appareils, Emby et le partage sont dans Mon compte', () {
+  test('Mon compte n’a qu’une page, et les serveurs une seule entrée', () {
     final categories = settingsCategoriesFor(const Permissions());
     final account =
         categories.firstWhere((c) => c.id == SettingsSections.account);
-    expect(account.opens(SettingsSections.emby), isTrue);
-    expect(account.opens(SettingsSections.shares), isTrue);
+    expect(account.sections, hasLength(1));
     expect(
         categories.where((c) => c.opens(SettingsSections.servers)).length, 1);
   });

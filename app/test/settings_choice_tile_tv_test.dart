@@ -129,13 +129,13 @@ Future<void> _focusByLabel(WidgetTester tester, String label) async {
 String? _focusedLabel() => FocusManager.instance.primaryFocus?.debugLabel;
 
 String? _focusedChip(WidgetTester tester) {
-  ChoiceChip? chip;
+  SettingsSegmentButton? segment;
   FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
-    if (e.widget is ChoiceChip) {
-      chip = e.widget as ChoiceChip;
+    if (e.widget is SettingsSegmentButton) {
+      segment = e.widget as SettingsSegmentButton;
       return false;
     }
     return true;
   });
-  return (chip?.label as Text?)?.data;
+  return segment?.label;
 }

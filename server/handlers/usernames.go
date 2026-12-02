@@ -32,6 +32,24 @@ func usernameTaken(q rowQuerier, username string) (bool, error) {
 	return taken, err
 }
 
+// usernameTakenByOther dit si un autre compte que [self] porte déjà ce nom, à
+// la casse près : se renommer « mathis » en « Mathis » reste permis.
+func usernameTakenByOther(q rowQuerier, username string, self int) (bool, error) {
+	var taken bool
+	err := q.QueryRow(
+		"SELECT EXISTS(SELECT 1 FROM users WHERE username = ? COLLATE NOCASE AND id <> ?)",
+		username, self,
+	).Scan(&taken)
+	return taken, err
+}
+
+// renameUser donne son nouveau nom au compte, graphie comprise. Le contrôle
+// d'unicité, à la casse près, est celui d'usernameTakenByOther.
+func renameUser(db *sql.DB, userID int, username string) error {
+	_, err := db.Exec(`UPDATE users SET username = ? WHERE id = ?`, username, userID)
+	return err
+}
+
 // pendingAccessRequestFor dit si une demande d'accès attend déjà sous ce nom,
 // à la casse près.
 func pendingAccessRequestFor(username string) (bool, error) {

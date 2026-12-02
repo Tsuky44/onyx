@@ -33,6 +33,11 @@ class ServerAccount {
   /// ouverte (ADR-0078).
   final String? avatar;
 
+  /// Le dernier état connu du code de ce profil : « Qui regarde ? » le
+  /// demande avant d'ouvrir la session, et l'ouverture automatique d'une
+  /// personne par défaut s'en abstient.
+  final bool profileLocked;
+
   const ServerAccount({
     required this.id,
     required this.url,
@@ -41,6 +46,7 @@ class ServerAccount {
     this.label,
     this.serverId,
     this.avatar,
+    this.profileLocked = false,
   });
 
   /// Ce que l'interface affiche en premier : le nom donné, sinon l'hôte.
@@ -64,6 +70,7 @@ class ServerAccount {
     String? label,
     String? serverId,
     String? avatar,
+    bool? profileLocked,
   }) {
     return ServerAccount(
       id: id,
@@ -73,6 +80,7 @@ class ServerAccount {
       label: label ?? this.label,
       serverId: serverId ?? this.serverId,
       avatar: avatar ?? this.avatar,
+      profileLocked: profileLocked ?? this.profileLocked,
     );
   }
 
@@ -84,6 +92,7 @@ class ServerAccount {
         if (label != null && label!.isNotEmpty) 'label': label,
         if (serverId != null) 'server_id': serverId,
         if (avatar != null && avatar!.isNotEmpty) 'avatar': avatar,
+        if (profileLocked) 'profile_locked': true,
       };
 
   factory ServerAccount.fromJson(Map<String, dynamic> json) {
@@ -95,6 +104,7 @@ class ServerAccount {
       label: json['label'] as String?,
       serverId: json['server_id'] as String?,
       avatar: json['avatar'] as String?,
+      profileLocked: json['profile_locked'] == true,
     );
   }
 
@@ -192,8 +202,8 @@ class PendingAccessRequest {
       url: json['url'] as String? ?? '',
       username: json['username'] as String? ?? '',
       requestCode: json['request_code'] as String? ?? '',
-      createdAt:
-          DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
       label: json['label'] as String?,
     );
   }

@@ -7,7 +7,6 @@ import '../../../models/models.dart';
 import '../../../models/server_activity.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
 import '../widgets/stats_charts.dart';
 import '../widgets/settings_ui.dart';
 import '../../../theme/app_type.dart';
@@ -22,12 +21,12 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  static const _periods = [
-    (7, '7 jours'),
-    (30, '30 jours'),
-    (90, '3 mois'),
-    (365, '1 an')
-  ];
+  static List<(int, String)> get _periods => [
+        (7, tr('7 jours')),
+        (30, tr('30 jours')),
+        (90, tr('3 mois')),
+        (365, tr('1 an')),
+      ];
 
   int _days = 30;
   int? _userId;
@@ -76,89 +75,39 @@ class _StatsPageState extends State<StatsPage> {
         ? 0
         : stats.watchedSeconds ~/ stats.days;
 
+    final filters = Wrap(
+      spacing: 10,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (_loading && stats != null)
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        if (_users.length > 1) _userMenu(),
+        SettingsSegmented<int>(
+          value: _days,
+          options: _periods,
+          onChanged: (days) {
+            if (_days == days) return;
+            setState(() => _days = days);
+            _load();
+          },
+        ),
+      ],
+    );
+
     return SettingsPage(
+      fill: true,
       title: tr('Statistiques'),
       description:
           tr('Ce qui se regarde sur le serveur : temps de visionnage, '
               'titres préférés, habitudes et applications utilisées.'),
       onRefresh: _load,
+      headerTrailing: filters,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (days, label) in _periods)
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _days == days,
-                  showCheckmark: false,
-                  selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                  backgroundColor: Colors.transparent,
-                  side: AppTheme.chipSide(
-                      BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                  onSelected: (_) {
-                    if (_days == days) return;
-                    setState(() => _days = days);
-                    _load();
-                  },
-                ),
-              if (_users.length > 1)
-                OnyxMenuButton<int?>(
-                  tooltip: tr('Filtrer par utilisateur'),
-                  onSelected: (id) {
-                    setState(() => _userId = id);
-                    _load();
-                  },
-                  items: [
-                    OnyxMenuItem<int?>(
-                      value: null,
-                      label: tr('Tout le monde'),
-                      checked: _userId == null,
-                    ),
-                    for (final user in _users)
-                      OnyxMenuItem<int?>(
-                        value: user.id,
-                        leading: UserAvatar(user.username, size: 20),
-                        label: user.username,
-                        checked: _userId == user.id,
-                      ),
-                  ],
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.1)),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.person_outline_rounded,
-                          size: 16, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Text(_userId == null
-                          ? tr('Tout le monde')
-                          : _users
-                                  .where((u) => u.id == _userId)
-                                  .map((u) => u.username)
-                                  .firstOrNull ??
-                              '—'),
-                      const Icon(Icons.arrow_drop_down_rounded,
-                          color: AppColors.textSecondary),
-                    ]),
-                  ),
-                ),
-              if (_loading && stats != null)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
-          ),
-        ),
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
         if (stats == null && _loading)
           const SettingsLoading()
@@ -174,105 +123,160 @@ class _StatsPageState extends State<StatsPage> {
               icon: Icons.play_arrow_rounded,
               label: tr('Lectures'),
               value: '${stats.plays}',
-              hint:
-                  tr('{0} utilisateur{1} actif{2}', [stats.activeUsers, stats.activeUsers > 1 ? 's' : '', stats.activeUsers > 1 ? 's' : '']),
-              color: AppColors.success,
+              hint: tr('{0} utilisateur{1} actif{2}', [
+                stats.activeUsers,
+                stats.activeUsers > 1 ? 's' : '',
+                stats.activeUsers > 1 ? 's' : ''
+              ]),
             ),
             StatTile(
               icon: Icons.movie_outlined,
               label: tr('Films différents'),
               value: '${stats.movies}',
-              color: AppColors.warning,
             ),
             StatTile(
               icon: Icons.tv_rounded,
               label: tr('Épisodes différents'),
               value: '${stats.episodes}',
-              color: AppColors.accentMuted,
             ),
           ]),
-          SettingsGroup(
-            title: tr('Temps de visionnage par jour'),
-            padded: true,
-            children: [DailyWatchChart(stats.daily)],
-          ),
-          SettingsGroup(
-            title: tr('Heures de visionnage'),
-            footer: tr('Réparti selon l’heure de début de chaque lecture.'),
-            padded: true,
-            children: [HourWatchChart(stats.hourOfDay)],
-          ),
-          SettingsGroup(
-            title: tr('Titres les plus regardés'),
+          SettingsCardRow(
+            flex: const [2, 1],
             children: [
-              if (stats.topMedia.isEmpty)
-                SettingsEmptyNote(tr('Aucune lecture sur cette période.'))
-              else
-                for (final (i, media) in stats.topMedia.indexed)
-                  RankedMediaRow(
-                    rank: i + 1,
-                    media: media,
-                    max: stats.topMedia.first.watchedSeconds,
-                  ),
+              SettingsGroup(
+                icon: Icons.bar_chart_rounded,
+                title: tr('Temps de visionnage par jour'),
+                padded: true,
+                children: [DailyWatchChart(stats.daily)],
+              ),
+              SettingsGroup(
+                icon: Icons.schedule_rounded,
+                title: tr('Heures de visionnage'),
+                subtitle:
+                    tr('Réparti selon l’heure de début de chaque lecture.'),
+                padded: true,
+                children: [HourWatchChart(stats.hourOfDay)],
+              ),
             ],
           ),
-          if (_userId == null && stats.topUsers.isNotEmpty)
-            SettingsGroup(
-              title: tr('Utilisateurs les plus actifs'),
-              children: [
-                for (final user in stats.topUsers)
-                  StatBarRow(
-                    leading: UserAvatar(user.label, size: 30),
-                    label: user.label,
-                    detail: trPlural(user.plays, '{0} lecture', '{0} lectures'),
-                    value: user.watchedSeconds,
-                    max: stats.topUsers.first.watchedSeconds,
-                  ),
-              ],
-            ),
-          LayoutBuilder(builder: (context, constraints) {
-            final apps = SettingsGroup(
-              title: tr('Applications'),
-              children: [
-                if (stats.clients.isEmpty)
-                  const SettingsEmptyNote('—')
-                else
-                  for (final client in stats.clients)
-                    StatBarRow(
-                      leading:
-                          SettingsIcon(deviceIconFor(client.label), size: 30),
-                      label: client.label,
-                      detail:
-                          trPlural(client.plays, '{0} lecture', '{0} lectures'),
-                      value: client.watchedSeconds,
-                      max: stats.clients.first.watchedSeconds,
-                    ),
-              ],
-            );
-            final methods = SettingsGroup(
-              title: tr('Méthodes de lecture'),
-              footer:
-                  tr('Direct Play et Direct Stream ne coûtent presque rien '
-                      'au serveur ; le transcodage sollicite le processeur.'),
-              padded: true,
-              children: [_MethodsBreakdown(stats.playMethods)],
-            );
-            if (constraints.maxWidth < 640) {
-              return Column(children: [apps, methods]);
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: apps),
-                const SizedBox(width: 16),
-                Expanded(child: methods),
-              ],
-            );
-          }),
+          SettingsCardColumns(
+            columns: [
+              [_topMedia(stats)],
+              if (_userId == null && stats.topUsers.isNotEmpty)
+                [_topUsers(stats)],
+              [_apps(stats), _methods(stats)],
+            ],
+          ),
         ],
       ],
     );
   }
+
+  Widget _userMenu() => OnyxMenuButton<int?>(
+        tooltip: tr('Filtrer par utilisateur'),
+        onSelected: (id) {
+          setState(() => _userId = id);
+          _load();
+        },
+        items: [
+          OnyxMenuItem<int?>(
+            value: null,
+            label: tr('Tout le monde'),
+            checked: _userId == null,
+          ),
+          for (final user in _users)
+            OnyxMenuItem<int?>(
+              value: user.id,
+              leading: UserAvatar(user.username, size: 20),
+              label: user.username,
+              checked: _userId == user.id,
+            ),
+        ],
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: Colors.white.withValues(alpha: 0.06),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.person_outline_rounded,
+                size: 16, color: AppColors.textSecondary),
+            const SizedBox(width: 6),
+            Text(
+              _userId == null
+                  ? tr('Tout le monde')
+                  : _users
+                          .where((u) => u.id == _userId)
+                          .map((u) => u.username)
+                          .firstOrNull ??
+                      '—',
+              style: const TextStyle(
+                  fontSize: AppType.subhead, fontWeight: FontWeight.w600),
+            ),
+            const Icon(Icons.arrow_drop_down_rounded,
+                color: AppColors.textSecondary),
+          ]),
+        ),
+      );
+
+  Widget _topMedia(PlaybackStats stats) => SettingsGroup(
+        icon: Icons.star_outline_rounded,
+        title: tr('Titres les plus regardés'),
+        children: [
+          if (stats.topMedia.isEmpty)
+            SettingsEmptyNote(tr('Aucune lecture sur cette période.'))
+          else
+            for (final (i, media) in stats.topMedia.indexed)
+              RankedMediaRow(
+                rank: i + 1,
+                media: media,
+                max: stats.topMedia.first.watchedSeconds,
+              ),
+        ],
+      );
+
+  Widget _topUsers(PlaybackStats stats) => SettingsGroup(
+        icon: Icons.group_outlined,
+        title: tr('Utilisateurs les plus actifs'),
+        children: [
+          for (final user in stats.topUsers)
+            StatBarRow(
+              leading: UserAvatar(user.label, size: 30),
+              label: user.label,
+              detail: trPlural(user.plays, '{0} lecture', '{0} lectures'),
+              value: user.watchedSeconds,
+              max: stats.topUsers.first.watchedSeconds,
+            ),
+        ],
+      );
+
+  Widget _apps(PlaybackStats stats) => SettingsGroup(
+        icon: Icons.devices_rounded,
+        title: tr('Applications'),
+        children: [
+          if (stats.clients.isEmpty)
+            const SettingsEmptyNote('—')
+          else
+            for (final client in stats.clients)
+              StatBarRow(
+                leading: SettingsIcon(deviceIconFor(client.label), size: 30),
+                label: client.label,
+                detail: trPlural(client.plays, '{0} lecture', '{0} lectures'),
+                value: client.watchedSeconds,
+                max: stats.clients.first.watchedSeconds,
+              ),
+        ],
+      );
+
+  Widget _methods(PlaybackStats stats) => SettingsGroup(
+        icon: Icons.swap_horiz_rounded,
+        title: tr('Méthodes de lecture'),
+        footer: tr('Direct Play et Direct Stream ne coûtent presque rien '
+            'au serveur ; le transcodage sollicite le processeur.'),
+        padded: true,
+        children: [_MethodsBreakdown(stats.playMethods)],
+      );
 }
 
 class _MethodsBreakdown extends StatelessWidget {

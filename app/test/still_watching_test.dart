@@ -5,6 +5,7 @@ import 'package:onyx/models/still_watching_settings.dart';
 import 'package:onyx/screens/player/playback/still_watching.dart';
 import 'package:onyx/screens/player/widgets/still_watching_prompt.dart';
 import 'package:onyx/screens/settings/pages/playback_still_watching_group.dart';
+import 'package:onyx/screens/settings/widgets/settings_segmented.dart';
 import 'package:onyx/services/playback_preferences_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -304,7 +305,7 @@ void main() {
       final changes =
           await pumpGroup(tester, const StillWatchingSettings(enabled: true));
 
-      await tester.tap(find.widgetWithText(ChoiceChip, '5'));
+      await tester.tap(find.widgetWithText(SettingsSegmentButton, '5'));
 
       expect(changes.single.episodes, 5);
     });

@@ -172,6 +172,12 @@ type User struct {
 	// un avatar de la galerie de l'app, « photo:<version> » pour une photo
 	// envoyée, lue sur GET /api/users/:id/avatar (ADR-0078).
 	Avatar string `json:"avatar"`
+	// CreatedAt : le jour où le compte est né, absent pour un compte plus
+	// ancien que la colonne et sans aucune trace d'activité.
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	// ProfileLocked : « Qui regarde ? » demande un code avant d'ouvrir ce
+	// profil. Le code lui-même ne quitte jamais le serveur.
+	ProfileLocked bool `json:"profile_locked"`
 }
 
 // Media represents any media entity (movie, show, season, episode)

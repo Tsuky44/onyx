@@ -118,6 +118,17 @@ class User {
   /// « photo:… ». [ProfileAvatar.parse] la lit (ADR-0078).
   final String avatar;
 
+  /// Le jour où le compte est né sur ce serveur. Null pour un compte plus
+  /// ancien que la date et sans trace, ou un serveur qui ne la dit pas.
+  final DateTime? createdAt;
+
+  /// « Qui regarde ? » demande le code de ce profil avant de l'ouvrir.
+  final bool profileLocked;
+
+  /// Le serveur sait renommer le compte et poser un code sur son profil
+  /// (capacité `account_profile`) : il le dit en envoyant `profile_locked`.
+  final bool canEditProfile;
+
   User({
     required this.id,
     required this.username,
@@ -126,6 +137,9 @@ class User {
     this.inviteGrants = const Permissions(),
     this.otpEnabled = false,
     this.avatar = '',
+    this.createdAt,
+    this.profileLocked = false,
+    this.canEditProfile = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -139,6 +153,10 @@ class User {
           Permissions.fromJson(json['invite_grants'] as Map<String, dynamic>?),
       otpEnabled: json['otp_enabled'] == true,
       avatar: json['avatar'] as String? ?? '',
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal(),
+      profileLocked: json['profile_locked'] == true,
+      canEditProfile: json.containsKey('profile_locked'),
     );
   }
 
@@ -151,6 +169,8 @@ class User {
       'invite_grants': inviteGrants.toJson(),
       'otp_enabled': otpEnabled,
       'avatar': avatar,
+      if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+      if (canEditProfile) 'profile_locked': profileLocked,
     };
   }
 }

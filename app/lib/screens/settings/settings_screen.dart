@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../services/api_client.dart';
 import '../../services/client_identity.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/global/profile_disc.dart';
 import '../../theme/focus_fill.dart';
 import '../../theme/app_motion.dart';
 import '../../tv/nav/tv_region.dart';
@@ -12,6 +14,8 @@ import '../../tv/tv_touchpad_pace.dart';
 import 'settings_categories.dart';
 import 'settings_search.dart';
 import 'settings_sections.dart';
+import 'widgets/account_profile_card.dart' show accountRoleLabel;
+import 'widgets/admin/admin_pending.dart';
 import 'widgets/settings_search_field.dart';
 import 'widgets/settings_ui.dart';
 import '../../theme/app_type.dart';
@@ -206,6 +210,39 @@ class _Sidebar extends StatefulWidget {
 class _SidebarState extends State<_Sidebar> {
   final _search = TextEditingController();
 
+  /// Ce qui attend une décision, en pastille au bout d'Utilisateurs et de
+  /// Bibliothèque (ADR 2026-12-02-tsuky-administration-pleine-largeur). Relu
+  /// à chaque changement de page : en revenant d'avoir accepté une demande,
+  /// la pastille l'a comptée.
+  AdminPending? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPending();
+  }
+
+  @override
+  void didUpdateWidget(_Sidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) _loadPending();
+  }
+
+  Future<void> _loadPending() async {
+    if (!widget.categories.any((c) => c.admin)) return;
+    final pending = await AdminPending.load(
+      context.read<ApiClient>(),
+      context.read<AuthProvider>().permissions,
+    );
+    if (mounted) setState(() => _pending = pending);
+  }
+
+  int? _badgeOf(SettingsCategory category) => switch (category.id) {
+        SettingsSections.users => _pending?.accessRequests,
+        SettingsSections.library => _pending?.toReview,
+        _ => null,
+      };
+
   @override
   void dispose() {
     _search.dispose();
@@ -223,9 +260,9 @@ class _SidebarState extends State<_Sidebar> {
     final isTv = TvScope.of(context);
 
     return Container(
-      width: 260,
+      width: 248,
       decoration: BoxDecoration(
-        color: const Color(0xFF0E0E0F),
+        color: AppColors.background,
         border: Border(
           right: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
@@ -255,18 +292,18 @@ class _SidebarState extends State<_Sidebar> {
               ],
             ),
           ),
+          if (!searching)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: _AccountCard(compact: true),
+            ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
             child: SettingsSearchField(
               controller: _search,
               onChanged: (_) => setState(() {}),
             ),
           ),
-          if (!searching)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(14, 8, 14, 10),
-              child: _AccountCard(compact: true),
-            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
@@ -292,6 +329,7 @@ class _SidebarState extends State<_Sidebar> {
                     for (final c in admin)
                       _NavItem(
                         category: c,
+                        badge: _badgeOf(c),
                         selected: c.id == selected,
                         autofocus: isTv && c.id == selected,
                         onTap: () => onSelect(c.id),
@@ -340,9 +378,13 @@ class _NavItem extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.autofocus = false,
+    this.badge,
   });
 
   final SettingsCategory category;
+
+  /// Le nombre de choses qui attendent dans cette catégorie ; rien sous 1.
+  final int? badge;
   final bool selected;
   final bool autofocus;
   final VoidCallback onTap;
@@ -399,7 +441,7 @@ class _NavItemState extends State<_NavItem> {
               borderRadius: radius,
               border: Border.all(
                 color: _focused && !isTv
-                    ? AppColors.primary.withValues(alpha: 0.8)
+                    ? AppColors.focus.withValues(alpha: 0.8)
                     : Colors.transparent,
                 width: 1.5,
               ),
@@ -415,7 +457,7 @@ class _NavItemState extends State<_NavItem> {
                     color: filled
                         ? FocusFill.ink
                         : selected
-                            ? AppColors.accentMuted
+                            ? AppColors.textPrimary
                             : AppColors.textSecondary,
                   ),
                 ),
@@ -426,7 +468,7 @@ class _NavItemState extends State<_NavItem> {
                     style: TextStyle(
                       fontSize: isTv ? AppType.callout : AppType.body,
                       fontWeight: selected || filled
-                          ? FontWeight.w700
+                          ? FontWeight.w600
                           : FontWeight.w500,
                       color: filled
                           ? FocusFill.ink
@@ -436,6 +478,25 @@ class _NavItemState extends State<_NavItem> {
                     ),
                   ),
                 ),
+                if ((widget.badge ?? 0) > 0)
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 20),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: filled ? FocusFill.ink : AppColors.textPrimary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${widget.badge}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: filled ? FocusFill.fill : AppColors.background,
+                        fontSize: AppType.caption,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -456,11 +517,7 @@ class _AccountCard extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final user = auth.currentUser;
     final name = user?.username ?? '';
-    final role = auth.isOwner
-        ? tr('Propriétaire')
-        : auth.permissions.isAdmin
-            ? tr('Administrateur')
-            : tr('Membre');
+    final role = accountRoleLabel(auth);
     final server = auth.activeServer?.displayName ?? '';
 
     return Container(
@@ -471,7 +528,12 @@ class _AccountCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          UserAvatar(name, size: compact ? 38 : 52),
+          // Le même disque que le menu du compte et « Qui regarde ? » : sa
+          // couleur ou son image désigne la personne dans toute l'app.
+          if (auth.activeServer case final account?)
+            ProfileDisc(account: account, size: compact ? 38 : 52)
+          else
+            UserAvatar(name, size: compact ? 38 : 52),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -483,7 +545,7 @@ class _AccountCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: compact ? 14.5 : 17,
+                    fontSize: compact ? AppType.body : AppType.headline,
                   ),
                 ),
                 const SizedBox(height: 2),

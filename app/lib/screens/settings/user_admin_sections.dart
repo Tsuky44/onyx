@@ -11,8 +11,8 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import 'widgets/admin_prompts.dart';
-import 'widgets/permissions_sheet.dart';
 import 'widgets/settings_ui.dart';
+import 'user_admin_actions.dart';
 import 'widgets/user_account_tile.dart';
 
 export 'widgets/admin_prompts.dart' show promptPassword;
@@ -29,7 +29,8 @@ class UsersSection extends StatefulWidget {
   State<UsersSection> createState() => _UsersSectionState();
 }
 
-class _UsersSectionState extends State<UsersSection> {
+class _UsersSectionState extends State<UsersSection>
+    with UserAdminActions<UsersSection> {
   List<User> _users = const [];
   bool _loading = true;
   String? _error;
@@ -60,109 +61,8 @@ class _UsersSectionState extends State<UsersSection> {
     }
   }
 
-  Future<void> _editPermissions(User user) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.background,
-      builder: (_) => PermissionsSheet(user: user),
-    );
-    if (saved == true) _load();
-  }
-
-  Future<void> _resetPassword(User user) async {
-    final password = await promptNewPassword(
-      context,
-      title: tr('Réinitialiser le mot de passe de {0}', [user.username]),
-      // Reset is a recovery, so it logs that account out everywhere.
-      hint: tr('Les sessions ouvertes de ce compte seront fermées.'),
-    );
-    if (password == null || !mounted) return;
-    try {
-      await context.read<ApiClient>().resetUserPassword(user.id, password);
-      if (!mounted) return;
-      _toast(tr('Mot de passe réinitialisé.'));
-    } catch (e) {
-      _toast(adminErrorText(e), error: true);
-    }
-  }
-
-  /// Retire le code d'un compte qui a perdu son téléphone et ses codes de
-  /// secours (ADR-0041).
-  Future<void> _resetOtp(User user) async {
-    final confirmed = await showOnyxConfirm(
-      context,
-      title: tr('Réinitialiser la validation en deux étapes de {0} ?',
-          [user.username]),
-      message: tr('Son mot de passe suffira à sa prochaine connexion. Si la '
-          'politique du serveur l’impose, il devra alors configurer un '
-          'nouveau code.'),
-      confirmLabel: tr('Réinitialiser'),
-      icon: AppIcons.reset,
-    );
-    if (!confirmed || !mounted) return;
-    try {
-      await context.read<ApiClient>().resetUserOtp(user.id);
-      if (!mounted) return;
-      _toast(tr('Validation en deux étapes réinitialisée.'));
-      _load();
-    } catch (e) {
-      _toast(adminErrorText(e), error: true);
-    }
-  }
-
-  Future<void> _delete(User user) async {
-    final confirmed = await showOnyxConfirm(
-      context,
-      title: tr('Supprimer {0} ?', [user.username]),
-      message: tr('Le compte et toutes ses données (progressions, sessions) '
-          'seront supprimés définitivement.'),
-      confirmLabel: tr('Supprimer'),
-      destructive: true,
-      icon: AppIcons.delete,
-    );
-    if (!confirmed || !mounted) return;
-    try {
-      await context.read<ApiClient>().deleteUser(user.id);
-      _load();
-    } catch (e) {
-      _toast(adminErrorText(e), error: true);
-    }
-  }
-
-  Future<void> _transferOwnership(User user) async {
-    final confirmed = await showOnyxConfirm(
-      context,
-      title: tr('Transférer la propriété à {0} ?', [user.username]),
-      message: tr('Vous ne serez plus propriétaire : ce compte pourra alors '
-          'modifier vos droits, et vous ne pourrez plus modifier les '
-          'siens.'),
-      confirmLabel: tr('Transférer'),
-      icon: AppIcons.switchUser,
-    );
-    if (!confirmed || !mounted) return;
-    try {
-      await context.read<ApiClient>().transferOwnership(user.id);
-      if (!mounted) return;
-      await context.read<AuthProvider>().refreshProfile();
-      _load();
-    } catch (e) {
-      _toast(adminErrorText(e), error: true);
-    }
-  }
-
-  void _toast(String message, {bool error = false}) {
-    if (!mounted) return;
-    showSettingsSnack(context, message, error: error);
-  }
-
-  void _run(User user, UserAction action) => switch (action) {
-        UserAction.permissions => _editPermissions(user),
-        UserAction.password => _resetPassword(user),
-        UserAction.otp => _resetOtp(user),
-        UserAction.transfer => _transferOwnership(user),
-        UserAction.delete => _delete(user),
-      };
+  @override
+  Future<void> reloadUsers() => _load();
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +97,7 @@ class _UsersSectionState extends State<UsersSection> {
             user: user,
             isMe: user.id == meId,
             viewerIsOwner: auth.isOwner,
-            onAction: (action) => _run(user, action),
+            onAction: (action) => runUserAction(user, action),
           ),
       ],
     );

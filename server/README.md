@@ -290,6 +290,16 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
 * `GET /api/users/:id/avatar` (`RequireAuth`) — la photo d'un compte du serveur, `404` sans photo.
   Toute session du serveur la lit ; l'URL porte la version, d'où `Cache-Control: immutable`.
 
+#### ➡️ Nom et code du profil (ADR 2026-12-02-tsuky-mon-compte-et-son-profil, capacité `account_profile`)
+* Le compte dit aussi `created_at` (le jour de sa création, absent si on ne le connaît pas) et
+  `profile_locked` (« Qui regarde ? » demande un code avant de l'ouvrir).
+* `PUT /api/me/username` — corps `{ "username": "Léa" }`, 32 caractères au plus. `409` si un
+  autre compte porte ce nom à la casse près. Les sessions restent valides. Rend le compte.
+* `PUT /api/me/profile-pin` — corps `{ "pin": "4821" }` (4 chiffres), ou `""` pour retirer le
+  code. Rend le compte.
+* `POST /api/me/profile-pin/verify` — corps `{ "pin": "4821" }`. `204` si le code ouvre le profil
+  (ou qu'il n'en a pas), `403` sinon, `429` après cinq mauvais codes par compte.
+
 #### ➡️ Mes statistiques (« Mes stats », ADR 2026-11-26-tsuky-statistiques-personnelles)
 * **Route :** `GET /api/me/stats` (`RequireAuth`, sans droit) — ce que le compte a regardé, à
   lui seul. Paramètres : `days` (1 à 365, 30 par défaut), `tz_offset` (minutes, pour découper

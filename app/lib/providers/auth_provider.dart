@@ -103,9 +103,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Active la personne par défaut du serveur ; vrai si elle existe.
+  ///
+  /// Un profil à code n'est pas ouvert d'office : « Qui regarde ? » le
+  /// demandera, sans quoi l'étoile suffirait à passer le verrou.
   Future<bool> _openDefaultUser() async {
     final active = activeServer!;
     final chosen = apiClient.servers.defaultUserOf(active.id);
+    if (chosen != null && chosen.profileLocked) return false;
     if (chosen != null &&
         chosen.id != active.id &&
         await apiClient.activateAccount(chosen.id)) {

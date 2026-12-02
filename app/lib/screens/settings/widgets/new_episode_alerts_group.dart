@@ -40,10 +40,10 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
       listenable: Listenable.merge(
           [NewEpisodeAlerts.enabled, NewEpisodeAlerts.requestsEnabled]),
       builder: (context, _) => SettingsGroup(
+        icon: Icons.notifications_none_rounded,
         title: tr('Notifications'),
         children: [
           SettingsSwitchTile(
-            icon: Icons.notifications_active_outlined,
             title: tr('Nouveaux épisodes'),
             subtitle:
                 tr('Une notification quand un épisode sort pour une série '
@@ -55,7 +55,6 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
           ),
           if (admin)
             SettingsSwitchTile(
-              icon: Icons.inbox_outlined,
               title: tr('Nouvelles demandes'),
               subtitle: tr('Une notification quand un compte demande un film '
                   'ou une série, avec son nom et les saisons voulues. '

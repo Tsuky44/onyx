@@ -29,11 +29,23 @@ const (
 
 // pinOnyxContract compare (ou écrit) contract/mediahub/<name> à la réponse
 // d'Onyx, après avoir remplacé les valeurs aléatoires par leur valeur fixe.
+func pinCreatedAt(v map[string]interface{}) {
+	if _, ok := v["created_at"]; ok {
+		v["created_at"] = "2026-01-01T00:00:00Z"
+	}
+}
+
 func pinOnyxContract(t *testing.T, name string, body []byte, fix func(map[string]interface{})) {
 	t.Helper()
 	var value map[string]interface{}
 	if err := json.Unmarshal(body, &value); err != nil {
 		t.Fatalf("%s : réponse illisible : %v (%s)", name, err, body)
+	}
+	// created_at est l'heure du test : seule sa présence fait partie du
+	// contrat.
+	pinCreatedAt(value)
+	if user, ok := value["user"].(map[string]interface{}); ok {
+		pinCreatedAt(user)
 	}
 	if fix != nil {
 		fix(value)

@@ -4,10 +4,9 @@ import 'package:provider/provider.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/server_activity.dart';
 import '../../../services/api_client.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
 import '../widgets/my_stats/my_stats_sections.dart';
 import '../widgets/my_stats/my_stats_titles.dart';
+import '../widgets/my_stats/my_top_titles.dart';
 import '../widgets/settings_ui.dart';
 import '../widgets/stats_charts.dart';
 
@@ -48,10 +47,26 @@ class _MyStatsPageState extends State<MyStatsPage> {
   /// celle de la période choisie ensuite.
   int _request = 0;
 
+  /// L'année d'un Rétro à revoir, lue une fois : elle ne dépend pas de la
+  /// période.
+  int? _retroYear;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadRetro();
+  }
+
+  Future<void> _loadRetro() async {
+    try {
+      final status = await context.read<ApiClient>().getRetroStatus();
+      if (!mounted || status == null || !status.available) return;
+      setState(() => _retroYear = status.year);
+    } catch (e) {
+      // Le Rétro n'est qu'un lien de plus : sans réponse, la carte s'en passe.
+      debugPrint('MyStatsPage: retro status: $e');
+    }
   }
 
   Future<void> _load() async {
@@ -85,67 +100,68 @@ class _MyStatsPageState extends State<MyStatsPage> {
     final personal = stats?.personal;
     return SettingsPage(
       title: tr('Mes stats'),
-      description: tr('Ce que vous avez regardé : votre temps, vos habitudes, '
-          'vos séries et vos genres. Vous seul les voyez.'),
+      description: tr('Ce que vous avez regardé, sur tous vos appareils. '
+          'Vous seul les voyez.'),
+      maxWidth: SettingsPage.cardsMaxWidth,
       onRefresh: _load,
+      headerTrailing: _PeriodPicker(
+        periods: _periods,
+        selected: _period,
+        busy: _loading && stats != null,
+        onSelected: (period) {
+          if (period == _period) return;
+          setState(() => _period = period);
+          _load();
+        },
+      ),
       children: [
-        _PeriodPicker(
-          periods: _periods,
-          selected: _period,
-          busy: _loading && stats != null,
-          onSelected: (period) {
-            if (period == _period) return;
-            setState(() => _period = period);
-            _load();
-          },
-        ),
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
         if (stats == null && _loading)
           const SettingsLoading()
         else if (stats != null) ...[
           MyOverviewGrid(stats),
-          SettingsGroup(
-            title: switch (groupDailyForChart(stats.daily).step) {
-              ChartStep.day => tr('Temps regardé par jour'),
-              ChartStep.week => tr('Temps regardé par semaine'),
-              ChartStep.month => tr('Temps regardé par mois'),
-            },
-            padded: true,
-            children: [DailyWatchChart(stats.daily)],
-          ),
-          if (personal != null)
-            MyHabitsGroup(stats)
-          else
+          SettingsCardRow(flex: const [
+            2,
+            1
+          ], children: [
             SettingsGroup(
-              title: tr('Heures de visionnage'),
+              title: switch (groupDailyForChart(stats.daily).step) {
+                ChartStep.day => tr('Temps regardé par jour'),
+                ChartStep.week => tr('Temps regardé par semaine'),
+                ChartStep.month => tr('Temps regardé par mois'),
+              },
               padded: true,
-              children: [HourWatchChart(stats.hourOfDay)],
+              children: [DailyWatchChart(stats.daily)],
             ),
-          if (personal != null) MyShowsGroup(personal),
-          SettingsGroup(
-            title: tr('Mes titres les plus regardés'),
-            children: [
-              if (stats.topMedia.isEmpty)
-                SettingsEmptyNote(tr('Aucune lecture sur cette période.'))
-              else
-                for (final (i, media) in stats.topMedia.indexed)
-                  StatsRowFocus(
-                    child: RankedMediaRow(
-                      rank: i + 1,
-                      media: media,
-                      max: stats.topMedia.first.watchedSeconds,
-                    ),
-                  ),
-            ],
-          ),
+            if (personal != null)
+              MyHabitsGroup(stats)
+            else
+              SettingsGroup(
+                title: tr('Heures de visionnage'),
+                padded: true,
+                children: [HourWatchChart(stats.hourOfDay)],
+              ),
+          ]),
+          SettingsCardRow(
+              flex: personal == null ? null : const [2, 1],
+              children: [
+                MyTopTitlesGroup(stats.topMedia),
+                if (personal != null)
+                  MyGenresGroup(personal.genres, hasPlays: stats.plays > 0),
+              ]),
           if (personal != null) ...[
-            MyGenresGroup(personal.genres, hasPlays: stats.plays > 0),
-            _Pair(
-              left: MyMoviesGroup(personal),
-              right: MyDecadesGroup(personal.decades),
-            ),
-            MyDevicesGroup(personal.devices),
-            MyLifetimeGroup(personal),
+            SettingsCardRow(flex: const [
+              2,
+              1
+            ], children: [
+              MyShowsGroup(personal),
+              MyMoviesGroup(personal),
+            ]),
+            SettingsCardRow(children: [
+              MyDecadesGroup(personal.decades),
+              MyDevicesGroup(personal.devices),
+              MyLifetimeGroup(personal, retroYear: _retroYear),
+            ]),
           ],
         ],
       ],
@@ -168,54 +184,28 @@ class _PeriodPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final period in periods)
-            ChoiceChip(
-              label: Text(_periodLabel(period)),
-              selected: period == selected,
-              showCheckmark: false,
-              selectedColor: AppColors.primary.withValues(alpha: 0.2),
-              backgroundColor: Colors.transparent,
-              side: AppTheme.chipSide(
-                  BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-              onSelected: (_) => onSelected(period),
-            ),
-          if (busy)
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Sur un téléphone, les quatre périodes passent sur deux lignes.
+        Flexible(
+          child: SettingsSegmented<_Period>(
+            value: selected,
+            options: [
+              for (final period in periods) (period, _periodLabel(period)),
+            ],
+            onChanged: onSelected,
+          ),
+        ),
+        if (busy) ...[
+          const SizedBox(width: 12),
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
         ],
-      ),
+      ],
     );
-  }
-}
-
-/// Deux groupes côte à côte en largeur desktop, l'un sous l'autre sinon.
-class _Pair extends StatelessWidget {
-  const _Pair({required this.left, required this.right});
-  final Widget left;
-  final Widget right;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth < 640) return Column(children: [left, right]);
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: left),
-          const SizedBox(width: 16),
-          Expanded(child: right),
-        ],
-      );
-    });
   }
 }

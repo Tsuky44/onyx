@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,8 +7,6 @@ import '../../models/profile_avatar.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_error_text.dart';
 import '../../services/api_client.dart';
-import '../../services/avatar_image.dart';
-import '../../services/avatar_photo_cache.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_type.dart';
@@ -21,6 +18,7 @@ import '../../widgets/global/overlay_back_button.dart';
 import '../../widgets/global/profile_disc.dart';
 import '../../l10n/tr.dart';
 import '../../tv/nav/tv_region.dart';
+import 'avatar_photo_pick.dart';
 
 /// Le choix de l'image de profil de [account] : un avatar de la galerie, une
 /// photo, ou l'initiale. Enregistré sur son serveur, il suit le compte sur tous
@@ -83,35 +81,17 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
 
   Future<void> _choosePhoto() async {
     if (_busy) return;
-    PlatformFile? picked;
-    try {
-      picked = await FilePicker.pickFile(type: FileType.image);
-    } catch (e) {
-      debugPrint('AvatarPickerScreen: picker: $e');
-      _snack(tr('Sélecteur de fichiers indisponible.'));
+    setState(() => _busy = true);
+    final pick = await pickAvatarPhoto();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final png = pick.png;
+    if (png == null) {
+      if (pick.error != null) _snack(pick.error!);
       return;
     }
-    if (picked == null || !mounted) return;
-    final file = picked;
-
-    setState(() => _busy = true);
-    try {
-      final png = await squareAvatarPng(await file.readAsBytes());
-      if (!mounted) return;
-      setState(() => _busy = false);
-      await _save(const InitialAvatar(), (api) async {
-        final user = await api.uploadAvatarPhoto(widget.account, png);
-        final shown = ProfileAvatar.parse(user.avatar);
-        if (shown is PhotoAvatar) {
-          AvatarPhotoCache.put(widget.account, shown.version, png);
-        }
-        return user;
-      });
-    } on FormatException {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _snack(tr('Ce fichier n’est pas une image lisible.'));
-    }
+    await _save(const InitialAvatar(),
+        (api) => uploadAvatarPhotoCached(api, widget.account, png));
   }
 
   void _snack(String message) {

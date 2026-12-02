@@ -32,25 +32,23 @@ class StillWatchingSettingsGroup extends StatelessWidget {
       ..sort();
 
     return SettingsGroup(
+      icon: Icons.bedtime_outlined,
       title: tr('Vous regardez encore ?'),
+      scope: SettingsScope.account,
       footer: value.enabled
           ? tr('Le moindre geste — souris, touche, télécommande, doigt sur '
               'l’écran — remet le compte à zéro.')
           : null,
       children: [
         SettingsSwitchTile(
-          icon: Icons.bedtime_outlined,
           title: tr('Demander si vous regardez encore'),
-          subtitle:
-              tr('Quand plusieurs épisodes s’enchaînent sans que vous '
-                  'touchiez au lecteur, la lecture se met en pause et attend '
-                  'votre réponse au lieu de lancer le suivant.'),
+          subtitle: tr('La lecture attend votre réponse au lieu de lancer '
+              'l’épisode suivant.'),
           value: value.enabled,
           onChanged: (enabled) => onChanged(value.copyWith(enabled: enabled)),
         ),
         if (value.enabled) ...[
           SettingsChoiceTile<int>(
-            icon: Icons.playlist_play_rounded,
             title: tr('Épisodes sans intervention'),
             subtitle: tr('La question est posée à la fin du dernier.'),
             value: value.episodes,
@@ -61,7 +59,6 @@ class StillWatchingSettingsGroup extends StatelessWidget {
                 onChanged(value.copyWith(episodes: episodes)),
           ),
           SettingsChoiceTile<bool>(
-            icon: Icons.schedule_rounded,
             title: tr('Quand la poser'),
             value: value.allDay,
             options: [
@@ -79,10 +76,8 @@ class StillWatchingSettingsGroup extends StatelessWidget {
           ),
           if (!value.allDay)
             SettingsTile(
-              icon: Icons.nightlight_outlined,
               title: tr('Plage horaire'),
-              subtitle: tr('À l’heure de l’appareil qui lit. En dehors, les épisodes '
-                  's’enchaînent sans question.'),
+              subtitle: tr('À l’heure de l’appareil qui lit.'),
               showChevron: false,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -116,7 +111,7 @@ class StillWatchingSettingsGroup extends StatelessWidget {
 }
 
 /// « 22:00 », pour une minute depuis minuit.
-String _formatMinuteOfDay(int minute) {
+String formatMinuteOfDay(int minute) {
   final hours = (minute ~/ 60).toString().padLeft(2, '0');
   final minutes = (minute % 60).toString().padLeft(2, '0');
   return '$hours:$minutes';
@@ -147,11 +142,11 @@ class _HourMenu extends StatelessWidget {
           if (hour * 60 != excluded)
             OnyxMenuItem<int>(
               value: hour * 60,
-              label: _formatMinuteOfDay(hour * 60),
+              label: formatMinuteOfDay(hour * 60),
               checked: hour * 60 == minute,
             ),
       ],
-      child: SettingsDropdownLabel(_formatMinuteOfDay(minute)),
+      child: SettingsDropdownLabel(formatMinuteOfDay(minute)),
     );
   }
 }

@@ -71,72 +71,82 @@ class _ServersPageState extends State<ServersPage> {
           tr('Les serveurs Onyx de cet appareil. Liez vos comptes, même '
               'sous des noms différents : la progression vous suit d’un '
               'serveur à l’autre.'),
+      maxWidth: SettingsPage.cardsMaxWidth,
       children: [
-        SettingsGroup(
-          title: tr('Serveur actif'),
-          children: [
-            SettingsTile(
-              icon: Icons.dns_rounded,
-              iconColor: AppColors.success,
-              title: active?.displayName ?? tr('Aucun serveur'),
-              subtitle: active == null
-                  ? null
-                  : '${active.username} · ${context.read<ApiClient>().baseUrl}',
-              showChevron: false,
-              trailing: TextButton(
-                onPressed: () => setState(() => _editing = !_editing),
-                child: Text(_editing ? tr('Annuler') : tr('Modifier l’adresse')),
-              ),
-            ),
-            if (_editing)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      tr('Utile quand le serveur change d’adresse (IP '
-                          'locale, nom de domaine) : votre session est '
-                          'conservée.'),
-                      style: TextStyle(
-                          color: AppColors.textSecondary, fontSize: AppType.subhead),
-                    ),
-                    const SizedBox(height: 12),
-                    TvDeferredKeyboard(
-                      builder: (context, focusNode, canRequestFocus) =>
-                          TextField(
-                        focusNode: focusNode,
-                        canRequestFocus: canRequestFocus,
-                        controller: _urlController,
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _saveUrl(),
-                        decoration: InputDecoration(
-                          labelText: tr('Adresse du serveur'),
-                          hintText: 'http://192.168.1.10:8080',
-                          prefixIcon: Icon(Icons.link_rounded),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        onPressed: _saving ? null : _saveUrl,
-                        child:
-                            Text(_saving ? tr('Enregistrement…') : tr('Enregistrer')),
-                      ),
-                    ),
-                  ],
+        SettingsCardRow(children: [
+          SettingsGroup(
+            icon: Icons.dns_outlined,
+            title: tr('Serveur actif'),
+            subtitle: tr('Celui dont cet appareil lit les médias'),
+            children: [
+              SettingsTile(
+                icon: Icons.dns_rounded,
+                iconColor: AppColors.success,
+                title: active?.displayName ?? tr('Aucun serveur'),
+                subtitle: active == null
+                    ? null
+                    : '${active.username} · ${context.read<ApiClient>().baseUrl}',
+                showChevron: false,
+                trailing: TextButton(
+                  onPressed: () => setState(() => _editing = !_editing),
+                  child:
+                      Text(_editing ? tr('Annuler') : tr('Modifier l’adresse')),
                 ),
               ),
-          ],
-        ),
-        SettingsGroup(
-          title: tr('Mes serveurs'),
-          padded: true,
-          children: [ServersScreen(embedded: true)],
-        ),
+              if (_editing)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        tr('Utile quand le serveur change d’adresse (IP '
+                            'locale, nom de domaine) : votre session est '
+                            'conservée.'),
+                        style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: AppType.subhead),
+                      ),
+                      const SizedBox(height: 12),
+                      TvDeferredKeyboard(
+                        builder: (context, focusNode, canRequestFocus) =>
+                            TextField(
+                          focusNode: focusNode,
+                          canRequestFocus: canRequestFocus,
+                          controller: _urlController,
+                          keyboardType: TextInputType.url,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _saveUrl(),
+                          decoration: InputDecoration(
+                            labelText: tr('Adresse du serveur'),
+                            hintText: 'http://192.168.1.10:8080',
+                            prefixIcon: Icon(Icons.link_rounded),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _saveUrl,
+                          child: Text(_saving
+                              ? tr('Enregistrement…')
+                              : tr('Enregistrer')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          SettingsGroup(
+            icon: Icons.storage_rounded,
+            title: tr('Mes serveurs'),
+            subtitle: tr('Passez de l’un à l’autre sans vous reconnecter'),
+            padded: true,
+            children: [ServersScreen(embedded: true)],
+          ),
+        ]),
       ],
     );
   }

@@ -224,12 +224,37 @@ class ServerRegistry extends ChangeNotifier {
   }
 
   /// Retient l'image de profil que le serveur vient de rendre pour ce compte.
-  Future<void> setAvatar(String id, String avatar) async {
+  Future<void> setAvatar(String id, String avatar) =>
+      rememberProfile(id, avatar: avatar);
+
+  /// Retient ce que le serveur vient de dire du profil de ce compte, pour que
+  /// « Qui regarde ? » l'affiche avant qu'aucune session soit ouverte.
+  ///
+  /// Un nouveau nom ne change pas [ServerAccount.id] : la clé du jeton, la
+  /// personne par défaut et les caches restent ceux du compte. `remember`
+  /// retrouve le compte renommé par son numéro au prochain login.
+  Future<void> rememberProfile(
+    String id, {
+    String? avatar,
+    String? username,
+    bool? profileLocked,
+  }) async {
     final account = accountById(id);
-    if (account == null || (account.avatar ?? '') == avatar) return;
+    if (account == null) return;
+    final name = username?.trim();
+    final updated = account.copyWith(
+      avatar: avatar,
+      username: name == null || name.isEmpty ? null : name,
+      profileLocked: profileLocked,
+    );
+    if ((updated.avatar ?? '') == (account.avatar ?? '') &&
+        updated.username == account.username &&
+        updated.profileLocked == account.profileLocked) {
+      return;
+    }
     _accounts = [
       for (final other in _accounts)
-        if (other.id == id) other.copyWith(avatar: avatar) else other,
+        if (other.id == id) updated else other,
     ];
     await _persist();
     notifyListeners();
@@ -418,7 +443,16 @@ class ServerRegistry extends ChangeNotifier {
     bool activate = true,
   }) async {
     final normalized = ServerAccount.normalizeUrl(url);
-    final id = ServerAccount.idFor(normalized, username);
+    // Un compte renommé garde son id : le retrouver par son numéro sur ce
+    // serveur évite d'en faire un deuxième au login sous le nouveau nom.
+    final renamed = userId == null
+        ? null
+        : _accounts
+            .where((a) =>
+                a.userId == userId &&
+                ServerAccount.sameAddress(a.url, normalized))
+            .firstOrNull;
+    final id = renamed?.id ?? ServerAccount.idFor(normalized, username);
     final existing = accountById(id);
     final account = ServerAccount(
       id: id,
@@ -428,6 +462,7 @@ class ServerRegistry extends ChangeNotifier {
       label: label ?? existing?.label,
       serverId: existing?.serverId,
       avatar: existing?.avatar,
+      profileLocked: existing?.profileLocked ?? false,
     );
 
     _accounts = [
@@ -483,6 +518,7 @@ class ServerRegistry extends ChangeNotifier {
       label: account.label,
       serverId: account.serverId,
       avatar: account.avatar,
+      profileLocked: account.profileLocked,
     );
     _accounts = [..._accounts, moved];
     if (links.isNotEmpty) _serverLinks[moved.id] = List.of(links);
@@ -515,6 +551,7 @@ class ServerRegistry extends ChangeNotifier {
                 (label == null || label.trim().isEmpty) ? null : label.trim(),
             serverId: other.serverId,
             avatar: other.avatar,
+            profileLocked: other.profileLocked,
           )
         else
           other,

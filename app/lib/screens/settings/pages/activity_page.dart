@@ -7,8 +7,9 @@ import '../../../models/models.dart';
 import '../../../models/server_activity.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
+import '../../../tv/tv_mode.dart';
 import '../playback_logs_screen.dart';
+import '../widgets/admin/history_table.dart';
 import '../widgets/history_tile.dart';
 import '../widgets/settings_ui.dart';
 import '../../../theme/app_type.dart';
@@ -29,6 +30,10 @@ class _ActivityPageState extends State<ActivityPage> {
   final List<PlaybackHistoryEntry> _entries = [];
   List<User> _users = const [];
   int? _userFilter;
+
+  /// La lecture dont le journal est ouvert à côté du tableau ; la plus
+  /// récente tant qu'on n'en a pas choisi une autre.
+  int? _selectedId;
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
@@ -152,17 +157,34 @@ class _ActivityPageState extends State<ActivityPage> {
     return formatDay(day, capitalize: true);
   }
 
+  void _openLog(PlaybackHistoryEntry entry) => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => PlaybackLogsScreen(entry)),
+      );
+
   @override
   Widget build(BuildContext context) {
-    // Grouped by local day, newest first — the list already comes sorted.
+    // Groupées par jour local, du plus récent au plus ancien : la liste arrive
+    // déjà triée.
     final groups = <DateTime, List<PlaybackHistoryEntry>>{};
     for (final entry in _entries) {
       final day = DateTime(
           entry.startedAt.year, entry.startedAt.month, entry.startedAt.day);
       groups.putIfAbsent(day, () => []).add(entry);
     }
+    final more = !_hasMore
+        ? null
+        : Center(
+            child: _loadingMore
+                ? const SettingsLoading()
+                : TextButton.icon(
+                    onPressed: _loadMore,
+                    icon: const Icon(Icons.expand_more_rounded),
+                    label: Text(tr('Charger plus')),
+                  ),
+          );
 
     return SettingsPage(
+      fill: true,
       title: tr('Historique'),
       description:
           tr('Chaque lecture de plus de 30 secondes : le titre, le compte, '
@@ -193,30 +215,19 @@ class _ActivityPageState extends State<ActivityPage> {
       children: [
         if (_users.length > 1)
           Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _FilterChip(
-                    label: tr('Tout le monde'),
-                    selected: _userFilter == null,
-                    onTap: () {
-                      setState(() => _userFilter = null);
-                      _reload();
-                    },
-                  ),
-                  for (final user in _users)
-                    _FilterChip(
-                      label: user.username,
-                      avatar: UserAvatar(user.username, size: 18),
-                      selected: _userFilter == user.id,
-                      onTap: () {
-                        setState(() => _userFilter = user.id);
-                        _reload();
-                      },
-                    ),
+            padding: const EdgeInsets.only(bottom: kSettingsDenseCardGap),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SettingsSegmented<int?>(
+                value: _userFilter,
+                options: [
+                  (null, tr('Tout le monde')),
+                  for (final user in _users) (user.id, user.username),
                 ],
+                onChanged: (id) {
+                  setState(() => _userFilter = id);
+                  _reload();
+                },
               ),
             ),
           ),
@@ -231,77 +242,73 @@ class _ActivityPageState extends State<ActivityPage> {
               icon: Icons.history_toggle_off_rounded,
             ),
           ])
-        else ...[
-          for (final day in groups.keys)
-            SettingsGroup(
-              title: _dayLabel(day),
-              trailing: Text(
-                formatWatchTime(groups[day]!
-                    .fold<int>(0, (sum, e) => sum + e.watchedSeconds)),
-                style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: AppType.footnote,
-                    fontWeight: FontWeight.w600),
-              ),
-              children: [
-                for (final entry in groups[day]!)
-                  HistoryTile(
-                    entry,
-                    showUser: _userFilter == null,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PlaybackLogsScreen(entry),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          if (_hasMore)
-            Center(
-              child: _loadingMore
-                  ? const SettingsLoading()
-                  : OutlinedButton.icon(
-                      onPressed: _loadMore,
-                      icon: const Icon(Icons.expand_more_rounded),
-                      label: Text(tr('Charger plus')),
-                    ),
-            ),
+        else
+          LayoutBuilder(builder: (context, constraints) {
+            // Le tableau et son journal à côté sur un écran de bureau ; à la
+            // télécommande et sur un téléphone, les lignes de toujours, qui
+            // ouvrent le journal en grand.
+            final table = !TvScope.of(context) &&
+                (SettingsLayout.maybeOf(context)?.isWide ?? false) &&
+                constraints.maxWidth >= HistoryTable.minWidth;
+            if (table) return _tableWithLog(groups, more);
+            return _list(groups, more);
+          }),
+      ],
+    );
+  }
+
+  Widget _tableWithLog(
+      Map<DateTime, List<PlaybackHistoryEntry>> groups, Widget? more) {
+    final selected = _entries.where((e) => e.id == _selectedId).firstOrNull ??
+        _entries.first;
+    return SettingsCardColumns(
+      flex: const [2, 1],
+      columns: [
+        [
+          HistoryTable(
+            days: [
+              for (final day in groups.keys) (_dayLabel(day), groups[day]!),
+            ],
+            selectedId: selected.id,
+            showUser: _userFilter == null,
+            onSelect: (entry) => setState(() => _selectedId = entry.id),
+            footer: more,
+          ),
         ],
+        [
+          PlaybackLogsScreen.panel(selected, key: ValueKey(selected.id)),
+        ],
+      ],
+    );
+  }
+
+  Widget _list(Map<DateTime, List<PlaybackHistoryEntry>> groups, Widget? more) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final day in groups.keys)
+          SettingsGroup(
+            title: _dayLabel(day),
+            trailing: Text(
+              formatWatchTime(groups[day]!
+                  .fold<int>(0, (sum, e) => sum + e.watchedSeconds)),
+              style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: AppType.footnote,
+                  fontWeight: FontWeight.w600),
+            ),
+            children: [
+              for (final entry in groups[day]!)
+                HistoryTile(
+                  entry,
+                  showUser: _userFilter == null,
+                  onTap: () => _openLog(entry),
+                ),
+            ],
+          ),
+        if (more != null) more,
       ],
     );
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.avatar,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final Widget? avatar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        avatar: avatar,
-        selected: selected,
-        showCheckmark: false,
-        onSelected: (_) => onTap(),
-        selectedColor: AppColors.primary.withValues(alpha: 0.22),
-        side: AppTheme.chipSide(BorderSide(
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.6)
-              : Colors.white.withValues(alpha: 0.1),
-        )),
-      ),
-    );
-  }
-}

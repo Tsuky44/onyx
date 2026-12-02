@@ -7,6 +7,7 @@ import '../../../../l10n/tr.dart';
 import '../../../../models/server_activity.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_type.dart';
+import '../../../retro/retro_screen.dart';
 import '../settings_ui.dart';
 import 'my_stats_insights.dart';
 import 'my_stats_titles.dart';
@@ -35,7 +36,7 @@ class MyOverviewGrid extends StatelessWidget {
     final p = stats.personal;
     final perDay = stats.days == 0 ? 0 : stats.watchedSeconds ~/ stats.days;
     final average = stats.plays == 0 ? 0 : stats.watchedSeconds ~/ stats.plays;
-    return StatGrid(children: [
+    return StatGrid(wideColumns: p == null ? 4 : 6, children: [
       StatTile(
         icon: Icons.schedule_rounded,
         label: tr('Temps regardé'),
@@ -213,27 +214,55 @@ class WeekdayHourGrid extends StatelessWidget {
 
 /// Tout ce qui s'est accumulé depuis la première lecture.
 class MyLifetimeGroup extends StatelessWidget {
-  const MyLifetimeGroup(this.personal, {super.key});
+  const MyLifetimeGroup(this.personal, {super.key, this.retroYear});
   final PersonalStats personal;
+
+  /// L'année d'un Rétro que le compte peut revoir ; sans, pas de bouton.
+  final int? retroYear;
 
   @override
   Widget build(BuildContext context) {
     final life = personal.lifetime;
     final days = life.watchedSeconds / 86400;
+    final retroYear = this.retroYear;
     return SettingsGroup(
       title: tr('Depuis mon arrivée'),
+      subtitle: tr('Tout l’historique, quelle que soit la période'),
       children: [
-        StatsFact(
-          icon: Icons.all_inclusive_rounded,
-          title: formatWatchTime(life.watchedSeconds),
-          subtitle: [
-            if (days >= 1)
-              trPlural(days.floor(), 'soit {0} jour devant l’écran',
-                  'soit {0} jours devant l’écran'),
-            trPlural(life.plays, '{0} lecture', '{0} lectures'),
-            if (personal.firstPlay case final first?)
-              tr('depuis le {0}', [LocaleFormats.longDate(first)]),
-          ].join(' · '),
+        // Le total en grand : c'est le chiffre de la carte.
+        StatsRowFocus(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formatWatchTime(life.watchedSeconds),
+                  style: const TextStyle(
+                    fontSize: AppType.hero,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.2,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    if (days >= 1)
+                      trPlural(days.floor(), 'soit {0} jour devant l’écran',
+                          'soit {0} jours devant l’écran'),
+                    trPlural(life.plays, '{0} lecture', '{0} lectures'),
+                    if (personal.firstPlay case final first?)
+                      tr('depuis le {0}', [LocaleFormats.longDate(first)]),
+                  ].join(' · '),
+                  style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: AppType.footnote,
+                      height: 1.4),
+                ),
+              ],
+            ),
+          ),
         ),
         if (life.longestPlay case final longest?)
           StatsFact(
@@ -248,6 +277,12 @@ class MyLifetimeGroup extends StatelessWidget {
             title: tr('Le plus revu'),
             subtitle: trPlural(rewatch.times, '{1}, vu {0} fois',
                 '{1}, vu {0} fois', [rewatch.title]),
+          ),
+        if (retroYear != null)
+          SettingsTile(
+            icon: Icons.auto_awesome_rounded,
+            title: tr('Revoir ma Rétro {0}', [retroYear]),
+            onTap: () => RetroScreen.open(context, retroYear),
           ),
       ],
     );

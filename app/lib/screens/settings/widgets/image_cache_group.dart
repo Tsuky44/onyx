@@ -42,10 +42,10 @@ class _ImageCacheGroupState extends State<ImageCacheGroup> {
     // Un navigateur garde ses images lui-même : rien à vider ici.
     if (AppPlatform.isWeb) return const SizedBox.shrink();
     return SettingsGroup(
+      icon: Icons.image_outlined,
       title: tr('Images'),
       children: [
         SettingsTile(
-          icon: Icons.image_outlined,
           title: tr('Cache des images'),
           subtitle: tr('Affiches et fonds gardés sur l’appareil pour '
               's’afficher sans attendre. Ils seront retéléchargés.'),

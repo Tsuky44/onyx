@@ -33,6 +33,7 @@ class OtherDevicesGroup extends StatelessWidget {
     if (!canLink && !_canInstall) return const SizedBox.shrink();
 
     return SettingsGroup(
+      icon: Icons.add_to_queue_rounded,
       title: tr('Ajouter un appareil'),
       children: [
         if (canLink)

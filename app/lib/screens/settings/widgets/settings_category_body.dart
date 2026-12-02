@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
+import '../../../theme/focus_fill.dart';
+import '../../../tv/tv_mode.dart';
 import '../../../utils/responsive.dart';
 import 'settings_page.dart';
 
@@ -136,9 +138,10 @@ class _TabbedSectionsState extends State<_TabbedSections> {
   }
 }
 
-/// Les onglets d'une catégorie : une piste où l'onglet ouvert est éclairé.
-/// Distincts des puces de filtre des pages, pour qu'on ne les confonde pas
-/// avec un réglage.
+/// Les onglets d'une catégorie : du texte souligné d'un trait blanc court,
+/// comme les onglets de la barre d'Onyx, sur un filet qui sépare la page de
+/// son en-tête. Distincts des segments des réglages, pour qu'on ne les
+/// confonde pas avec un choix.
 class _SectionTabBar extends StatelessWidget {
   const _SectionTabBar({
     required this.sections,
@@ -152,30 +155,30 @@ class _SectionTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final section in sections)
-                _SectionTab(
-                  label: section.label,
-                  selected: section.id == selected,
-                  onTap: () => onSelect(section.id),
-                ),
-            ],
-          ),
+    final tabs = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final section in sections)
+            _SectionTab(
+              label: section.label,
+              selected: section.id == selected,
+              onTap: () => onSelect(section.id),
+            ),
+        ],
+      ),
+    );
+    // Au bout du titre d'une page pleine largeur, ni filet ni ligne à elle :
+    // il n'y a pas d'en-tête à séparer de la page.
+    if (SettingsInlineTabs.of(context)) return tabs;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
         ),
       ),
+      child: Align(alignment: Alignment.centerLeft, child: tabs),
     );
   }
 }
@@ -197,46 +200,72 @@ class _SectionTab extends StatefulWidget {
 
 class _SectionTabState extends State<_SectionTab> {
   bool _focused = false;
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final selected = widget.selected;
+    final isTv = TvScope.of(context);
+    final filled = _focused && isTv;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(10),
+          focusColor: Colors.transparent,
+          hoverColor: Colors.transparent,
           onTap: widget.onTap,
+          onHover: (value) => setState(() => _hovered = value),
           onFocusChange: (value) => setState(() => _focused = value),
           child: AnimatedContainer(
             duration: AppMotion.fade(context, AppMotion.micro),
             curve: AppMotion.curve,
             constraints: BoxConstraints(
-              minHeight: AppLayout.minTouchTarget(context) - 8,
+              minHeight: AppLayout.minTouchTarget(context),
             ),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            margin: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: selected ? AppColors.surfaceHover : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
+              color: filled ? FocusFill.fill : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: _focused
-                    ? AppColors.primary.withValues(alpha: 0.8)
+                color: _focused && !isTv
+                    ? AppColors.focus.withValues(alpha: 0.8)
                     : Colors.transparent,
                 width: 1.5,
               ),
             ),
-            child: Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: AppType.subhead,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected
-                    ? AppColors.textPrimary
-                    : AppColors.textSecondary,
-              ),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontSize: AppType.callout,
+                    fontWeight: FontWeight.w600,
+                    color: filled
+                        ? FocusFill.ink
+                        : selected || _hovered
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                  ),
+                ),
+                if (selected && !filled)
+                  Positioned(
+                    bottom: 0,
+                    child: Container(
+                      width: 20,
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

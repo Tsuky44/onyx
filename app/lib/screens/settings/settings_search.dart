@@ -125,6 +125,14 @@ List<SettingsSearchEntry> buildSettingsSearchIndex(
         icon: category.icon,
       ));
     }
+    for (final anchor in category.anchors.entries) {
+      entries.add(SettingsSearchEntry(
+        section: anchor.key,
+        title: anchor.value,
+        category: category.label,
+        icon: category.icon,
+      ));
+    }
   }
 
   for (final setting in _settings(p)) {
@@ -159,18 +167,24 @@ List<_Setting> _settings(Permissions p) {
   final hasDownloads = !AppPlatform.isWeb && !AppPlatform.isTvOS;
   return [
     // — Mon compte
+    _s(SettingsSections.account, tr('Mon compte'), tr('Modifier le profil'),
+        'avatar image photo nom pseudo renommer username profil'),
+    _s(SettingsSections.account, tr('Mon compte'), tr('Code du profil'),
+        'pin code verrou enfant qui regarde lock'),
     _s(SettingsSections.account, tr('Sécurité'), tr('Changer mon mot de passe'),
         'password mdp secret'),
     _s(
         SettingsSections.account,
-        tr('Validation en deux étapes'),
+        tr('Sécurité'),
         tr('Validation en deux étapes'),
         'otp 2fa totp authentification code secours backup'),
+    _s(SettingsSections.account, tr('Ce que je peux faire'),
+        tr('Ce que je peux faire'), 'droits permissions role administrateur'),
     _s(SettingsSections.account, tr('Mes appareils connectés'),
         tr('Mes appareils connectés'), 'sessions devices deconnecter'),
-    _s(SettingsSections.account, tr('Mon compte'), tr('Se déconnecter'),
+    _s(SettingsSections.account, tr('Session'), tr('Se déconnecter'),
         'logout sign out deconnexion'),
-    _s(SettingsSections.account, tr('Mon compte'), tr('Supprimer mon compte'),
+    _s(SettingsSections.account, tr('Session'), tr('Supprimer mon compte'),
         'delete effacer'),
 
     // — Général
@@ -191,10 +205,10 @@ List<_Setting> _settings(Permissions p) {
         _s(SettingsSections.device, tr('Notifications'),
             tr('Nouvelles demandes'), 'notifications alertes requests'),
     ],
-    _s(SettingsSections.device, tr('Interface'), tr('Revoir la présentation'),
+    _s(SettingsSections.device, tr('Aide'), tr('Revoir la présentation'),
         'tour tutoriel onboarding visite guide'),
     if (HoverPreviewPreference.supported && !isTv)
-      _s(SettingsSections.device, tr('Interface'), tr('Aperçu au survol'),
+      _s(SettingsSections.device, tr('Affichage'), tr('Aperçu au survol'),
           'hover souris preview reprendre'),
     if (AppPlatform.isMobile && !isTv)
       _s(SettingsSections.account, tr('Ajouter un appareil'),
@@ -214,19 +228,25 @@ List<_Setting> _settings(Permissions p) {
         'licenses version mpv ffmpeg'),
 
     // — Lecture
-    _s(SettingsSections.playback, tr('Audio'), tr('Langue audio par défaut'),
-        'audio language piste vo vf'),
+    _s(SettingsSections.playback, tr('Audio et séries'),
+        tr('Langue audio par défaut'), 'audio language piste vo vf'),
     if (!AppPlatform.isApple)
-      _s(SettingsSections.playback, tr('Vidéo'), tr('Décodage matériel'),
+      _s(
+          SettingsSections.playback,
+          tr('Vidéo et réseau'),
+          tr('Décodage matériel'),
           'hardware decoding gpu image noire verte codec'),
     if (AppPlatform.isAndroid)
-      _s(SettingsSections.playback, tr('Vidéo'), tr('Adapter l’écran au film'),
-          'frame rate fps refresh saccades 24p'),
-    _s(SettingsSections.playback, tr('Connexion'), tr('Qualité automatique'),
+      _s(SettingsSections.playback, tr('Vidéo et réseau'),
+          tr('Adapter l’écran au film'), 'frame rate fps refresh saccades 24p'),
+    _s(
+        SettingsSections.playback,
+        AppPlatform.isApple ? tr('Réseau') : tr('Vidéo et réseau'),
+        tr('Qualité automatique'),
         'bitrate debit transcodage quality reseau'),
-    _s(SettingsSections.playback, tr('Séries'),
+    _s(SettingsSections.playback, tr('Audio et séries'),
         tr('Passer le récap automatiquement'), 'skip recap resume'),
-    _s(SettingsSections.playback, tr('Séries'),
+    _s(SettingsSections.playback, tr('Audio et séries'),
         tr('Passer l’intro automatiquement'), 'skip intro generique'),
     _s(
         SettingsSections.playback,
@@ -242,8 +262,8 @@ List<_Setting> _settings(Permissions p) {
           tr('Épisodes d’avance'), 'prefetch suivant'),
       _s(SettingsSections.downloads, tr('Réseau'), tr('Sur un réseau limité'),
           'wifi cellulaire mobile data forfait'),
-      _s(SettingsSections.downloads, tr('Sur cet appareil'),
-          tr('Médias gardés hors ligne'), 'offline stockage espace supprimer'),
+      _s(SettingsSections.downloads, tr('Téléchargements et stockage'),
+          tr('Retirer les vus'), 'offline stockage espace supprimer'),
     ],
 
     // — Serveurs et partage
@@ -251,12 +271,12 @@ List<_Setting> _settings(Permissions p) {
         'server adresse url changer'),
     _s(SettingsSections.servers, tr('Mes serveurs'), tr('Mes serveurs'),
         'ajouter server comptes'),
-    _s(SettingsSections.emby, tr('Compte lié'), tr('Synchroniser maintenant'),
-        'emby progression sync'),
-    _s(SettingsSections.emby, tr('Compte lié'), tr('Délier le compte Emby'),
-        'unlink'),
-    _s(SettingsSections.shares, tr('Lien reçu'),
-        tr('Ouvrir un lien de partage'), 'share coller paste'),
+    _s(SettingsSections.account, tr('Synchro Emby'),
+        tr('Synchroniser maintenant'), 'emby progression sync'),
+    _s(SettingsSections.account, tr('Synchro Emby'), tr('Gérer la liaison'),
+        'emby unlink delier lier'),
+    _s(SettingsSections.account, tr('Mes liens de partage'),
+        tr('Gérer mes liens'), 'share partage coller paste lien recu'),
 
     // — Administration
     if (p.manageSettings) ...[
@@ -271,7 +291,7 @@ List<_Setting> _settings(Permissions p) {
           tr('Service de demandes'),
           tr('MediaHub, Overseerr ou Jellyseerr'),
           'mediahub overseerr jellyseerr seerr requests demandes api key cle '
-              'radarr sonarr'),
+          'radarr sonarr'),
       _s(SettingsSections.security, tr('Validation en deux étapes'),
           tr('Validation en deux étapes'), 'otp 2fa obligatoire politique'),
       _s(

@@ -251,6 +251,12 @@ func main() {
 	router.PUT("/api/me/avatar", handlers.RequireAuth(handlers.SetMyAvatar))
 	router.POST("/api/me/avatar/photo", handlers.RequireAuth(handlers.UploadMyAvatarPhoto))
 	router.GET("/api/users/:id/avatar", handlers.RequireAuth(handlers.GetUserAvatar))
+	// Son nom et le code de son profil (ADR 2026-12-02-tsuky-mon-compte-et-
+	// son-profil) : chacun ne change que les siens. La vérification du code
+	// est bornée par adresse et, dans le handler, par compte.
+	router.PUT("/api/me/username", handlers.RequireAuth(handlers.RenameMe))
+	router.PUT("/api/me/profile-pin", handlers.RequireAuth(handlers.SetProfilePin))
+	router.POST("/api/me/profile-pin/verify", handlers.RateLimited(handlers.LoginLimiter, handlers.RequireAuth(handlers.VerifyProfilePin)))
 	router.GET("/api/me/playback-preferences", handlers.RequireAuth(handlers.GetPlaybackPreferences))
 	router.PUT("/api/me/playback-preferences", handlers.RequireAuth(handlers.UpdatePlaybackPreferences))
 

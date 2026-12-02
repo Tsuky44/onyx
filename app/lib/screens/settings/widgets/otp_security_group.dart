@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../../models/otp.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
-import '../../../theme/app_colors.dart';
 import '../../../widgets/global/otp_code_dialog.dart';
 import '../user_admin_sections.dart' show promptPassword;
 import 'settings_ui.dart';
@@ -14,7 +13,12 @@ import '../../../l10n/tr.dart';
 /// tirer de nouveaux codes de secours, la désactiver quand la politique du
 /// serveur le permet.
 class OtpSecurityGroup extends StatefulWidget {
-  const OtpSecurityGroup({super.key});
+  const OtpSecurityGroup({super.key, this.leading = const []});
+
+  /// Les lignes de sécurité qui passent avant la validation en deux étapes
+  /// (le mot de passe, dans « Mon compte ») : la carte devient « Sécurité »
+  /// et ses lignes nomment la validation, qui n'est plus son titre.
+  final List<Widget> leading;
 
   @override
   State<OtpSecurityGroup> createState() => _OtpSecurityGroupState();
@@ -52,7 +56,8 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
       setup = await api.startOtpSetup();
     } catch (e) {
       if (mounted) {
-        showSettingsSnack(context, settingsErrorText(e, tr('Activation impossible.')),
+        showSettingsSnack(
+            context, settingsErrorText(e, tr('Activation impossible.')),
             error: true);
       }
       return;
@@ -86,7 +91,8 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
       _load();
     } catch (e) {
       if (mounted) {
-        showSettingsSnack(context, settingsErrorText(e, tr('Échec.')), error: true);
+        showSettingsSnack(context, settingsErrorText(e, tr('Échec.')),
+            error: true);
       }
     }
   }
@@ -123,20 +129,26 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
   @override
   Widget build(BuildContext context) {
     final status = _status;
+    final embedded = widget.leading.isNotEmpty;
     return SettingsGroup(
-      title: tr('Validation en deux étapes'),
+      icon:
+          embedded ? Icons.lock_outline_rounded : Icons.verified_user_outlined,
+      title: embedded ? tr('Sécurité') : tr('Validation en deux étapes'),
       footer: status != null && status.required
-          ? tr('Obligatoire pour ce compte sur ce serveur.')
+          ? (embedded
+              ? tr('La validation en deux étapes est obligatoire pour ce '
+                  'compte sur ce serveur.')
+              : tr('Obligatoire pour ce compte sur ce serveur.'))
           : tr('Un code de votre téléphone s’ajoute au mot de passe à chaque '
               'connexion.'),
       children: [
+        ...widget.leading,
         if (_error != null)
           SettingsEmptyNote(_error!, icon: Icons.error_outline)
         else if (status == null)
           const SettingsLoading()
         else if (status.policy == OtpPolicy.disabled) ...[
           SettingsTile(
-            icon: Icons.phonelink_lock_rounded,
             title: tr('Indisponible'),
             subtitle: tr('Un administrateur l’a désactivée sur ce serveur.'),
             showChevron: false,
@@ -145,19 +157,18 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
           // son titulaire peut le retirer d'ici.
           if (status.enabled)
             SettingsTile(
-              icon: Icons.no_encryption_gmailerrorred_rounded,
               title: tr('Supprimer mon code'),
-              subtitle:
-                  tr('Sinon, il vous sera redemandé si la validation est '
-                      'réactivée.'),
+              subtitle: tr('Sinon, il vous sera redemandé si la validation est '
+                  'réactivée.'),
               destructive: true,
               showChevron: false,
               onTap: _disable,
             ),
         ] else if (!status.enabled)
           SettingsTile(
-            icon: Icons.phonelink_lock_rounded,
-            title: tr('Activer'),
+            title: embedded
+                ? tr('Activer la validation en deux étapes')
+                : tr('Activer'),
             subtitle: status.required
                 ? tr('Elle vous sera demandée à la prochaine connexion si '
                     'vous ne l’activez pas maintenant.')
@@ -166,24 +177,23 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
           )
         else ...[
           SettingsTile(
-            icon: Icons.verified_user_rounded,
-            iconColor: AppColors.success,
-            title: tr('Activée'),
-            subtitle: status.recoveryCodesLeft == 1
-                ? '1 code de secours restant'
-                : tr('{0} codes de secours restants', [status.recoveryCodesLeft]),
+            title: embedded
+                ? tr('Validation en deux étapes activée')
+                : tr('Activée'),
+            subtitle: trPlural(status.recoveryCodesLeft,
+                '{0} code de secours restant', '{0} codes de secours restants'),
             showChevron: false,
           ),
           SettingsTile(
-            icon: Icons.key_rounded,
             title: tr('Nouveaux codes de secours'),
             subtitle: tr('Remplace les codes que vous avez notés.'),
             onTap: _regenerate,
           ),
           if (!status.required)
             SettingsTile(
-              icon: Icons.no_encryption_gmailerrorred_rounded,
-              title: tr('Désactiver'),
+              title: embedded
+                  ? tr('Désactiver la validation en deux étapes')
+                  : tr('Désactiver'),
               destructive: true,
               showChevron: false,
               onTap: _disable,

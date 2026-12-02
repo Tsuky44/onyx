@@ -31,7 +31,6 @@ class _LiteModeTileState extends State<LiteModeTile> {
     // acceptée pendant que la page est ouverte.
     LiteScope.of(context);
     return SettingsChoiceTile<LiteModePreference>(
-      icon: Icons.speed_rounded,
       title: tr('Mode léger'),
       subtitle: tr(
         'Retire le flou, les mouvements et les ombres pour garder '

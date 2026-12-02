@@ -17,7 +17,8 @@ import (
 const userColumns = `id, username, is_owner,
 	perm_manage_settings, perm_manage_library, perm_manage_users,
 	perm_delete_media, perm_invite_users, perm_request_media, perm_share_media,
-	invite_grants, totp_secret <> '', avatar`
+	invite_grants, totp_secret <> '', avatar,
+	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> ''`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -26,17 +27,23 @@ type rowScanner interface {
 func scanUser(row rowScanner) (models.User, error) {
 	var u models.User
 	var grants string
+	var created sql.NullString
 	err := row.Scan(
 		&u.ID, &u.Username, &u.IsOwner,
 		&u.Permissions.ManageSettings, &u.Permissions.ManageLibrary, &u.Permissions.ManageUsers,
 		&u.Permissions.DeleteMedia, &u.Permissions.InviteUsers, &u.Permissions.RequestMedia,
 		&u.Permissions.ShareMedia,
 		&grants, &u.OTPEnabled, &u.Avatar,
+		&created, &u.ProfileLocked,
 	)
 	if err != nil {
 		return models.User{}, err
 	}
 	u.InviteGrants = models.DecodePermissions(grants)
+	if t := scanSQLiteTime(created); !t.IsZero() {
+		t = t.UTC()
+		u.CreatedAt = &t
+	}
 	return u, nil
 }
 

@@ -964,6 +964,52 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   37,
+		name: "account profile",
+		// Voir l'ADR 2026-12-02-tsuky-mon-compte-et-son-profil. created_at :
+		// le jour où le compte est né, posé par un déclencheur pour que chaque
+		// façon de créer un compte (inscription, demande d'accès approuvée…)
+		// le date sans y penser — SQLite refuse CURRENT_TIMESTAMP en défaut
+		// d'un ADD COLUMN. profile_pin : l'empreinte bcrypt du code du
+		// profil, vide quand le profil n'en a pas.
+		stmts: []string{
+			`ALTER TABLE users ADD COLUMN created_at TIMESTAMP;`,
+			`ALTER TABLE users ADD COLUMN profile_pin TEXT NOT NULL DEFAULT '';`,
+			`CREATE TRIGGER IF NOT EXISTS users_created_at AFTER INSERT ON users
+				FOR EACH ROW WHEN NEW.created_at IS NULL
+				BEGIN
+					UPDATE users SET created_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+				END;`,
+		},
+		run: backfillAccountCreation,
+	},
+}
+
+// backfillAccountCreation date les comptes nés avant created_at par leur
+// première trace : l'invitation utilisée, la première lecture, la plus vieille
+// session encore ouverte. Au jour près — on n'affiche que le mois. Un compte
+// sans aucune trace reste sans date, et l'app n'en dit rien plutôt que
+// d'inventer.
+func backfillAccountCreation(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+		UPDATE users SET created_at = (
+			SELECT MIN(day) || ' 00:00:00' FROM (
+				SELECT substr(CAST(used_at AS TEXT), 1, 10) AS day
+				  FROM invitations WHERE used_by_user_id = users.id AND used_at IS NOT NULL
+				UNION ALL
+				SELECT substr(CAST(started_at AS TEXT), 1, 10)
+				  FROM playback_history WHERE user_id = users.id
+				UNION ALL
+				SELECT substr(CAST(created_at AS TEXT), 1, 10)
+				  FROM sessions WHERE user_id = users.id AND created_at IS NOT NULL
+			)
+		)
+		WHERE created_at IS NULL`)
+	if err != nil {
+		return fmt.Errorf("backfill created_at: %w", err)
+	}
+	return nil
 }
 
 // applyMigrations brings the database up to the latest schema version.

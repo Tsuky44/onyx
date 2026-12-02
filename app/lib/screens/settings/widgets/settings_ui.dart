@@ -3,19 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../models/server_activity.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
 import '../../../theme/app_type.dart';
 import '../../../l10n/locale_formats.dart';
 import '../../../l10n/tr.dart';
-import '../../../tv/tv_mode.dart';
-import 'settings_choice_focus.dart';
+import 'settings_card.dart';
+import 'settings_scope.dart';
 import 'settings_tile.dart';
 import '../../../widgets/global/onyx_dialog.dart';
 import '../../../theme/app_icons.dart';
 
+export 'settings_card.dart';
+export 'settings_choice_tile.dart';
+export 'settings_segmented.dart';
 export 'settings_tile.dart';
 
 export 'settings_page.dart';
+export 'settings_scope.dart';
 
 /// Les briques des paramètres : une page, des groupes en carte, des lignes.
 ///
@@ -24,22 +27,38 @@ export 'settings_page.dart';
 /// la page, puis des groupes nommés dont les lignes se lisent d'un coup d'œil.
 
 /// Un groupe nommé de lignes, dans une carte.
+///
+/// L'en-tête est dans la carte : une pastille d'icône, le titre, et dessous
+/// à qui le réglage s'applique ([scope]) ou une ligne d'explication
+/// ([subtitle]). Posé dans une [SettingsCardRow], le groupe prend la hauteur
+/// de sa voisine et son fond la remplit.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     super.key,
     this.title,
+    this.icon,
+    this.scope,
+    this.subtitle,
     this.footer,
     this.trailing,
     required this.children,
     this.padded = false,
-    this.dividerIndent = 64,
+    this.dividerIndent = 16,
   });
 
-  /// Le retrait du filet entre deux lignes : 64 sous une icône de tête, 0 pour
-  /// des lignes sans.
+  /// Le retrait du filet entre deux lignes, depuis le bord du texte.
   final double dividerIndent;
 
   final String? title;
+
+  /// La pastille de l'en-tête : ce dont parle le groupe.
+  final IconData? icon;
+
+  /// À qui s'appliquent ses réglages, dit sous le titre (ADR-0100).
+  final SettingsScope? scope;
+
+  /// Une ligne sous le titre, quand ce n'est pas la portée qu'il faut dire.
+  final String? subtitle;
   final String? footer;
   final Widget? trailing;
   final List<Widget> children;
@@ -57,57 +76,95 @@ class SettingsGroup extends StatelessWidget {
             height: 1,
             thickness: 1,
             indent: dividerIndent,
+            endIndent: 16,
             color: Colors.white.withValues(alpha: 0.06),
           ),
         );
       }
       rows.add(children[i]);
     }
+    final hasHeader = title != null || trailing != null || icon != null;
+    final line = subtitle ?? scope?.label;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 32),
+    return SettingsCard(
+      padding: EdgeInsets.fromLTRB(4, hasHeader ? 16 : 4, 4, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (title != null || trailing != null)
+          if (hasHeader)
             Padding(
-              padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      title ?? '',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: AppType.callout,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
+                  if (icon != null) ...[
+                    Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(10),
                       ),
+                      child:
+                          Icon(icon, size: 18, color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title ?? '',
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: AppType.callout,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (line != null) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              if (subtitle == null && scope != null) ...[
+                                Icon(scope!.icon,
+                                    size: 12, color: AppColors.textSecondary),
+                                const SizedBox(width: 5),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  line,
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: AppType.footnote,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   if (trailing != null) trailing!,
                 ],
               ),
             ),
-          Material(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: padded
-                    ? const EdgeInsets.all(20)
-                    : const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: rows,
-                ),
+          if (padded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: rows,
               ),
-            ),
-          ),
+            )
+          else
+            ...rows,
           if (footer != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Text(
                 footer!,
                 style: const TextStyle(
@@ -172,111 +229,6 @@ class SettingsSwitchTile extends StatelessWidget {
   }
 }
 
-/// Un choix parmi quelques options, en boutons segmentés sous le libellé.
-class SettingsChoiceTile<T> extends StatelessWidget {
-  const SettingsChoiceTile({
-    super.key,
-    this.icon,
-    required this.title,
-    this.subtitle,
-    this.footnote,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final IconData? icon;
-  final String title;
-  final String? subtitle;
-  final String? footnote;
-  final T value;
-  final List<(T, String)> options;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final tile = _buildTile();
-    if (!TvScope.of(context)) return tile;
-    return SettingsChoiceFocus(
-      selectedIndex: options.indexWhere((option) => option.$1 == value),
-      child: tile,
-    );
-  }
-
-  Widget _buildTile() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (icon != null) ...[SettingsIcon(icon!), const SizedBox(width: 14)],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: AppType.callout,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: AppType.subhead,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final (option, label) in options)
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: value == option,
-                        showCheckmark: false,
-                        selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                        backgroundColor: Colors.transparent,
-                        labelStyle: TextStyle(
-                          color: value == option
-                              ? AppColors.textPrimary
-                              : AppColors.textSecondary,
-                        ),
-                        side: AppTheme.chipSide(
-                          BorderSide(
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        onSelected: (_) => onChanged(option),
-                      ),
-                  ],
-                ),
-                if (footnote != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    footnote!,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: AppType.footnote,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Une petite étiquette de statut.
 class SettingsPill extends StatelessWidget {
   const SettingsPill(this.label, {super.key, this.color, this.icon});
@@ -317,11 +269,11 @@ class SettingsPill extends StatelessWidget {
 }
 
 Color playMethodColor(PlayMethod method) => switch (method) {
-  PlayMethod.direct => AppColors.success,
-  PlayMethod.directStream => AppColors.primary,
-  PlayMethod.transcode => AppColors.warning,
-  PlayMethod.local => AppColors.textSecondary,
-};
+      PlayMethod.direct => AppColors.success,
+      PlayMethod.directStream => AppColors.primary,
+      PlayMethod.transcode => AppColors.warning,
+      PlayMethod.local => AppColors.textSecondary,
+    };
 
 /// Un chiffre clé : « 42 h — Temps de visionnage ».
 class StatTile extends StatelessWidget {
@@ -342,13 +294,14 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? AppColors.primary;
+    // L'accent reste au focus et à la progression : une icône de chiffre est
+    // grise, sauf quand sa couleur dit quelque chose ([color]).
+    final tint = color ?? AppColors.textSecondary;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,25 +358,38 @@ class StatTile extends StatelessWidget {
 
 /// Des tuiles de chiffres qui passent de 4 à 2 colonnes selon la largeur.
 class StatGrid extends StatelessWidget {
-  const StatGrid({super.key, required this.children});
+  const StatGrid({super.key, required this.children, this.wideColumns = 4});
 
   final List<Widget> children;
 
+  /// Les colonnes d'une page large. À 6, les chiffres tiennent sur une
+  /// rangée d'écran de bureau et passent à trois par ligne en dessous.
+  final int wideColumns;
+
   @override
   Widget build(BuildContext context) {
+    final gap = SettingsDensity.gapOf(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 26),
+      padding: EdgeInsets.only(bottom: gap),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 640 ? 4 : 2;
-          const gap = 12.0;
-          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          final width = constraints.maxWidth;
+          final columns = wideColumns > 4
+              ? (width >= 960
+                  ? wideColumns
+                  : width >= 640
+                      ? 3
+                      : 2)
+              : (width >= 640 ? wideColumns : 2);
+          // Les tuiles d'une même grille restent un peu plus serrées que les
+          // cartes, sauf sur une page déjà serrée.
+          final spacing = gap < 16 ? gap : 16.0;
+          final tile = (width - spacing * (columns - 1)) / columns;
           return Wrap(
-            spacing: gap,
-            runSpacing: gap,
+            spacing: spacing,
+            runSpacing: spacing,
             children: [
-              for (final child in children)
-                SizedBox(width: width, child: child),
+              for (final child in children) SizedBox(width: tile, child: child),
             ],
           );
         },
@@ -472,15 +438,15 @@ class SettingsLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 28),
-    child: Center(
-      child: SizedBox(
-        width: 22,
-        height: 22,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
-    ),
-  );
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
 }
 
 enum BannerTone { error, success, info }
@@ -551,8 +517,8 @@ class UserAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = name.isEmpty
         ? AppColors.textMuted
-        : _palette[name.codeUnits.fold<int>(0, (a, b) => a + b) %
-              _palette.length];
+        : _palette[
+            name.codeUnits.fold<int>(0, (a, b) => a + b) % _palette.length];
     return Container(
       width: size,
       height: size,

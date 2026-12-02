@@ -12,6 +12,7 @@ import '../../l10n/tr.dart';
 import 'add_user_flow.dart';
 import 'add_user_screen.dart';
 import 'avatar_picker_screen.dart';
+import 'widgets/profile_pin_dialog.dart';
 import 'widgets/profile_tile.dart';
 import '../../tv/nav/tv_region.dart';
 
@@ -52,6 +53,15 @@ class _UserChoiceScreenState extends State<UserChoiceScreen> {
 
   Future<void> _choose(ServerAccount account) async {
     final auth = context.read<AuthProvider>();
+    // Un profil à code ne s'ouvre qu'avec lui, sauf s'il est déjà ouvert.
+    final alreadyOpen =
+        !widget.atStartup && auth.activeServer?.id == account.id;
+    if (account.profileLocked &&
+        !alreadyOpen &&
+        !await askProfilePin(context, account)) {
+      return;
+    }
+    if (!mounted) return;
     if (widget.atStartup) {
       await auth.chooseUser(account.id);
       return;
@@ -162,7 +172,8 @@ class _UserChoiceScreenState extends State<UserChoiceScreen> {
                               size: size,
                               current:
                                   !widget.atStartup && account.id == active?.id,
-                              isDefault: auth.apiClient.servers.isDefaultUser(account.id),
+                              isDefault: auth.apiClient.servers
+                                  .isDefaultUser(account.id),
                               editing: _editing,
                               // Le premier au lancement, la personne en cours
                               // depuis le menu : au D-pad, on part de là.

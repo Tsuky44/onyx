@@ -6,20 +6,14 @@ import '../../utils/app_platform.dart';
 import 'pages/account_page.dart';
 import 'pages/activity_page.dart';
 import 'pages/admin_devices_page.dart';
-import 'pages/announcement_page.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/device_page.dart';
 import 'pages/downloads_page.dart';
-import 'pages/emby_sync_page.dart';
-import 'pages/integrations_page.dart';
 import 'pages/library_page.dart';
-import 'pages/linked_servers_page.dart';
 import 'pages/my_stats_page.dart';
 import 'pages/playback_page.dart';
-import 'pages/security_page.dart';
-import 'pages/server_logs_page.dart';
+import 'pages/server_page.dart';
 import 'pages/servers_page.dart';
-import 'pages/shares_page.dart';
 import 'pages/stats_page.dart';
 import 'pages/storage_page.dart';
 import 'pages/users_page.dart';
@@ -42,6 +36,7 @@ class SettingsCategory {
     required this.admin,
     required this.sections,
     this.layout = SettingsSectionsLayout.stacked,
+    this.anchors = const {},
   });
 
   final String id;
@@ -54,12 +49,19 @@ class SettingsCategory {
   final List<SettingsSection> sections;
   final SettingsSectionsLayout layout;
 
-  /// Vrai si [sectionId] désigne cette entrée ou l'une de ses pages.
-  bool opens(String sectionId) =>
-      sectionId == id || sections.any((s) => s.id == sectionId);
+  /// Les anciennes adresses des parties d'une page qui en réunissait
+  /// plusieurs derrière des onglets (Serveur : services, sécurité…), avec leur
+  /// libellé : un lien ou une recherche vers l'une ouvre la page qui la porte.
+  final Map<String, String> anchors;
 
-  Widget build(BuildContext context, {String? section}) =>
-      SettingsCategoryBody(
+  /// Vrai si [sectionId] désigne cette entrée, l'une de ses pages ou l'une de
+  /// ses parties.
+  bool opens(String sectionId) =>
+      sectionId == id ||
+      sections.any((s) => s.id == sectionId) ||
+      anchors.containsKey(sectionId);
+
+  Widget build(BuildContext context, {String? section}) => SettingsCategoryBody(
         title: label,
         sections: sections,
         layout: layout,
@@ -86,7 +88,9 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
   final categories = [
     // Le compte réunit ce qui le suit d'un appareil à l'autre : son profil,
     // ses appareils, la progression qu'il reprend d'Emby et les liens qu'il a
-    // partagés.
+    // partagés, sur une seule page de cartes (ADR
+    // 2026-12-02-tsuky-mon-compte-et-son-profil) ; la synchro Emby et les
+    // liens s'ouvrent en entier depuis leur carte.
     SettingsCategory(
       id: SettingsSections.account,
       label: tr('Mon compte'),
@@ -95,24 +99,12 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
           ? tr('Profil, appareils, synchro Emby, liens de partage')
           : tr('Profil, appareils, synchro Emby'),
       admin: false,
-      layout: SettingsSectionsLayout.tabbed,
       sections: [
         SettingsSection(
           id: SettingsSections.account,
-          label: tr('Profil'),
+          label: tr('Mon compte'),
           builder: (_) => const AccountPage(),
         ),
-        SettingsSection(
-          id: SettingsSections.emby,
-          label: tr('Synchro Emby'),
-          builder: (_) => const EmbySyncPage(),
-        ),
-        if (shares)
-          SettingsSection(
-            id: SettingsSections.shares,
-            label: tr('Liens de partage'),
-            builder: (_) => const SharesPage(),
-          ),
       ],
     ),
     // Ce que le compte a regardé, pour tout le monde : une entrée à elle
@@ -286,32 +278,20 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
         icon: Icons.settings_applications_rounded,
         hint: tr('Services, sécurité, journaux, message à tous, serveurs liés'),
         admin: true,
-        layout: SettingsSectionsLayout.tabbed,
+        // Une seule page de cartes, sans onglets (ADR
+        // 2026-12-02-tsuky-administration-pleine-largeur).
+        anchors: {
+          SettingsSections.integrations: tr('Services'),
+          SettingsSections.security: tr('Sécurité'),
+          SettingsSections.serverLogs: tr('Journaux'),
+          SettingsSections.announcement: tr('Message à tous'),
+          SettingsSections.linkedServers: tr('Serveurs liés'),
+        },
         sections: [
           SettingsSection(
-            id: SettingsSections.integrations,
-            label: tr('Services'),
-            builder: (_) => const IntegrationsPage(),
-          ),
-          SettingsSection(
-            id: SettingsSections.security,
-            label: tr('Sécurité'),
-            builder: (_) => const SecurityPage(),
-          ),
-          SettingsSection(
-            id: SettingsSections.serverLogs,
-            label: tr('Journaux'),
-            builder: (_) => const ServerLogsPage(),
-          ),
-          SettingsSection(
-            id: SettingsSections.announcement,
-            label: tr('Message à tous'),
-            builder: (_) => const AnnouncementPage(),
-          ),
-          SettingsSection(
-            id: SettingsSections.linkedServers,
-            label: tr('Serveurs liés'),
-            builder: (_) => const LinkedServersPage(),
+            id: SettingsSections.server,
+            label: tr('Serveur'),
+            builder: (_) => const ServerPage(),
           ),
         ],
       ),

@@ -106,6 +106,10 @@ const (
 	// POST /api/requests/mine/withdraw existe : chacun supprime ses propres
 	// demandes, sans le droit de modérer.
 	CapabilityRequestWithdraw = "request_withdraw"
+	// PUT /api/me/username, PUT /api/me/profile-pin et POST
+	// /api/me/profile-pin/verify existent, et le compte dit created_at et
+	// profile_locked (ADR 2026-12-02-tsuky-mon-compte-et-son-profil).
+	CapabilityAccountProfile = "account_profile"
 )
 
 type pingResponse struct {
@@ -154,6 +158,7 @@ func pingPayload() pingResponse {
 			CapabilityRetro,
 			CapabilityCalendar,
 			CapabilityRequestWithdraw,
+			CapabilityAccountProfile,
 		},
 	}
 }

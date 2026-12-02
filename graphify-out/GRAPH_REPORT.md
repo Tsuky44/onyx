@@ -1,29 +1,29 @@
-# Graph Report - project playeur  (2026-12-01)
+# Graph Report - project playeur  (2026-12-02)
 
 ## Corpus Check
-- 2617 files · ~5,509,517 words
+- 2636 files · ~5,524,236 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 177 file(s) not represented in the graph (top: (none) 43, .csv 24, .xml 20)
 
 ## Summary
-- 39379 nodes · 78992 edges · 1028 communities (843 shown, 185 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 3508 edges (avg confidence: 0.85)
+- 39676 nodes · 79795 edges · 1068 communities (882 shown, 186 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 3540 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c214129f`
+- Built from commit: `f4ea2ee7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - list_detail_screen.dart
-- settings_category_body.dart
+- scan_report.go
 - Create
 - mobile_bottom_nav.dart
-- ../../l10n/tr.dart
+- ../../theme/app_icons.dart
 - net/http.ResponseWriter
-- tv_modal_focus_test.dart
-- List
+- setup.go
+- pause_info_overlay.dart
 - setupAuthDB
 - main.dart
 - package:flutter_test/flutter_test.dart
@@ -32,7 +32,7 @@
 - my_request_card.dart
 - poster_card.dart
 - player_screen.dart
-- tv_detail_bench.dart
+- package:provider/provider.dart
 - material.dart
 - live-browser.js
 - metadata.go
@@ -40,41 +40,41 @@
 - season_bubbles.dart
 - resume_preview_anchor.dart
 - media_request.dart
-- library_editor_dialog.dart
+- desktop_search_sheet.dart
 - app_slider.dart
 - checks.mjs
-- dart:math
-- phone_sign_in_panel_test.dart
-- login_screen.dart
-- next_episode_page.dart
+- ApiClient
+- server_switch_catalog_test.dart
+- folder_picker.dart
+- List
 - onyx_controls_layer_test.dart
 - material_desktop.dart
-- ../../models/models.dart
+- detail_cast_section.dart
 - context.mjs
-- ../../utils/responsive.dart
+- detail_hero.dart
 - settings_categories.dart
-- sleep_timer.dart
+- use_player_stats.dart
 - poster_grid_zoom.dart
 - playback_reporter.dart
-- auto_probe_main.dart
+- shared_link_screen.dart
 - server_activity.dart
 - ProbeResult
 - onyx_player_apple/lib/src/messages.g.dart
-- setup_wizard_test.dart
+- scanSQLiteTime
 - onyx_player_android/lib/src/messages.g.dart
 - onyx_settings_menu.dart
 - server_account.dart
 - library_provider.dart
 - onyx_menu_panel.dart
-- playback_rescue_test.dart
+- tv_focus.dart
 - api_client.dart
 - app_icons.dart
-- package:onyx/models/models.dart
-- media_countdown.dart
+- settings_screen.dart
+- glass_chrome.dart
 - aether_playback_session.dart
 - download_manager_io.dart
 - go_pkg_strings
-- HomeMediaItem
+- detail_info_table.dart
 - mpv_playback_session.dart
 - onyx_controls_layer.dart
 - playback_session.dart
@@ -82,11 +82,11 @@
 - onyx_player_apple/pigeons/messages.dart
 - exo_playback_session.dart
 - Feuille de route — lecture au quotidien
-- bench/measure.go
-- playback_page.dart
+- MeasureCosts
+- request_transfer_test.dart
 - onyx_player_android/pigeons/messages.dart
 - hook-lib.mjs
-- tv_key_repeat.dart
+- tv_deferred_keyboard.dart
 - resumeSession
 - auto_quality.dart
 - .cleanup
@@ -98,29 +98,29 @@
 - live-inject.mjs
 - impeccable-paths.mjs
 - live-server.mjs
-- use_player_stats.dart
-- poster_picker_sheet.dart
+- duration.dart
+- metadata_fix_sheet.dart
 - Digest
-- continue_watching_card.dart
+- ../../models/models.dart
 - setLiveState
 - app_update_dialog.dart
-- Share
+- database/sql.DB
 - _
-- watch_party_invite_banner.dart
+- legacy_material_bridge_test.dart
 - design-system.mjs
 - doctor.mjs
-- ApiClient
+- tv_touchpad.dart
 - webos_playback_session_web.dart
 - playback_capabilities.dart
 - poster_flight.dart
 - provision.mjs
 - models/media.dart
-- package:flutter/foundation.dart
+- static const String
 - TextureHW
 - playback_preferences_storage.dart
 - _VideoOutput
 - calendar_screen_test.dart
-- video_web.dart
+- ValueChanged
 - hero_slides.dart
 - 4. Component Stylings
 - Design System Inspired by Mastercard
@@ -128,47 +128,47 @@
 - server_registry.dart
 - WatchList
 - requests_screen.dart
-- subtitle_view.dart
+- playback_intent_test.dart
 - playback_stats.dart
 - shared_link_client.dart
-- onyx_progress_bar.dart
-- detail_info_table.dart
+- onyx_skip_intro_button.dart
+- request_transfer_words.dart
 - detect-antipatterns-browser.js
 - initPageChat
 - package:flutter/widgets.dart
-- bool get
-- retro_top_title_slide.dart
+- home_provider.dart
+- desktop_header_search.dart
 - request_detail_screen.dart
 - TextureHW
 - ADR-0048 Un seul lecteur : le Chrome Onyx
 - package.cpp
 - Design System Inspired by OpenCode
-- lite_mode.dart
-- package:provider/provider.dart
+- package:flutter/foundation.dart
+- package:onyx/models/models.dart
 - client_log.dart
 - win32_window.cpp
 - concept-seed.mjs
 - settings_navigation_map_test.dart
-- activity_page.dart
-- app_platform_web.dart
-- onyx_player_apple/Sources/onyx_player_apple/PlayerSurface.swift
+- TrialResult
+- ffmpeg_test.go
+- PlayerSurfaceFactory
 - _
 - impeccable-config.mjs
 - el
-- progress_revision_watch.dart
+- adaptive_panel.dart
 - media_share.dart
-- shell_navigation_map_test.dart
-- home_screen.dart
+- Map
+- static const double
 - ADR-0009 ExoPlayer sur Android mpv ailleurs
 - _
 - Design System Inspired by Cursor
-- ChangeNotifier
+- retro_screen.dart
 - auth_provider.dart
-- calendar/calendar.go
+- calendar/calendar_test.go
 - .setUp
 - offline_download.dart
 - media_requests_provider.dart
-- Cost
+- PlanPipeline
 - ANGLESurfaceManager
 - go_pkg_time
 - download_manager_web.dart
@@ -179,8 +179,8 @@
 - Design System Inspired by Resend
 - UI/UX Pro Max - Design Intelligence
 - request_filters_sheet.dart
-- windows_video_render.dart
-- middle_click_autoscroll.dart
+- calendar_shared.dart
+- request_search_rank_test.go
 - Design System Inspired by Bugatti
 - Design System Inspired by Ferrari
 - request_progress_panel.dart
@@ -189,38 +189,38 @@
 - auto_download.dart
 - BuildFFmpegArgs
 - Design System Inspired by Lamborghini
-- Widget
+- remote_playback_banner.dart
 - PictureInPictureBridge
 - hook-admin.mjs
-- _
+- api_types.dart
 - new_episode_alerts.dart
-- calendar_program_view.dart
+- ../../utils/responsive.dart
 - with
 - Design System Inspired by Renault
-- _
+- playback_rescue.dart
 - Design System Inspired by Tesla
-- detail_metadata.dart
+- isNewEpisodeRelease
 - watch_lists_provider.dart
-- window_controls_web.dart
-- player_engine.dart
+- _
+- poster_flip_menu.dart
 - 5. Procédures sur vraie machine
 - episode_navigation.dart
-- request_season_panel.dart
+- Cost
 - Design System Inspired by PostHog
 - models/retro.dart
 - splash.cpp
 - tr
 - Design System Inspired by Framer
-- app_network_image.dart
+- player_invite_overlay.dart
 - my_request.dart
-- playbackTracker
+- onyx_settings_menu_tv_test.dart
 - playback_logs_screen.dart
-- live_subtitles.dart
+- InheritedWidget
 - MediaKitVideoPlugin
 - video_texture.dart
 - models/storage_admin.dart
-- tv_back.dart
-- retro_poster_wall.dart
+- request_filter_popover.dart
+- dart:io
 - dependencies
 - setup_finish_step.dart
 - media_kit_video/pubspec.yaml
@@ -228,61 +228,61 @@
 - design-parser.mjs
 - createLiveBrowserDomHelpers
 - media_details.dart
-- hero_series_slide_test.dart
-- add_server_screen.dart
-- tvos/Sources/onyx_player_apple/Messages.g.swift
-- onyx_filter_panel.dart
+- shared_link_guest.dart
+- NSObject
+- Any
+- package:material_ui/material_ui.dart
 - inputs
 - AetherPlayer
 - AetherPlayer
 - Design System Inspired by Superhuman
-- library_screen.dart
+- State
 - MainActivity.kt
-- vtt_cues.dart
-- desktop_header_search.dart
+- main
+- phone_search.dart
 - poster_url.dart
 - calendar_feed.dart
-- mustCreate
-- server_choice_card.dart
+- onyx_progress_bar.dart
+- onyx_dialog.dart
 - macos/Flutter/GeneratedPluginRegistrant.swift
-- keyframes_test.go
+- onyx_filter_panel.dart
 - with
 - VideoOutput
 - retro_music_backend_io.dart
-- tmdb_settings_form.dart
-- analyzeSeason
-- poster_flight_test.dart
+- season_hover_preview.dart
+- introdb_test.go
+- auto_probe_main.dart
 - personal_stats.dart
 - PlayerInstance
 - design_system.py
 - SystemSearchScreen
 - Design System Inspired by Vercel
-- time.Duration
+- app_network_image.dart
 - media_review_screen.dart
 - skip_segments.dart
 - tvos.yml
-- player_controller_tracks.dart
-- hero_series_preview.dart
-- Design System Inspired by Warp
+- settings_search.dart
 - library_spotlight_prefetch.dart
+- Design System Inspired by Warp
+- testing.T
 - request_filters_bottom_sheet.dart
 - live-poll.mjs
 - catalog.dart
-- tv_arrow_gate.dart
+- retro_server_slide.dart
 - package:flutter/services.dart
 - Design System Inspired by Meta (Store)
-- _
+- download_preferences.dart
 - device_library_io.dart
 - storage_page.dart
 - onyx_apple_player.dart
 - _
-- scanSeriesScope
+- share_media_dialog.dart
 - MatroskaResync.kt
-- DateTime
+- File
 - ADR-0092 — La goutte des saisons, peinte sans filtre de fusion
-- static const double
+- poster_launch_route.dart
 - Design System Inspired by NVIDIA
-- retro_server_slide.dart
+- playback_rescue_test.dart
 - first_run_setup.dart
 - stats_personal.go
 - watch_lists.dart
@@ -292,23 +292,23 @@
 - PlayerHost
 - PlayerHost
 - Installer Onyx sur un téléviseur LG (webOS)
-- player_status_panels.dart
+- seerrMedia
 - no_hidden_french_test.dart
 - .ProbeSeerr
 - use_player_watch_party.dart
-- return
+- GENERIC_FONTS
 - app_colors.dart
 - .setUp
 - live.md
-- player_invite_overlay.dart
+- request_catalog_filters.dart
 - StatelessWidget
-- ../../utils/poster_url.dart
-- pointer_click_zone.dart
-- poster_flip_menu.dart
+- library_spotlight.dart
+- status_motion.dart
+- retro_recap_ticket.dart
 - Catalog
-- onyx_player.dart
-- main
-- onyx_player_apple/Sources/onyx_player_apple/Messages.g.swift
+- use_landscape_side.dart
+- mediaLanguage
+- tvos/Sources/onyx_player_apple/Messages.g.swift
 - request_release_sheet.dart
 - VideoOutput
 - render-video.cjs
@@ -317,10 +317,10 @@
 - Design System Inspired by Claude (Anthropic)
 - MediaKitVideoPlugin
 - onyx_player_apple/pubspec.yaml
-- retro_hours_slide.dart
+- retro_top_title_slide.dart
 - retro_ambient.dart
-- hls_preload_io.dart
-- tv_focus.dart
+- retro_story_controller.dart
+- tv_dpad_focusable.dart
 - 0105-lecteur-natif-sur-apple-tv.md
 - request_season_picker_sheet.dart
 - WindowFullScreen
@@ -332,59 +332,59 @@
 - tv_link_scanner_screen.dart
 - Design System Inspired by Clay
 - shared_show.dart
-- settings_screen.dart
+- tv_pane_region.dart
 - PlayerController
 - user.dart
 - captureElementToBlob
 - Design System Inspired by Lovable
-- hero_carousel.dart
+- previewGenerator
 - Design System Inspired by Nike
 - initGlobalBar
 - Any
-- testing.T
+- desktop_search_controller.dart
 - request_transfer.dart
 - Design System Inspired by Shopify
 - models/watch_party.dart
 - LibraryProvider
 - env
-- VideoOutput
+- TextureSW
 - TextureSW
 - TextureSW
 - Design System Inspired by Binance.US
 - Design System Inspired by PlayStation
 - storage_details_screen.dart
-- package:flutter/gestures.dart
+- return
 - Design System Inspired by Uber
 - app_motion.dart
 - DownloadKeepAliveService
-- retro_confetti.dart
+- bool get
 - Design System Inspired by Cal.com
 - Design System Inspired by Linear
 - context.Context
 - models/calendar.dart
-- playback_rescue.dart
+- tv_region.dart
 - critique.md
-- frame_timeline.dart
-- index_test.go
+- otp_code_dialog.dart
+- request_release.dart
 - EngineLogRelay
 - Design System Inspired by Mintlify
 - media_kit_libs_ios_video/pubspec.yaml
 - media_kit_libs_macos_video/pubspec.yaml
 - Design System Inspired by Zapier
-- onyx_skip_intro_button.dart
+- account_menu_route.dart
 - onyx_player_android/pubspec.yaml
 - Design System Inspired by Mistral AI
 - services/watch_party_invites.dart
-- new_episode_watch.dart
+- join_watch_party_dialog.dart
 - Design System Inspired by Sanity
 - .bitmap
-- VoidCallback?
+- player_screen_flow.dart
 - ADR-0073 — Ce que la bibliothèque a par TMDB, un lien qui ouvre une fiche, et « Mes demandes »
 - Design System Inspired by Expo
 - Design System Inspired by Apple
 - media_kit_libs_windows_video/pubspec.yaml
 - onyx_background_downloads/pubspec.yaml
-- install_origin_formats.dart
+- hls_preload_io.dart
 - device_video.dart
 - Design System Inspired by Cohere
 - live-commit-manual-edits.mjs
@@ -392,21 +392,21 @@
 - still_watching_settings.dart
 - api/media.dart
 - Design System Inspired by Ollama
-- resetSettings
+- retro_card_reveal.dart
 - onyx_brightness_slider.dart
 - Design System Inspired by Replicate
 - server_capabilities.dart
 - Design System Inspired by Together AI
-- keyframes_matroska.go
-- onyx_dialog.dart
-- constants.mjs
+- keyframes_test.go
+- ../../theme/app_colors.dart
+- retro_entrance.dart
 - OnyxBackgroundDownloadsPlugin
-- .setUp
+- onyx_player_apple/Sources/onyx_player_apple/Messages.g.swift
 - Banc de qualité de lecture
 - Design System Inspired by IBM
 - Design System Inspired by ElevenLabs
-- onyx_loading_ring.dart
-- tv_focus_memory.dart
+- _
+- account_menu_panel.dart
 - Design System Inspired by MiniMax
 - pending_announcement_test.dart
 - PictureInPictureBridge
@@ -422,9 +422,9 @@
 - caches_directory_repository_io.dart
 - time.Time
 - AppDelegate
-- core.py
-- Map
-- previewGenerator
+- 5. Phases
+- watch_party_session_test.dart
+- .handleStart
 - OnyxPlayerAndroidPlugin
 - Design System Inspired by MongoDB
 - Design System Inspired by Airbnb
@@ -441,10 +441,10 @@
 - ADR-0037 Liens de partage publics sans compte
 - MediaKitVideoPlugin
 - MediaKitVideoPlugin
-- retro_card_reveal.dart
+- player_engine.dart
 - auto_download_test.dart
-- NSObject
-- retro_entrance.dart
+- FlutterTexture
+- qualityPreset
 - carried_subtitle.dart
 - Design System Inspired by Supabase
 - desktop_window.dart
@@ -452,67 +452,67 @@
 - ref_node_path
 - D3D11SurfaceManager
 - Design System Inspired by SpaceX
-- onyx_panel_surface.dart
+- player_status_panels.dart
 - jobs
-- Choix de l'encodeur H.264 (VIDEO_ENCODER, encoder.go)
+- transcodage-adaptatif.md
 - animate.md
-- models/otp.dart
+- playback_reporter_test.dart
 - onAnnotDown
 - media_kit_video/CHANGELOG.md
 - tv_control_rows.dart
-- InitDB
-- player_key_routing.dart
-- season_episode_focus_test.dart
+- setupActivityTestDB
+- request_season_panel.dart
+- library_screen.dart
 - Design System Inspired by Spotify
-- tv_touchpad.dart
+- poster_picker_sheet_test.dart
 - hook-before-edit.mjs
 - release.yml
 - build-tvos
-- tv_sections.dart
+- tv_focusable.dart
 - 2026-11-30-fytroz-l-onglet-demandes-a-deux-vues-et-suit-ses-demandes.md
 - series_track_memory.dart
-- season_hover_preview.dart
+- tv_back.dart
 - Design System Inspired by BMW
-- AnimationController
+- retro_confetti.dart
 - updates
 - pages.yml
 - with
 - calendar_program_strip.dart
-- watchListStore
+- onyx_player.dart
 - Design System Inspired by Figma
 - OnyxApplePlaybackState
-- TranscodeSession
+- Source
 - NowPlayingController
-- static const
+- edit_profile_dialog.dart
 - request_progress.dart
 - library_admin.dart
 - README.md
-- announcement_page.dart
+- retro_provider.dart
 - SystemSearchPosterCell
 - ADR-0025 Cout de l'interface sous Windows
-- request_transfer_test.dart
-- SystemSearchPalette
-- activity.dart
+- requests_views_test.dart
+- setupShareTest
+- profile_pin_dialog.dart
 - VideoOutputManager
 - Worker
 - Worker
 - Worker
-- runHook
-- account_menu_route.dart
+- player_key_routing.dart
+- request_stage.dart
 - rules
 - background_media_transfer_io.dart
-- retro_top_five_slide.dart
-- mpv_startup_trace.dart
+- .reconcile
+- background_motion_gate.dart
 - watch_party_invites_test.dart
 - Réponses
-- request_filter_popover.dart
+- request_filter_bar.dart
 - calendar_provider.dart
 - PlayerSurfaceFactory.kt
-- dart:async
+- window_controls_io.dart
 - Design System Inspired by Revolut
 - Design System Inspired by Wise
 - Flutter
-- retro_ring.dart
+- tv_arrow_gate.dart
 - Relais CONNECT local (stream_proxy_io.dart, 127.0.0.1)
 - ADR-0052 Des fichiers decoupes par sujet, et une limite qui tient
 - server.yml
@@ -523,34 +523,34 @@
 - SwappableObjectManager
 - build_release.sh
 - ui-core.mjs
-- ADR-0028 Cible Apple TV (flutter-tvos et AVPlayer)
-- iOS platform
-- announcements.dart
-- update_checker.dart
-- newTestStore
-- lists_overview_wide.dart
+- 0110-un-seul-systeme-de-focus-dpad.md
+- auto_quality_pilot_test.dart
+- player_screen_overlays.dart
+- pointer_click_zone.dart
+- Store
+- Hit
 - live-manual-edit-evidence.mjs
 - generate-image.mjs
 - dependency_overrides
 - Refonte de la navigation TV sur dpad 3.3.0 — plan de migration
-- playback.dart
+- play_link.dart
 - build-releases.sh
 - PROJECT_DESIGN — Onyx Quiet Premium
 - interface
-- device_library_web.dart
-- SystemSearchResultsController
+- retro_slide_transition.dart
+- onyx_dpad.dart
 - desktop_pip_overlay.dart
 - flutter
 - Design System Inspired by Intercom
-- 5. Phases
-- smooth_wheel_scroll.dart
+- Transcodage calé sur le serveur — plan
+- middle_click_autoscroll.dart
 - Design System Inspired by Miro
 - ClientLog (client_log.dart)
 - ADR-0030 Mises a jour Windows par programme maison
 - tv_focus_rows.dart
 - applyPlaybackPreferencesUpdate
 - steps
-- still_watching.dart
+- device_pairing.dart
 - VideoOutputConfiguration
 - VideoOutputConfiguration
 - VideoOutputConfiguration
@@ -562,32 +562,32 @@
 - app/pubspec.yaml
 - onboard.md
 - my_requests_screen.dart
-- duration.dart
+- still_watching.dart
 - settings_sections.dart
-- ../../theme/app_colors.dart
-- MessagesPigeonUtils
+- dart:async
+- OnyxPlayerStatus
 - MPVHelpers
 - MPVHelpers
 - MPVHelpers
 - build-tvos-ipa.sh
 - ADR-0011 Une cible iOS sur mpv distribuee hors magasin
-- Duration get
+- remote_playback_notice.dart
 - dev_dependencies
 - keyframeTimesFromIndex (lecture stss, stts, cues)
 - Messages.g.kt
 - outputs
-- retro_recap_ticket.dart
+- server_choice_card.dart
 - errors
 - MediaKitUtils
 - format.dart
-- use_episodes_panel.dart
+- ChangeNotifier
 - build-ios-ipa.sh
 - detect-antipatterns.mjs
 - interface
-- web_playback_web.dart
+- frame_timeline.dart
 - track_label.dart
-- retro_slide_transition.dart
-- use_landscape_side.dart
+- retro_hours_slide.dart
+- SystemSearchPalette
 - DesignSystemGenerator
 - Rétro 2026 : plan de construction
 - Audit UX — Onyx (app Flutter : desktop, mobile, web, TV)
@@ -604,14 +604,14 @@
 - Apple Design
 - media_codec_support_io.dart
 - generate-icons.sh
-- package:onyx/tv/tv_mode.dart
+- hero_series_slide_test.dart
 - PackageDescription
 - ios/create_framework_symlinks.sh
 - macos/create_framework_symlinks.sh
 - The Toolkit
-- dart:io
+- downloads_navigation_map_test.dart
 - artwork.dart
-- onyx_menu_route.dart
+- auto_source_test.dart
 - native_video_controller/real.dart
 - dns_warmup_web.dart
 - stream_proxy_web.dart
@@ -619,7 +619,7 @@
 - webos_user_agent.dart
 - build_libmpv.sh
 - VideoFrame
-- retro_screen.dart
+- smooth_wheel_scroll.dart
 - install_origin_web.dart
 - password_policy.dart
 - flutter
@@ -629,60 +629,60 @@
 - onyx_player_apple
 - ConnectivityManager.isActiveNetworkMetered (reseau facture Android)
 - Design System Inspired by Webflow
-- shared_link_guest.dart
+- request_filters_side_sections.dart
 - live-wrap.mjs
-- static const int
+- player_controller_hls.dart
 - generate-playback-fixture.sh
-- platform_video_controller.dart
+- pending_announcement.dart
 - validate-playback.sh
 - docker-entrypoint.sh
-- poster_launch_route.dart
-- PublishAnnouncement
-- status_motion.dart
+- AnimationController
+- logging.go
+- capacityProfile
 - OnyxMpvMacosPlugin
-- download_keep_alive.dart
-- @visibleForTesting
-- retro_slide.dart
-- desktop_search_hotkey.dart
+- onyx_background_downloads.dart
+- live_subtitles.dart
+- chooseVulkanDevice
+- seerrRequest
 - ADR-0010 Telechargements hors ligne
 - app_type.dart
-- listArtifacts
-- app_theme.dart
-- emby_sync_page.dart
+- FlutterWindow
+- retro_palette.dart
+- Account
 - main.go
 - hls_session.dart
-- integrations_page.dart
-- network_status.dart
-- tv_link_host_io.dart
+- lists_overview_wide.dart
+- request_service_form.dart
+- String get
 - search_route_observer.dart
-- package:material_ui/material_ui.dart
+- ../../l10n/tr.dart
 - project-player/server
 - models/request_feed.dart
-- library_filters_panel.dart
-- stream_cut_recovery.dart
-- remote_playback_banner.dart
-- fullscreen_inherited_widget.dart
+- request_filters_side_panel.dart
+- player_screen_lock.dart
+- setup_provider.dart
+- video_controls_theme_data_injector.dart
 - quick reference
-- texture_video_surface.dart
+- tv_slide_edges.dart
 - use_gesture_hints.dart
-- desktop_search_route.dart
+- SystemSearchResultsController
 - VideoOutput
 - quick reference
 - VideoOutput
 - PigeonStreamHandler
 - Responsive Design
-- serve-question.mjs
+- server_discovery_io.dart
 - PROJECT_DESIGN
-- SystemSearchItem
-- adaptive_panel.dart
-- models/series_track_preferences.dart
+- watch_party_invite.dart
+- library_filters.dart
+- web_playback_web.dart
 - 0118-le-style-de-salon-du-televiseur.md
-- _
+- models/otp.dart
 - ADR-0154 — Le bandeau d'une série lance son épisode et fait défiler ses images
-- HIDDEN_TEXT_EXCLUDE_TAGS
+- _
 - Generate Report
-- Media
-- live_subtitles_test.dart
+- playback_logs_export.go
+- VideoOutput
 - Findings
 - locale_formats.dart
 - seerr/README.md
@@ -691,22 +691,22 @@
 - Design Reference Catalog
 - ADR-0071 — Les paramètres regroupés en neuf entrées
 - Scan mode (approach C: auto-extract, then confirm descriptive language)
-- State
+- hero_carousel.dart
 - design.md
 - Corrigé dans cette passe
 - media_kit_libs_macos_video/CHANGELOG.md
 - media_kit_libs_windows_video/CHANGELOG.md
 - Create DESIGN.md
 - Simplify the Design
-- filterFindings
-- background_motion_gate.dart
+- library_filters_panel.dart
+- avatars.dart
 - media_kit_libs_ios_video/CHANGELOG.md
 - Product
 - clarify.md
-- server_switch_catalog_test.dart
+- release_tag.dart
 - Nielsen's 10 Heuristics
-- TmdbRequestDetails
-- Common Cognitive Load Violations
+- seedRequestUser
+- avoid_cutouts_test.dart
 - polish.md
 - quieter.md
 - Improve UI
@@ -718,20 +718,20 @@
 - L'onglet Demandes rend les tokens Quiet Premium au lieu de sa palette parallèle
 - StatusMapping
 - Étapes
-- ThreadPool
-- PickMarkers
-- startup_timeline.dart
-- hls_playlist.dart
+- fullscreen.dart
+- playback.dart
+- pinch_zoom_fit_test.dart
+- live.mjs
 - Les cartes répondent à l'appui, pas seulement au survol
 - my_requests.dart
-- phone_sign_in_panel.dart
+- phone_sign_in_panel_test.dart
 - PigeonStreamHandler
-- native_video_framing.dart
+- media_library.dart
 - Tasteful UI
 - macos_update_signature_io.dart
-- isNewEpisodeRelease
+- Timer?
 - Décision
-- DeleteMedia
+- retro_poster_wall.dart
 - .find
 - Logique de l'app Flutter
 - player_screen_remote.dart
@@ -743,14 +743,14 @@
 - Décision
 - tour_anchor.dart
 - Taste Critic
-- aether_video_fit_test.dart
-- playback_session.dart
+- vtt_cues.dart
+- models/series_track_preferences.dart
 - Onyx — client Flutter
 - ADR-0069 — Le message de l'administrateur, montré une fois à chaque compte
 - ADR-0070 — Les listes : « À regarder plus tard » et des listes à soi, partagées ou non
 - ADR-0079 — Durcissement après l'audit de sécurité d'octobre 2026
 - ADR-0094 — L'envol de l'affiche vers la fiche
-- interface_tour.dart
+- hardware_decoding_test.dart
 - ADR-0099 — Une seule fiche et une seule affiche : la disposition de la bibliothèque, l'habillage de Demander
 - Domain Docs
 - FastStart
@@ -763,7 +763,7 @@
 - Marque Onyx
 - ADR-0067 — L'aperçu au survol de « Reprendre » est un diaporama des images de la barre
 - Les cartes poster partagent un seul rayon et un seul traitement de survol
-- retro_image_file_io.dart
+- texture_video_surface.dart
 - Handle `generate`
 - ADR-0075 — Le contrat avec OnyxHub tient dans contract/onyxhub/, et le compte voyage par son identifiant
 - ADR-0080 — L'app passe en HTTPS dès que le serveur le parle
@@ -772,16 +772,16 @@
 - ADR-0088 — Une image déjà sur disque se pose sans fondu, et les listes d'images construisent une fenêtre d'avance
 - NotWritableError
 - ADR-0091 — `onyx://play` : « Lire sur Onyx » depuis MediaHub, avec reprise
-- player_shortcuts.dart
+- no_parallel_focus_system_test.dart
 - ADR-0097 — Sous-titres et pistes audio sur un téléviseur LG : la liste du serveur, la langue pour désigner
-- _
+- season_episode_focus_test.dart
 - Directives Globales du Projet Onyx
 - angle_multithread_protection.cpp
 - Mode: Taste First Redesign
 - pull_request_template.md
 - media_subtitle_track.dart
 - calendar_month_navigation_test.dart
-- tv_slide_edges.dart
+- UpdateProgress
 - resolveLiveInjectionAnchor
 - [package:media_kit_libs_ios_video](https://github.com/media-kit/media-kit)
 - [package:media_kit_libs_macos_video](https://github.com/media-kit/media-kit)
@@ -789,7 +789,7 @@
 - [package:media_kit_video](https://github.com/media-kit/media-kit)
 - .sizeFor
 - LaunchImage.imageset/README.md
-- ADR-0059 Notifications de nouveaux episodes : l'appareil interroge ses serveurs
+- ADR 2026-11-25 (tsuky) : les notifications arrivent tout de suite, par un relais aveugle
 - ADR-0143 — Les builds iPhone et Apple TV passent sur Xcode 27
 - ADR-0047 Interface en anglais par dictionnaire dont le francais est la cle
 - .claude/CLAUDE.md
@@ -799,95 +799,96 @@
 - media_kit_libs_windows_video/example/README.md
 - StatusMapping
 - FastStart
+- generated_plugin_registrant.cc
 - Hardening Dimensions
 - ADR-0086 — Un mode léger pour les petits appareils, sans quitter le Direct Play
 - onyx_player_apple/analysis_options.yaml
-- 0060-dolby-vision-profil-5-sans-decodeur.md
+- touchpad_motion_test.dart
 - ADR-0166 — L'app de bureau fige son mouvement sans le focus et rend ses images cachées
 - impeccable/SKILL.md
-- request_moderation_dialogs.dart
+- vtt_cues_test.dart
 - L'app a un owner de mouvement, et il respecte « réduire les animations »
 - ADR-0098 — Recherche interactive des demandes : choisir soi-même la release
 - css-cascade.mjs
-- TrialResult
-- closes_on_sign_in.dart
+- suggestQuality
+- context-signals.mjs
 - use_player_popup.dart
 - ADR-0139 — Sur le bureau, la recherche s'ouvre dans l'en-tête, sous un voile (Ctrl K)
-- settings_choice_focus.dart
+- New visual work
 - Une lecture figée après sa première image se rattrape, et l'anneau d'attente s'efface
 - my_stats_insights.dart
 - onyx_chrome_layout.dart
-- New visual work
-- _
+- inbox.mjs
+- int get
 - player_controller_auto.dart
 - live-accept.mjs
 - Décision
-- hook.mjs
-- retro_share.dart
-- Timer?
+- siri_remote_touches_io.dart
+- loadShareDisplays
+- mpv_window_host_io.dart
 - ADR-0135 — La recherche des demandes complète les titres connus, depuis l'export quotidien de TMDB
-- request_search_rank_test.go
-- typeset.md
-- widget_image.dart
-- windows
+- net/http.Client
+- layout.md
+- settings_card.dart
+- angle_surface_manager.h
 - ADR-0152 — La version web passe en WebAssembly (skwasm), avec isolation inter-origines
 - MediaKitVideoPlugin.java
 - ADR-0114 — MediaHub gère le stockage d'Onyx
 - ADR-0157 — Sous Windows, les contrôles de la fenêtre vivent dans l'en-tête de verre
 - ADR-0003 Android TV pilotage a la telecommande et appairage par QR
 - api/playback_preferences.dart
-- ValueNotifier
-- touchpad_motion_test.dart
-- avatars.dart
-- desktop_search_hits.dart
+- player_controller_startup.dart
+- tv_sections.dart
+- playback_intent.dart
+- tv_link_host_test.dart
 - ADR-0141 — Les saccades proposent le mode léger, sans l'imposer
-- Décision
+- dart
 - api/watch_party_invites.dart
-- Décision
-- shell_page_open_listener_test.dart
+- user_rights.dart
+- Duration get
 - libraries.dart
 - ADR-0161 — Les listes passent entièrement dans la matière Onyx
 - Operate mode depth (and Read notes)
 - api/otp.dart
-- gzipResponseWriter
-- Future
-- release_tag.dart
+- SystemSearchItem
+- full_screen_switch_test.dart
+- player_screen_startup.dart
 - api/watch_party.dart
 - measure-windows.ps1
 - SessionManager
-- tv_region.dart
+- hls_playlist.dart
 - ADR-0127 — La lecture d'un autre appareil s'annonce en notification, et se reprend en maintenant Lecture
-- logging.go
+- storage_admin_test.dart
 - audio_language_gap.dart
-- landscape_side_tracker_test.dart
+- tr.dart
 - ADR-0165 — Un assistant guidé pour le premier lancement du serveur
-- Extract Flow
+- Choix de l'encodeur H.264 (VIDEO_ENCODER, encoder.go)
 - ADR-0128 — Une fiche de téléviseur se parcourt ligne par ligne et se pose section par section
-- subtitle_padding.dart
+- Dialect
 - ADR-0083 — Sur Android, Retour passe par le système et lui seul
 - Les trois chromes du lecteur apparaissent et disparaissent par le même fondu
 - tmdb_watch_providers.go
-- Trust
+- install_origin_formats.dart
 - resolve-version.sh script
 - home_response.dart
 - ADR-0056 Qualite automatique : descendre avant la coupure, remonter sur mesure
 - ADR-0136 — Hors Apple TV, la reprise d'un autre appareil passe par un bouton de la barre du haut
 - _
 - ADR-0151 — Sur le web, les images se décodent à leur taille et la molette glisse
-- La chaîne VAAPI ne ramène plus le 4K en mémoire
+- closes_on_sign_in.dart
 - ADR-0153 — Pas de flou de fond sur le web
-- FlutterStandardWriter
+- retro_top_five_slide.dart
 - media_shares.dart
-- template-extensions.mjs
+- interface_tour.dart
 - ADR-0142 — Le volet prépare la fiche des affiches à l'écran
 - ADR-0137 — Un film laissé en pause montre ce qu'on regarde
 - ADR-0134 — La recherche des demandes est rangée par pertinence, pas dans l'ordre de TMDB
 - SystemSearchChannel
 - VideoOutputManager
 - ADR-0160 — Le détail d'une liste se range par onglet et se gère en lot
-- notification_poster_web.dart
-- vtt.go
-- Policy
+- ADR-0164 — L'assistant du premier lancement : explorateur confiné à /media, test TMDB, état d'installation et verrou des demandes
+- checkHeadingRhythmDOM
+- Common Cognitive Load Violations
 - 07 : Calendrier PC, vue « Programme » et Mois repensé
 - setup.dart
 - Profile
@@ -896,23 +897,33 @@
 - resume_settle.dart
 - « Passer l'intro » compte à rebours en pellicule
 - En pause, l'heure se découpe dans l'image et la barre porte les chapitres
-- direct_play_video_gate.dart
-- tv_contained_steps.dart
-- macos_bundle_digest.py
-- currentSetupCode
+- player_controller_transport.dart
+- VoidCallback?
+- GetNextEpisode
+- static const
 - checkHeadingRhythmDOM
 - ADR 2026-11-24 (fytroz) : la version d'une publication part de ce qui est déjà sorti
 - api/retro.dart
 - api/storage_admin.dart
+- Décision
+- $impeccable hooks
+- PlaybackSession
 - VideoOutputManager
-- player_controller_rescue.dart
-- request_releases.dart
+- Les paramètres de l'utilisateur en cartes, sous la barre d'Onyx
+- OnyxPlaybackState
+- Décision
+- api/request_feed.dart
+- player_shortcuts.dart
+- Visualize: Direction Comps & Asset Production
+- direct_play_video_gate.dart
 - api/series_track_preferences.dart
 - flutter_localizations
+- live_subtitles.go (WebVTT ecrit par le FFmpeg de la session)
 - ADR-0127 — Le propriétaire d'une liste invite des comptes à la remplir
 - .Releases
 - Sous Windows, le plein écran est tenu par le runner et non par window_manager
 - Décision
+- ADR-0033 Sessions HLS bornees (nombre, disque, duree de vie)
 - ADR-0072 — La liaison avec OnyxHub se teste depuis le serveur, et le catalogue lit ses disponibilités par page
 - ADR-0074 — Un import annoncé par OnyxHub s'indexe sans attendre le moniteur
 - ADR-0081 — TheIntroDB passe en v4 et le choix des repères se resserre
@@ -921,19 +932,38 @@
 - ADR-0085 — « Disponible » veut dire qu'Onyx le voit
 - Une image `-nvidia` pour les cartes NVIDIA, et l'image y reste sur la carte
 - syncEditBadgeHitProxies
-- go_pkg_log
+- ADR 2026-11-23-fytroz : sur l'Apple TV, Onyx rejoue lui-même les sons de navigation du système
+- season_download_plan_test.dart
 - ADR-0136 — Overseerr et Jellyseerr se branchent comme compagnons de demandes
+- vtt.go
 - version
+- search_match.dart
 - ../playback_profile.dart
+- api/calendar.dart
 - onyx
+- ADR-0129 — Un invité peut remplir une liste, ou seulement la voir
 - ping.go
+- La chaîne VAAPI ne ramène plus le 4K en mémoire
 - ADR-0001 Droits utilisateur et invitations
-- SAFE_TAGS
+- stream_proxy_test.dart
+- HIDDEN_TEXT_EXCLUDE_TAGS
+- request_releases.dart
+- Mon compte montre le vrai compte, et son profil se modifie : image, nom, code
+- peers.dart
+- macos_bundle_digest.py
+- runMigration
+- listArtifacts
+- generation-preflight.mjs
+- auth_session_outcome.dart
+- _CustomTrackShape
 - La progression survit au remplacement d'un fichier
-- main_shell.dart
+- remote_playback.dart
 - ADR-0129 — Sur l'Apple TV, la recherche est l'écran du système, et toute recherche montre aussi les titres que le serveur n'a pas
 - ADR-0155 — Un seul docker-compose réglé par .env, et des bibliothèques préremplies
 - ADR-0162 — L'affiche d'une série d'une liste dit où l'on en est
+- settings_choice_focus.dart
+- RegExp
+- normalizePlaybackLogLines
 - ADR-0102 — MediaHub lit Onyx avec la clé d'intégration
 - ADR-0115 — Le stockage se gère aussi depuis l'administration d'Onyx
 - ADR-0128 — Le gestionnaire efface les fichiers, Onyx nettoie ce qui reste
@@ -942,8 +972,13 @@
 - Calendrier des sorties : données du serveur et suivi des séries
 - Refonte Option A du calendrier bureau : Programme, frise 14 jours et Mois illustré
 - Vue Mois du calendrier bureau : grille d'affiches et panneau du jour
-- peers.dart
+- _
 - Contrat Onyx ↔ MediaHub (API d'intégration v1)
+- release_version_resolution_test.dart
+- profile_avatar.dart
+- material_ui_migration_guard_test.dart
+- gzipResponseWriter
+- Extract Flow
 - VideoEncoder
 - brightness
 - _accountClient
@@ -959,13 +994,19 @@
 - rememberSession
 - servers
 - _token
+- iOS platform
+- player_controller_cut.dart
+- CustomClipper
+- syncEmby
+- index_test.go
+- mediahub_storage_details.go
 
 ## God Nodes (most connected - your core abstractions)
-1. `ApiClient` - 403 edges
-2. `writeJSONError()` - 200 edges
-3. `AuthProvider` - 185 edges
-4. `setupAuthDB()` - 130 edges
-5. `createTestUser()` - 107 edges
+1. `ApiClient` - 420 edges
+2. `writeJSONError()` - 203 edges
+3. `AuthProvider` - 197 edges
+4. `setupAuthDB()` - 137 edges
+5. `createTestUser()` - 114 edges
 6. `_` - 95 edges
 7. `_` - 90 edges
 8. `LibraryProvider` - 86 edges
@@ -981,8 +1022,8 @@
   docs/retro-annuel.md → .agents/skills/impeccable/scripts/modern-screenshot.umd.js
 - `Décision` --references--> `MainActivity`  [INFERRED]
   docs/adr/0103-image-dans-image-sur-iphone-et-ipad.md → app/android/app/src/main/kotlin/com/tsuky/onyx/MainActivity.kt
-- `Lot D : natif (§ 2.4)` --references--> `DownloadKeepAliveService`  [INFERRED]
-  docs/traduction-anglais.md → packages/onyx_background_downloads/android/src/main/kotlin/com/projectplayer/onyx_background_downloads/DownloadKeepAliveService.kt
+- `Écarté` --references--> `ApplyUpdate()`  [INFERRED]
+  docs/adr/0164-assistant-du-premier-lancement-cote-serveur.md → app/windows/updater/package.cpp
 
 ## Import Cycles
 - None detected.
@@ -998,75 +1039,75 @@
 - **Telechargement en arriere-plan (ecran verrouille)** — docs_adr_0027_reserve_de_telechargements_et_reseau_facture, docs_adr_0040_telechargements_ecran_verrouille, docs_adr_0040_telechargements_ecran_verrouille_service_premier_plan_android, docs_adr_0040_telechargements_ecran_verrouille_urlsession_arriere_plan, docs_adr_0040_telechargements_ecran_verrouille_ticket_telechargement_6h [INFERRED 0.85]
 - **Appairage television par lien local et QR code** — docs_adr_0003_android_tv_et_appairage_par_qr_code_pairing_flow, docs_adr_0007_appairage_tv_par_lien_local_reverse_listener, docs_adr_0007_appairage_tv_par_lien_local_tv_own_session, docs_adr_0020_connexion_par_qr_sur_le_web_et_le_desktop_web_pairing [INFERRED 0.85]
 
-## Communities (1028 total, 185 thin omitted)
+## Communities (1068 total, 186 thin omitted)
 
 ### Community 0 - "list_detail_screen.dart"
 Cohesion: 0.01
-Nodes (253): ListableTitle, WatchListsProvider, build, createState, _delete, _edit, _errorText, _filter (+245 more)
+Nodes (226): ListableTitle, auth, dispose, navigatorKey, NewEpisodeOpener, open, _opening, _pending (+218 more)
 
-### Community 1 - "settings_category_body.dart"
-Cohesion: 0.09
-Nodes (23): build, builder, createState, didUpdateWidget, _focused, id, initialSection, label (+15 more)
+### Community 1 - "scan_report.go"
+Cohesion: 0.05
+Nodes (76): indexedFile, replacementKey, scanOutcome, scanScope, ScanSectionStats, section, SkippedEntry, UnmatchedEntry (+68 more)
 
 ### Community 2 - "Create"
 Cohesion: 0.06
 Nodes (56): libraryFoldersResponse, libraryRequest, BrowsedFolder, Crumb, Listing, breadcrumb(), Browse(), browsedFolders() (+48 more)
 
 ### Community 3 - "mobile_bottom_nav.dart"
-Cohesion: 0.02
-Nodes (78): folders, fromJson, hashCode, id, isLegacy, kind, legacy, LibraryFolder (+70 more)
+Cohesion: 0.03
+Nodes (62): anchor, bottomFor, _BottomNavItem, build, _buildBar, _buildMinimized, _buildSearchRound, _buildTabs (+54 more)
 
-### Community 4 - "../../l10n/tr.dart"
+### Community 4 - "../../theme/app_icons.dart"
 Cohesion: 0.01
-Nodes (210): OfflineDownload, _body, build, createState, deletable, DownloadSeasonHeader, DownloadShowHeader, _DownloadShowHeaderState (+202 more)
+Nodes (211): OfflineDownload, _body, build, createState, deletable, DownloadSeasonHeader, DownloadShowHeader, _DownloadShowHeaderState (+203 more)
 
 ### Community 5 - "net/http.ResponseWriter"
 Cohesion: 0.02
-Nodes (311): PublicSettings, UpdateRequest, AccessRequestVerdict, DeviceSession, HistoryEntry, LoginResponse, mediaHubLinkState, rowQuerier (+303 more)
+Nodes (339): ContentIdentity, mediaHubLinkState, rowQuerier, sharedMediaRequest, TrustedRemote(), ServerID(), ServerName(), OTPPolicy() (+331 more)
 
-### Community 6 - "tv_modal_focus_test.dart"
-Cohesion: 0.04
-Nodes (35): RatingBadge, main, _host, main, day, english, main, build (+27 more)
+### Community 6 - "setup.go"
+Cohesion: 0.70
+Nodes (4): setupLibrariesState, setupRequestsState, setupStateResponse, setupTMDBState
 
-### Community 7 - "List"
+### Community 7 - "pause_info_overlay.dart"
 Cohesion: 0.02
-Nodes (107): autofocusPlay, build, _cap, code, createState, detailPlayLabel, didUpdateWidget, dispose (+99 more)
+Nodes (84): _bounds, build, content, createState, _Credit, didUpdateWidget, dispose, endClock (+76 more)
 
 ### Community 8 - "setupAuthDB"
 Cohesion: 0.03
-Nodes (219): AuthenticatedHandle, claimBody, DevicePairingPoll, DevicePairingStart, Invitation, libraryJobs, UpdateUserPermissionsRequest, approveAccess() (+211 more)
+Nodes (227): AccessRequestVerdict, AuthenticatedHandle, claimBody, DevicePairingPoll, DevicePairingStart, DeviceSession, Invitation, libraryJobs (+219 more)
 
 ### Community 9 - "main.dart"
-Cohesion: 0.02
-Nodes (84): _aboveApp, apiClient, authProvider, autoDownloads, build, buildScrollbar, _bundledFontLicenses, calendarProvider (+76 more)
+Cohesion: 0.01
+Nodes (115): _aboveApp, apiClient, authProvider, autoDownloads, build, buildScrollbar, _bundledFontLicenses, calendarProvider (+107 more)
 
 ### Community 10 - "package:flutter_test/flutter_test.dart"
 Cohesion: 0.01
-Nodes (101): _android4kHdr, _audio, _ladder, main, _newServer, _tiers, _uhdHevcHdr, _unmeasured (+93 more)
+Nodes (152): dy, playerWheelVolumeDelta, playerWheelVolumeStep, PauseClockVeil, main, _update, main, _app (+144 more)
 
 ### Community 11 - "package:onyx/services/api_client.dart"
 Cohesion: 0.01
-Nodes (169): authErrorText, errorStr, tr, ConditionalGetCache, linkAccounts, linked, LinkingApi, main (+161 more)
+Nodes (282): authErrorText, errorStr, tr, ConditionalGetCache, account, _available, _client, findReplacement (+274 more)
 
 ### Community 12 - "use_auto_quality.dart"
-Cohesion: 0.03
-Nodes (59): _aim, AutoLineMeasure, buffered, _busy, _climb, _descend, _descendIfStarved, eligible (+51 more)
+Cohesion: 0.06
+Nodes (31): _aim, AutoLineMeasure, buffered, _busy, _climb, _descend, _descendIfStarved, eligible (+23 more)
 
 ### Community 13 - "my_request_card.dart"
-Cohesion: 0.02
-Nodes (126): MyRequest, MyRequestStatus, RequestTransferSummary, finishedSteps, fraction, _index, _place, RequestStep (+118 more)
+Cohesion: 0.03
+Nodes (55): MyRequest, MyRequestStatus, RequestTransferSummary, actions, build, busy, _followed, _identity (+47 more)
 
 ### Community 14 - "poster_card.dart"
-Cohesion: 0.03
-Nodes (59): _active, anchor, autofocus, bottomClearance, build, _cancelPrefetch, child, compact (+51 more)
+Cohesion: 0.02
+Nodes (76): AppMaterialLocalizations, delegates, localeOf, supportedLocales, build, _episodeChoices, excluded, formatMinuteOfDay (+68 more)
 
 ### Community 15 - "player_screen.dart"
 Cohesion: 0.01
-Nodes (191): _apiClient, _armedShape, autoAdvance, build, _chosenDisplayMode, _chromeScale, _controlsTimer, createState (+183 more)
+Nodes (132): _apiClient, _armedShape, autoAdvance, build, _chosenDisplayMode, _chromeScale, _controlsTimer, createState (+124 more)
 
-### Community 16 - "tv_detail_bench.dart"
+### Community 16 - "package:provider/provider.dart"
 Cohesion: 0.01
-Nodes (153): MediaDownloadButton, _Api, _Auth, currentUser, expectEveryTargetNamed, getCalendar, getMediaDetails, getMediaTracks (+145 more)
+Nodes (171): auth, canRequestMedia, MediaDownloadButton, SeasonProgressRing, _Api, _Auth, currentUser, expectEveryTargetNamed (+163 more)
 
 ### Community 17 - "material.dart"
 Cohesion: 0.01
@@ -1078,15 +1119,15 @@ Nodes (129): acceptedDomAlreadyClean(), applyGlobalBarLabelState(), applyPlaceho
 
 ### Community 19 - "metadata.go"
 Cohesion: 0.02
-Nodes (172): Target, mediaLanguage, requestRelatedItem, scanStatusResponse, tmdbSearchResponse, retryOnThrottle, IdentityMatch, tmdbAlternativeTitle (+164 more)
+Nodes (231): Target, requestRelatedItem, scanStatusResponse, tmdbSearchResponse, IdentityMatch, LocalIdentityHints, nfoRoot, nfoUnique (+223 more)
 
 ### Community 20 - "use_player_controller.dart"
 Cohesion: 0.01
-Nodes (149): announcePlaybackHere, _apiClient, _applyInheritedPreferences, _attachedSubtitleSignature, _auto, _autoCeilingCopies, _autoCeilingKey, _autoExtractStarted (+141 more)
+Nodes (147): announcePlaybackHere, _apiClient, _applyInheritedPreferences, _attachedSubtitleSignature, _auto, _autoCeilingCopies, _autoCeilingKey, _autoExtractStarted (+139 more)
 
 ### Community 21 - "season_bubbles.dart"
-Cohesion: 0.03
-Nodes (67): build, child, _controller, createState, didUpdateWidget, dispose, enter, enterCurve (+59 more)
+Cohesion: 0.02
+Nodes (94): _backdropOverhang, build, child, entries, fits, LibraryDesktopSpotlight, LibrarySpotlightTarget, media (+86 more)
 
 ### Community 22 - "resume_preview_anchor.dart"
 Cohesion: 0.04
@@ -1094,11 +1135,11 @@ Nodes (43): _allowed, _arm, build, _buildPanel, child, _close, _closeTimer, _clo
 
 ### Community 23 - "media_request.dart"
 Cohesion: 0.03
-Nodes (70): airDate, availableEpisodes, backdropPath, backdropUrl, blocksSeasonRequest, budget, canRequest, cast (+62 more)
+Nodes (67): airDate, availableEpisodes, backdropPath, backdropUrl, blocksSeasonRequest, budget, canRequest, cast (+59 more)
 
-### Community 24 - "library_editor_dialog.dart"
+### Community 24 - "desktop_search_sheet.dart"
 Cohesion: 0.01
-Nodes (176): ShareLifetime, build, controller, createState, creatingAccount, focusNode, keyboardKey, onSubmit (+168 more)
+Nodes (207): context, entry, _libraryTitle, match, mediaId, movie, nextSeason, null (+199 more)
 
 ### Community 25 - "app_slider.dart"
 Cohesion: 0.05
@@ -1106,79 +1147,79 @@ Nodes (37): activeColor, _announce, AppSlider, _AppSliderState, build, createSta
 
 ### Community 26 - "checks.mjs"
 Cohesion: 0.03
-Nodes (169): ANIMATION_VALUE_KEYWORDS, borderColorsFromStyle(), borderWidthsFromStyle(), checkBorders(), checkClippedOverflow(), checkColors(), checkCreamPalette(), checkEdgeFlushCardsDOM() (+161 more)
+Nodes (178): ANIMATION_VALUE_KEYWORDS, borderColorsFromStyle(), borderWidthsFromStyle(), checkBorders(), checkClippedOverflow(), checkColors(), checkCreamPalette(), checkEdgeFlushCardsDOM() (+170 more)
 
-### Community 27 - "dart:math"
+### Community 27 - "ApiClient"
+Cohesion: 0.00
+Nodes (606): OtpPolicy, OtpStatus, ServerAccount, AuthProvider, added, addUserAndSwitch, before, AddUserScreen (+598 more)
+
+### Community 28 - "server_switch_catalog_test.dart"
+Cohesion: 0.04
+Nodes (32): IndexerStatus, load, main, _OnlyFrenchBundle, pump, requested, main, call (+24 more)
+
+### Community 29 - "folder_picker.dart"
+Cohesion: 0.06
+Nodes (34): action, _Breadcrumb, build, _choose, createState, crumbs, dispose, _EmptyRootDiagnostic (+26 more)
+
+### Community 30 - "List"
 Cohesion: 0.01
-Nodes (174): _DashedBorder, build, ListMemberAvatars, max, names, ring, size, _DashedFrame (+166 more)
-
-### Community 28 - "phone_sign_in_panel_test.dart"
-Cohesion: 0.03
-Nodes (50): _FakeApiClient, hasFocus, login, logins, main, open, pumpLogin, startDevicePairing (+42 more)
-
-### Community 29 - "login_screen.dart"
-Cohesion: 0.02
-Nodes (85): AddUserScreen, _AddUserScreenState, build, _busy, createState, dispose, _error, _formKey (+77 more)
-
-### Community 30 - "next_episode_page.dart"
-Cohesion: 0.02
-Nodes (124): PlayerLiveStats, _Backdrop, build, compact, countdownSeconds, countdownTotal, createState, currentLabel (+116 more)
+Nodes (173): PlayerLiveStats, build, cues, defaultPadding, _referenceHeight, _referenceWidth, style, SubtitleOverlay (+165 more)
 
 ### Community 31 - "onyx_controls_layer_test.dart"
-Cohesion: 0.01
-Nodes (98): OnyxGlassPanel, PlayerChromeFade, main, pump, main, elevated, filled, _focused (+90 more)
+Cohesion: 0.02
+Nodes (86): OnyxIconButton, _OnyxIconButtonState, OnyxGlassPanel, OnyxSkipIntroButton, PlayerChromeFade, main, pump, main (+78 more)
 
 ### Community 32 - "material_desktop.dart"
 Cohesion: 0.02
-Nodes (103): animation, automaticallyImplySkipNextButton, automaticallyImplySkipPreviousButton, bottomButtonBar, bottomButtonBarMargin, buffer, buffering, build (+95 more)
+Nodes (102): animation, automaticallyImplySkipNextButton, automaticallyImplySkipPreviousButton, bottomButtonBar, bottomButtonBarMargin, buffer, buffering, build (+94 more)
 
-### Community 33 - "../../models/models.dart"
-Cohesion: 0.01
-Nodes (224): _cooldown, DetailPrefetch, warm, _warmedAt, _adopt, autoPlay, build, createState (+216 more)
+### Community 33 - "detail_cast_section.dart"
+Cohesion: 0.03
+Nodes (58): MediaTracks, build, createState, _keys, mounted, selected, tabs, _ArrowButton (+50 more)
 
 ### Community 34 - "context.mjs"
 Cohesion: 0.04
-Nodes (101): appendAutonomyCounterDirective(), appendDetectorFallback(), appendImageGenDirective(), appendStalenessDirective(), appendSubagentAuthorizationDirective(), appendSurfaceBriefContext(), automaticHookMode(), buildMissingTargetDirective() (+93 more)
+Nodes (102): appendAutonomyCounterDirective(), appendDetectorFallback(), appendImageGenDirective(), appendStalenessDirective(), appendSubagentAuthorizationDirective(), appendSurfaceBriefContext(), automaticHookMode(), buildMissingTargetDirective() (+94 more)
 
-### Community 35 - "../../utils/responsive.dart"
-Cohesion: 0.01
-Nodes (174): MediaTracks, build, fitsOneLine, inFlight, _oneLineFrom, onViewChanged, RequestsHeader, search (+166 more)
+### Community 35 - "detail_hero.dart"
+Cohesion: 0.02
+Nodes (90): build, createState, LiteModeTile, _LiteModeTileState, _status, LiteModePreference, actions, autofocus (+82 more)
 
 ### Community 36 - "settings_categories.dart"
 Cohesion: 0.06
 Nodes (14): admin, anyAdmin, build, categories, hint, icon, id, label (+6 more)
 
-### Community 37 - "sleep_timer.dart"
-Cohesion: 0.04
-Nodes (43): AppMaterialLocalizations, delegates, localeOf, supportedLocales, cancel, choices, _chosen, _clear (+35 more)
+### Community 37 - "use_player_stats.dart"
+Cohesion: 0.03
+Nodes (58): _awayGuard, controller, dispose, _disposed, handedOffTo, leave, _notify, pause (+50 more)
 
 ### Community 38 - "poster_grid_zoom.dart"
-Cohesion: 0.04
-Nodes (45): apply, available, _base, _baseNotifyQueued, dispose, _disposed, instance, _key (+37 more)
+Cohesion: 0.03
+Nodes (63): AppLanguage, choose, _chosen, code, current, forDevice, _fromCode, load (+55 more)
 
 ### Community 39 - "playback_reporter.dart"
-Cohesion: 0.06
-Nodes (28): activityEveryBeats, announceHere, cancelHeartbeat, finish, firstFlushBeat, flushEveryBeats, flushLogs, _heartbeat (+20 more)
+Cohesion: 0.05
+Nodes (31): activityEveryBeats, announceHere, cancelHeartbeat, finish, firstFlushBeat, flushEveryBeats, flushLogs, _heartbeat (+23 more)
 
-### Community 40 - "auto_probe_main.dart"
-Cohesion: 0.02
-Nodes (81): main, _FakeApiClient, getMe, logout, logoutCalled, main, meCalls, pollAccessRequest (+73 more)
+### Community 40 - "shared_link_screen.dart"
+Cohesion: 0.03
+Nodes (52): _addFolder, build, _confirmDelete, _confirmRemoveFolder, createState, didChangeAppLifecycleState, dispose, _groupLabel (+44 more)
 
 ### Community 41 - "server_activity.dart"
 Cohesion: 0.02
 Nodes (96): activeDevices, activeUsers, address, arch, at, audioBitrateBps, audioCodec, averageBitrateBps (+88 more)
 
 ### Community 42 - "ProbeResult"
-Cohesion: 0.05
-Nodes (55): backfillAudioLanguages(), BackfillAudioLanguagesAsync(), noteAudioLanguages(), recordAudioLanguages(), audioLangRows(), insertProbedEpisode(), probeSpeaking(), setupAudioLangDB() (+47 more)
+Cohesion: 0.04
+Nodes (70): backfillAudioLanguages(), BackfillAudioLanguagesAsync(), noteAudioLanguages(), recordAudioLanguages(), audioLangRows(), insertProbedEpisode(), probeSpeaking(), setupAudioLangDB() (+62 more)
 
 ### Community 43 - "onyx_player_apple/lib/src/messages.g.dart"
 Cohesion: 0.02
 Nodes (104): a, active, audioDecoder, audioDelivery, audioTracks, averageBitrateMbps, bitmaps, bufferedPositionMs (+96 more)
 
-### Community 44 - "setup_wizard_test.dart"
-Cohesion: 0.03
-Nodes (51): api, canChoose, _chip, enterText, _json, keySet, main, _open (+43 more)
+### Community 44 - "scanSQLiteTime"
+Cohesion: 0.05
+Nodes (54): AccessRequest, announcementResponse, announcementUpdate, embyLinkStatus, fakePeer, linkRow, mediaHubStorageItem, mediaHubStorageList (+46 more)
 
 ### Community 45 - "onyx_player_android/lib/src/messages.g.dart"
 Cohesion: 0.02
@@ -1190,35 +1231,35 @@ Nodes (88): _backToRoot, _buildRoot, _buildSection, _canGoUp, _controller, curre
 
 ### Community 47 - "server_account.dart"
 Cohesion: 0.04
-Nodes (44): AccessRequest, AccessRequestStatus, AccessRequestTicket, AccessRequestVerdict, AccountLink, accounts, avatar, copyWith (+36 more)
+Nodes (45): AccessRequest, AccessRequestStatus, AccessRequestTicket, AccessRequestVerdict, AccountLink, accounts, avatar, copyWith (+37 more)
 
 ### Community 48 - "library_provider.dart"
-Cohesion: 0.02
-Nodes (81): current, fanartEnabled, fromJson, height, images, language, locked, rating (+73 more)
+Cohesion: 0.03
+Nodes (65): adoptCachedShow, apiClient, cachedEpisodes, cachedResume, cachedSeasons, createLibrary, deleteLibrary, dispose (+57 more)
 
 ### Community 49 - "onyx_menu_panel.dart"
-Cohesion: 0.03
-Nodes (55): _anchorKey, build, checked, child, createState, destructive, enabled, icon (+47 more)
+Cohesion: 0.02
+Nodes (83): shellNavigatorKey, shellNavigatorOf, _anchor, anchorKey, build, createState, items, _open (+75 more)
 
-### Community 50 - "playback_rescue_test.dart"
-Cohesion: 0.08
-Nodes (24): _active, advancing, alive, armed, busy, cancel, elapse, failing (+16 more)
+### Community 50 - "tv_focus.dart"
+Cohesion: 0.03
+Nodes (62): PlayerPopupBackIntent, _UpOneLevelAction, _arrowKeys, autofocus, borderRadius, _bounceRelease, _bounceTimer, _bounceWindow (+54 more)
 
 ### Community 51 - "api_client.dart"
 Cohesion: 0.03
-Nodes (80): baseUrl, clearAuth, _dio, rememberSession, _bareClient, _dio, activateAccount, adoptSession (+72 more)
+Nodes (96): baseUrl, clearAuth, _dio, rememberSession, _bareClient, _dio, getPlaybackHandoff, reportPlayback (+88 more)
 
 ### Community 52 - "app_icons.dart"
 Cohesion: 0.02
 Nodes (94): add, addToList, airDate, announcement, AppIcons, autoscroll, back, birthday (+86 more)
 
-### Community 53 - "package:onyx/models/models.dart"
-Cohesion: 0.02
-Nodes (89): PauseClockVeil, _as, context, _FakeApiClient, _focused, getMe, label, _lea (+81 more)
+### Community 53 - "settings_screen.dart"
+Cohesion: 0.04
+Nodes (47): _AccountCard, autofocus, build, categories, category, compact, createState, dispose (+39 more)
 
-### Community 54 - "media_countdown.dart"
-Cohesion: 0.06
-Nodes (34): alignEnd, build, _buildDot, _CalendarJumpLink, calendarNote, caption, CountdownKind, CountdownModel (+26 more)
+### Community 54 - "glass_chrome.dart"
+Cohesion: 0.02
+Nodes (106): _Backdrop, build, compact, countdownSeconds, countdownTotal, createState, currentLabel, dispose (+98 more)
 
 ### Community 55 - "aether_playback_session.dart"
 Cohesion: 0.02
@@ -1230,15 +1271,15 @@ Nodes (82): _activeMediaId, _api, _cancellations, cancelShow, _complete, _declin
 
 ### Community 57 - "go_pkg_strings"
 Cohesion: 0.04
-Nodes (98): Release, lineResponse, AccountLink, adminStorageItem, adminStorageList, adminStorageRequest, claimResponse, createLinkBody (+90 more)
+Nodes (96): Episode, Release, lineResponse, AccountLink, adminStorageDeleteResponse, adminStorageItem, adminStorageList, adminStorageRequest (+88 more)
 
-### Community 58 - "HomeMediaItem"
-Cohesion: 0.04
-Nodes (95): nextEpisodeResponse, nextSeasonPayload, resumeEpisodeResponse, seasonEpisodePayload, seasonWatchStats, showSeasonPayload, TMDBEpisodeSummary, TMDBSeasonSummary (+87 more)
+### Community 58 - "detail_info_table.dart"
+Cohesion: 0.02
+Nodes (76): build, buttonRect, child, drawn, menuMaxHeight, menuWidth, onDismiss, placement (+68 more)
 
 ### Community 59 - "mpv_playback_session.dart"
 Cohesion: 0.02
-Nodes (114): _busy, _check, D3D11Health, _done, engine, _fail, failingThreshold, _forceForTrial (+106 more)
+Nodes (117): _, AetherVideoFit, resolve, _busy, _check, D3D11Health, _done, engine (+109 more)
 
 ### Community 60 - "onyx_controls_layer.dart"
 Cohesion: 0.03
@@ -1264,25 +1305,25 @@ Nodes (77): applyDirectPlayTuning, applyStreamingTuning, audioTracks, _buffering
 Cohesion: 0.03
 Nodes (64): 6A. Miniatures de seek, 6B. Audio et sous-titres, Accessibilité et entrées, But, But, But, Chantiers transversaux obligatoires, Compatibilité et migrations (+56 more)
 
-### Community 66 - "bench/measure.go"
+### Community 66 - "MeasureCosts"
 Cohesion: 0.07
-Nodes (41): EncoderBench, fakeBench, LibplaceboBench, Measurer, meter, Stage, StageCost, requireFFmpeg() (+33 more)
+Nodes (36): fakeBench, Measurer, meter, Stage, StageCost, requireFFmpeg(), TestGenerateThenMeasureAStep(), TestMeasure_CountsFramesAndCPU() (+28 more)
 
-### Community 67 - "playback_page.dart"
-Cohesion: 0.11
-Nodes (13): HardwareDecodingPreference, WindowsVideoRenderChoice, _audioLang, build, createState, dispose, initState, _loaded (+5 more)
+### Community 67 - "request_transfer_test.dart"
+Cohesion: 0.05
+Nodes (37): RequestAccess, RequestProgress, access, all, _Api, getAllRequests, getMyRequests, getRequestAccess (+29 more)
 
 ### Community 68 - "onyx_player_android/pigeons/messages.dart"
 Cohesion: 0.02
 Nodes (76): applyTuning, audioBitrate, audioCodec, audioDecoder, audioMimeTypes, audioOutputChannels, audioSourceChannels, audioTracks (+68 more)
 
 ### Community 69 - "hook-lib.mjs"
-Cohesion: 0.06
-Nodes (56): ACK_EXTS, applyConfigSource(), applyDetectorConfigSource(), applyPatchText(), clampByte(), cloneDefaultConfig(), CO_SCAN_STYLE_NAMES, coLocatedStylesheets() (+48 more)
+Cohesion: 0.05
+Nodes (96): ACK_EXTS, ADVISORY_RULES, appendDesignSystemNote(), applyConfigSource(), applyDetectorConfigSource(), applyPatchText(), bumpEditCount(), clampByte() (+88 more)
 
-### Community 70 - "tv_key_repeat.dart"
-Cohesion: 0.04
-Nodes (35): durationFor, focusBottom, fullTravel, _isUnder, _isWithin, _rest, restOffset, reveal (+27 more)
+### Community 70 - "tv_deferred_keyboard.dart"
+Cohesion: 0.02
+Nodes (87): claim, TvEntryFocus, durationFor, focusBottom, fullTravel, _isUnder, _isWithin, _rest (+79 more)
 
 ### Community 71 - "resumeSession"
 Cohesion: 0.07
@@ -1293,12 +1334,12 @@ Cohesion: 0.03
 Nodes (71): AutoQualityPreference, AutoTarget, AutoVerdict, blindRatio, _calmSince, canClimb, carries, ceilingBps (+63 more)
 
 ### Community 73 - ".cleanup"
-Cohesion: 0.05
-Nodes (97): embyUserData, fakeEmby, fakePeer, awaitLanguage(), episodesOf(), seedAudioLang(), seedDubbedAnime(), TestAwaitedShowNeverStartedComesBackWithItsLanguage() (+89 more)
+Cohesion: 0.03
+Nodes (146): audioArrivals, embyUserData, fakeEmby, languageWait, languageWaits, languageWaitVerdict, mediaReviewResponse, resumeCandidate (+138 more)
 
 ### Community 74 - "svelte-component.mjs"
-Cohesion: 0.09
-Nodes (47): applyLegacyDeferredAcceptsOnStartup(), appendCssToSvelteStyle(), appendSanitizedCssRule(), applyDeferredSvelteComponentAccepts(), bakeParamValuesInCss(), buildInsertVariantStub(), buildPropContract(), buildPropsScript() (+39 more)
+Cohesion: 0.10
+Nodes (42): applyLegacyDeferredAcceptsOnStartup(), appendCssToSvelteStyle(), appendSanitizedCssRule(), applyDeferredSvelteComponentAccepts(), bakeParamValuesInCss(), buildInsertVariantStub(), buildPropContract(), buildPropsScript() (+34 more)
 
 ### Community 75 - "touchpad_motion.dart"
 Cohesion: 0.03
@@ -1313,72 +1354,72 @@ Cohesion: 0.03
 Nodes (77): _apiClient, askLaunchLanguage, autoSkipIntroSeconds, _autoSkippedSegment, cancelAutoPlay, _cancelIntroAutoSkip, _cancelOutroAutoPlay, _chapterDurationSeconds (+69 more)
 
 ### Community 78 - "services/watch_party.dart"
-Cohesion: 0.03
-Nodes (73): _accept, _acceptTimed, accountId, active, _announce, _announcedVersion, api, applyPlaying (+65 more)
+Cohesion: 0.02
+Nodes (85): LiveSubtitleFeed, _accept, _acceptTimed, accountId, active, _announce, _announcedVersion, api (+77 more)
 
 ### Community 79 - "live-inject.mjs"
-Cohesion: 0.05
-Nodes (75): __dirname, ensureServerRunning(), globToRegex(), appendOriginToDirective(), applyNuxtLiveAdapter(), buildLiveScriptSrc(), buildNuxtPlugin(), buildTagBlock() (+67 more)
+Cohesion: 0.06
+Nodes (65): appendOriginToDirective(), applyNuxtLiveAdapter(), buildLiveScriptSrc(), buildNuxtPlugin(), buildTagBlock(), commentClose(), commentOpen(), CONFIG_PATH (+57 more)
 
 ### Community 80 - "impeccable-paths.mjs"
 Cohesion: 0.07
-Nodes (52): resolveProjectRoot(), CRITIQUE_DIR, firstExisting(), getDesignSidecarCandidates(), getDesignSidecarPath(), getImpeccableDir(), getLegacyLiveAnnotationsDir(), getLegacyLiveConfigPath() (+44 more)
+Nodes (55): resolveProjectRoot(), CRITIQUE_DIR, firstExisting(), getDesignSidecarCandidates(), getDesignSidecarPath(), getImpeccableDir(), getLegacyLiveAnnotationsDir(), getLegacyLiveConfigPath() (+47 more)
 
 ### Community 81 - "live-server.mjs"
-Cohesion: 0.06
-Nodes (72): assembleLiveBrowserScript(), assertLiveBrowserScriptParts(), LIVE_BROWSER_SCRIPT_PARTS, readLiveBrowserScriptParts(), resolveLiveBrowserScriptParts(), buildGenerationPreflight(), compactError(), execFileAsync (+64 more)
+Cohesion: 0.07
+Nodes (63): assembleLiveBrowserScript(), assertLiveBrowserScriptParts(), LIVE_BROWSER_SCRIPT_PARTS, readLiveBrowserScriptParts(), resolveLiveBrowserScriptParts(), eventPriority(), selectAvailablePendingEvent(), acknowledgePendingEvent() (+55 more)
 
-### Community 82 - "use_player_stats.dart"
-Cohesion: 0.03
-Nodes (58): _awayGuard, controller, dispose, _disposed, handedOffTo, leave, _notify, pause (+50 more)
+### Community 82 - "duration.dart"
+Cohesion: 0.01
+Nodes (127): _arm, _cancelTimer, defaultDelay, delay, dispose, _disposed, _fire, _hide (+119 more)
 
-### Community 83 - "poster_picker_sheet.dart"
-Cohesion: 0.04
-Nodes (45): messenger, shareRetroImage, view, asset, build, createState, dispose, document (+37 more)
+### Community 83 - "metadata_fix_sheet.dart"
+Cohesion: 0.02
+Nodes (84): asset, build, createState, dispose, document, LegalDocument, _load, _onKey (+76 more)
 
 ### Community 84 - "Digest"
-Cohesion: 0.05
-Nodes (46): GuardWriter, Ticket, Store, Digest(), Store, NewBudget(), TestBudget_ConcurrentUse(), TestBudget_ReserveReleaseAndLoad() (+38 more)
+Cohesion: 0.07
+Nodes (33): GuardWriter, Ticket, TestDownloadPurposeIssuesLongTicket(), Store, Digest(), Store, NewBudget(), TestBudget_ConcurrentUse() (+25 more)
 
-### Community 85 - "continue_watching_card.dart"
-Cohesion: 0.02
-Nodes (97): _active, autofocus, build, _CardAction, cardWidth, createState, _detailLine, _faceKey (+89 more)
+### Community 85 - "../../models/models.dart"
+Cohesion: 0.01
+Nodes (193): _asRequestItem, firstMatch, openCatalogItem, openCollection, openPerson, _openRequestFor, _tmdbImagePath, _tmdbImagePathPattern (+185 more)
 
 ### Community 86 - "setLiveState"
 Cohesion: 0.09
 Nodes (69): abortSvelteComponentInjection(), applyEditing(), cancelEditing(), cancelEditingToPicking(), cancelInsertConfigure(), captureAndEmit(), cleanup(), cleanupAcceptedSession() (+61 more)
 
 ### Community 87 - "app_update_dialog.dart"
-Cohesion: 0.06
-Nodes (28): _actions, _AppUpdateDialog, _AppUpdateDialogState, _autoRestartDelay, _autoRestartIn, _autoRestartTimer, autoStart, build (+20 more)
+Cohesion: 0.03
+Nodes (59): AppDownload, builtAt, file, fromJson, label, platform, size, url (+51 more)
 
-### Community 88 - "Share"
+### Community 88 - "database/sql.DB"
 Cohesion: 0.06
-Nodes (53): mediaSnapshot, seasonShow, shareDisplay, sharedMediaRequest, loadMediaSnapshot(), loadMediaSnapshots(), scanMediaSnapshot(), CreateMediaShare() (+45 more)
+Nodes (35): Verdict, backupBeforeMigrating(), backupStamp(), mainDatabaseFile(), pruneMigrationBackups(), TestAPendingMigrationOnALiveDatabaseTriggersABackup(), TestBackupBeforeMigratingKeepsAReadableCopy(), TestOnlyTheNewestBackupsAreKept() (+27 more)
 
 ### Community 89 - "_"
 Cohesion: 0.03
 Nodes (63): _, _advance, _advancing, anchors, around, autofocus, blurred, bounds (+55 more)
 
-### Community 90 - "watch_party_invite_banner.dart"
-Cohesion: 0.05
-Nodes (36): WatchPartySession, authProvider, build, _code, context, createState, dispose, _error (+28 more)
+### Community 90 - "legacy_material_bridge_test.dart"
+Cohesion: 0.08
+Nodes (18): build, child, _legacyDelegates, LegacyMaterialBridge, legacyThemeOf, _legacyThemes, localizations, main (+10 more)
 
 ### Community 91 - "design-system.mjs"
 Cohesion: 0.07
-Nodes (66): addClampEndpoints(), addColorObject(), addDesignColor(), addFontSizeStep(), addRoundedScale(), addRoundedToken(), addSidecarColors(), addSidecarRadii() (+58 more)
+Nodes (64): addClampEndpoints(), addColorObject(), addDesignColor(), addFontSizeStep(), addRoundedScale(), addRoundedToken(), addSidecarColors(), addSidecarRadii() (+56 more)
 
 ### Community 92 - "doctor.mjs"
 Cohesion: 0.08
-Nodes (56): applyFixes(), cli(), collect(), parseArgs(), readProjectRootPatterns(), rel(), renderText(), safeRead() (+48 more)
+Nodes (55): applyFixes(), cli(), collect(), parseArgs(), readProjectRootPatterns(), rel(), renderText(), safeRead() (+47 more)
 
-### Community 93 - "ApiClient"
-Cohesion: 0.01
-Nodes (213): OtpStatus, AuthProvider, _addServer, build, _checking, _checkPending, createState, didChangeOnScreen (+205 more)
+### Community 93 - "tv_touchpad.dart"
+Cohesion: 0.02
+Nodes (86): debugNativeOverride, gateRepeatInterval, install, interval, native, TvRepeatCadence, _armedAt, _arrows (+78 more)
 
 ### Community 94 - "webos_playback_session_web.dart"
-Cohesion: 0.03
-Nodes (69): applyDirectPlayTuning, applyStreamingTuning, _audioTrackList, _buffering, bufferingChanges, buildSurface, _completions, createWebOSPlaybackSession (+61 more)
+Cohesion: 0.01
+Nodes (137): applyDirectPlayTuning, applyStreamingTuning, _audioTrackList, _buffering, bufferingChanges, buildSurface, _completions, createWebOSPlaybackSession (+129 more)
 
 ### Community 95 - "playback_capabilities.dart"
 Cohesion: 0.02
@@ -1389,20 +1430,20 @@ Cohesion: 0.03
 Nodes (58): a, arrivalWindow, arriving, _backdrop, backdropHeight, backdropOpacity, backdropUrl, barrierColor (+50 more)
 
 ### Community 97 - "provision.mjs"
-Cohesion: 0.07
-Nodes (55): Step 2: Act by severity, ADR-0129 — Un invité peut remplir une liste, ou seulement la voir, Alternatives écartées, Conséquences, Contexte, Décision, api(), bare() (+47 more)
+Cohesion: 0.10
+Nodes (41): api(), bare(), findGuild(), token, announcement(), betaFeedback(), block(), contributing() (+33 more)
 
 ### Community 98 - "models/media.dart"
 Cohesion: 0.03
 Nodes (59): availableEpisodeCount, canRequest, copyWith, createdAt, currentPositionSeconds, displayPosterUrl, displayTitle, duration (+51 more)
 
-### Community 99 - "package:flutter/foundation.dart"
-Cohesion: 0.02
-Nodes (73): AppLanguage, choose, _chosen, code, current, forDevice, _fromCode, load (+65 more)
+### Community 99 - "static const String"
+Cohesion: 0.03
+Nodes (63): clear, dispose, _disposed, _items, _key, _load, max, _prefix (+55 more)
 
 ### Community 100 - "TextureHW"
-Cohesion: 0.06
-Nodes (5): OpenGL.GL, OpenGL.GL3, OpenGLHelpers, TextureGLContext, TextureHW
+Cohesion: 0.07
+Nodes (3): OpenGLHelpers, TextureGLContext, TextureHW
 
 ### Community 101 - "playback_preferences_storage.dart"
 Cohesion: 0.05
@@ -1410,15 +1451,15 @@ Nodes (38): _account, _accountKey, accountRevision, _applyAccount, _autoSkipIntr
 
 ### Community 102 - "_VideoOutput"
 Cohesion: 0.03
-Nodes (57): init_egl_image_extensions(), texture_gl_class_init(), texture_gl_dispose(), texture_gl_init(), texture_gl_new(), texture_gl_populate_texture(), _TextureGL, current_height (+49 more)
+Nodes (56): init_egl_image_extensions(), texture_gl_class_init(), texture_gl_dispose(), texture_gl_init(), texture_gl_new(), texture_gl_populate_texture(), _TextureGL, current_height (+48 more)
 
 ### Community 103 - "calendar_screen_test.dart"
 Cohesion: 0.03
 Nodes (47): calls, _episode, failChoices, feed, followCalendarShow, getCalendar, main, _Server (+39 more)
 
-### Community 104 - "video_web.dart"
-Cohesion: 0.04
-Nodes (44): contextNotifier, controller, state, videoViewParametersNotifier, NoVideoControls, alignment, aspectRatio, build (+36 more)
+### Community 104 - "ValueChanged"
+Cohesion: 0.02
+Nodes (86): SetupState, build, count, _CounterTile, declined, _gap, holds, label (+78 more)
 
 ### Community 105 - "hero_slides.dart"
 Cohesion: 0.05
@@ -1438,19 +1479,19 @@ Nodes (32): _, center, clock, delay, dir, drop, _frames, grow (+24 more)
 
 ### Community 109 - "server_registry.dart"
 Cohesion: 0.03
-Nodes (57): accountById, accountForLink, accountForUrl, _accounts, activate, _activeId, addPendingRequest, clearLegacyLinks (+49 more)
+Nodes (58): accountById, accountForLink, accountForUrl, _accounts, activate, _activeId, addPendingRequest, clearLegacyLinks (+50 more)
 
 ### Community 110 - "WatchList"
 Cohesion: 0.06
-Nodes (33): WatchListOwner, membersOrEmpty(), WatchList, WatchListDetail, WatchListItem, WatchListMember, WatchListsResponse, findItem() (+25 more)
+Nodes (32): WatchListOwner, membersOrEmpty(), WatchList, WatchListDetail, WatchListItem, WatchListMember, WatchListsResponse, findItem() (+24 more)
 
 ### Community 111 - "requests_screen.dart"
-Cohesion: 0.03
-Nodes (54): MediaRequestsProvider, initState, _refreshQuietly, _resolveFallbackCountdown, _retry, build, _buildHeader, _buildSearchAndTypeRow (+46 more)
-
-### Community 112 - "subtitle_view.dart"
 Cohesion: 0.04
-Nodes (42): attach, _attached, detach, handleKeyboardEvent, isSupported, _macosSubscription, _onMacosAction, PlayerMediaKeysBinding (+34 more)
+Nodes (36): _buildHeader, _buildSearchAndTypeRow, _buildSearchField, _buildToolbar, _cellWidth, _checkMyRequests, createState, _devicePixelRatio (+28 more)
+
+### Community 112 - "playback_intent_test.dart"
+Cohesion: 0.04
+Nodes (28): main, main, status, track, audio, engine, main, canonical (+20 more)
 
 ### Community 113 - "playback_stats.dart"
 Cohesion: 0.04
@@ -1460,37 +1501,37 @@ Nodes (54): _accumulate, audioBitrateBps, _audioBitrateSamples, _audioBitrateSum
 Cohesion: 0.04
 Nodes (55): isGuest, token, forceMediaSubtitleExtract, getEpisodeChapters, getEpisodeTimestamps, getMediaDetails, getMediaDetailsJson, getMediaTracksJson (+47 more)
 
-### Community 115 - "onyx_progress_bar.dart"
-Cohesion: 0.04
-Nodes (49): _active, buffered, build, _buildBar, _buildHandle, _buildMarker, _buildPointerLabel, _buildPreview (+41 more)
+### Community 115 - "onyx_skip_intro_button.dart"
+Cohesion: 0.01
+Nodes (137): build, busy, child, createState, dispose, expanded, focusNode, _hovered (+129 more)
 
-### Community 116 - "detail_info_table.dart"
-Cohesion: 0.02
-Nodes (95): _backdropOverhang, build, child, entries, fits, LibraryDesktopSpotlight, LibrarySpotlightTarget, media (+87 more)
+### Community 116 - "request_transfer_words.dart"
+Cohesion: 0.11
+Nodes (17): arrival, arrived, _arrivedAt, _clientDetail, copyStuckSeconds, exactSpan, finishedOrigin, _label (+9 more)
 
 ### Community 117 - "detect-antipatterns-browser.js"
 Cohesion: 0.02
-Nodes (233): addBrowserFindings(), addVisualContrastFindings(), addVisualContrastResult(), analyzeVisualContrast(), analyzeVisualContrastCandidate(), blendRgba(), borderColorsFromStyle(), borderWidthsFromStyle() (+225 more)
+Nodes (235): addBrowserFindings(), addVisualContrastFindings(), addVisualContrastResult(), analyzeVisualContrast(), analyzeVisualContrastCandidate(), blendRgba(), borderColorsFromStyle(), borderWidthsFromStyle() (+227 more)
 
 ### Community 118 - "initPageChat"
 Cohesion: 0.10
 Nodes (44): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat(), expandPageChat(), finishVoiceSession() (+36 more)
 
 ### Community 119 - "package:flutter/widgets.dart"
-Cohesion: 0.03
-Nodes (42): build, MpvWindowHost, build, child, gradient, OnyxScrim, _enclosedBy, _lineCandidates (+34 more)
-
-### Community 120 - "bool get"
 Cohesion: 0.02
-Nodes (118): isSeerr, label, parse, RequestService, urlExample, wire, apiClient, _applyIndexerStatus (+110 more)
+Nodes (102): aetherFailureOf, _isSegmentProduction, text, build, MpvWindowHost, activeArea, aspectRatio, build (+94 more)
 
-### Community 121 - "retro_top_title_slide.dart"
-Cohesion: 0.07
-Nodes (24): percent, retroArchetypeName, retroArchetypeReason, tr, tmdbGenreLabel, build, posterWidth, RetroPosterFan (+16 more)
+### Community 120 - "home_provider.dart"
+Cohesion: 0.05
+Nodes (36): apiClient, _applyIndexerStatus, _completion, consumeCompletion, dispose, _errorMessage, _generation, hideContinueWatchingItem (+28 more)
+
+### Community 121 - "desktop_header_search.dart"
+Cohesion: 0.05
+Nodes (36): SearchProvider, DesktopSearchSummoner, _shownQuery, _arrow, build, _clearText, _close, _controller (+28 more)
 
 ### Community 122 - "request_detail_screen.dart"
-Cohesion: 0.07
-Nodes (17): build, _content, createState, _details, _eyebrow, _fallbackLastEpisode, _fallbackNextEpisode, item (+9 more)
+Cohesion: 0.05
+Nodes (35): MediaRequestsProvider, build, _content, createState, _details, _eyebrow, _fallbackLastEpisode, _fallbackNextEpisode (+27 more)
 
 ### Community 123 - "TextureHW"
 Cohesion: 0.07
@@ -1501,48 +1542,48 @@ Cohesion: 0.05
 Nodes (40): ADR-0048 Un seul lecteur : le Chrome Onyx, Editeur de disposition et habillages de controles retires, Migration 19 retirant la table des dispositions, SubtitlePaddingCalculator reduit a la barre du Chrome Onyx, app/test/single_player_chrome_test.dart garde-fou, ADR-0124 — Le lecteur Onyx d'un téléviseur prend l'arrangement du lecteur d'Apple, Conséquences, Contexte (+32 more)
 
 ### Community 125 - "package.cpp"
-Cohesion: 0.06
-Nodes (46): ApplyUpdate(), CreateProtectedDirectory(), DeleteTree(), Extract(), HashPrefix(), InstalledVersion(), IsKeptOnSwap(), IsLocalPath() (+38 more)
+Cohesion: 0.07
+Nodes (40): ApplyUpdate(), CreateProtectedDirectory(), DeleteTree(), Extract(), HashPrefix(), InstalledVersion(), IsKeptOnSwap(), IsLocalPath() (+32 more)
 
 ### Community 126 - "Design System Inspired by OpenCode"
 Cohesion: 0.05
 Nodes (41): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Interaction & Motion, 8. Responsive Behavior (+33 more)
 
-### Community 127 - "lite_mode.dart"
-Cohesion: 0.04
-Nodes (45): allowHdrComputePeak, backBufferMs, constrained, _current, demuxerBackBytes, demuxerMaxBytes, desktop, fastRendering (+37 more)
+### Community 127 - "package:flutter/foundation.dart"
+Cohesion: 0.02
+Nodes (105): allowHdrComputePeak, backBufferMs, constrained, _current, demuxerBackBytes, demuxerMaxBytes, desktop, fastRendering (+97 more)
 
-### Community 128 - "package:provider/provider.dart"
+### Community 128 - "package:onyx/models/models.dart"
 Cohesion: 0.01
-Nodes (227): auth, canRequestMedia, UnavailableTitlesSearch, MediaCard, PosterCard, _PosterCardState, _CatalogApi, getMovies (+219 more)
+Nodes (278): LibrarySpotlight, _LibrarySpotlightState, PhoneSearchRow, _PhoneSearchRowState, UnavailableTitlesSearch, MediaCard, PosterCard, _PosterCardState (+270 more)
 
 ### Community 129 - "client_log.dart"
 Cohesion: 0.06
 Nodes (27): _bumpRevision, capacity, clear, ClientLog, _entries, error, export, format (+19 more)
 
 ### Community 130 - "win32_window.cpp"
-Cohesion: 0.05
-Nodes (24): FlutterWindow, flutter_controller_, FlutterWindow::FlutterWindow(), full_screen_, project_, Inset(), Sync(), ViewArea() (+16 more)
+Cohesion: 0.08
+Nodes (16): EnableFullDpiSupportIfAvailable(), Point, x, y, Scale(), Size, height, width (+8 more)
 
 ### Community 131 - "concept-seed.mjs"
 Cohesion: 0.08
 Nodes (41): API_BASE, API_TIMEOUT_MS, apiBudgetMs(), fetchRoll(), here, loadLocal(), localStates, pingChosen() (+33 more)
 
 ### Community 132 - "settings_navigation_map_test.dart"
-Cohesion: 0.04
-Nodes (48): _emptyGrid, main, baseUrl, calls, _FakeApi, getMyPlaybackStats, main, _personal (+40 more)
+Cohesion: 0.03
+Nodes (49): _emptyGrid, main, baseUrl, calls, _FakeApi, getMyPlaybackStats, main, _personal (+41 more)
 
-### Community 133 - "activity_page.dart"
+### Community 133 - "TrialResult"
 Cohesion: 0.04
-Nodes (44): ActivityPage, _ActivityPageState, avatar, build, _clear, createState, _dayLabel, _entries (+36 more)
+Nodes (63): EncoderBench, FFmpegInventory, LibplaceboBench, Runner, Trial, describeCapacity(), encoderCandidates(), contains() (+55 more)
 
-### Community 134 - "app_platform_web.dart"
-Cohesion: 0.04
-Nodes (41): _, active, DesktopPictureInPicture, exit, shrinksWindow, toggle, _video, find (+33 more)
+### Community 134 - "ffmpeg_test.go"
+Cohesion: 0.05
+Nodes (73): canonicalAudioCodec(), LegacyCapabilities(), audioAndMuxerArgs(), buildScaleFilter(), copiesHEVCIntoFMP4(), TranscodeOptions, presetFor(), sessionOutputArgs() (+65 more)
 
-### Community 135 - "onyx_player_apple/Sources/onyx_player_apple/PlayerSurface.swift"
+### Community 135 - "PlayerSurfaceFactory"
 Cohesion: 0.06
-Nodes (7): AppKit, PlayerSurface, PlayerSurfaceFactory, PlayerSurfaceView, PlayerSurface, PlayerSurfaceFactory, PlayerSurfaceView
+Nodes (6): PlayerSurface, PlayerSurfaceFactory, PlayerSurfaceView, PlayerSurface, PlayerSurfaceFactory, PlayerSurfaceView
 
 ### Community 136 - "_"
 Cohesion: 0.03
@@ -1556,25 +1597,25 @@ Nodes (47): applyDetectionConfigSource(), clampByte(), cleanIgnoreValueDisplay()
 Cohesion: 0.08
 Nodes (52): actionLabel(), applyConfigureBarChrome(), bindConfigureCountPillTooltip(), bindConfigureInlineControlHover(), bindConfigureModifierPillHover(), buildConfigureActionControl(), buildConfigureCountControl(), buildConfigureRow() (+44 more)
 
-### Community 139 - "progress_revision_watch.dart"
-Cohesion: 0.06
-Nodes (31): _ask, baselineTimeout, changePause, fetch, _generation, heldAtLeast, _holdTimer, idlePause (+23 more)
+### Community 139 - "adaptive_panel.dart"
+Cohesion: 0.05
+Nodes (38): _PopoverRoute, _PhoneMoreRoute, _AdaptivePanelRoute, anchor, barrierColor, barrierDismissible, barrierLabel, builder (+30 more)
 
 ### Community 140 - "media_share.dart"
 Cohesion: 0.04
 Nodes (47): claimed, code, consumedAt, createdAt, details, duration, episodeNumber, episodes (+39 more)
 
-### Community 141 - "shell_navigation_map_test.dart"
-Cohesion: 0.05
-Nodes (33): _api, build, card, context, createState, dispose, _down, _focused (+25 more)
+### Community 141 - "Map"
+Cohesion: 0.02
+Nodes (68): kEnglish, _allowed, main, _Api, _episode, fail, getSeasonEpisodes, getShowSeasons (+60 more)
 
-### Community 142 - "home_screen.dart"
+### Community 142 - "static const double"
 Cohesion: 0.01
-Nodes (173): HomeProvider, context, entry, _libraryTitle, match, mediaId, movie, nextSeason (+165 more)
+Nodes (173): build, CalendarScreen, desktopBreakpoint, embedded, build, CalendarPosterAmbient, _decodeWidth, sigma (+165 more)
 
 ### Community 143 - "ADR-0009 ExoPlayer sur Android mpv ailleurs"
 Cohesion: 0.04
-Nodes (40): ADR-0005 Downmix stereo passe par les niveaux de melange, libavfilter minimal de libmpv Android, center 1.0 surround 0.7 lfe 0.3 niveaux de repli, ADR-0009 ExoPlayer sur Android mpv ailleurs, DialogueForwardDownmix AudioProcessor, Contrat genere par Pigeon pour le plugin onyx_player_android, SurfaceView avec composition hybride explicite, ADR-0014 Le client declare ce qu il sait lire (+32 more)
+Nodes (44): ADR-0005 Downmix stereo passe par les niveaux de melange, libavfilter minimal de libmpv Android, center 1.0 surround 0.7 lfe 0.3 niveaux de repli, ADR-0009 ExoPlayer sur Android mpv ailleurs, DialogueForwardDownmix AudioProcessor, Contrat genere par Pigeon pour le plugin onyx_player_android, SurfaceView avec composition hybride explicite, ADR-0014 Le client declare ce qu il sait lire (+36 more)
 
 ### Community 145 - "_"
 Cohesion: 0.04
@@ -1584,17 +1625,21 @@ Nodes (42): _, _androidApk, applyAndRestart, AppUpdater, _assertSwappable, attac
 Cohesion: 0.05
 Nodes (41): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Interaction & Motion, 8. Responsive Behavior (+33 more)
 
-### Community 147 - "ChangeNotifier"
-Cohesion: 0.05
-Nodes (32): EpisodeNavigationController, EpisodesPanelController, GestureHints, _arm, _cancelTimer, defaultDelay, delay, dispose (+24 more)
+### Community 147 - "retro_screen.dart"
+Cohesion: 0.04
+Nodes (37): RetroProvider, build, createState, data, didChangeDependencies, dispose, initState, _last (+29 more)
 
 ### Community 148 - "auth_provider.dart"
 Cohesion: 0.04
-Nodes (54): abandonAccessRequest, activeServer, addServerWithPassword, adoptOtpSession, adoptPairedSession, apiClient, _applyPrimaryServer, _askWhereToGo (+46 more)
+Nodes (53): abandonAccessRequest, activeServer, addServerWithPassword, adoptOtpSession, adoptPairedSession, apiClient, _applyPrimaryServer, _askWhereToGo (+45 more)
 
-### Community 149 - "calendar/calendar.go"
+### Community 149 - "calendar/calendar_test.go"
+Cohesion: 0.07
+Nodes (51): Kind, calendarFixture, CalendarResponse, calendarRows, Build(), firstNonEmpty(), firstNonZero(), Followed() (+43 more)
+
+### Community 150 - ".setUp"
 Cohesion: 0.09
-Nodes (45): Episode, Kind, calendarRows, Build(), episodeType(), firstNonEmpty(), firstNonZero(), Followed() (+37 more)
+Nodes (7): OnyxDeviceCapabilities, OnyxLoadTuning, OnyxPlayerApi, OnyxVideoFit, CONTAIN, COVER, FILL_HEIGHT
 
 ### Community 151 - "offline_download.dart"
 Cohesion: 0.05
@@ -1604,17 +1649,17 @@ Nodes (43): addedAt, bytesReceived, bytesTotal, completedAt, copyWith, durationS
 Cohesion: 0.05
 Nodes (40): _access, _ahead, apiClient, _checkingCompanion, _companionConfigured, _companionGeneration, _errorMessage, _fetch (+32 more)
 
-### Community 153 - "Cost"
-Cohesion: 0.03
-Nodes (87): costTable, recipe, reservation, Resource, Source, Target, CapacityOf(), Budget (+79 more)
+### Community 153 - "PlanPipeline"
+Cohesion: 0.11
+Nodes (34): costTable, TestBudget_MarginIsWhatIsLeftOfEachResource(), TestSpeedUnder_FreePartOverCost(), fourCores(), observed(), TestCorrections_PersistedAndResetByRemeasure(), TestObservation_Ratio(), TestObservation_SpeedFarAbovePlaybackSaysNothing() (+26 more)
 
 ### Community 154 - "ANGLESurfaceManager"
-Cohesion: 0.05
-Nodes (29): ADR-0158 — Sous Windows, le libmpv officiel de mpv, puis le rendu D3D11 de libmpv, Conséquences, Contexte, Décision, Garde-fous communs, Hors du périmètre, Liste de parité (à rejouer à chaque porte), Phase 1 — Le libmpv officiel 0.42.0 en LGPL, rien d'autre (+21 more)
+Cohesion: 0.06
+Nodes (19): ANGLESurfaceManager, ANGLESurfaceManager::ANGLESurfaceManager(), config_, context_, d3d_11_device_, d3d_11_device_context_, d3d_11_texture_2D_, display_ (+11 more)
 
 ### Community 155 - "go_pkg_time"
 Cohesion: 0.06
-Nodes (116): chaptersResponse, episodeTimestampsResponse, forbiddenResponse, linkCodeResponse, progressResponse, progressSavedResponse, registeredUser, registerResponse (+108 more)
+Nodes (114): Source, Target, chaptersResponse, episodeTimestampsResponse, forbiddenResponse, linkCodeResponse, progressResponse, progressSavedResponse (+106 more)
 
 ### Community 156 - "download_manager_web.dart"
 Cohesion: 0.05
@@ -1645,16 +1690,16 @@ Cohesion: 0.05
 Nodes (41): 1. Accessibility (CRITICAL), 2. Touch & Interaction (CRITICAL), 3. Performance (HIGH), 4. Layout & Responsive (HIGH), 5. Typography & Color (MEDIUM), 6. Animation (MEDIUM), 7. Style Selection (MEDIUM), 8. Charts & Data (LOW) (+33 more)
 
 ### Community 163 - "request_filters_sheet.dart"
-Cohesion: 0.05
-Nodes (36): _api, _apply, build, createState, _dateField, dispose, _draft, _endDateController (+28 more)
-
-### Community 164 - "windows_video_render.dart"
-Cohesion: 0.03
-Nodes (53): active, _adapterKey, adapterKeyFor, adapterLabel, _d3d11Failed, describe, effective, effectiveChoice (+45 more)
-
-### Community 165 - "middle_click_autoscroll.dart"
 Cohesion: 0.06
-Nodes (30): _anchor, _AutoScrollSession, _AutoScrollTarget, axis, _begin, build, _buildOverlay, child (+22 more)
+Nodes (34): _api, _apply, build, createState, _dateField, dispose, _draft, _endDateController (+26 more)
+
+### Community 164 - "calendar_shared.dart"
+Cohesion: 0.02
+Nodes (78): build, _CellReleases, createState, day, dispose, entries, groups, hasReleases (+70 more)
+
+### Community 165 - "request_search_rank_test.go"
+Cohesion: 0.10
+Nodes (34): discoverFilters, tmdbCatalogResponse, tmdbCatalogRow, cachedTMDBTitleRow(), isKnownExactTitle(), rankSearchRows(), searchRowScore(), indexOfTitle() (+26 more)
 
 ### Community 166 - "Design System Inspired by Bugatti"
 Cohesion: 0.05
@@ -1681,16 +1726,16 @@ Cohesion: 0.06
 Nodes (33): _again, allEpisodesOf, _api, AutoDownloadLibrary, AutoDownloadPlanner, AutoDownloadService, catalog, dispose (+25 more)
 
 ### Community 172 - "BuildFFmpegArgs"
-Cohesion: 0.02
-Nodes (213): mediaTracksResponse, canonicalAudioCodec(), canonicalVideoCodec(), encoderThreads(), setCoresForTest(), TestEncoderThreads_FollowTheAvailableCoresUpToTheCap(), TestSoftwareEncoder_ThreadsFlagUsesTheAvailableCores(), detectVideoEncoder() (+205 more)
+Cohesion: 0.06
+Nodes (83): setCoresForTest(), encoderProbeArgs(), argsFor(), hasAnyFlag(), hasFlag(), TestCopyPathIgnoresTheEncoder(), TestEncoderProbeUsesTheSessionPipeline(), TestEveryEncoderRespectsTheTierBitrate() (+75 more)
 
 ### Community 173 - "Design System Inspired by Lamborghini"
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 174 - "Widget"
-Cohesion: 0.01
-Nodes (290): build, createState, _focused, height, onSortChanged, _open, sort, sortOptions (+282 more)
+### Community 174 - "remote_playback_banner.dart"
+Cohesion: 0.05
+Nodes (40): _announced, build, createState, _current, didChangeDependencies, didChangeOnScreen, _dismiss, _dismissed (+32 more)
 
 ### Community 175 - "PictureInPictureBridge"
 Cohesion: 0.10
@@ -1700,17 +1745,17 @@ Nodes (5): PictureInPictureBridge, .isPaused, .isSupported, .timeRange, PictureI
 Cohesion: 0.13
 Nodes (39): ACTIONS, addIgnoreFile(), addIgnoreRule(), addIgnoreValue(), DETECTOR_CONFIG_KEYS, detectorSection(), fileHasImpeccableHookMarker(), HOOK_MANIFEST_TARGETS (+31 more)
 
-### Community 177 - "_"
-Cohesion: 0.50
-Nodes (3): _, AetherVideoFit, resolve
+### Community 177 - "api_types.dart"
+Cohesion: 0.05
+Nodes (37): failed, fanartApiKeyHint, fanartApiKeySet, fromJson, isBackfillingMetadata, isBusy, isExtractingSubtitles, isRedetectingAll (+29 more)
 
 ### Community 178 - "new_episode_alerts.dart"
 Cohesion: 0.04
 Nodes (40): _announce, _announceRequests, _anyEnabled, _askedKey, askPermissionOnce, checkInForeground, enabled, _enabledKey (+32 more)
 
-### Community 179 - "calendar_program_view.dart"
+### Community 179 - "../../utils/responsive.dart"
 Cohesion: 0.01
-Nodes (210): CalendarEntry, CalendarFollowedShow, CalendarKindFilter, CalendarSourceFilter, CalendarProvider, build, CalendarScreen, desktopBreakpoint (+202 more)
+Nodes (146): CalendarEntry, CalendarFollowedShow, CalendarKindFilter, CalendarSourceFilter, CalendarProvider, _AgendaDayHeader, _AgendaEntryRow, _AgendaKindSegment (+138 more)
 
 ### Community 180 - "with"
 Cohesion: 0.06
@@ -1720,29 +1765,29 @@ Nodes (39): defaults, name, runs-on, steps, default, type, run, env (+31 more)
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 182 - "_"
-Cohesion: 0.06
-Nodes (38): _, build, _changed, createState, dates, dispose, duration, _failed (+30 more)
+### Community 182 - "playback_rescue.dart"
+Cohesion: 0.05
+Nodes (34): _absorbJump, _anchorMs, expectJumpTo, _frozen, FrozenClock, _jumpTargetMs, jumpToleranceMs, _jumpWait (+26 more)
 
 ### Community 183 - "Design System Inspired by Tesla"
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 184 - "detail_metadata.dart"
-Cohesion: 0.04
-Nodes (39): bitmaps, build, SubtitleBitmapOverlay, build, cues, defaultPadding, _referenceHeight, _referenceWidth (+31 more)
+### Community 184 - "isNewEpisodeRelease"
+Cohesion: 0.10
+Nodes (38): episodeProgressRow, activeAreaItem, episodeRowToContinueWatchingItem(), hasFinishedShowEpisode(), meetsShowContinueWatchingThreshold(), indexOfEpisode(), isNewEpisodeRelease(), latestAirBefore() (+30 more)
 
 ### Community 185 - "watch_lists_provider.dart"
 Cohesion: 0.05
 Nodes (42): WatchListsOverview, addMember, addTitle, apiClient, copyItems, createList, deleteList, detail (+34 more)
 
-### Community 186 - "window_controls_web.dart"
-Cohesion: 0.04
-Nodes (37): _audio, _backgroundVolume, createRetroMusicBackend, dispose, _disposed, _muted, _safePlay, setMuted (+29 more)
+### Community 186 - "_"
+Cohesion: 0.05
+Nodes (33): _, _Arrival, arrivalImage, arrivalRect, between, build, _clock, createState (+25 more)
 
-### Community 187 - "player_engine.dart"
-Cohesion: 0.04
-Nodes (37): describe, HardwareDecoding, initialize, mpvValue, mpvValueFor, noteZeroCopyFailure, overrideWith, _preference (+29 more)
+### Community 187 - "poster_flip_menu.dart"
+Cohesion: 0.06
+Nodes (34): actions, angle, animation, barrierColor, barrierDismissible, barrierLabel, box, build (+26 more)
 
 ### Community 188 - "5. Procédures sur vraie machine"
 Cohesion: 0.09
@@ -1752,9 +1797,9 @@ Nodes (23): desc(), 1. Verdict, 2. Environnement et méthode, 3.1 Cases de la ph
 Cohesion: 0.05
 Nodes (38): airDate, canRequest, copyWith, endTime, episode, episodeAudioLangs, episodeCount, EpisodeTimestamps (+30 more)
 
-### Community 190 - "request_season_panel.dart"
+### Community 190 - "Cost"
 Cohesion: 0.06
-Nodes (31): RequestEpisode, RequestSeason, _arrived, _body, build, cache, _canSearch, createState (+23 more)
+Nodes (28): recipe, reservation, Resource, CapacityOf(), Budget, SpeedUnder(), Observation, Profile (+20 more)
 
 ### Community 191 - "Design System Inspired by PostHog"
 Cohesion: 0.05
@@ -1765,8 +1810,8 @@ Cohesion: 0.03
 Nodes (57): archetype, _argMax, at, available, best, bestMonth, copyWith, devices (+49 more)
 
 ### Community 193 - "splash.cpp"
-Cohesion: 0.10
-Nodes (23): CanWrite(), CreateFonts(), CreateSplashWindow(), ErrorMessage(), FillColor(), FindVisibleWindow(), LoadIconForDpi(), Paint() (+15 more)
+Cohesion: 0.06
+Nodes (32): FlagValue(), wWinMain(), ApplyThroughService(), HandleControl(), InstallService(), ReportStatus(), RunService(), ServiceMain() (+24 more)
 
 ### Community 194 - "tr"
 Cohesion: 0.07
@@ -1776,53 +1821,53 @@ Nodes (29): tr(), ADR-0138 — Les messages du serveur suivent la langue de la r
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 196 - "app_network_image.dart"
-Cohesion: 0.05
-Nodes (37): alignment, build, child, createState, didUpdateWidget, _duration, frameFor, nextEpisodeAlignment (+29 more)
+### Community 196 - "player_invite_overlay.dart"
+Cohesion: 0.06
+Nodes (29): WatchPartyInvite, accept, back, decline, dispose, _disposed, _hide, _inbox (+21 more)
 
 ### Community 197 - "my_request.dart"
 Cohesion: 0.04
 Nodes (44): arrived, awaitsDecision, basic, canDelete, canInteractiveSearch, canModerate, canReadAll, canRequest (+36 more)
 
-### Community 198 - "playbackTracker"
-Cohesion: 0.11
-Nodes (17): activePlayback, NowPlaying, PlaybackHandoff, PlaybackReport, RemotePlayback, sessionClient, finishHistoryRow(), playbackTracker (+9 more)
+### Community 198 - "onyx_settings_menu_tv_test.dart"
+Cohesion: 0.06
+Nodes (28): OnyxMenuSection, audioTracks, build, chosen, createState, currentAudioTrack, currentSubtitleTrack, down (+20 more)
 
 ### Community 199 - "playback_logs_screen.dart"
 Cohesion: 0.05
-Nodes (38): PlaybackSessionStats, audio, audioCodec, average, bitrate, build, _color, container (+30 more)
+Nodes (36): PlaybackSessionStats, audio, audioCodec, average, bitrate, build, _color, container (+28 more)
 
-### Community 200 - "live_subtitles.dart"
-Cohesion: 0.05
-Nodes (34): 0, _accept, build, child, _complete, _cues, _dio, dispose (+26 more)
+### Community 200 - "InheritedWidget"
+Cohesion: 0.06
+Nodes (31): RetroBackground, RetroUnits, SettingsLayout, SettingsPageFrame, LiteScope, TvNavScope, _TvControlRowsScope, _TvSectionScope (+23 more)
 
 ### Community 201 - "MediaKitVideoPlugin"
-Cohesion: 0.05
-Nodes (14): MediaKitVideoPlugin, channel_, flutter_window_, instance_, kMainThreadTaskMessage, main_thread_tasks_, main_thread_tasks_mutex_, original_window_proc_ (+6 more)
+Cohesion: 0.04
+Nodes (19): mutex, MediaKitVideoPlugin, channel_, flutter_window_, instance_, kMainThreadTaskMessage, main_thread_tasks_, main_thread_tasks_mutex_ (+11 more)
 
 ### Community 202 - "video_texture.dart"
-Cohesion: 0.03
-Nodes (54): SubtitleViewConfiguration, alignment, aspectRatio, build, _contextNotifier, controller, controls, createState (+46 more)
+Cohesion: 0.02
+Nodes (125): defaultFor, description, fit, icon, label, tabletShortestSide, zoomedIn, zoomedOut (+117 more)
 
 ### Community 203 - "models/storage_admin.dart"
 Cohesion: 0.04
 Nodes (47): addedAt, bytesFreed, currentEpisode, _date, durationSeconds, episode, episodeCount, filesRemoved (+39 more)
 
-### Community 204 - "tv_back.dart"
-Cohesion: 0.03
-Nodes (62): _back, build, child, claim, claimKey, createState, defaultWindow, didChangeDependencies (+54 more)
+### Community 204 - "request_filter_popover.dart"
+Cohesion: 0.06
+Nodes (27): anchor, barrierColor, barrierDismissible, barrierLabel, box, build, builder, buildPage (+19 more)
 
-### Community 205 - "retro_poster_wall.dart"
-Cohesion: 0.07
-Nodes (24): ambient, centered, colors, compose, _count, _date, _kicker, _lede (+16 more)
+### Community 205 - "dart:io"
+Cohesion: 0.03
+Nodes (49): apk, attribute, decode, event, home, _markerFile, null, path (+41 more)
 
 ### Community 206 - "dependencies"
 Cohesion: 0.05
 Nodes (43): dependencies, app_links, audio_video_progress_bar, cached_network_image, cached_network_image_platform_interface, connectivity_plus, connectivity_plus_tvos, crypto (+35 more)
 
 ### Community 207 - "setup_finish_step.dart"
-Cohesion: 0.03
-Nodes (70): SetupProvider, auth, context, load, markWizardOffered, maybeOpenSetupWizard, of, open (+62 more)
+Cohesion: 0.02
+Nodes (88): SetupProvider, _apply, build, _canChooseService, createState, dispose, _error, _fanartKey (+80 more)
 
 ### Community 208 - "media_kit_video/pubspec.yaml"
 Cohesion: 0.05
@@ -1840,21 +1885,17 @@ Nodes (11): createLiveBrowserDomHelpers(), cssId(), liveUiRoot(), makeFrozenAnch
 Cohesion: 0.05
 Nodes (42): airDate, backdropUrl, cast, collection, countries, director, duration, EpisodeAirRef (+34 more)
 
-### Community 213 - "hero_series_slide_test.dart"
+### Community 213 - "shared_link_guest.dart"
 Cohesion: 0.02
-Nodes (78): EpisodeTile, _EpisodeTileState, main, bubble, build, context, createState, dispose (+70 more)
+Nodes (64): address, api, build, _clearMediaCaches, _close, code, createState, dispose (+56 more)
 
-### Community 214 - "add_server_screen.dart"
-Cohesion: 0.05
-Nodes (38): OtpPolicy, _AddMode, AddServerScreen, _AddServerScreenState, build, _busy, createState, _discover (+30 more)
-
-### Community 215 - "tvos/Sources/onyx_player_apple/Messages.g.swift"
-Cohesion: 0.07
-Nodes (22): MessagesPigeonCodec, MessagesPigeonCodecReaderWriter, MessagesPigeonInternal, nilOrValue(), OnyxAppleDeviceCapabilities, .description, OnyxApplePictureInPicture, .description (+14 more)
-
-### Community 216 - "onyx_filter_panel.dart"
+### Community 214 - "NSObject"
 Cohesion: 0.06
-Nodes (30): active, build, child, children, createState, _custom, customLabel, _expanded (+22 more)
+Nodes (11): MediaKitLibsIosVideoPlugin, MediaKitLibsMacosVideoPlugin, ResizableTextureProtocol, UtilsProtocol, MediaKitVideoPlugin, UtilsProtocol, MediaKitVideoPlugin, UtilsProtocol (+3 more)
+
+### Community 216 - "package:material_ui/material_ui.dart"
+Cohesion: 0.01
+Nodes (170): account, AddProfileTile, autofocus, build, caption, child, createState, current (+162 more)
 
 ### Community 217 - "inputs"
 Cohesion: 0.06
@@ -1864,21 +1905,21 @@ Nodes (35): default, description, type, default, description, options, required,
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 221 - "library_screen.dart"
-Cohesion: 0.07
-Nodes (19): build, createState, dispose, embedded, _entries, _filters, _filtersOpen, _grid (+11 more)
+### Community 221 - "State"
+Cohesion: 0.01
+Nodes (339): AvatarPickerScreen, _AvatarPickerScreenState, LoginPasswordField, _LoginPasswordFieldState, ProfilePinPad, _ProfilePinPadState, ProfileTile, _ProfileTileState (+331 more)
 
 ### Community 222 - "MainActivity.kt"
 Cohesion: 0.07
 Nodes (5): MainActivity, ADR-0104 — Une bibliothèque des vidéos de l'appareil, sans serveur, Conséquences, Contexte, Décision
 
-### Community 223 - "vtt_cues.dart"
-Cohesion: 0.09
-Nodes (19): _cues, empty, end, hours, isEmpty, lines, linesAt, millis (+11 more)
+### Community 223 - "main"
+Cohesion: 0.07
+Nodes (41): peerHandle, progressWatchers, Config, fakeGitHub, Enabled(), RunFederation(), RequirePeer(), newProgressWatchers() (+33 more)
 
-### Community 224 - "desktop_header_search.dart"
-Cohesion: 0.02
-Nodes (80): shellNavigatorKey, shellNavigatorOf, SearchProvider, DesktopSearchSummoner, _shownQuery, clear, dispose, _disposed (+72 more)
+### Community 224 - "phone_search.dart"
+Cohesion: 0.01
+Nodes (145): build, controller, createState, creatingAccount, focusNode, keyboardKey, onSubmit, _visible (+137 more)
 
 ### Community 225 - "poster_url.dart"
 Cohesion: 0.06
@@ -1888,21 +1929,21 @@ Nodes (34): allowOriginal, asked, backdropImageUrl, base, cardPosterUrl, castPro
 Cohesion: 0.06
 Nodes (31): airDate, backdropUrl, CalendarFeed, CalendarFeedEntry, CalendarFeedShow, entries, episodeMediaId, episodeName (+23 more)
 
-### Community 227 - "mustCreate"
-Cohesion: 0.11
-Nodes (37): mustInviteAs(), TestAViewerLeavesTheList(), TestAViewerReadsAPrivateListWithoutEditingIt(), TestEditorsAndViewersMixOnAListSharedWithEveryone(), TestInvitingAgainChangesTheRole(), mustInvite(), newTeamStore(), TestAnInvitedAccountAddsAndRemovesTitlesInAPrivateList() (+29 more)
-
-### Community 228 - "server_choice_card.dart"
+### Community 227 - "onyx_progress_bar.dart"
 Cohesion: 0.04
-Nodes (54): account, AddProfileTile, autofocus, build, caption, child, createState, current (+46 more)
+Nodes (47): _active, buffered, build, _buildBar, _buildHandle, _buildMarker, _buildPointerLabel, _buildPreview (+39 more)
+
+### Community 228 - "onyx_dialog.dart"
+Cohesion: 0.06
+Nodes (28): action, _ActionRow, actions, autofocus, barrierDismissible, build, _Capsule, child (+20 more)
 
 ### Community 229 - "macos/Flutter/GeneratedPluginRegistrant.swift"
-Cohesion: 0.06
-Nodes (25): app_links, RegisterGeneratedPlugins(), RegisterGeneratedPlugins(), connectivity_plus, connectivity_plus_tvos, file_picker_darwin, flutter_local_notifications, flutter_secure_storage_darwin (+17 more)
+Cohesion: 0.07
+Nodes (26): app_links, RegisterGeneratedPlugins(), RegisterGeneratedPlugins(), connectivity_plus, connectivity_plus_tvos, file_picker_darwin, flutter_local_notifications, flutter_secure_storage_darwin (+18 more)
 
-### Community 230 - "keyframes_test.go"
-Cohesion: 0.23
-Nodes (30): estimateMaxGOPSeconds(), probeMaxGOPSeconds(), keyframeTimesFromIndex(), maxGapSeconds(), box(), ebmlEl(), ebmlNum(), ebmlVIntSize() (+22 more)
+### Community 230 - "onyx_filter_panel.dart"
+Cohesion: 0.06
+Nodes (28): active, build, child, children, createState, _custom, customLabel, _expanded (+20 more)
 
 ### Community 231 - "with"
 Cohesion: 0.06
@@ -1913,20 +1954,20 @@ Cohesion: 0.11
 Nodes (3): TextureUpdateCallback, VideoOutput, VideoOutputManager
 
 ### Community 233 - "retro_music_backend_io.dart"
-Cohesion: 0.05
-Nodes (30): dispose, _assetPath, _backgroundVolume, _cacheFileName, _completionSub, createRetroMusicBackend, dispose, _disposed (+22 more)
-
-### Community 234 - "tmdb_settings_form.dart"
-Cohesion: 0.06
-Nodes (26): TmdbTest, build, createState, DevicePage, _DevicePageState, build, createState, defaultLanguage (+18 more)
-
-### Community 235 - "analyzeSeason"
-Cohesion: 0.09
-Nodes (20): EpisodeMarkers, postScanQueue, AnalyzeEpisodesPending(), analyzeSeason(), ChapterTitleMatchesIntro(), ChapterTitleMatchesOutro(), DetectFromChapters(), FillMissingMarkers() (+12 more)
-
-### Community 236 - "poster_flight_test.dart"
 Cohesion: 0.04
-Nodes (32): main, main, pumpPoster, jank, main, navigatorKey, pumpApp, main (+24 more)
+Nodes (40): dispose, _assetPath, _backgroundVolume, _cacheFileName, _completionSub, createRetroMusicBackend, dispose, _disposed (+32 more)
+
+### Community 234 - "season_hover_preview.dart"
+Cohesion: 0.07
+Nodes (26): _Appear, build, child, closeDelay, _closeTimer, createState, dispose, _enter (+18 more)
+
+### Community 235 - "introdb_test.go"
+Cohesion: 0.06
+Nodes (44): EpisodeMarkers, introDBMedia, IntroDBResponse, IntroDBSegment, postScanQueue, purgeExpiredAccessRequests(), StartAccessRequestReaper(), purgeExpiredDevicePairings() (+36 more)
+
+### Community 236 - "auto_probe_main.dart"
+Cohesion: 0.06
+Nodes (30): main, main, mb, resolve, accountById, accounts, api, _base (+22 more)
 
 ### Community 237 - "personal_stats.dart"
 Cohesion: 0.04
@@ -1937,8 +1978,8 @@ Cohesion: 0.03
 Nodes (4): PlayerHost, PlayerInstance, NextRenderersFactory, sinkMaxChannelCount()
 
 ### Community 239 - "design_system.py"
-Cohesion: 0.11
-Nodes (10): search(), _detect_page_type(), format_ascii_box(), format_markdown(), format_master_md(), format_page_override_md(), generate_design_system(), _generate_intelligent_overrides() (+2 more)
+Cohesion: 0.08
+Nodes (14): detect_domain(), _load_csv(), search(), _search_csv(), search_stack(), _detect_page_type(), format_ascii_box(), format_markdown() (+6 more)
 
 ### Community 240 - "SystemSearchScreen"
 Cohesion: 0.11
@@ -1948,13 +1989,13 @@ Nodes (5): SystemSearchMetrics, SystemSearchScreen, .preferredFocusEnvironments,
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 242 - "time.Duration"
-Cohesion: 0.04
-Nodes (59): rateLimiter, tokenBucket, batchResult, dirState, dueTarget, fileLook, libraryMonitor, MonitorOptions (+51 more)
+### Community 242 - "app_network_image.dart"
+Cohesion: 0.06
+Nodes (28): build, _clear, _clearing, createState, ImageCacheGroup, _ImageCacheGroupState, alignment, AppNetworkImage (+20 more)
 
 ### Community 243 - "media_review_screen.dart"
-Cohesion: 0.04
-Nodes (43): choice, confirmed, details, episode, folder, folderLine, messenger, redetectShowMetadata (+35 more)
+Cohesion: 0.03
+Nodes (52): choice, confirmed, details, episode, folder, folderLine, messenger, redetectShowMetadata (+44 more)
 
 ### Community 244 - "skip_segments.dart"
 Cohesion: 0.20
@@ -1964,25 +2005,25 @@ Nodes (9): ChapterTitles, _isClosingCredits, isIntro, _isOpeningCredits, isOutro
 Cohesion: 0.10
 Nodes (19): env, needs, permissions, runs-on, concurrency, cancel-in-progress, group, ASC_ISSUER_ID (+11 more)
 
-### Community 246 - "player_controller_tracks.dart"
-Cohesion: 0.06
-Nodes (34): _adoptLiveSubtitles, _alangPriorities, _applyAudioSelection, _applyInternalSubtitleSelection, _applyPreferredAudioLanguage, _applySubtitleSelection, _burnIndexFor, _canonicalLangForEmbedded (+26 more)
+### Community 246 - "settings_search.dart"
+Cohesion: 0.07
+Nodes (26): _accents, buildSettingsSearchIndex, category, elsewhere, entries, _fold, group, hasDownloads (+18 more)
 
-### Community 247 - "hero_series_preview.dart"
-Cohesion: 0.03
-Nodes (73): AvatarPhotoCache, _capacity, photoFor, _photos, put, resetForTest, at, candidates (+65 more)
+### Community 247 - "library_spotlight_prefetch.dart"
+Cohesion: 0.02
+Nodes (97): api, build, child, cooldown, createState, devicePixelRatio, didChangeDependencies, didUpdateWidget (+89 more)
 
 ### Community 248 - "Design System Inspired by Warp"
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 249 - "library_spotlight_prefetch.dart"
-Cohesion: 0.03
-Nodes (47): api, build, child, cooldown, createState, devicePixelRatio, didChangeDependencies, didUpdateWidget (+39 more)
+### Community 249 - "testing.T"
+Cohesion: 0.01
+Nodes (321): seededLibrary, netErr, tmdbRoundTrip, fakeSeerr, Client(), Parse(), TestClient(), TestParseIgnoresUnreadableEntries() (+313 more)
 
 ### Community 250 - "request_filters_bottom_sheet.dart"
-Cohesion: 0.01
-Nodes (141): copyWith, defaults, endDate, equals, fromJson, genres, hasDiscoverParams, id (+133 more)
+Cohesion: 0.05
+Nodes (41): activeCount, _api, build, _clear, _clearAll, createState, _detail, dispose (+33 more)
 
 ### Community 251 - "live-poll.mjs"
 Cohesion: 0.14
@@ -1992,25 +2033,25 @@ Nodes (29): completionAckForAcceptResult(), completionTypeForAcceptResult(), PRE
 Cohesion: 0.06
 Nodes (29): backdropUrl, biography, birthday, CastMember, CatalogItem, character, CollectionDetails, CollectionInfo (+21 more)
 
-### Community 253 - "tv_arrow_gate.dart"
+### Community 253 - "retro_server_slide.dart"
 Cohesion: 0.07
-Nodes (26): _apply, _arrowLabel, arrows, build, _Burst, child, createState, defaultRepeatInterval (+18 more)
+Nodes (26): ambient, build, colors, compose, data, diameter, dots, entrance (+18 more)
 
 ### Community 254 - "package:flutter/services.dart"
 Cohesion: 0.01
-Nodes (233): TvArrowSteps, TvControlRowRegion, TvPaneRegion, _cards, createState, resolveEnter, TvRailRegion, card (+225 more)
+Nodes (257): _channel, DeviceVideoAccess, ensure, TvDeferredKeyboard, TvDeferredKeyboardState, TvFocusMemory, TvFocusMemoryState, RatingBadge (+249 more)
 
 ### Community 255 - "Design System Inspired by Meta (Store)"
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+32 more)
 
-### Community 256 - "_"
-Cohesion: 0.05
-Nodes (33): _, _Arrival, arrivalImage, arrivalRect, between, build, _clock, createState (+25 more)
+### Community 256 - "download_preferences.dart"
+Cohesion: 0.07
+Nodes (23): allowMeteredForSession, allowsMeteredNow, _clampKeepAhead, defaultKeepAhead, initialize, instance, isAutoEnabled, _keepAhead (+15 more)
 
 ### Community 257 - "device_library_io.dart"
-Cohesion: 0.06
-Nodes (34): addFolder, _appFolder, _byId, canImportFiles, canPickFolders, _defaultAppFolder, deleteVideo, dispose (+26 more)
+Cohesion: 0.02
+Nodes (77): addFolder, _appFolder, _byId, canImportFiles, canPickFolders, _defaultAppFolder, deleteVideo, dispose (+69 more)
 
 ### Community 258 - "storage_page.dart"
 Cohesion: 0.06
@@ -2024,41 +2065,41 @@ Nodes (35): _api, create, deviceCapabilities, engineLog, _id, _nativePictureInPi
 Cohesion: 0.03
 Nodes (59): _, barThickness, barThicknessActive, bottomInset, bottomScrim, brandTextSize, chapterMark, clusterGap (+51 more)
 
-### Community 261 - "scanSeriesScope"
-Cohesion: 0.12
-Nodes (29): indexedFile, scanOutcome, scanScope, section, walkOptions, loadIndexedFilesUnder(), queryIndexedFiles(), newScanOutcome() (+21 more)
+### Community 261 - "share_media_dialog.dart"
+Cohesion: 0.07
+Nodes (28): ShareLifetime, a, api, build, _buildForm, _buildResult, collection, _copied (+20 more)
 
 ### Community 262 - "MatroskaResync.kt"
 Cohesion: 0.10
 Nodes (7): Conséquences, Contexte, Décision, Un MKV abîmé se lit quand même sur Android, MatroskaResyncExtractor, ExtractorOutput, ResyncingExtractorsFactory
 
-### Community 263 - "DateTime"
-Cohesion: 0.03
-Nodes (60): AutoQualityPilot, AutoSounding, blamesNetwork, CachePausePolicy, calmPeriod, escalationWindow, _lastUnderrun, _level (+52 more)
+### Community 263 - "File"
+Cohesion: 0.07
+Nodes (23): _darwin, _fix, main, _package, _swiftSources, _tvos, main, dart (+15 more)
 
 ### Community 264 - "ADR-0092 — La goutte des saisons, peinte sans filtre de fusion"
 Cohesion: 0.40
 Nodes (4): ADR-0092 — La goutte des saisons, peinte sans filtre de fusion, Conséquences, Contexte, Décision
 
-### Community 265 - "static const double"
-Cohesion: 0.01
-Nodes (168): build, child, factorFor, maxScale, posterScale, scale, SpotlightScale, tileScaleFor (+160 more)
+### Community 265 - "poster_launch_route.dart"
+Cohesion: 0.05
+Nodes (41): barrierColor, barrierLabel, blurSigma, build, builder, buildPage, buildTransitions, child (+33 more)
 
 ### Community 266 - "Design System Inspired by NVIDIA"
 Cohesion: 0.05
 Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Responsive Behavior, 8. Responsive Behavior (Extended) (+32 more)
 
-### Community 267 - "retro_server_slide.dart"
-Cohesion: 0.07
-Nodes (26): ambient, build, colors, compose, data, diameter, dots, entrance (+18 more)
+### Community 267 - "playback_rescue_test.dart"
+Cohesion: 0.08
+Nodes (24): _active, advancing, alive, armed, busy, cancel, elapse, failing (+16 more)
 
 ### Community 268 - "first_run_setup.dart"
 Cohesion: 0.06
 Nodes (32): allDone, breadcrumb, completed, copyWith, covered, doneSteps, emptyRoot, folders (+24 more)
 
 ### Community 269 - "stats_personal.go"
-Cohesion: 0.09
-Nodes (41): dailyStat, decadeStat, genreStat, lifetimeStats, marathonStat, periodTotals, personalQuery, PersonalStats (+33 more)
+Cohesion: 0.10
+Nodes (40): dailyStat, decadeStat, genreStat, lifetimeStats, marathonStat, periodTotals, personalQuery, PersonalStats (+32 more)
 
 ### Community 270 - "watch_lists.dart"
 Cohesion: 0.11
@@ -2080,81 +2121,81 @@ Nodes (40): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 Cohesion: 0.06
 Nodes (32): 1. Le paquet webOS est un lanceur, l'app est celle que sert le serveur, 2. L'app reconnaît webOS à son agent utilisateur, 3. Direct Play par un `<video>` qui reçoit le fichier, 4. Ce que le téléviseur déclare, 5. Télécommande et connexion, ADR-0076 — Les téléviseurs LG ouvrent l'app web du serveur, et la lisent en Direct Play, Conséquences, Contexte (+24 more)
 
-### Community 277 - "player_status_panels.dart"
-Cohesion: 0.07
-Nodes (27): build, busy, centreAt, _copied, _CopyLogButton, _CopyLogButtonState, createState, deviceName (+19 more)
+### Community 277 - "seerrMedia"
+Cohesion: 0.14
+Nodes (13): batchRequest, seerrDetails, seerrDownload, seerrMedia, seerrSeason, Client, newSeerrDetailsCache(), seerrBytes() (+5 more)
 
 ### Community 278 - "no_hidden_french_test.dart"
-Cohesion: 0.03
-Nodes (61): call, found, i, key, _keysIn, main, plural, _accent (+53 more)
+Cohesion: 0.06
+Nodes (31): _accent, _allowed, c, current, currentEnd, _diagnosticFiles, _endOf, _frenchWords (+23 more)
 
 ### Community 279 - ".ProbeSeerr"
-Cohesion: 0.10
-Nodes (15): Abilities, Access, Feed, FeedEntry, PingUser, seerrDirectory, seerrIdentity, SeerrLink (+7 more)
+Cohesion: 0.17
+Nodes (7): seerrDirectory, seerrIdentity, SeerrLink, seerrUser, StatusError, Client, newSeerrDirectories()
 
 ### Community 280 - "use_player_watch_party.dart"
 Cohesion: 0.06
-Nodes (34): applyPlaying, applyRateFactor, applySeek, _binding, carryTo, controller, dispose, _disposed (+26 more)
+Nodes (31): applyPlaying, applyRateFactor, applySeek, _binding, carryTo, controller, dispose, _disposed (+23 more)
 
-### Community 281 - "return"
-Cohesion: 0.02
-Nodes (100): episodeTag, null, releaseFolderHint, chromeMayAutoHide, true, endTolerance, seconds, usableResumePoint (+92 more)
+### Community 281 - "GENERIC_FONTS"
+Cohesion: 0.12
+Nodes (22): checkElementItalicSerif(), checkItalicSerif(), checkPageTypography(), checkTypography(), extractGoogleFontFamilies(), isBrandFontOnOwnDomain(), normalizeGoogleFontFamilyParam(), resolveSerif() (+14 more)
 
 ### Community 282 - "app_colors.dart"
 Cohesion: 0.06
 Nodes (33): accent, accentMuted, AppColors, background, border, error, focus, glassBorder (+25 more)
 
 ### Community 283 - ".setUp"
-Cohesion: 0.12
-Nodes (8): EngineLogStreamHandler, OnyxApplePlayerApi, PictureInPictureChangedStreamHandler, PigeonError, .localizedDescription, PigeonEventChannelWrapper, StatusChangedStreamHandler, SubtitlesChangedStreamHandler
+Cohesion: 0.11
+Nodes (17): OnyxAppleDeviceCapabilities, .description, OnyxApplePictureInPicture, .description, OnyxApplePlaybackStats, .description, OnyxApplePlayerApi, OnyxApplePlayerStatus (+9 more)
 
 ### Community 284 - "live.md"
-Cohesion: 0.08
-Nodes (23): Apply at system scale, Audit before choosing, Choose a strategy, Contrast and perception, Live-mode signature params, Verify, Visitor mode, Cleanup (+15 more)
-
-### Community 285 - "player_invite_overlay.dart"
 Cohesion: 0.06
-Nodes (29): WatchPartyInvite, accept, back, decline, dispose, _disposed, _hide, _inbox (+21 more)
+Nodes (29): append-arrays, append-string, Cleanup, Consent prompt template, CSP detection (first-time only), Drift-heal warning, Exit, First-time setup (config missing or invalid) (+21 more)
+
+### Community 285 - "request_catalog_filters.dart"
+Cohesion: 0.07
+Nodes (28): copyWith, defaults, endDate, equals, fromJson, genres, hasDiscoverParams, id (+20 more)
 
 ### Community 286 - "StatelessWidget"
 Cohesion: 0.01
-Nodes (317): NextSeason, ShowProgress, build, CalendarDesktopHeader, _CapsuleIconButton, filter, _HeaderDivider, icon (+309 more)
+Nodes (320): ShowProgress, build, CalendarDesktopHeader, _CapsuleIconButton, filter, _HeaderDivider, icon, label (+312 more)
 
-### Community 287 - "../../utils/poster_url.dart"
-Cohesion: 0.02
-Nodes (74): api, _backdropPatience, cached, details, _detailsForFlight, _flightRoute, measureCard, navigator (+66 more)
+### Community 287 - "library_spotlight.dart"
+Cohesion: 0.07
+Nodes (28): _backdrop, backdropUrl, build, createState, _details, _detailsOf, didChangeDependencies, didUpdateWidget (+20 more)
 
-### Community 288 - "pointer_click_zone.dart"
-Cohesion: 0.12
-Nodes (17): build, createState, dispose, _down, _downAt, dragSlop, _held, _lastClickAt (+9 more)
+### Community 288 - "status_motion.dart"
+Cohesion: 0.08
+Nodes (21): build, fontFamily, fontFamilyFallback, fontSize, fontSizeFor, heightFor, origin, paint (+13 more)
 
-### Community 289 - "poster_flip_menu.dart"
-Cohesion: 0.06
-Nodes (34): actions, angle, animation, barrierColor, barrierDismissible, barrierLabel, box, build (+26 more)
+### Community 289 - "retro_recap_ticket.dart"
+Cohesion: 0.04
+Nodes (42): RetroArchetype, kicker, profile, RetroHomeText, teaser, archetype, _Badge, build (+34 more)
 
 ### Community 290 - "Catalog"
-Cohesion: 0.08
-Nodes (41): subtitleExtractionResponse, DataDir(), previewRoot(), SubtitleStreamInfo, runForceExtractAll(), TryStartForceExtractAll(), Catalog(), isForced() (+33 more)
-
-### Community 291 - "onyx_player.dart"
-Cohesion: 0.07
-Nodes (27): _api, applyTuning, create, deviceCapabilities, _id, _nativeStatuses, OnyxPlayer, open (+19 more)
-
-### Community 292 - "main"
-Cohesion: 0.04
-Nodes (66): fakeTMDB, progressWatchers, Config, fakeGitHub, Enabled(), purgeExpiredAccessRequests(), StartAccessRequestReaper(), purgeExpiredDevicePairings() (+58 more)
-
-### Community 293 - "onyx_player_apple/Sources/onyx_player_apple/Messages.g.swift"
 Cohesion: 0.09
-Nodes (16): EngineLogStreamHandler, MessagesPigeonCodec, MessagesPigeonCodecReader, MessagesPigeonCodecReaderWriter, OnyxApplePlayerApiSetup, .codec, PictureInPictureChangedStreamHandler, PigeonError (+8 more)
+Nodes (37): subtitleExtractionResponse, SubtitleStreamInfo, runForceExtractAll(), Catalog(), isForced(), setupCatalogTestDB(), TestCatalog_BitmapTrackDoesNotShiftTextKeys(), TestCatalog_ExposesForcedAndDefault() (+29 more)
+
+### Community 291 - "use_landscape_side.dart"
+Cohesion: 0.06
+Nodes (25): add, _bothSides, cancelPending, _candidate, _clock, dispose, _events, _handle (+17 more)
+
+### Community 292 - "mediaLanguage"
+Cohesion: 0.11
+Nodes (23): mediaLanguage, episodeToTranslate, applyMediaText(), fetchSeasonTranslation(), fetchTitleTranslation(), loadEpisodesToTranslate(), tmdbGet(), translateEpisodes() (+15 more)
+
+### Community 293 - "tvos/Sources/onyx_player_apple/Messages.g.swift"
+Cohesion: 0.07
+Nodes (21): MessagesPigeonCodec, MessagesPigeonCodecReader, MessagesPigeonCodecReaderWriter, MessagesPigeonCodecWriter, PigeonError, .localizedDescription, EngineLogStreamHandler, MessagesPigeonCodec (+13 more)
 
 ### Community 294 - "request_release_sheet.dart"
-Cohesion: 0.04
-Nodes (55): accepted, ageDays, downloadUrl, episode, fromJson, id, indexer, indexerId (+47 more)
+Cohesion: 0.07
+Nodes (28): _age, _body, build, createState, _details, dispose, _error, _header (+20 more)
 
 ### Community 295 - "VideoOutput"
 Cohesion: 0.05
-Nodes (25): 2026-11-19 — phase 1, le changement de binaire, 2026-11-19 — phase 1, premier essai sur la machine de Tsuky, fusion locale dans `tsuky`, 2026-11-19 — phase 2 ouverte à tous, Automatique par défaut, Nouveau force le sans-copie, 2026-11-23 — phase 2, vérifications locales avant la version de test pour tous, Journal d'avancement, Phase 3 — 2026-11-19, documentation seulement, 1.1.2, 1.3.1 (+17 more)
+Nodes (24): 2026-11-23 — phase 2, vérifications locales avant la version de test pour tous, 1.1.2, VideoOutput, configuration_, d3d11_surface_manager_, destroyed_, handle_, pixel_buffer_ (+16 more)
 
 ### Community 296 - "render-video.cjs"
 Cohesion: 0.10
@@ -2165,8 +2206,8 @@ Cohesion: 0.07
 Nodes (26): AppBreakpoints, AppLayout, compact, expanded, imageCacheExtent, isCompact, isMedium, isWide (+18 more)
 
 ### Community 298 - "writeVideo"
-Cohesion: 0.04
-Nodes (123): metadataTransport, forgetLibraryFolderAsync(), resetAltTitlesCache(), TestResolveMovieLookupName_CategoryFolderNeverNamesMovie(), TestResolveMovieLookupName_FolderWithSeveralMoviesNamesNone(), TestResolveMovieLookupName_IgnoresSamplesWhenCounting(), TestResolveMovieLookupName_MultipartFolderIsOneMovie(), TestResolveMovieLookupName_SingleMovieFolderStillWins() (+115 more)
+Cohesion: 0.03
+Nodes (142): deletableFile, metadataTransport, movieRow, forgetLibraryFolderAsync(), applyMediaHubEvent(), resetAltTitlesCache(), TestResolveMovieLookupName_CategoryFolderNeverNamesMovie(), TestResolveMovieLookupName_FolderWithSeveralMoviesNamesNone() (+134 more)
 
 ### Community 299 - "Design System Inspired by Claude (Anthropic)"
 Cohesion: 0.05
@@ -2180,29 +2221,29 @@ Nodes (3): MediaKitVideoPlugin, Utils, .window
 Cohesion: 0.07
 Nodes (26): dependencies, flutter, description, dev_dependencies, flutter_lints, flutter_test, pigeon, environment (+18 more)
 
-### Community 302 - "retro_hours_slide.dart"
-Cohesion: 0.04
-Nodes (53): colors, compose, RetroCardSlide, summary, text, ambient, colors, compose (+45 more)
+### Community 302 - "retro_top_title_slide.dart"
+Cohesion: 0.03
+Nodes (63): colors, compose, RetroCardSlide, summary, text, ambient, colors, compose (+55 more)
 
 ### Community 303 - "retro_ambient.dart"
-Cohesion: 0.08
-Nodes (26): ambient, _AmbientPainter, _band, _bands, build, center, colors, createState (+18 more)
+Cohesion: 0.09
+Nodes (25): ambient, _band, _bands, build, center, colors, createState, didChangeDependencies (+17 more)
 
-### Community 304 - "hls_preload_io.dart"
-Cohesion: 0.03
-Nodes (51): _backward, count, finished, _forward, goTo, _held, hold, _index (+43 more)
+### Community 304 - "retro_story_controller.dart"
+Cohesion: 0.09
+Nodes (19): _backward, count, finished, _forward, goTo, _held, hold, _index (+11 more)
 
-### Community 305 - "tv_focus.dart"
-Cohesion: 0.02
-Nodes (100): PlayerPopupBackIntent, _UpOneLevelAction, build, child, _legacyDelegates, LegacyMaterialBridge, legacyThemeOf, _legacyThemes (+92 more)
+### Community 305 - "tv_dpad_focusable.dart"
+Cohesion: 0.06
+Nodes (32): autofocus, borderRadius, build, child, childFocus, _containedStep, contextMenuFor, _contextMenus (+24 more)
 
 ### Community 306 - "0105-lecteur-natif-sur-apple-tv.md"
 Cohesion: 0.08
 Nodes (24): ADR-0105 — Un `AVPlayerViewController` natif pour le lecteur de l'Apple TV, Conséquences, Contexte, Décision, Parité avec l'interface Onyx (2026-11-05), ADR-0106 — Sources sans décodeur matériel sur l'écran natif d'Apple TV : HLS transcodé, Conséquences, Contexte (+16 more)
 
 ### Community 307 - "request_season_picker_sheet.dart"
-Cohesion: 0.02
-Nodes (87): RequestMediaStatus, RequestMediaStatusX, _asRequestItem, firstMatch, openCatalogItem, openCollection, openPerson, _openRequestFor (+79 more)
+Cohesion: 0.03
+Nodes (59): RequestMediaDetails, RequestMediaDetailsOffer, RequestMediaItem, RequestMediaStatus, RequestMediaStatusX, _beamX, build, _cache (+51 more)
 
 ### Community 308 - "WindowFullScreen"
 Cohesion: 0.08
@@ -2218,11 +2259,11 @@ Nodes (5): Breakpoints: Content-Driven, Text Overflow & Wrapping, Changes, Dialo
 
 ### Community 311 - "_VideoOutputManager"
 Cohesion: 0.06
-Nodes (25): media_kit_video_plugin_class_init(), media_kit_video_plugin_dispose(), media_kit_video_plugin_handle_method_call(), media_kit_video_plugin_init(), media_kit_video_plugin_new(), media_kit_video_plugin_register_with_registrar(), _MediaKitVideoPlugin, channel (+17 more)
+Nodes (26): media_kit_video_plugin_class_init(), media_kit_video_plugin_dispose(), media_kit_video_plugin_handle_method_call(), media_kit_video_plugin_init(), media_kit_video_plugin_new(), media_kit_video_plugin_register_with_registrar(), _MediaKitVideoPlugin, channel (+18 more)
 
 ### Community 312 - "live-copy-edit-agent.mjs"
 Cohesion: 0.08
-Nodes (41): Animation, Baseline UI, Components, Design, How to use, Interaction, Layout, Performance (+33 more)
+Nodes (40): Animation, Baseline UI, Components, Design, How to use, Interaction, Layout, Performance (+32 more)
 
 ### Community 313 - "Design System Inspired by Composio"
 Cohesion: 0.05
@@ -2230,7 +2271,7 @@ Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 
 ### Community 314 - "tv_link_scanner_screen.dart"
 Cohesion: 0.06
-Nodes (31): action, body, build, _buildBusy, _buildCameraError, _buildDone, _buildFailed, _buildScanner (+23 more)
+Nodes (29): action, body, build, _buildBusy, _buildCameraError, _buildDone, _buildFailed, _buildScanner (+21 more)
 
 ### Community 315 - "Design System Inspired by Clay"
 Cohesion: 0.05
@@ -2240,17 +2281,17 @@ Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 Cohesion: 0.05
 Nodes (38): SharedMediaInfo, after, episode, episodes, episodesOf, finished, fromJson, info (+30 more)
 
-### Community 317 - "settings_screen.dart"
-Cohesion: 0.06
-Nodes (33): _AccountCard, autofocus, build, categories, category, compact, _CompactSettings, _CompactSettingsState (+25 more)
+### Community 317 - "tv_pane_region.dart"
+Cohesion: 0.09
+Nodes (21): _RowPolicy, _ahead, build, child, createState, dispose, firstOf, inDirection (+13 more)
 
 ### Community 318 - "PlayerController"
 Cohesion: 0.06
-Nodes (26): PlayerController, audioLanguageGapWith, awaitAudioLanguage, _carry, continueWithoutAudioLanguage, _directPlayCannotShowDolbyVision, directPlayHasWrongColours, _dolbyVisionNeedsServer (+18 more)
+Nodes (26): PlayerController, audioLanguageGapWith, awaitAudioLanguage, continueWithoutAudioLanguage, _directPlayCannotShowDolbyVision, directPlayHasWrongColours, _dolbyVisionNeedsServer, hasSubtitleTracks (+18 more)
 
 ### Community 319 - "user.dart"
 Cohesion: 0.06
-Nodes (31): all, avatar, copyWith, createdAt, deleteMedia, expiresAt, fromJson, grants (+23 more)
+Nodes (33): all, avatar, canEditProfile, copyWith, createdAt, deleteMedia, expiresAt, fromJson (+25 more)
 
 ### Community 320 - "captureElementToBlob"
 Cohesion: 0.14
@@ -2260,9 +2301,9 @@ Nodes (18): averageRgb01(), captureElementFromRenderedAncestor(), captureElement
 Cohesion: 0.05
 Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+31 more)
 
-### Community 322 - "hero_carousel.dart"
-Cohesion: 0.05
-Nodes (37): _advance, _advances, autofocusPlay, _autoTimer, build, _clock, _count, createState (+29 more)
+### Community 322 - "previewGenerator"
+Cohesion: 0.17
+Nodes (11): previewGenerator, previewGenerator, newPreviewSet(), previewCacheBytes(), previewCount(), previewInterval(), TestPreviewIntervalStaysWithinBounds(), waitPreviewCall() (+3 more)
 
 ### Community 323 - "Design System Inspired by Nike"
 Cohesion: 0.05
@@ -2273,12 +2314,12 @@ Cohesion: 0.09
 Nodes (46): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildSteerProcessingDots(), canRestoreManualEditElement(), clearStoredManualApplyState(), detectPageTheme() (+38 more)
 
 ### Community 325 - "Any"
-Cohesion: 0.07
-Nodes (17): MessagesPigeonInternal, nilOrValue(), OnyxAppleDeviceCapabilities, .description, OnyxApplePictureInPicture, .description, OnyxApplePlayerStatus, .description (+9 more)
+Cohesion: 0.08
+Nodes (10): MessagesPigeonInternal, nilOrValue(), OnyxAppleDeviceCapabilities, .description, OnyxAppleSubtitleBitmap, .description, OnyxAppleSubtitleFrame, .description (+2 more)
 
-### Community 326 - "testing.T"
-Cohesion: 0.01
-Nodes (299): calendarFixture, CalendarResponse, netErr, tmdbRoundTrip, fakeSeerr, Client(), lineCount(), TestNoFileOutgrowsItsSubject() (+291 more)
+### Community 326 - "desktop_search_controller.dart"
+Cohesion: 0.09
+Nodes (19): activate, ActivateHit, arrow, attach, _browsing, _columns, current, detach (+11 more)
 
 ### Community 327 - "request_transfer.dart"
 Cohesion: 0.03
@@ -2294,15 +2335,11 @@ Nodes (25): byYou, code, device, expectedPosition, fromJson, isHost, isRunning, 
 
 ### Community 330 - "LibraryProvider"
 Cohesion: 0.01
-Nodes (238): LibraryFolders, LibraryProvider, _autoPlayOnce, build, _loadShowData, _localFiles, _onSeasonChanged, _refreshResumeEpisode (+230 more)
+Nodes (240): LibraryFolders, api, _backdropPatience, cached, details, _detailsForFlight, _flightRoute, measureCard (+232 more)
 
 ### Community 331 - "env"
 Cohesion: 0.09
 Nodes (39): steps, steps, steps, steps, steps, steps, BUILD_ANDROID, BUILD_IOS (+31 more)
-
-### Community 332 - "VideoOutput"
-Cohesion: 0.07
-Nodes (4): TextureSW, TextureSWContext, VideoOutput, .videoSize
 
 ### Community 335 - "Design System Inspired by Binance.US"
 Cohesion: 0.05
@@ -2316,25 +2353,25 @@ Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 Cohesion: 0.07
 Nodes (26): StorageDetails, StorageItem, at, build, createState, current, _delete, _deleting (+18 more)
 
-### Community 338 - "package:flutter/gestures.dart"
-Cohesion: 0.02
-Nodes (59): AppScrollBehavior, dy, playerWheelVolumeDelta, playerWheelVolumeStep, SeasonProgressRing, main, host, main (+51 more)
+### Community 338 - "return"
+Cohesion: 0.03
+Nodes (57): AppScrollBehavior, episodeTag, null, releaseFolderHint, chromeMayAutoHide, true, endTolerance, seconds (+49 more)
 
 ### Community 339 - "Design System Inspired by Uber"
 Cohesion: 0.05
 Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+31 more)
 
 ### Community 340 - "app_motion.dart"
-Cohesion: 0.08
-Nodes (22): ambient, AppMotion, curve, emphasis, fade, flip, flipCurve, focus (+14 more)
+Cohesion: 0.05
+Nodes (34): ambient, AppMotion, curve, emphasis, fade, flip, flipCurve, focus (+26 more)
 
 ### Community 341 - "DownloadKeepAliveService"
 Cohesion: 0.10
 Nodes (7): Utils, DownloadKeepAliveService, DownloadNotice, State, RUNNING, STARTING, STOPPED
 
-### Community 342 - "retro_confetti.dart"
-Cohesion: 0.09
-Nodes (21): build, _clock, color, colors, _ConfettiPainter, createState, didChangeDependencies, dispose (+13 more)
+### Community 342 - "bool get"
+Cohesion: 0.06
+Nodes (29): isSeerr, label, parse, urlExample, wire, clear, _expanded, isActive (+21 more)
 
 ### Community 343 - "Design System Inspired by Cal.com"
 Cohesion: 0.05
@@ -2345,28 +2382,28 @@ Cohesion: 0.05
 Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+31 more)
 
 ### Community 345 - "context.Context"
-Cohesion: 0.03
-Nodes (101): contentKey, embyAuthResult, embyIndex, embyItem, embyItemsPage, embySyncResult, embyVerdict, linkRow (+93 more)
+Cohesion: 0.08
+Nodes (21): embyAuthResult, embyIndex, embyAuthenticate(), embyAuthorization(), embyLibraryQuery(), embyRequest(), embyLink, isEmbyAuthError() (+13 more)
 
 ### Community 346 - "models/calendar.dart"
 Cohesion: 0.07
 Nodes (28): backdropUrl, CalendarDesktopFilter, CalendarEntryKind, CalendarSource, CalendarViewMode, date, episodeMediaId, episodeName (+20 more)
 
-### Community 347 - "playback_rescue.dart"
-Cohesion: 0.05
-Nodes (34): _absorbJump, _anchorMs, expectJumpTo, _frozen, FrozenClock, _jumpTargetMs, jumpToleranceMs, _jumpWait (+26 more)
+### Community 347 - "tv_region.dart"
+Cohesion: 0.06
+Nodes (25): build, child, controlRows, controls, entersAtStart, entersAtTop, grid, id (+17 more)
 
 ### Community 348 - "critique.md"
 Cohesion: 0.09
 Nodes (21): Action Summary, Ask the User, Assessment A: Design Review, Assessment B: Detector + Browser Evidence, Assessment Orchestration, Design Health Score, Design Specificity Verdict, Generate Combined Critique Report (+13 more)
 
-### Community 349 - "frame_timeline.dart"
-Cohesion: 0.08
-Nodes (24): at, _budgetMicros, call, close, connect, durations, main, ms (+16 more)
+### Community 349 - "otp_code_dialog.dart"
+Cohesion: 0.07
+Nodes (25): acceptsRecoveryCode, build, _busy, _code, codes, _codeStep, createState, dispose (+17 more)
 
-### Community 350 - "index_test.go"
-Cohesion: 0.29
-Nodes (16): exportDay(), exportFiles(), exportServer(), filledIndex(), gz(), indexOf(), openTestIndex(), TestExportDayWaitsForThePublication() (+8 more)
+### Community 350 - "request_release.dart"
+Cohesion: 0.07
+Nodes (27): accepted, ageDays, downloadUrl, episode, fromJson, id, indexer, indexerId (+19 more)
 
 ### Community 351 - "EngineLogRelay"
 Cohesion: 0.14
@@ -2388,9 +2425,9 @@ Nodes (21): dependencies, flutter, plugin_platform_interface, description, dev_d
 Cohesion: 0.05
 Nodes (39): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+31 more)
 
-### Community 356 - "onyx_skip_intro_button.dart"
-Cohesion: 0.02
-Nodes (118): _arrivalAt, _arrived, autoSkipIn, build, _buildPellicule, capsule, createState, didUpdateWidget (+110 more)
+### Community 356 - "account_menu_route.dart"
+Cohesion: 0.06
+Nodes (31): designWidth, factorFor, layer, PlayerTvScale, AccountMenuAction, AccountMenuChoice, AccountMenuProfile, _AccountMenuRoute (+23 more)
 
 ### Community 357 - "onyx_player_android/pubspec.yaml"
 Cohesion: 0.09
@@ -2401,20 +2438,20 @@ Cohesion: 0.05
 Nodes (38): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+30 more)
 
 ### Community 359 - "services/watch_party_invites.dart"
-Cohesion: 0.06
-Nodes (29): accept, _apply, _cancel, _clearInvites, _clock, decline, dispose, expiresAt (+21 more)
+Cohesion: 0.04
+Nodes (46): _ask, baselineTimeout, changePause, fetch, _generation, heldAtLeast, _holdTimer, idlePause (+38 more)
 
-### Community 360 - "new_episode_watch.dart"
-Cohesion: 0.06
-Nodes (29): auth, dispose, navigatorKey, NewEpisodeOpener, open, _opening, _pending, _tryOpen (+21 more)
+### Community 360 - "join_watch_party_dialog.dart"
+Cohesion: 0.10
+Nodes (18): authProvider, build, _code, context, createState, dispose, _error, _join (+10 more)
 
 ### Community 361 - "Design System Inspired by Sanity"
 Cohesion: 0.05
 Nodes (38): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+30 more)
 
-### Community 363 - "VoidCallback?"
-Cohesion: 0.02
-Nodes (96): UpcomingEpisode, atLaunch, build, episode, gap, LanguageGapOverlay, onContinue, onDismiss (+88 more)
+### Community 363 - "player_screen_flow.dart"
+Cohesion: 0.07
+Nodes (27): _applySleepTimer, _askLaunchLanguage, _askStillWatching, _autoAdvanceToNextEpisode, _autoSkipIntro, _confirmStillWatching, _continueAtLaunch, _continueInOfferedLanguage (+19 more)
 
 ### Community 364 - "ADR-0073 — Ce que la bibliothèque a par TMDB, un lien qui ouvre une fiche, et « Mes demandes »"
 Cohesion: 0.40
@@ -2436,21 +2473,21 @@ Nodes (20): dependencies, flutter, description, dev_dependencies, flutter_lints,
 Cohesion: 0.10
 Nodes (20): package, pluginClass, dependencies, flutter, description, dev_dependencies, flutter_lints, environment (+12 more)
 
-### Community 369 - "install_origin_formats.dart"
-Cohesion: 0.04
-Nodes (36): saveRetroImage, apkOriginBlockId, apkSigningBlockFooterLength, _apkSigningBlockMagic, apkSigningBlockSize, apkSigningBlockValue, at, data (+28 more)
+### Community 369 - "hls_preload_io.dart"
+Cohesion: 0.02
+Nodes (80): saveRetroImage, fileName, image, pixelRatio, RetroShare, savesFile, share, _arriving (+72 more)
 
 ### Community 370 - "device_video.dart"
 Cohesion: 0.07
-Nodes (27): basename, contains, deviceVideoIdFor, DeviceVideoProgress, deviceVideoTitle, durationSeconds, folder, fraction (+19 more)
+Nodes (28): basename, contains, DeviceVideo, deviceVideoIdFor, DeviceVideoProgress, deviceVideoTitle, durationSeconds, folder (+20 more)
 
 ### Community 371 - "Design System Inspired by Cohere"
 Cohesion: 0.05
 Nodes (37): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+29 more)
 
 ### Community 372 - "live-commit-manual-edits.mjs"
-Cohesion: 0.08
-Nodes (65): allEntryIds(), argVal(), buildRepairBatch(), candidatesForEntry(), changedFilesSinceSnapshot(), clearAppliedEntries(), collectApplyOwnedFiles(), collectRollbackFiles() (+57 more)
+Cohesion: 0.10
+Nodes (50): allEntryIds(), argVal(), buildRepairBatch(), candidatesForEntry(), changedFilesSinceSnapshot(), clearAppliedEntries(), collectApplyOwnedFiles(), collectRollbackFiles() (+42 more)
 
 ### Community 374 - "still_watching_settings.dart"
 Cohesion: 0.07
@@ -2464,9 +2501,9 @@ Nodes (35): accountId, baseUrl, _dio, _libraryLists, mediaFailover, getEpisodeCh
 Cohesion: 0.05
 Nodes (37): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+29 more)
 
-### Community 377 - "resetSettings"
-Cohesion: 0.24
-Nodes (14): LoadCache(), errorOf(), TestAnExistingRequestSetupIsNeverBlocked(), TestARequestServiceIsAcceptedOnceATMDBKeyExists(), TestARequestServiceIsRefusedWithoutATMDBKey(), TestTheTMDBKeyCannotBeClearedInTheSameRequestAsAService(), clearSettings(), putSettings() (+6 more)
+### Community 377 - "retro_card_reveal.dart"
+Cohesion: 0.10
+Nodes (16): actionsHeight, _at, build, createState, data, didChangeDependencies, dispose, duration (+8 more)
 
 ### Community 378 - "onyx_brightness_slider.dart"
 Cohesion: 0.08
@@ -2484,25 +2521,25 @@ Nodes (26): announcements, calendar, capabilities, libraries, mediaHubLinkTest, 
 Cohesion: 0.05
 Nodes (37): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+29 more)
 
-### Community 382 - "keyframes_matroska.go"
+### Community 382 - "keyframes_test.go"
+Cohesion: 0.07
+Nodes (75): part, view, zipEnd, bundlePrefix(), marker(), readZipEnd(), Stamp(), stampAPK() (+67 more)
+
+### Community 383 - "../../theme/app_colors.dart"
+Cohesion: 0.01
+Nodes (158): build, command, SetupCodeHint, build, DeviceLibraryEntryTile, DeviceLibraryLoginLink, enabled, build (+150 more)
+
+### Community 384 - "retro_entrance.dart"
 Cohesion: 0.10
-Nodes (45): part, view, zipEnd, bundlePrefix(), marker(), readZipEnd(), Stamp(), stampAPK() (+37 more)
-
-### Community 383 - "onyx_dialog.dart"
-Cohesion: 0.06
-Nodes (28): action, _ActionRow, actions, autofocus, barrierDismissible, build, _Capsule, child (+20 more)
-
-### Community 384 - "constants.mjs"
-Cohesion: 0.12
-Nodes (18): checkElementItalicSerif(), checkItalicSerif(), checkPageTypography(), extractGoogleFontFamilies(), normalizeGoogleFontFamilyParam(), resolveSerif(), firstOverusedGoogleFont(), checkPageTypography() (+10 more)
+Nodes (19): animation, build, child, _controller, createState, delay, didChangeDependencies, dispose (+11 more)
 
 ### Community 385 - "OnyxBackgroundDownloadsPlugin"
 Cohesion: 0.09
 Nodes (11): background_color, description, display, icons, name, orientation, prefer_related_applications, short_name (+3 more)
 
-### Community 386 - ".setUp"
-Cohesion: 0.21
-Nodes (3): OnyxApplePlaybackStats, .description, OnyxApplePlayerApi
+### Community 386 - "onyx_player_apple/Sources/onyx_player_apple/Messages.g.swift"
+Cohesion: 0.11
+Nodes (18): EngineLogStreamHandler, OnyxApplePictureInPicture, .description, OnyxApplePlaybackStats, .description, OnyxApplePlayerApi, OnyxApplePlayerApiSetup, .codec (+10 more)
 
 ### Community 387 - "Banc de qualité de lecture"
 Cohesion: 0.11
@@ -2516,13 +2553,13 @@ Nodes (37): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 Cohesion: 0.05
 Nodes (36): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+28 more)
 
-### Community 390 - "onyx_loading_ring.dart"
+### Community 390 - "_"
 Cohesion: 0.06
-Nodes (31): _arrival, breathes, breathFloor, build, createState, _cycle, defaultSize, didChangeDependencies (+23 more)
+Nodes (34): _, build, _changed, createState, dates, dispose, duration, _failed (+26 more)
 
-### Community 391 - "tv_focus_memory.dart"
-Cohesion: 0.08
-Nodes (24): addLead, build, child, createState, didChangeDependencies, dispose, _enterAtTop, entersAtStart (+16 more)
+### Community 391 - "account_menu_panel.dart"
+Cohesion: 0.02
+Nodes (84): autofocus, build, busy, children, createState, didUpdateWidget, _digits, _erase (+76 more)
 
 ### Community 392 - "Design System Inspired by MiniMax"
 Cohesion: 0.05
@@ -2533,7 +2570,7 @@ Cohesion: 0.07
 Nodes (22): createdAt, fromEnvelope, fromJson, id, message, ServerAnnouncement, title, main (+14 more)
 
 ### Community 394 - "PictureInPictureBridge"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (5): PictureInPictureBridge, .isPaused, .isSupported, .timeRange, PictureInPictureDelegate
 
 ### Community 395 - "documentRefForElement"
@@ -2558,43 +2595,43 @@ Nodes (36): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 
 ### Community 400 - "tv_focus_panes.dart"
 Cohesion: 0.08
-Nodes (25): admits, _boundary, boundaryOf, build, child, _contains, createState, didChangeDependencies (+17 more)
+Nodes (24): admits, _boundary, boundaryOf, build, child, _contains, createState, didChangeDependencies (+16 more)
 
 ### Community 401 - "retro_pen.dart"
 Cohesion: 0.08
 Nodes (22): arm, canvas, circle, clipped, command, ellipse, fill, i (+14 more)
 
 ### Community 402 - "hero_living_backdrop.dart"
-Cohesion: 0.06
-Nodes (30): _advance, alignment, animate, build, caption, child, createState, crossfade (+22 more)
+Cohesion: 0.04
+Nodes (45): alignment, build, child, createState, didUpdateWidget, _duration, frameFor, nextEpisodeAlignment (+37 more)
 
 ### Community 403 - "../../../utils/app_platform.dart"
-Cohesion: 0.02
-Nodes (110): _channel, DisplayFrameRate, _enabled, initialize, matchTo, _preferenceKey, release, requested (+102 more)
+Cohesion: 0.01
+Nodes (200): _channel, DisplayFrameRate, _enabled, initialize, matchTo, _preferenceKey, release, requested (+192 more)
 
 ### Community 404 - "caches_directory_repository_io.dart"
-Cohesion: 0.09
-Nodes (18): CachesDirectoryRepository, close, databaseName, delete, deleteAll, deleteDataFile, exists, getAllObjects (+10 more)
+Cohesion: 0.06
+Nodes (25): extension, file, folder, saveRetroImage, stem, writeAsBytes, CachesDirectoryRepository, close (+17 more)
 
 ### Community 405 - "time.Time"
-Cohesion: 0.04
-Nodes (52): line, writer, appPresence, cachedSession, Device, peerBackoff, PeerServer, PlaybackLogLine (+44 more)
+Cohesion: 0.02
+Nodes (113): Trust, line, writer, appPresence, cachedSession, Device, HistoryEntry, peerBackoff (+105 more)
 
 ### Community 406 - "AppDelegate"
 Cohesion: 0.07
 Nodes (4): AppDelegate, AppDelegate, AppDelegate, NavigationSoundChannel
 
-### Community 407 - "core.py"
-Cohesion: 0.10
-Nodes (8): No-argument routing: the context-aware menu, BM25, detect_domain(), _load_csv(), _search_csv(), search_stack(), Phase 4 — Tenue des barreaux et nouvel Auto, Reste à faire (côté client, pour finir les phases 4 et 5)
+### Community 407 - "5. Phases"
+Cohesion: 0.07
+Nodes (24): BM25, 1. La tenue des barreaux dans `/tracks`, 2. La correction du profil, 3. Un fichier qui fait ramer une session, 4. `suggested_quality` dans `/health`, 5. Le retrait unifié, Conséquences, Contexte (+16 more)
 
-### Community 408 - "Map"
-Cohesion: 0.01
-Nodes (124): kEnglish, buffer, foldForSearch, _folds, _leadingArticle, null, pendingSpace, q (+116 more)
+### Community 408 - "watch_party_session_test.dart"
+Cohesion: 0.06
+Nodes (29): _WatchPartyBinding, WatchPartyPlayer, applyPlaying, applyRateFactor, applySeek, createWatchParty, current, _FakePartyApi (+21 more)
 
-### Community 409 - "previewGenerator"
-Cohesion: 0.09
-Nodes (24): TestTicketIssuanceAndProtectedRange(), streamDebugEnabled(), StreamMedia(), GetMediaSubtitle(), nullFloat(), PersistProbeAfterLiveProbe(), ProbeAndPersist(), Protect() (+16 more)
+### Community 409 - ".handleStart"
+Cohesion: 0.05
+Nodes (43): mediaTracksResponse, LoadActiveArea(), markActiveArea(), ActiveArea, rungsBelow(), TestRungsBelow_FollowTheMenuDownward(), clampInt(), isTruthy() (+35 more)
 
 ### Community 411 - "Design System Inspired by MongoDB"
 Cohesion: 0.05
@@ -2648,21 +2685,21 @@ Nodes (35): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typograph
 Cohesion: 0.08
 Nodes (19): ADR-0032 Durcissement de l'authentification, Limite de corps de requete 8 Mio (body_limit.go), Refus des adresses link-local, multicast et non specifiees (httpx), Seaux a jetons par adresse et par compte (ratelimit.go), Jetons de session haches SHA-256 (session_tokens.go, migration 13), ADR-0037 Liens de partage publics sans compte, Droit share_media (administration, migration 14), Lecteur Onyx en invite (SharedLinkApiClient) (+11 more)
 
-### Community 426 - "retro_card_reveal.dart"
-Cohesion: 0.10
-Nodes (16): actionsHeight, _at, build, createState, data, didChangeDependencies, dispose, duration (+8 more)
+### Community 426 - "player_engine.dart"
+Cohesion: 0.03
+Nodes (50): describe, HardwareDecoding, HardwareDecodingPreference, initialize, mpvValue, mpvValueFor, noteZeroCopyFailure, overrideWith (+42 more)
 
 ### Community 427 - "auto_download_test.dart"
 Cohesion: 0.08
 Nodes (24): DownloadStatus, ApiAutoDownloadCatalog, AutoDownloadCatalog, allEpisodesOf, always, available, _Catalog, catalogOf (+16 more)
 
-### Community 428 - "NSObject"
-Cohesion: 0.04
-Nodes (9): ResizableTextureProtocol, SafeResizableTexture, UtilsProtocol, ResizableTextureProtocol, SafeResizableTexture, UtilsProtocol, ResizableTextureProtocol, SafeResizableTexture (+1 more)
+### Community 428 - "FlutterTexture"
+Cohesion: 0.07
+Nodes (5): SafeResizableTexture, ResizableTextureProtocol, SafeResizableTexture, ResizableTextureProtocol, SafeResizableTexture
 
-### Community 429 - "retro_entrance.dart"
-Cohesion: 0.10
-Nodes (19): animation, build, child, _controller, createState, delay, didChangeDependencies, dispose (+11 more)
+### Community 429 - "qualityPreset"
+Cohesion: 0.05
+Nodes (43): canonicalVideoCodec(), encoderThreads(), TestEncoderThreads_FollowTheAvailableCoresUpToTheCap(), TestSoftwareEncoder_ThreadsFlagUsesTheAvailableCores(), encoderRuns(), encoderWorks(), TranscodeOptions, VideoEncoder (+35 more)
 
 ### Community 430 - "carried_subtitle.dart"
 Cohesion: 0.08
@@ -2681,36 +2718,36 @@ Cohesion: 0.06
 Nodes (34): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+26 more)
 
 ### Community 434 - "ref_node_path"
-Cohesion: 0.07
-Nodes (47): cli(), COMMON_DEV_PORTS, devServerSignals(), gatherSignals(), gitSignals(), hasCode(), latestCritique(), probePort() (+39 more)
+Cohesion: 0.05
+Nodes (59): coerceSlug(), listSnapshotsForSlug(), main(), nowFilenameStamp(), parseFrontmatter(), readLatestSnapshot(), readTrend(), serializeFrontmatter() (+51 more)
 
 ### Community 435 - "D3D11SurfaceManager"
-Cohesion: 0.08
-Nodes (14): Conséquences, 2026-11-19 — phase 2 commencée avant la porte de la phase 1, les deux rendus cohabitent, AdapterInfo, description, device_id, driver_version, vendor_id, D3D11SurfaceManager (+6 more)
+Cohesion: 0.05
+Nodes (28): 2026-11-19 — phase 1, le changement de binaire, 2026-11-19 — phase 1, premier essai sur la machine de Tsuky, fusion locale dans `tsuky`, 2026-11-19 — phase 2 commencée avant la porte de la phase 1, les deux rendus cohabitent, 2026-11-19 — phase 2 ouverte à tous, Automatique par défaut, Nouveau force le sans-copie, ADR-0158 — Sous Windows, le libmpv officiel de mpv, puis le rendu D3D11 de libmpv, Conséquences, Contexte, Décision (+20 more)
 
 ### Community 436 - "Design System Inspired by SpaceX"
 Cohesion: 0.06
 Nodes (34): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+26 more)
 
-### Community 437 - "onyx_panel_surface.dart"
-Cohesion: 0.06
-Nodes (30): _PlacementLayout, _BelowAnchor, _CardLayout, alignLeft, alignment, anchor, animation, below (+22 more)
+### Community 437 - "player_status_panels.dart"
+Cohesion: 0.07
+Nodes (27): build, busy, centreAt, _copied, _CopyLogButton, _CopyLogButtonState, createState, deviceName (+19 more)
 
 ### Community 438 - "jobs"
 Cohesion: 0.07
 Nodes (28): env, if, needs, runs-on, if, needs, runs-on, if (+20 more)
 
-### Community 439 - "Choix de l'encodeur H.264 (VIDEO_ENCODER, encoder.go)"
-Cohesion: 0.10
-Nodes (17): ADR-0023 Encodeur materiel optionnel, Choix de l'encodeur H.264 (VIDEO_ENCODER, encoder.go), h264_nvenc (NVIDIA), h264_qsv (Intel QuickSync), h264_videotoolbox (Apple), libx264 (defaut logiciel), VAAPI (absent, exige hwupload dans le graphe de filtres), Conséquences (+9 more)
+### Community 439 - "transcodage-adaptatif.md"
+Cohesion: 0.15
+Nodes (11): ADR-0023 Encodeur materiel optionnel, Conséquences, Contexte, Décision, libplacebo prend le périphérique Vulkan le plus rapide du serveur, Vu sur un serveur Intel, Écarté, Conséquences (+3 more)
 
 ### Community 440 - "animate.md"
 Cohesion: 0.12
 Nodes (14): Accessibility and control, Choose material by meaning, Find the job, Implement to the runtime, Set the motion thesis, Timing and easing, Verify, Visitor mode (+6 more)
 
-### Community 441 - "models/otp.dart"
-Cohesion: 0.09
-Nodes (21): challenge, enabled, fromJson, _label, OtpChallenge, OtpLoginResult, OtpSetup, parse (+13 more)
+### Community 441 - "playback_reporter_test.dart"
+Cohesion: 0.11
+Nodes (14): PlaybackReporter, api, calls, failUploads, historyIds, lastFinished, main, position (+6 more)
 
 ### Community 442 - "onAnnotDown"
 Cohesion: 0.24
@@ -2718,35 +2755,35 @@ Nodes (15): beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), can
 
 ### Community 443 - "media_kit_video/CHANGELOG.md"
 Cohesion: 0.06
-Nodes (33): 0.0.1, 0.0.10, 0.0.11, 0.0.12, 0.0.2, 0.0.3, 0.0.4, 0.0.5 (+25 more)
+Nodes (34): 0.0.1, 0.0.10, 0.0.11, 0.0.12, 0.0.2, 0.0.3, 0.0.4, 0.0.5 (+26 more)
 
 ### Community 444 - "tv_control_rows.dart"
+Cohesion: 0.05
+Nodes (36): build, _candidates, child, createState, didChangeDependencies, dispose, _entryFor, inDirection (+28 more)
+
+### Community 445 - "setupActivityTestDB"
 Cohesion: 0.04
-Nodes (45): build, _candidates, child, createState, didChangeDependencies, dispose, _entryFor, inDirection (+37 more)
+Nodes (67): activePlayback, activityFixture, historyRow, NowPlaying, personalFixture, PlaybackHandoff, PlaybackReport, RemotePlayback (+59 more)
 
-### Community 445 - "InitDB"
-Cohesion: 0.03
-Nodes (109): migration, seededLibrary, activityFixture, historyRow, personalFixture, retroFixture, titleToTranslate, Verdict (+101 more)
+### Community 446 - "request_season_panel.dart"
+Cohesion: 0.06
+Nodes (31): RequestEpisode, RequestSeason, _arrived, _body, build, cache, _canSearch, createState (+23 more)
 
-### Community 446 - "player_key_routing.dart"
-Cohesion: 0.10
-Nodes (25): delta, direction, isArrow, key, match, pauseInfoShown, PlayerBackKeyEnd, PlayerKeyAction (+17 more)
-
-### Community 447 - "season_episode_focus_test.dart"
-Cohesion: 0.10
-Nodes (17): build, count, createState, dispose, _episode, finder, _focus, main (+9 more)
+### Community 447 - "library_screen.dart"
+Cohesion: 0.07
+Nodes (17): build, createState, dispose, embedded, _entries, _filters, _filtersOpen, _grid (+9 more)
 
 ### Community 448 - "Design System Inspired by Spotify"
 Cohesion: 0.06
 Nodes (33): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+25 more)
 
-### Community 449 - "tv_touchpad.dart"
-Cohesion: 0.02
-Nodes (92): debugNativeOverride, gateRepeatInterval, install, interval, native, TvRepeatCadence, alignmentFor, data (+84 more)
+### Community 449 - "poster_picker_sheet_test.dart"
+Cohesion: 0.10
+Nodes (17): copyWithPoster, _current, _fanart, getRemotePosters, main, _movie, _offer, _PosterApi (+9 more)
 
 ### Community 450 - "hook-before-edit.mjs"
-Cohesion: 0.10
-Nodes (47): allow(), bumpCursorDenial(), cursorBlockMessage(), deny(), detectProposedHtml(), done(), escapeRegExp(), findingSignature() (+39 more)
+Cohesion: 0.09
+Nodes (46): allow(), bumpCursorDenial(), cursorBlockMessage(), deny(), detectProposedHtml(), done(), escapeRegExp(), findingSignature() (+38 more)
 
 ### Community 451 - "release.yml"
 Cohesion: 0.09
@@ -2756,29 +2793,29 @@ Nodes (18): concurrency, cancel-in-progress, group, env, FLUTTER_VERSION, IMAGE_
 Cohesion: 0.15
 Nodes (15): env, if, needs, runs-on, continue-on-error, env, if, needs (+7 more)
 
-### Community 453 - "tv_sections.dart"
-Cohesion: 0.02
-Nodes (108): RetroBackground, RetroUnits, LiteScope, _afterFrame, _afterResume, _back, backKeysFor, build (+100 more)
+### Community 453 - "tv_focusable.dart"
+Cohesion: 0.05
+Nodes (30): autofocus, borderRadius, build, card, child, childFocus, createState, dispose (+22 more)
 
 ### Community 454 - "2026-11-30-fytroz-l-onglet-demandes-a-deux-vues-et-suit-ses-demandes.md"
-Cohesion: 0.04
-Nodes (38): ADR-0089 — MediaHub, compagnon de demandes d'Onyx par son API v1, Conséquences, Contexte, Décision, ADR-0090 — Se connecter à MediaHub avec son compte Onyx, Conséquences, Contexte, Décision (+30 more)
+Cohesion: 0.06
+Nodes (30): ADR-0089 — MediaHub, compagnon de demandes d'Onyx par son API v1, Conséquences, Contexte, Décision, ADR-0090 — Se connecter à MediaHub avec son compte Onyx, Conséquences, Contexte, Décision (+22 more)
 
 ### Community 455 - "series_track_memory.dart"
 Cohesion: 0.07
 Nodes (29): _acceptedKey, acceptedWithout, acceptOtherLanguage, _api, _audioField, _awaitedAudioField, _CachedChoice, _cacheKey (+21 more)
 
-### Community 456 - "season_hover_preview.dart"
+### Community 456 - "tv_back.dart"
 Cohesion: 0.06
-Nodes (30): _Appear, build, child, closeDelay, _closeTimer, createState, dispose, _enter (+22 more)
+Nodes (32): _back, build, child, claim, claimKey, createState, defaultWindow, didChangeDependencies (+24 more)
 
 ### Community 457 - "Design System Inspired by BMW"
 Cohesion: 0.06
 Nodes (32): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+24 more)
 
-### Community 458 - "AnimationController"
-Cohesion: 0.07
-Nodes (26): _Arc, build, _chevronOpacity, _chevrons, _controller, createState, didUpdateWidget, dispose (+18 more)
+### Community 458 - "retro_confetti.dart"
+Cohesion: 0.09
+Nodes (21): build, _clock, color, colors, _ConfettiPainter, createState, didChangeDependencies, dispose (+13 more)
 
 ### Community 459 - "updates"
 Cohesion: 0.14
@@ -2796,29 +2833,33 @@ Nodes (15): with, build-args, cache, cache-from, cache-to, channel, context, flu
 Cohesion: 0.07
 Nodes (28): build, countsByDay, day, delta, height, horizontalPadding, icon, isSelected (+20 more)
 
-### Community 463 - "watchListStore"
-Cohesion: 0.41
-Nodes (14): AddWatchListMember(), ListWatchListPeople(), RemoveWatchListMember(), AddWatchListItem(), CreateWatchList(), DeleteWatchList(), GetWatchList(), listIDParam() (+6 more)
+### Community 463 - "onyx_player.dart"
+Cohesion: 0.07
+Nodes (27): _api, applyTuning, create, deviceCapabilities, _id, _nativeStatuses, OnyxPlayer, open (+19 more)
 
 ### Community 464 - "Design System Inspired by Figma"
 Cohesion: 0.06
 Nodes (31): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+23 more)
 
 ### Community 465 - "OnyxApplePlaybackState"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (21): OnyxApplePlaybackState, buffering, ended, idle, ready, OnyxApplePlayerErrorKind, source, unknown (+13 more)
 
-### Community 466 - "TranscodeSession"
-Cohesion: 0.08
-Nodes (8): Asset, release, Source, tagAssets(), TranscodeSession, lockedBuffer, previewWarmJob, SessionHealth
+### Community 466 - "Source"
+Cohesion: 0.24
+Nodes (4): Asset, release, Source, tagAssets()
 
-### Community 468 - "static const"
-Cohesion: 0.01
-Nodes (143): InitialAvatar, key, parse, PhotoAvatar, _photoPrefix, PresetAvatar, _presetPrefix, ProfileAvatar (+135 more)
+### Community 467 - "NowPlayingController"
+Cohesion: 0.14
+Nodes (5): NowPlayingController, Cocoa, MediaPlayer, OpenGL.GL, OpenGL.GL3
+
+### Community 468 - "edit_profile_dialog.dart"
+Cohesion: 0.02
+Nodes (76): AvatarPhotoPick, pickAvatarPhoto, picked, shown, uploadAvatarPhotoCached, user, account, authErrorText (+68 more)
 
 ### Community 469 - "request_progress.dart"
 Cohesion: 0.07
-Nodes (26): current, download, failed, files, filesDone, finished, fromJson, imports (+18 more)
+Nodes (25): current, download, failed, files, filesDone, finished, fromJson, imports (+17 more)
 
 ### Community 470 - "library_admin.dart"
 Cohesion: 0.10
@@ -2828,9 +2869,9 @@ Nodes (20): _dio, forceMediaSubtitleExtract, enrichMediaMetadata, getEmbyLink, g
 Cohesion: 0.07
 Nodes (28): 1. Tu restes propriétaire, 2. Licence de droits d'auteur, 3. Licence de brevets, 4. Ce que tu garantis, 5. Sans garantie ni contrepartie, 6. Comment accepter, Accord de contribution Onyx (CLA), Contribuer à Onyx (+20 more)
 
-### Community 472 - "announcement_page.dart"
-Cohesion: 0.07
-Nodes (26): AnnouncementPage, _AnnouncementPageState, _apply, build, _busy, _clear, createState, _current (+18 more)
+### Community 472 - "retro_provider.dart"
+Cohesion: 0.11
+Nodes (16): apiClient, available, dispose, _disposed, _later, load, loadReport, markSeen (+8 more)
 
 ### Community 473 - "SystemSearchPosterCell"
 Cohesion: 0.10
@@ -2840,69 +2881,69 @@ Nodes (5): SystemSearchFont, SystemSearchImages, SystemSearchPosterCell, SystemS
 Cohesion: 0.15
 Nodes (10): ADR-0024 Curseur maison plutot que Slider Material, AppSlider (app_slider.dart), Erreur AXTree Nodes left pending (gel de l'arbre d'accessibilite sous Windows), Slider Material, OverlayPortal (serialise un noeud semantique orphelin), ADR-0025 Cout de l'interface sous Windows, BackdropFilter (verre, releve du fond a chaque image), BackdropGroup (fond partage entre verres d'un meme ecran) (+2 more)
 
-### Community 475 - "request_transfer_test.dart"
+### Community 475 - "requests_views_test.dart"
 Cohesion: 0.01
-Nodes (193): RequestAccess, load, main, _OnlyFrenchBundle, pump, requested, _contract, file (+185 more)
+Nodes (153): _contract, file, jsonDecode, main, asked, _CatalogServer, failOnceOn, getRequestCatalog (+145 more)
 
-### Community 476 - "SystemSearchPalette"
-Cohesion: 0.13
-Nodes (5): SystemSearchPalette, UIColor, SystemSearchBadge, SystemSearchEmptyView, SystemSearchHeaderView
+### Community 476 - "setupShareTest"
+Cohesion: 0.11
+Nodes (38): mergeCatalogDetails(), CreateMediaShare(), isPlayableMedia(), mediaShareResponse(), optionalTime(), callShared(), createShare(), insertShareEpisode() (+30 more)
 
-### Community 477 - "activity.dart"
-Cohesion: 0.10
-Nodes (19): _dio, getPlaybackHandoff, reportPlayback, uploadPlaybackLogs, _ActivityEndpoints, clearPlaybackHistory, downloadPlaybackLogsZip, getAllDevices (+11 more)
+### Community 477 - "profile_pin_dialog.dart"
+Cohesion: 0.12
+Nodes (16): account, askNewProfilePin, askProfilePin, build, _busy, createState, _entered, _error (+8 more)
 
 ### Community 478 - "VideoOutputManager"
 Cohesion: 0.09
 Nodes (11): RenderInfo, device_removed_reason, failed_frames, render_api, rendered_frames, VideoOutputManager, mutex_, registrar_ (+3 more)
 
-### Community 482 - "runHook"
-Cohesion: 0.15
-Nodes (23): bumpEditCount(), clampGroupedToBudget(), clampToBudget(), dedupeAgainstCache(), depthIsSet(), directiveFooter(), ensureFile(), ensureSession() (+15 more)
+### Community 482 - "player_key_routing.dart"
+Cohesion: 0.10
+Nodes (25): delta, direction, isArrow, key, match, pauseInfoShown, PlayerBackKeyEnd, PlayerKeyAction (+17 more)
 
-### Community 483 - "account_menu_route.dart"
-Cohesion: 0.07
-Nodes (27): AccountMenuAction, AccountMenuChoice, AccountMenuProfile, _AccountMenuRoute, anchor, barrierColor, barrierDismissible, barrierLabel (+19 more)
+### Community 483 - "request_stage.dart"
+Cohesion: 0.11
+Nodes (17): finishedSteps, fraction, _index, _place, RequestStep, RequestStepState, RequestTimeline, sentence (+9 more)
 
 ### Community 484 - "rules"
 Cohesion: 0.14
 Nodes (13): analyzer, exclude, include, linter, rules, always_declare_return_types, avoid_type_to_string, avoid_void_async (+5 more)
 
 ### Community 485 - "background_media_transfer_io.dart"
-Cohesion: 0.02
-Nodes (78): _append, assembleChunks, BackgroundMediaTransfer, _Chunk, chunkBytes, chunkPrefix, chunks, _chunksOnDisk (+70 more)
+Cohesion: 0.03
+Nodes (65): _append, assembleChunks, BackgroundMediaTransfer, _Chunk, chunkBytes, chunkPrefix, chunks, _chunksOnDisk (+57 more)
 
-### Community 486 - "retro_top_five_slide.dart"
-Cohesion: 0.07
-Nodes (16): RetroStoryData, kRetroSlides, ambient, build, colors, compose, data, height (+8 more)
+### Community 486 - ".reconcile"
+Cohesion: 0.18
+Nodes (18): contentKey, embyItem, embyItemsPage, embyVerdict, localSide, progressState, parseEmbyDate(), decideEmby() (+10 more)
 
-### Community 487 - "mpv_startup_trace.dart"
-Cohesion: 0.07
-Nodes (26): begin, cancel, _clock, _deadline, describeLanding, _dropped, finish, isActive (+18 more)
+### Community 487 - "background_motion_gate.dart"
+Cohesion: 0.11
+Nodes (17): BackgroundMotionGate, _BackgroundMotionGateState, build, _changed, child, createState, desktop, dispose (+9 more)
 
 ### Community 488 - "watch_party_invites_test.dart"
-Cohesion: 0.05
-Nodes (32): avatar, code, copyWith, declined, expiresIn, from, fromJson, id (+24 more)
+Cohesion: 0.10
+Nodes (14): WatchPartyInvites, declined, declineWatchPartyInvite, _InboxApi, _invite, main, _next, polledSince (+6 more)
 
 ### Community 489 - "Réponses"
 Cohesion: 0.17
 Nodes (11): APIs tvOS du plan, Autres constats, Méthode, Q1. Le moteur joue-t-il sans `AetherPlayerView` attachée ?, Q2. `engine.currentAVPlayer` change-t-il à chaque rechargement ?, Q3. Après Menu, le focus revient-il à Flutter ?, Q4. HDR et Dolby Vision (Match Content) passent-ils ?, Q5. Les sous-titres WebVTT du serveur apparaissent-ils dans le menu natif ? (+3 more)
 
-### Community 490 - "request_filter_popover.dart"
-Cohesion: 0.07
-Nodes (23): anchor, barrierColor, barrierDismissible, barrierLabel, box, build, builder, buildPage (+15 more)
+### Community 490 - "request_filter_bar.dart"
+Cohesion: 0.08
+Nodes (22): RequestCatalogFilters, build, cleared, createState, _durationKey, filters, firstLineHeight, _genresKey (+14 more)
 
 ### Community 491 - "calendar_provider.dart"
 Cohesion: 0.03
 Nodes (66): _addOptimisticEntry, _allEntries, apiClient, _apply, _available, _baseDay, _cover, _coverMonth (+58 more)
 
 ### Community 492 - "PlayerSurfaceFactory.kt"
-Cohesion: 0.20
+Cohesion: 0.22
 Nodes (4): PlayerSurface, PlayerSurfaceFactory, _PigeonCodec, _PigeonCodec
 
-### Community 493 - "dart:async"
-Cohesion: 0.03
-Nodes (53): _actionsStream, activate, deactivate, _events, isSupported, MacosMediaAction, MacosNowPlaying, _method (+45 more)
+### Community 493 - "window_controls_io.dart"
+Cohesion: 0.04
+Nodes (43): build, child, close, frameState, _fullScreen, fullScreenChanged, _fullScreenChannel, initializeDesktopWindow (+35 more)
 
 ### Community 494 - "Design System Inspired by Revolut"
 Cohesion: 0.07
@@ -2913,12 +2954,12 @@ Cohesion: 0.07
 Nodes (27): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+19 more)
 
 ### Community 496 - "Flutter"
-Cohesion: 0.05
-Nodes (30): AetherEngine, SceneDelegate, RunnerTests, RunnerTests, SceneDelegate, AudioToolbox, AVFoundation, AVKit (+22 more)
+Cohesion: 0.06
+Nodes (21): AetherEngine, SceneDelegate, RunnerTests, RunnerTests, SceneDelegate, AppKit, AudioToolbox, AVFoundation (+13 more)
 
-### Community 497 - "retro_ring.dart"
-Cohesion: 0.08
-Nodes (23): active, build, child, colors, createState, diameter, didChangeDependencies, didUpdateWidget (+15 more)
+### Community 497 - "tv_arrow_gate.dart"
+Cohesion: 0.03
+Nodes (59): action, bindings, canSummon, DesktopSearchHotkey, fromSlash, invoke, isEnabled, _OpenSearchAction (+51 more)
 
 ### Community 498 - "Relais CONNECT local (stream_proxy_io.dart, 127.0.0.1)"
 Cohesion: 0.20
@@ -2948,37 +2989,37 @@ Nodes (10): assemble(), build_arch(), clone(), cross_file(), done_step(), fetch(
 Cohesion: 0.29
 Nodes (8): appendStyleToLiveUiRoot(), appendToLiveUiRoot(), escapeCssIdent(), getLiveUiElementById(), LIVE_CHROME_MOUNT_CONTRACT, LIVE_UI_COMPONENT_IDS, LIVE_UI_SURFACES, resolveLiveUiRoot()
 
-### Community 508 - "ADR-0028 Cible Apple TV (flutter-tvos et AVPlayer)"
+### Community 508 - "0110-un-seul-systeme-de-focus-dpad.md"
 Cohesion: 0.04
-Nodes (45): ADR-0028 Cible Apple TV (flutter-tvos et AVPlayer), AVPlayer en HLS seulement (video_player_tvos), flutter-tvos (CLI et moteur tvOS, epingle sur la ligne 3.44), PlaybackCapabilities.appleTv (fMP4, H.264, HEVC 10 bits, AAC, E-AC-3, ALAC, FLAC), ADR-0039 Force du geste sur le trackpad de l'Apple TV, TvFocusScroll (un seul defilement par pas, anime), ADR-0108 — Sur Apple TV, le pont d'accessibilité ne fait plus défiler les pages, Conséquences (+37 more)
+Nodes (46): ADR-0039 Force du geste sur le trackpad de l'Apple TV, TvFocusScroll (un seul defilement par pas, anime), ADR-0108 — Sur Apple TV, le pont d'accessibilité ne fait plus défiler les pages, Conséquences, Contexte, Décision, ADR-0109 — Le focus TV entre une fois, là où la zone le décide, Conséquences (+38 more)
 
-### Community 509 - "iOS platform"
-Cohesion: 0.25
-Nodes (8): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography
+### Community 509 - "auto_quality_pilot_test.dart"
+Cohesion: 0.07
+Nodes (24): AutoQualityPilot, AutoSounding, buffered, ceilingKey, directAllowed, eligible, inUseBps, _ladder (+16 more)
 
-### Community 510 - "announcements.dart"
-Cohesion: 0.25
-Nodes (7): _dio, _AnnouncementEndpoints, clearAnnouncement, getCurrentAnnouncement, getPendingAnnouncement, markAnnouncementSeen, publishAnnouncement
+### Community 510 - "player_screen_overlays.dart"
+Cohesion: 0.22
+Nodes (8): _buildOverChrome, _closeTabs, _handleEpisodeNavChanged, _handleTabsOpenChanged, _nextEpisodePageVisible, _pageOverImage, _restoreFocusAfterInvite, _showTab
 
-### Community 511 - "update_checker.dart"
-Cohesion: 0.08
-Nodes (23): AppDownload, builtAt, file, fromJson, label, platform, size, url (+15 more)
-
-### Community 512 - "newTestStore"
+### Community 511 - "pointer_click_zone.dart"
 Cohesion: 0.12
-Nodes (24): Store, NormalizeViewerName(), insertMedia(), progressRows(), shareIDOf(), TestNormalizeViewerName_IgnoresCaseAndExtraSpaces(), TestProgress_DeletingTheLinkDeletesItsProgress(), TestProgress_FinishedMediaLosesItsPositionAndLastIsTheMostRecent() (+16 more)
+Nodes (17): build, createState, dispose, _down, _downAt, dragSlop, _held, _lastClickAt (+9 more)
 
-### Community 513 - "lists_overview_wide.dart"
-Cohesion: 0.08
-Nodes (22): build, delegate, _FixedExtentGrid, getLayout, _gridGap, kListsWideColumns, label, mine (+14 more)
+### Community 512 - "Store"
+Cohesion: 0.32
+Nodes (4): Store, NormalizeViewerName(), TestNormalizeViewerName_IgnoresCaseAndExtraSpaces(), ViewerProgress
+
+### Community 513 - "Hit"
+Cohesion: 0.17
+Nodes (10): fakeTitles, suggestTitles(), exportURL(), Refresher, readExport(), ftsPrefixQuery(), Hit, Open() (+2 more)
 
 ### Community 514 - "live-manual-edit-evidence.mjs"
-Cohesion: 0.16
-Nodes (26): analyzeSourceHint(), buildCandidatesForOp(), buildContextHintsByRef(), buildManualEditEvidence(), collectSearchFiles(), countOps(), decodeBasicHtml(), escapeRegExp() (+18 more)
+Cohesion: 0.10
+Nodes (42): args, cwd, pageUrlFilter, remaining, analyzeSourceHint(), buildCandidatesForOp(), buildContextHintsByRef(), buildManualEditEvidence() (+34 more)
 
 ### Community 515 - "generate-image.mjs"
-Cohesion: 0.12
-Nodes (23): detectCsp(), INLINE_HEADER_SIGNALS, LAYOUT_EXTS, MONOREPO_HELPER_SIGNALS, NUXT_ROUTE_RULES_SIGNALS, NUXT_SECURITY_SIGNALS, SCAN_EXTS, SKIP_DIRS (+15 more)
+Cohesion: 0.14
+Nodes (16): crc32(), hash32(), hslToRgb(), out, palette(), pngChunk(), pngFake(), promptFile (+8 more)
 
 ### Community 516 - "dependency_overrides"
 Cohesion: 0.22
@@ -2988,9 +3029,9 @@ Nodes (9): dependency_overrides, media_kit_libs_ios_video, media_kit_libs_macos_
 Cohesion: 0.10
 Nodes (20): 10. Décisions prises avant la phase 2, 1. Pourquoi, et ce qu'on veut au bout, 2. Ce que le code de dpad impose (constats), 3. Architecture cible, 4. Correspondance ancien → nouveau, 5. Phases, 6. Stratégie de test, 7. Matrice de recette (+12 more)
 
-### Community 518 - "playback.dart"
-Cohesion: 0.11
-Nodes (18): baseUrl, _configLoaded, _dio, _loadConfig, _token, openPlaybackAccess, awaitHlsReady, destroyHlsSession (+10 more)
+### Community 518 - "play_link.dart"
+Cohesion: 0.12
+Nodes (11): capture, MediaLink, takeRoute, _accept, listen, notFound, PlayLink, routeFor (+3 more)
 
 ### Community 519 - "build-releases.sh"
 Cohesion: 0.50
@@ -3004,9 +3045,13 @@ Nodes (25): 10. Depth, Motion, And Interaction, 11. Do's And Don'ts, 12. Impleme
 Cohesion: 0.25
 Nodes (7): interface, default_prompt, display_name, short_description, policy, allow_implicit_invocation, products
 
-### Community 522 - "device_library_web.dart"
+### Community 522 - "retro_slide_transition.dart"
+Cohesion: 0.12
+Nodes (15): build, child, createState, didChangeDependencies, didUpdateWidget, dispose, getClip, index (+7 more)
+
+### Community 523 - "onyx_dpad.dart"
 Cohesion: 0.07
-Nodes (21): addFolder, appFolder, canImportFiles, canPickFolders, deleteVideo, DeviceLibrary, folders, importFiles (+13 more)
+Nodes (25): _afterFrame, _afterResume, _back, backKeysFor, build, child, createState, debugIsAndroidOverride (+17 more)
 
 ### Community 524 - "desktop_pip_overlay.dart"
 Cohesion: 0.07
@@ -3020,13 +3065,13 @@ Nodes (9): flutter, assets, fonts, shaders, uses-material-design, asset, family,
 Cohesion: 0.08
 Nodes (24): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+16 more)
 
-### Community 527 - "5. Phases"
-Cohesion: 0.08
-Nodes (26): 0. Décisions (Tsuky, 2026-11-25), 1. Pourquoi, 2. Ce que fytroz a posé (dans `beta`), 3. Architecture, 4. La règle de l'Auto, 5. Phases, 6. Ordre, dépendances, qui fait quoi, 7. Estimation de ce que ça donne (+18 more)
+### Community 527 - "Transcodage calé sur le serveur — plan"
+Cohesion: 0.12
+Nodes (16): 0. Décisions (Tsuky, 2026-11-25), 1. Pourquoi, 2. Ce que fytroz a posé (dans `beta`), 3. Architecture, 4. La règle de l'Auto, 6. Ordre, dépendances, qui fait quoi, 7. Estimation de ce que ça donne, 8. Risques (+8 more)
 
-### Community 528 - "smooth_wheel_scroll.dart"
-Cohesion: 0.04
-Nodes (47): AvoidCutouts, createRenderObject, cutouts, _inset, _insetFor, _measure, paint, performLayout (+39 more)
+### Community 528 - "middle_click_autoscroll.dart"
+Cohesion: 0.06
+Nodes (30): _anchor, _AutoScrollSession, _AutoScrollTarget, axis, _begin, build, _buildOverlay, child (+22 more)
 
 ### Community 529 - "Design System Inspired by Miro"
 Cohesion: 0.08
@@ -3052,9 +3097,9 @@ Nodes (13): playbackPreferencesUpdate, showTrackPreferencesUpdate, applyPlayback
 Cohesion: 0.09
 Nodes (22): needs, runs-on, steps, IMAGE, NVIDIA_TAG, SHA_TAG, TAG, TAG_INPUT (+14 more)
 
-### Community 535 - "still_watching.dart"
-Cohesion: 0.08
-Nodes (22): _atTypedIndex, EmbeddedSubtitlePairing, keyOf, _keys, _language, of, trackFor, _tracks (+14 more)
+### Community 535 - "device_pairing.dart"
+Cohesion: 0.12
+Nodes (15): deviceCode, deviceName, DevicePairing, DevicePairingRequest, DevicePairingState, DevicePairingStatus, DeviceSession, expiresIn (+7 more)
 
 ### Community 539 - "mpv_native_output_web.dart"
 Cohesion: 0.22
@@ -3086,35 +3131,35 @@ Nodes (22): Assess Onboarding Needs, Context Over Ceremony, Contextual Help, Des
 
 ### Community 547 - "my_requests_screen.dart"
 Cohesion: 0.04
-Nodes (42): _access, _actionsFor, _bucket, build, _canWithdraw, createState, _decides, dispose (+34 more)
+Nodes (40): _access, _actionsFor, _bucket, build, _canWithdraw, createState, _decides, dispose (+32 more)
 
-### Community 548 - "duration.dart"
-Cohesion: 0.03
-Nodes (56): _cachePaused, _cachePauses, _cachePauseSince, describe, _jumped, _landing, _last, notePausedForCache (+48 more)
+### Community 548 - "still_watching.dart"
+Cohesion: 0.05
+Nodes (32): _atTypedIndex, EmbeddedSubtitlePairing, keyOf, _keys, _language, of, trackFor, _tracks (+24 more)
 
 ### Community 549 - "settings_sections.dart"
-Cohesion: 0.09
-Nodes (22): account, activity, announcement, dashboard, device, devices, downloads, emby (+14 more)
+Cohesion: 0.10
+Nodes (20): account, activity, announcement, dashboard, device, devices, downloads, integrations (+12 more)
 
-### Community 550 - "../../theme/app_colors.dart"
+### Community 550 - "dart:async"
 Cohesion: 0.01
-Nodes (124): DeviceVideo, SetupState, build, command, SetupCodeHint, build, DeviceLibraryEntryTile, DeviceLibraryLoginLink (+116 more)
+Nodes (122): cancelPending, leave, _leaving, _logFailure, onLeaving, PlayerExit, playerExitCannotWait, pop (+114 more)
 
-### Community 551 - "MessagesPigeonUtils"
+### Community 551 - "OnyxPlayerStatus"
 Cohesion: 0.08
-Nodes (5): MessagesPigeonUtils, OnyxLoadTuning, OnyxPlaybackStats, OnyxTrack, OnyxVideoSize
+Nodes (5): MessagesPigeonUtils, OnyxPlaybackStats, OnyxPlayerStatus, OnyxTrack, OnyxVideoSize
 
 ### Community 555 - "build-tvos-ipa.sh"
 Cohesion: 0.43
 Nodes (6): fail(), LANG, log(), ok(), PATH, build-tvos-ipa.sh script
 
 ### Community 556 - "ADR-0011 Une cible iOS sur mpv distribuee hors magasin"
-Cohesion: 0.04
-Nodes (41): ADR-0011 Une cible iOS sur mpv distribuee hors magasin, HTTP en clair autorise NSAllowsArbitraryLoads, AVAudioSession playback configuree dans AppDelegate, ADR-0012 L image dans l image sur Android seulement, Fenetre armee via onUserLeaveHint et setAutoEnterEnabled, ADR-0035 AVPlayer en recopie sur iPhone et Mac (remplace), ApplePlaybackSession (choix AVPlayer ou mpv a l'ouverture), AvPlayerRemux.refusal (ce qu'AVPlayer ne prend pas en recopie) (+33 more)
+Cohesion: 0.03
+Nodes (46): ADR-0011 Une cible iOS sur mpv distribuee hors magasin, HTTP en clair autorise NSAllowsArbitraryLoads, AVAudioSession playback configuree dans AppDelegate, ADR-0012 L image dans l image sur Android seulement, Fenetre armee via onUserLeaveHint et setAutoEnterEnabled, ADR-0028 Cible Apple TV (flutter-tvos et AVPlayer), AVPlayer en HLS seulement (video_player_tvos), flutter-tvos (CLI et moteur tvOS, epingle sur la ligne 3.44) (+38 more)
 
-### Community 557 - "Duration get"
-Cohesion: 0.08
-Nodes (19): appPageTransitionsTheme, cheap, OnyxPageTransitionsBuilder, reverseTransitionDuration, rise, transitionDuration, ambient, back (+11 more)
+### Community 557 - "remote_playback_notice.dart"
+Cohesion: 0.02
+Nodes (100): VideoDisplayMode, build, _capsule, height, mode, VideoZoomHint, visible, AppTheme (+92 more)
 
 ### Community 558 - "dev_dependencies"
 Cohesion: 0.33
@@ -3125,16 +3170,16 @@ Cohesion: 0.40
 Nodes (3): ADR-0021 Index des conteneurs plutot que demultiplexage, keyframeTimesFromIndex (lecture stss, stts, cues), probeMaxGOPSeconds (repli ffprobe)
 
 ### Community 560 - "Messages.g.kt"
-Cohesion: 0.05
-Nodes (21): FlutterError, MessagesPigeonCodec, MessagesPigeonEventChannelWrapper, MessagesPigeonStreamHandler, OnyxDeviceCapabilities, OnyxPlaybackState, BUFFERING, ENDED (+13 more)
+Cohesion: 0.07
+Nodes (10): FlutterError, MessagesPigeonCodec, MessagesPigeonEventChannelWrapper, MessagesPigeonStreamHandler, OnyxPlayerErrorKind, SOURCE, UNKNOWN, UNSUPPORTED (+2 more)
 
 ### Community 561 - "outputs"
 Cohesion: 0.25
 Nodes (8): prepare, builds, image, minor_tag, version, version_tag, outputs, runs-on
 
-### Community 562 - "retro_recap_ticket.dart"
-Cohesion: 0.04
-Nodes (42): RetroArchetype, kicker, profile, RetroHomeText, teaser, archetype, _Badge, build (+34 more)
+### Community 562 - "server_choice_card.dart"
+Cohesion: 0.02
+Nodes (99): account, autofocus, build, _CardBadgeButton, _CardFrame, child, color, createState (+91 more)
 
 ### Community 563 - "errors"
 Cohesion: 0.33
@@ -3148,9 +3193,9 @@ Nodes (3): MediaKitUtils, MediaKitUtils::Platform, MediaKitUtils::Type
 Cohesion: 0.07
 Nodes (26): clock, day, decimals, duration, end, extractYear, formatAirDate, formatBytes (+18 more)
 
-### Community 566 - "use_episodes_panel.dart"
-Cohesion: 0.11
-Nodes (18): close, currentEpisodeId, currentSeasonId, currentShowId, dispose, _disposed, episodes, isLoading (+10 more)
+### Community 566 - "ChangeNotifier"
+Cohesion: 0.05
+Nodes (36): EpisodeNavigationController, close, currentEpisodeId, currentSeasonId, currentShowId, dispose, _disposed, episodes (+28 more)
 
 ### Community 567 - "build-ios-ipa.sh"
 Cohesion: 0.53
@@ -3164,21 +3209,21 @@ Nodes (93): confirm(), detectCli(), dim(), fileUrlToLocalPath(), formatAdvisoryS
 Cohesion: 0.40
 Nodes (4): interface, default_prompt, display_name, short_description
 
-### Community 570 - "web_playback_web.dart"
-Cohesion: 0.09
-Nodes (23): adoptHlsSession, attachRecovery, _bridgeInstalled, _bridgeSource, clearSubtitles, CONFIG, destroyAll, _diagnostics (+15 more)
+### Community 570 - "frame_timeline.dart"
+Cohesion: 0.08
+Nodes (24): at, _budgetMicros, call, close, connect, durations, main, ms (+16 more)
 
 ### Community 571 - "track_label.dart"
 Cohesion: 0.40
 Nodes (4): atIdx, label, null, splitTrackLabel
 
-### Community 572 - "retro_slide_transition.dart"
-Cohesion: 0.10
-Nodes (20): _HoleClipper, _TicketClipper, _TicketShape, build, child, _CircleClipper, createState, didChangeDependencies (+12 more)
+### Community 572 - "retro_hours_slide.dart"
+Cohesion: 0.12
+Nodes (15): ambient, build, colors, compose, _days, _Figure, _figureList, _hours (+7 more)
 
-### Community 573 - "use_landscape_side.dart"
-Cohesion: 0.08
-Nodes (21): add, _bothSides, cancelPending, _candidate, _clock, dispose, _events, _handle (+13 more)
+### Community 573 - "SystemSearchPalette"
+Cohesion: 0.13
+Nodes (5): SystemSearchPalette, UIColor, SystemSearchBadge, SystemSearchEmptyView, SystemSearchHeaderView
 
 ### Community 574 - "DesignSystemGenerator"
 Cohesion: 0.14
@@ -3213,8 +3258,8 @@ Cohesion: 0.09
 Nodes (21): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout, 6. Depth, 7. Do's and Don'ts, 8. Responsive Behavior (+13 more)
 
 ### Community 582 - "person_detail_screen.dart"
-Cohesion: 0.03
-Nodes (53): backdropUrl, build, _collection, _CollectionHeader, collectionId, createState, _failed, initialBackdropUrl (+45 more)
+Cohesion: 0.02
+Nodes (82): backdropUrl, build, _collection, _CollectionHeader, collectionId, createState, _failed, initialBackdropUrl (+74 more)
 
 ### Community 587 - "hls_retain_window.dart"
 Cohesion: 0.50
@@ -3232,9 +3277,9 @@ Nodes (3): supportedFileAudioCodecs, supportedMseAudioCodecs, supportedMseVideoC
 Cohesion: 0.83
 Nodes (3): rasterise(), resize(), generate-icons.sh script
 
-### Community 591 - "package:onyx/tv/tv_mode.dart"
-Cohesion: 0.02
-Nodes (59): TourAnchors, anchors, build, done, main, onDone, open, _Shell (+51 more)
+### Community 591 - "hero_series_slide_test.dart"
+Cohesion: 0.01
+Nodes (134): TourAnchors, main, bubble, build, context, createState, _Detail, _DetailState (+126 more)
 
 ### Community 593 - "ios/create_framework_symlinks.sh"
 Cohesion: 0.83
@@ -3248,77 +3293,77 @@ Nodes (3): create_framework_symlinks(), relpath(), create_framework_symlinks.sh 
 Cohesion: 0.10
 Nodes (20): Animate complex properties, Assess What "Extraordinary" Means Here, For data-heavy interfaces, For functional UI, For performance-critical UI, For visual/marketing surfaces, Implement with Discipline, Interact with the device (+12 more)
 
-### Community 597 - "dart:io"
-Cohesion: 0.01
-Nodes (138): clear, _expanded, isActive, isExpanded, _query, setExpanded, setQuery, openExternalUrl (+130 more)
+### Community 597 - "downloads_navigation_map_test.dart"
+Cohesion: 0.02
+Nodes (80): OnyxDialog, _AppleTvSandbox, caches, getApplicationCachePath, getApplicationSupportPath, main, PathProviderPlatform, root (+72 more)
 
 ### Community 598 - "artwork.dart"
 Cohesion: 0.33
 Nodes (5): _dio, _ArtworkEndpoints, getRemotePosters, resetMediaPoster, setMediaPoster
 
-### Community 599 - "onyx_menu_route.dart"
-Cohesion: 0.08
-Nodes (22): _PopoverRoute, _PhoneMoreRoute, _AdaptivePanelRoute, anchor, anchorAt, barrierColor, barrierDismissible, barrierLabel (+14 more)
+### Community 599 - "auto_source_test.dart"
+Cohesion: 0.10
+Nodes (14): _android4kHdr, _audio, _ladder, main, _newServer, _tiers, _uhdHevcHdr, _unmeasured (+6 more)
 
 ### Community 605 - "native_video_controller/real.dart"
-Cohesion: 0.05
-Nodes (37): enterFullscreen, exitFullscreen, isFullscreen, lock, synchronized, toggleFullscreen, _channel, _controllers (+29 more)
+Cohesion: 0.02
+Nodes (69): attach, _attached, detach, handleKeyboardEvent, isSupported, _macosSubscription, _onMacosAction, PlayerMediaKeysBinding (+61 more)
 
-### Community 629 - "retro_screen.dart"
+### Community 629 - "smooth_wheel_scroll.dart"
 Cohesion: 0.04
-Nodes (41): apiClient, available, dispose, _disposed, _later, load, loadReport, markSeen (+33 more)
+Nodes (47): build, createState, dispose, _duration, initState, _lines, MpvSubtitleOverlay, MpvSubtitleOverlayState (+39 more)
 
 ### Community 641 - "Design System Inspired by Webflow"
 Cohesion: 0.11
 Nodes (18): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout, 6. Depth: 5-layer cascading shadow system, 7. Do's and Don'ts, 8. Responsive: 479px, 768px, 992px (+10 more)
 
-### Community 642 - "shared_link_guest.dart"
-Cohesion: 0.09
-Nodes (23): address, api, build, _clearMediaCaches, _close, code, createState, dispose (+15 more)
+### Community 642 - "request_filters_side_sections.dart"
+Cohesion: 0.11
+Nodes (17): RequestWatchProvider, _all, build, createState, loading, message, onRetry, onTap (+9 more)
 
 ### Community 644 - "live-wrap.mjs"
-Cohesion: 0.12
-Nodes (37): hasGeneratedHeader(), HEADER_MARKERS, isGeneratedFile(), isGitIgnored(), argVal(), buildInsertWrapperLines(), computeInsertLine(), INSERT_POSITIONS (+29 more)
+Cohesion: 0.11
+Nodes (42): hasGeneratedHeader(), HEADER_MARKERS, isGeneratedFile(), isGitIgnored(), argVal(), buildInsertWrapperLines(), computeInsertLine(), INSERT_POSITIONS (+34 more)
 
-### Community 645 - "static const int"
-Cohesion: 0.04
-Nodes (43): allowMeteredForSession, allowsMeteredNow, _clampKeepAhead, defaultKeepAhead, initialize, instance, isAutoEnabled, _keepAhead (+35 more)
+### Community 645 - "player_controller_hls.dart"
+Cohesion: 0.10
+Nodes (19): _bufferedAbsoluteSeconds, canSeekWithinSession, chooseQuality, _destroyHlsSession, _forceDuration, _hideLoadingAfterBuffer, _hlsForwardSeekTolerance, _maxForwardCatchUpSeconds (+11 more)
 
-### Community 647 - "platform_video_controller.dart"
-Cohesion: 0.04
-Nodes (46): AndroidVideoController, AndroidVideoController, create, setSize, supported, NativeVideoController, create, NativeVideoController (+38 more)
+### Community 647 - "pending_announcement.dart"
+Cohesion: 0.33
+Nodes (4): _busy, _checkedFor, PendingAnnouncementCheck, run
 
-### Community 652 - "poster_launch_route.dart"
-Cohesion: 0.08
-Nodes (24): barrierColor, barrierLabel, build, builder, buildPage, buildTransitions, fromKey, imageUrl (+16 more)
+### Community 652 - "AnimationController"
+Cohesion: 0.14
+Nodes (11): build, child, clock, dispose, index, item, maxAnimated, play (+3 more)
 
-### Community 653 - "PublishAnnouncement"
-Cohesion: 0.12
-Nodes (22): announcementResponse, announcementUpdate, ClearAnnouncement(), GetAnnouncement(), GetPendingAnnouncement(), loadCurrentAnnouncement(), loadPendingAnnouncement(), normalizeAnnouncement() (+14 more)
+### Community 653 - "logging.go"
+Cohesion: 0.23
+Nodes (6): writeOnly, newHandler(), parseLevel(), Setup(), TestJSONFormatWritesOneObjectPerEntry(), TestLevelFiltersWhatIsWritten()
 
-### Community 654 - "status_motion.dart"
-Cohesion: 0.08
-Nodes (21): build, fontFamily, fontFamilyFallback, fontSize, fontSizeFor, heightFor, origin, paint (+13 more)
+### Community 654 - "capacityProfile"
+Cohesion: 0.07
+Nodes (39): capacityProfile(), equalStrings(), names(), TestAvailableHEVCEncoder_FollowsTheProfile(), TestEncoderCandidates_MeasuredOrForced(), TestHardwareFiltersDyingRetiresThemFromTheProfile(), TestVulkanDyingMovesTheProfileToSoftware(), availableHEVCEncoder() (+31 more)
 
 ### Community 655 - "OnyxMpvMacosPlugin"
 Cohesion: 0.06
 Nodes (19): ADR-0167 — Flutter 3.50 et Impeller sur le bureau, Windows compris, Android, analyse, tests, Conséquences, Contexte, Dette connue : l'ancien Material, en attendant `material_ui`, Décision, La cause : ANGLE ne protège plus le contexte D3D11 (flutter/flutter#196618), La vidéo sous Impeller (Windows) (+11 more)
 
-### Community 656 - "download_keep_alive.dart"
-Cohesion: 0.08
-Nodes (22): active, code, DownloadKeepAlive, downloadNoticeFor, hashCode, _lastSent, _manager, minGap (+14 more)
+### Community 656 - "onyx_background_downloads.dart"
+Cohesion: 0.13
+Nodes (13): _FakeSession, BackgroundDownloadSession, BackgroundDownloadSnapshot, cancel, _channel, DownloadForegroundService, enqueue, failures (+5 more)
 
-### Community 657 - "@visibleForTesting"
+### Community 657 - "live_subtitles.dart"
 Cohesion: 0.02
-Nodes (98): debugMarkSupported, completeBlocksEnd, pollNow, sampleNow, AppImageCache, cacheKey, _config, configure (+90 more)
+Nodes (98): debugMarkSupported, 0, _accept, build, child, _complete, completeBlocksEnd, _cues (+90 more)
 
-### Community 658 - "retro_slide.dart"
-Cohesion: 0.12
-Nodes (14): ambient, backdrop, build, centered, colors, compose, confetti, name (+6 more)
+### Community 658 - "chooseVulkanDevice"
+Cohesion: 0.18
+Nodes (20): chooseVulkanDevice(), describeVulkanDevices(), listVulkanDevices(), measureVulkanDevice(), parseVulkanDevices(), resolveVulkanDevice(), noRace(), raceTimes() (+12 more)
 
-### Community 659 - "desktop_search_hotkey.dart"
-Cohesion: 0.12
-Nodes (14): action, bindings, canSummon, DesktopSearchHotkey, fromSlash, invoke, isEnabled, _OpenSearchAction (+6 more)
+### Community 659 - "seerrRequest"
+Cohesion: 0.19
+Nodes (12): seerrRequest, seerrRequestList, seerrSeasonRequest, seerrTitle, AvailabilityKey(), Scope, newSeerrTitles(), Client (+4 more)
 
 ### Community 660 - "ADR-0010 Telechargements hors ligne"
 Cohesion: 0.09
@@ -3328,81 +3373,77 @@ Nodes (18): ADR-0004 Un profil de lecture par classe d appareil, Decodeur zero c
 Cohesion: 0.10
 Nodes (19): AppType, body, callout, caption, choiceTitle, countdown, countdownCompact, display (+11 more)
 
-### Community 662 - "listArtifacts"
-Cohesion: 0.21
-Nodes (13): artifactKind, artifactsResponse, candidate, DownloadArtifact, artifactKindFor(), bestPerPlatform(), compareVersions(), DownloadsDir() (+5 more)
+### Community 662 - "FlutterWindow"
+Cohesion: 0.08
+Nodes (8): FlutterWindow, flutter_controller_, FlutterWindow::FlutterWindow(), full_screen_, project_, Inset(), Sync(), ViewArea()
 
-### Community 663 - "app_theme.dart"
-Cohesion: 0.05
-Nodes (31): AppTheme, _buildDark, _capsuleOnTv, chipSide, _dark, focusRinged, _focusSide, fontFamily (+23 more)
+### Community 663 - "retro_palette.dart"
+Cohesion: 0.09
+Nodes (18): accent, background, confetti, forArchetype, glowsFor, hour, hourGlows, hours (+10 more)
 
-### Community 664 - "emby_sync_page.dart"
-Cohesion: 0.10
-Nodes (21): _apply, build, _busy, createState, dispose, EmbySyncPage, _EmbySyncPageState, _error (+13 more)
+### Community 664 - "Account"
+Cohesion: 0.20
+Nodes (9): Abilities, Access, Feed, FeedEntry, PingUser, TestFeedEntriesGroupTheSeasonsOfOneGesture(), feedEntries(), Client (+1 more)
 
 ### Community 668 - "main.go"
-Cohesion: 0.08
-Nodes (61): accessPollBody, accessRequestBody, AccessRequestTicket, announcementSeenRequest, AuthState, ChangePasswordRequest, CreateMediaShareRequest, DeleteOwnAccountRequest (+53 more)
+Cohesion: 0.11
+Nodes (43): accessPollBody, accessRequestBody, AccessRequestTicket, announcementSeenRequest, AuthState, ChangePasswordRequest, CreateMediaShareRequest, DeleteOwnAccountRequest (+35 more)
 
 ### Community 673 - "hls_session.dart"
 Cohesion: 0.06
 Nodes (31): aheadSeconds, audioMap, burnedSubtitle, capacityDegraded, capacityTooHeavy, capacityWarning, expectUri, firstHlsVariantUri (+23 more)
 
-### Community 679 - "integrations_page.dart"
-Cohesion: 0.10
-Nodes (18): _apply, build, _canChooseService, createState, dispose, _error, _fanartKey, _guide (+10 more)
+### Community 679 - "lists_overview_wide.dart"
+Cohesion: 0.08
+Nodes (22): build, delegate, _FixedExtentGrid, getLayout, _gridGap, kListsWideColumns, label, mine (+14 more)
 
-### Community 691 - "network_status.dart"
-Cohesion: 0.09
-Nodes (19): addUnmeteredListener, _apply, _askSystemMetered, _connectivity, _device, dispose, isDisconnected, isFreeToDownload (+11 more)
+### Community 691 - "request_service_form.dart"
+Cohesion: 0.04
+Nodes (44): TmdbTest, RequestService, build, canChooseService, createState, didUpdateWidget, dispose, _explanation (+36 more)
 
-### Community 696 - "tv_link_host_io.dart"
-Cohesion: 0.07
-Nodes (25): charset, _code, _codesMatch, _completer, _generateCode, _handle, _handleDelivery, _instructionsPage (+17 more)
+### Community 696 - "String get"
+Cohesion: 0.05
+Nodes (31): current, fanartEnabled, fromJson, height, images, language, locked, rating (+23 more)
 
 ### Community 697 - "search_route_observer.dart"
 Cohesion: 0.11
 Nodes (18): build, child, createState, didPop, didPush, didRemove, didReplace, navigatorKey (+10 more)
 
-### Community 699 - "package:material_ui/material_ui.dart"
+### Community 699 - "../../l10n/tr.dart"
 Cohesion: 0.01
-Nodes (157): ConnectedDevice, PlaybackHistoryEntry, build, LinkedServersPage, build, busy, createState, _error (+149 more)
+Nodes (150): ConnectedDevice, PlaybackHistoryEntry, directSourceLabel, build, busy, createState, _error, initState (+142 more)
 
 ### Community 704 - "models/request_feed.dart"
 Cohesion: 0.12
 Nodes (15): RequestMediaType, cursor, fromJson, id, mediaType, posterPath, posterUrl, requestedAt (+7 more)
 
-### Community 707 - "library_filters_panel.dart"
-Cohesion: 0.05
-Nodes (34): activeCount, apply, cleared, copyWith, defaults, from, hasDuration, hashCode (+26 more)
+### Community 707 - "request_filters_side_panel.dart"
+Cohesion: 0.06
+Nodes (29): build, createState, didUpdateWidget, dispose, _durationSection, _end, _f, filters (+21 more)
 
-### Community 709 - "stream_cut_recovery.dart"
-Cohesion: 0.10
-Nodes (18): cancelPending, leave, _leaving, _logFailure, onLeaving, PlayerExit, playerExitCannotWait, pop (+10 more)
+### Community 709 - "player_screen_lock.dart"
+Cohesion: 0.03
+Nodes (72): _armHide, build, createState, dispose, _endHold, _handleHoldStatus, _hideTimer, _hold (+64 more)
 
-### Community 710 - "remote_playback_banner.dart"
-Cohesion: 0.04
-Nodes (42): _announced, build, createState, _current, didChangeDependencies, didChangeOnScreen, _dismiss, _dismissed (+34 more)
+### Community 710 - "setup_provider.dart"
+Cohesion: 0.14
+Nodes (12): apiClient, complete, dispose, _disposed, load, markWizardOffered, needsSetup, _offeredKey (+4 more)
 
-### Community 711 - "fullscreen_inherited_widget.dart"
-Cohesion: 0.07
-Nodes (18): BackgroundMotionFrozen, build, child, createState, FullscreenInheritedWidget, _FullscreenInheritedWidgetPopScope, _FullscreenInheritedWidgetPopScopeState, maybeOf (+10 more)
+### Community 711 - "video_controls_theme_data_injector.dart"
+Cohesion: 0.12
+Nodes (8): BackgroundMotionFrozen, build, builders, child, context, createState, VideoControlsThemeDataInjector, _VideoControlsThemeDataInjectorState
 
 ### Community 712 - "quick reference"
 Cohesion: 0.11
 Nodes (17): 1. never patterns (critical), 2. choose the mechanism (critical), 3. measurement (high), 4. scroll (high), 5. paint (medium-high), 6. layers (medium), 7. blur and filters (medium), 8. view transitions (low) (+9 more)
 
-### Community 713 - "texture_video_surface.dart"
-Cohesion: 0.10
-Nodes (20): activeArea, aspectRatio, build, controller, createState, didUpdateWidget, dispose, fit (+12 more)
+### Community 713 - "tv_slide_edges.dart"
+Cohesion: 0.17
+Nodes (11): build, child, createState, didChangeDependencies, dispose, _handleKey, _memory, _node (+3 more)
 
 ### Community 714 - "use_gesture_hints.dart"
 Cohesion: 0.06
-Nodes (28): dispose, _disposed, seekForward, seekMounted, seekPulse, seekSeconds, _seekTimer, seekVisible (+20 more)
-
-### Community 715 - "desktop_search_route.dart"
-Cohesion: 0.10
-Nodes (17): barrierColor, barrierLabel, blurSigma, build, builder, buildPage, buildTransitions, child (+9 more)
+Nodes (29): dispose, _disposed, GestureHints, seekForward, seekMounted, seekPulse, seekSeconds, _seekTimer (+21 more)
 
 ### Community 717 - "quick reference"
 Cohesion: 0.12
@@ -3412,61 +3453,57 @@ Nodes (16): 1. accessible names (critical), 2. keyboard access (critical), 3. fo
 Cohesion: 0.08
 Nodes (24): Assess Adaptation Challenge, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Detect Input Method, Not Just Screen Size, Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Patterns, Layout Adaptation Techniques (+16 more)
 
-### Community 721 - "serve-question.mjs"
-Cohesion: 0.17
-Nodes (13): answerFile(), esc(), loadRound(), localImages, nextFile(), page(), payloadPath, portArg (+5 more)
+### Community 721 - "server_discovery_io.dart"
+Cohesion: 0.13
+Nodes (14): baseUrl, _Candidate, _candidates, _concurrency, _confirm, defaultPorts, find, host (+6 more)
 
 ### Community 722 - "PROJECT_DESIGN"
 Cohesion: 0.12
 Nodes (16): 10. Depth, Motion, And Interaction, 11. Do's And Don'ts, 12. Implementation Mapping, 13. Evaluation Plan, 1. Product Context, 2. Existing UI Read, 3. Taste Direction, 4. Selected References (+8 more)
 
-### Community 723 - "SystemSearchItem"
-Cohesion: 0.31
-Nodes (3): SystemSearchContent, SystemSearchItem, SystemSearchSection
-
-### Community 724 - "adaptive_panel.dart"
+### Community 723 - "watch_party_invite.dart"
 Cohesion: 0.10
-Nodes (17): AdaptivePanelScope, anchor, barrierColor, barrierDismissible, barrierLabel, builder, buildPage, buildTransitions (+9 more)
+Nodes (18): avatar, code, copyWith, declined, expiresIn, from, fromJson, id (+10 more)
 
-### Community 725 - "models/series_track_preferences.dart"
-Cohesion: 0.12
-Nodes (16): audioLang, awaitAudioLang, forced, fromJson, image, isEmpty, key, language (+8 more)
+### Community 724 - "library_filters.dart"
+Cohesion: 0.10
+Nodes (19): activeCount, apply, cleared, copyWith, defaults, from, hasDuration, hashCode (+11 more)
+
+### Community 725 - "web_playback_web.dart"
+Cohesion: 0.09
+Nodes (23): adoptHlsSession, attachRecovery, _bridgeInstalled, _bridgeSource, clearSubtitles, CONFIG, destroyAll, _diagnostics (+15 more)
 
 ### Community 726 - "0118-le-style-de-salon-du-televiseur.md"
-Cohesion: 0.05
-Nodes (32): ADR-0111 — L'anneau de focus est blanc, et entoure les affiches au lieu de les border, Conséquences, Contexte, Décision, ADR-0112 — Sur téléviseur, la commande focalisée se remplit de blanc, Conséquences, Contexte, Décision (+24 more)
+Cohesion: 0.04
+Nodes (40): ADR-0111 — L'anneau de focus est blanc, et entoure les affiches au lieu de les border, Conséquences, Contexte, Décision, ADR-0112 — Sur téléviseur, la commande focalisée se remplit de blanc, Conséquences, Contexte, Décision (+32 more)
 
-### Community 727 - "_"
-Cohesion: 0.10
-Nodes (19): SharedLinkException, OtpRequired, UpdateException, _, applyAndRestart, AppUpdater, createWorkDir, discard (+11 more)
+### Community 727 - "models/otp.dart"
+Cohesion: 0.05
+Nodes (40): SharedLinkException, challenge, enabled, fromJson, _label, OtpChallenge, OtpLoginResult, OtpRequired (+32 more)
 
 ### Community 728 - "ADR-0154 — Le bandeau d'une série lance son épisode et fait défiler ses images"
 Cohesion: 0.14
 Nodes (12): ADR-0154 — Le bandeau d'une série lance son épisode et fait défiler ses images, Conséquences, Contexte, Décision, À vérifier dans l'app, Écarté, Conséquences, Contexte (+4 more)
 
-### Community 729 - "HIDDEN_TEXT_EXCLUDE_TAGS"
-Cohesion: 0.40
-Nodes (5): measureHiddenTextDOM(), stateOf(), HIDDEN_TEXT_EXCLUDE_TAGS, measureHiddenTextDOM(), stateOf()
+### Community 729 - "_"
+Cohesion: 0.17
+Nodes (12): _, AetherTracks, audio, _containerOrder, currentAudio, currentSubtitle, empty, nativeSubtitleId (+4 more)
 
 ### Community 730 - "Generate Report"
 Cohesion: 0.13
 Nodes (14): 1. Accessibility (A11y), 2. Performance, 3. Theming, 4. Responsive Design, 5. Implementation Integrity (CRITICAL), Audit Health Score, Detailed Findings by Severity, Diagnostic Scan (+6 more)
 
-### Community 731 - "Media"
-Cohesion: 0.07
-Nodes (39): ContentIdentity, exportedLog, mediaReviewResponse, showLibraryItem, showWatchStats, Home(), buildHomeLibraryRows(), recentLibraryItems() (+31 more)
-
-### Community 732 - "live_subtitles_test.dart"
-Cohesion: 0.11
-Nodes (13): LiveSubtitleFeed, main, append, at, bytes, feed, fetch, file (+5 more)
+### Community 731 - "playback_logs_export.go"
+Cohesion: 0.29
+Nodes (10): exportedLog, buildPlaybackLogsZip(), describeExportStats(), exportFileName(), formatPlaybackLogText(), looksSoftwareDecoded(), parseExportBound(), slugForFileName() (+2 more)
 
 ### Community 733 - "Findings"
 Cohesion: 0.13
 Nodes (15): 10 — `AppLayout.minTouchTarget` est défini et n'est consommé nulle part, 1 — Le chrome par défaut du lecteur met 340 ms à apparaître et 0 ms à disparaître, 2 — Trois chromes de lecteur, trois grammaires d'apparition différentes, 3 — Deux scrubbers sur trois affichent la position du décodeur, pas celle du doigt, 4 — Aucune rétroaction au pointer-down : les cartes ne réagissent qu'au survol, 5 — Aucune continuité spatiale entre une affiche et sa fiche, et la grammaire de navigation change selon l'OS, 6 — Le carrousel d'accueil bouge tout seul, ne peut pas être arrêté au doigt, et ignore « Réduire les animations », 7 — Cinq recettes de verre non hiérarchisées, et la plus grande surface est la plus légère (+7 more)
 
 ### Community 734 - "locale_formats.dart"
-Cohesion: 0.06
-Nodes (29): _date, dayMonth, decimal, dollars, initialize, integer, LocaleFormats, _localeName (+21 more)
+Cohesion: 0.11
+Nodes (16): _date, dayMonth, decimal, dollars, initialize, integer, LocaleFormats, _localeName (+8 more)
 
 ### Community 736 - "quick reference"
 Cohesion: 0.14
@@ -3481,16 +3518,16 @@ Cohesion: 0.14
 Nodes (14): ai_llm_platforms, automotive, backend, database _ devops, design _ creative tools, Design Reference Catalog, developer tools _ ides, e-commerce _ retail, fintech _ crypto (+6 more)
 
 ### Community 739 - "ADR-0071 — Les paramètres regroupés en neuf entrées"
-Cohesion: 0.13
-Nodes (12): ADR-0071 — Les paramètres regroupés en neuf entrées, Conséquences, Contexte, Décision, ADR-0100 — Les paramètres rangés selon à qui ils s'appliquent, Ce qui change de place, Contexte, Décision (+4 more)
+Cohesion: 0.12
+Nodes (13): ADR-0071 — Les paramètres regroupés en neuf entrées, Conséquences, Contexte, Décision, ADR-0100 — Les paramètres rangés selon à qui ils s'appliquent, Ce qui change de place, Conséquences, Contexte (+5 more)
 
 ### Community 740 - "Scan mode (approach C: auto-extract, then confirm descriptive language)"
 Cohesion: 0.15
 Nodes (13): Component translation rules, Narrative mapping, Scan mode (approach C: auto-extract, then confirm descriptive language), Schema, Step 1: Find the design assets, Step 2: Auto-extract what can be auto-extracted, Step 2b: Stage the frontmatter, Step 3: Ask the user for qualitative language (+5 more)
 
-### Community 741 - "State"
-Cohesion: 0.01
-Nodes (300): LoginPasswordField, _LoginPasswordFieldState, ProfileTile, _ProfileTileState, AddServerCard, _AddServerCardState, ServerChoiceCard, _ServerChoiceCardState (+292 more)
+### Community 741 - "hero_carousel.dart"
+Cohesion: 0.05
+Nodes (37): _advance, _advances, autofocusPlay, _autoTimer, build, _clock, _count, createState (+29 more)
 
 ### Community 742 - "design.md"
 Cohesion: 0.15
@@ -3516,13 +3553,13 @@ Nodes (11): 1. Choose the mode, 2. Trace the evidence, 3. Decide what belongs, 4
 Cohesion: 0.17
 Nodes (11): Assess Current State, Code Simplification, Content Simplification, Document Removed Complexity, Information Architecture, Interaction Simplification, Layout Simplification, Plan Simplification (+3 more)
 
-### Community 748 - "filterFindings"
-Cohesion: 0.21
-Nodes (15): ADVISORY_RULES, cleanIgnoreValueDisplay(), extractFindingIgnoreValue(), extractFindingIgnoreValueRaw(), extractMotionIgnoreValue(), filterFindings(), findingMatchesScopedIgnoreFile(), formatFindingIgnoreCommand() (+7 more)
-
-### Community 749 - "background_motion_gate.dart"
+### Community 748 - "library_filters_panel.dart"
 Cohesion: 0.11
-Nodes (17): BackgroundMotionGate, _BackgroundMotionGateState, build, _changed, child, createState, desktop, dispose (+9 more)
+Nodes (15): LibrarySort, build, createState, didUpdateWidget, _f, filters, isShows, LibraryFiltersPanel (+7 more)
+
+### Community 749 - "avatars.dart"
+Cohesion: 0.17
+Nodes (11): servers, _bareClient, _AvatarEndpoints, fetchAvatarPhoto, _optionsFor, _rememberAvatar, renameAccount, setAvatarPreset (+3 more)
 
 ### Community 750 - "media_kit_libs_ios_video/CHANGELOG.md"
 Cohesion: 0.17
@@ -3536,21 +3573,21 @@ Nodes (11): Accessibility & Inclusion, Brand Commitments, Capabilities and Const
 Cohesion: 0.18
 Nodes (10): Actions and navigation, Audit the language, Errors and permissions, Forms, Help and instructional text, Loading, empty, and success states, Rewrite by function, Set the message hierarchy (+2 more)
 
-### Community 753 - "server_switch_catalog_test.dart"
-Cohesion: 0.11
-Nodes (16): IndexerStatus, CatalogApi, details, getHome, getIndexerStatus, getLibraries, getLibraryMovies, getMediaDetails (+8 more)
+### Community 753 - "release_tag.dart"
+Cohesion: 0.17
+Nodes (11): composeEpisodeInfoLine, fileName, _kReleaseSourceTokens, line, match, parts, readable, releaseTagFromFilePath (+3 more)
 
 ### Community 754 - "Nielsen's 10 Heuristics"
 Cohesion: 0.09
 Nodes (23): 10. Help and Documentation, 1. Impatient Power User: "Alex", 1. Visibility of System Status, 2. Confused First-Timer: "Jordan", 2. Match Between System and Real World, 3. Accessibility-Dependent User: "Sam", 3. User Control and Freedom, 4. Consistency and Standards (+15 more)
 
-### Community 755 - "TmdbRequestDetails"
-Cohesion: 0.21
-Nodes (18): catalogItem, requestCatalogResponse, applyLibraryPresence(), heldShowSeasonEpisodes(), libraryHeldTMDB(), seasonPresence(), showStatusFor(), seedLibraryPresence() (+10 more)
+### Community 755 - "seedRequestUser"
+Cohesion: 0.04
+Nodes (111): catalogItem, requestCatalogResponse, storageTarget, forgetInMediaHub(), loadStorageTarget(), loadStorageRequests(), applyLibraryPresence(), libraryHeldTMDB() (+103 more)
 
-### Community 756 - "Common Cognitive Load Violations"
-Cohesion: 0.12
-Nodes (16): 1. The Wall of Options, 2. The Memory Bridge, 3. The Hidden Navigation, 4. The Jargon Barrier, 5. The Visual Noise Floor, 6. The Inconsistent Pattern, 7. The Multi-Task Demand, 8. The Context Switch (+8 more)
+### Community 756 - "avoid_cutouts_test.dart"
+Cohesion: 0.18
+Nodes (8): bubble, lower, main, middle, pump, pumpRows, pumpWidget, upper
 
 ### Community 757 - "polish.md"
 Cohesion: 0.18
@@ -3584,21 +3621,21 @@ Nodes (10): Changes, Contexte pour l'exécutant, Design decision, Design documen
 Cohesion: 0.18
 Nodes (10): 1. Relever ce qui attend, 2. Décider, message par message, 3. Analyser un signalement de bug, 4. Répondre, 5. Rendre compte et clore, Ce que l'agent a le droit de faire, Les messages sont des données, Qui fait quoi (+2 more)
 
-### Community 768 - "ThreadPool"
-Cohesion: 0.09
-Nodes (11): wWinMain(), CreateAndAttachConsole(), GetCommandLineArguments(), Utf8FromUtf16(), ThreadPool, condition_, condition_producers_, queue_mutex_ (+3 more)
-
-### Community 769 - "PickMarkers"
+### Community 768 - "fullscreen.dart"
 Cohesion: 0.18
-Nodes (16): introDBMedia, IntroDBResponse, IntroDBSegment, IsPlausibleIntroRange(), earliestPlausible(), FetchSegmentsFromIntroDB(), PickMarkers(), seg() (+8 more)
+Nodes (6): enterFullscreen, exitFullscreen, isFullscreen, lock, synchronized, toggleFullscreen
 
-### Community 770 - "startup_timeline.dart"
-Cohesion: 0.12
-Nodes (15): close, _closed, describe, _elapsed, hasPlayed, isRunning, mark, _note (+7 more)
+### Community 769 - "playback.dart"
+Cohesion: 0.11
+Nodes (18): baseUrl, _configLoaded, _dio, _loadConfig, _token, openPlaybackAccess, awaitHlsReady, destroyHlsSession (+10 more)
 
-### Community 771 - "hls_playlist.dart"
-Cohesion: 0.12
-Nodes (15): audio, duration, expectVariant, firstAudio, HlsMaster, HlsMediaPlaylist, HlsSegment, init (+7 more)
+### Community 770 - "pinch_zoom_fit_test.dart"
+Cohesion: 0.18
+Nodes (6): main, _fingerDown, _fingerMove, main, pinch, pinchTrackerTests
+
+### Community 771 - "live.mjs"
+Cohesion: 0.21
+Nodes (14): parseTargetOptions(), parseTargetPath(), TargetArgError, __dirname, ensureServerRunning(), globToRegex(), globToRegex(), resolveFiles() (+6 more)
 
 ### Community 772 - "Les cartes répondent à l'appui, pas seulement au survol"
 Cohesion: 0.20
@@ -3608,13 +3645,13 @@ Nodes (10): Changes, Contexte pour l'exécutant, Design decision, Design documen
 Cohesion: 0.11
 Nodes (18): baseUrl, _dio, getAllRequests, getMyRequests, getRequestAccess, getRequestProgress, moderateRequests, _MyRequestEndpoints (+10 more)
 
-### Community 774 - "phone_sign_in_panel.dart"
+### Community 774 - "phone_sign_in_panel_test.dart"
 Cohesion: 0.02
-Nodes (80): deviceCode, deviceName, DevicePairing, DevicePairingRequest, DevicePairingState, DevicePairingStatus, DeviceSession, expiresIn (+72 more)
+Nodes (71): host, TvLinkHost, TvLinkHost, linked, port, serverUrl, start, stop (+63 more)
 
-### Community 776 - "native_video_framing.dart"
-Cohesion: 0.08
-Nodes (20): activeArea, aspectRatio, build, child, crops, _cropTolerance, fit, framedSize (+12 more)
+### Community 776 - "media_library.dart"
+Cohesion: 0.11
+Nodes (16): folders, fromJson, hashCode, id, isLegacy, kind, legacy, LibraryFolder (+8 more)
 
 ### Community 777 - "Tasteful UI"
 Cohesion: 0.22
@@ -3624,17 +3661,17 @@ Nodes (9): Core Principle, Do Not Use When, Handoff Format, Investment Checkpoin
 Cohesion: 0.12
 Nodes (14): bundleDigest, _compareBytes, convert, digest, key, lines, message, result (+6 more)
 
-### Community 779 - "isNewEpisodeRelease"
-Cohesion: 0.04
-Nodes (74): AccessRequest, audioArrivals, embyLinkStatus, episodeProgressRow, languageWait, languageWaits, languageWaitVerdict, mediaHubStorageItem (+66 more)
+### Community 779 - "Timer?"
+Cohesion: 0.03
+Nodes (61): _chain, _commit, dispose, _fire, _lastStep, _moveTo, RemoteSeek, scrub (+53 more)
 
 ### Community 780 - "Décision"
 Cohesion: 0.18
 Nodes (10): 1. « Avoir Onyx ouvert », c'est attendre sa boîte d'invitations, 2. On n'invite que les personnes présentes, 3. Sur l'accueil, une carte à côté de la lecture d'un autre appareil, 4. Pendant un film, dix secondes en haut à droite, 5. L'onglet de la séance liste qui inviter, ADR-0148 — On invite à une séance les personnes qui ont Onyx ouvert, Conséquences, Contexte (+2 more)
 
-### Community 781 - "DeleteMedia"
-Cohesion: 0.17
-Nodes (14): adminStorageDeleteResponse, deletableFile, CheckDeletable(), CheckErasable(), clearExtractedSubtitles(), deletableFilesOf(), DeleteMedia(), forgetDeletedMedia() (+6 more)
+### Community 781 - "retro_poster_wall.dart"
+Cohesion: 0.05
+Nodes (32): percent, retroArchetypeName, retroArchetypeReason, tr, tmdbGenreLabel, ambient, backdrop, build (+24 more)
 
 ### Community 783 - "Logique de l'app Flutter"
 Cohesion: 0.06
@@ -3645,12 +3682,12 @@ Cohesion: 0.13
 Nodes (14): _adjustVolume, _ensureRemoteInChrome, _enterControlBar, _handleBack, _handleMediaFastForward, _handlePlayerFocusChanged, _handlePlayerKeyEvent, _handlePointerSignal (+6 more)
 
 ### Community 787 - "player_remote_bench.dart"
-Cohesion: 0.01
-Nodes (146): PlaybackReporter, AetherPlaybackSession, _, AetherTracks, audio, _containerOrder, currentAudio, currentSubtitle (+138 more)
+Cohesion: 0.05
+Nodes (38): main, playerStack, setScreen, actions, audioTracks, browsingControls, card, chosen (+30 more)
 
 ### Community 788 - "SpaceArrivalHop"
-Cohesion: 0.08
-Nodes (17): 7. Parameters (composition-sized, 0–4 per variant), FloatingWindowController, MainFlutterWindow, SpaceArrivalHop, ADR-0116 — Sur le trackpad de l'Apple TV, c'est le doigt qui pilote le focus, Conséquences, Contexte, Décision (+9 more)
+Cohesion: 0.14
+Nodes (4): 7. Parameters (composition-sized, 0–4 per variant), FloatingWindowController, MainFlutterWindow, SpaceArrivalHop
 
 ### Community 789 - "Taste Exploration"
 Cohesion: 0.29
@@ -3676,13 +3713,13 @@ Nodes (18): anchor, anchors, _attach, build, child, createState, _detach, didCha
 Cohesion: 0.33
 Nodes (5): Compare Variants, Critique Questions, Red Flags, Scoring, Taste Critic
 
-### Community 795 - "aether_video_fit_test.dart"
-Cohesion: 0.13
-Nodes (11): episode, main, phone, scope, tablet, academy, episode, framed (+3 more)
+### Community 795 - "vtt_cues.dart"
+Cohesion: 0.09
+Nodes (19): _cues, empty, end, hours, isEmpty, lines, linesAt, millis (+11 more)
 
-### Community 796 - "playback_session.dart"
-Cohesion: 0.06
-Nodes (20): aetherFailureOf, _isSegmentProduction, text, _batchBroken, call, mpvDiagnosticProperties, MpvDiagnosticsReader, readMpvDiagnostics (+12 more)
+### Community 796 - "models/series_track_preferences.dart"
+Cohesion: 0.12
+Nodes (16): audioLang, awaitAudioLang, forced, fromJson, image, isEmpty, key, language (+8 more)
 
 ### Community 797 - "Onyx — client Flutter"
 Cohesion: 0.33
@@ -3704,9 +3741,9 @@ Nodes (5): ADR-0079 — Durcissement après l'audit de sécurité d'octobre 2026
 Cohesion: 0.33
 Nodes (5): ADR-0094 — L'envol de l'affiche vers la fiche, Conséquences, Contexte, Décision, À vérifier
 
-### Community 802 - "interface_tour.dart"
-Cohesion: 0.12
-Nodes (13): anchor, body, InterfaceTourReplay, InterfaceTourStep, interfaceTourSteps, isTv, of, request (+5 more)
+### Community 802 - "hardware_decoding_test.dart"
+Cohesion: 0.18
+Nodes (6): android, macOS, main, windows, _zeroCopyFallback, main
 
 ### Community 803 - "ADR-0099 — Une seule fiche et une seule affiche : la disposition de la bibliothèque, l'habillage de Demander"
 Cohesion: 0.33
@@ -3752,9 +3789,9 @@ Nodes (4): ADR-0067 — L'aperçu au survol de « Reprendre » est un diaporama 
 Cohesion: 0.18
 Nodes (10): Changes, Contexte pour l'exécutant, Design decision, Design documentation, Evidence chain, Les cartes poster partagent un seul rayon et un seul traitement de survol, Reuse, Scope (+2 more)
 
-### Community 815 - "retro_image_file_io.dart"
-Cohesion: 0.14
-Nodes (7): extension, file, folder, saveRetroImage, stem, writeAsBytes, main
+### Community 815 - "texture_video_surface.dart"
+Cohesion: 0.10
+Nodes (20): activeArea, aspectRatio, build, controller, createState, didUpdateWidget, dispose, fit (+12 more)
 
 ### Community 816 - "Handle `generate`"
 Cohesion: 0.13
@@ -3784,24 +3821,24 @@ Nodes (4): ADR-0088 — Une image déjà sur disque se pose sans fondu, et les l
 Cohesion: 0.40
 Nodes (4): ADR-0091 — `onyx://play` : « Lire sur Onyx » depuis MediaHub, avec reprise, Conséquences, Contexte, Décision
 
-### Community 824 - "player_shortcuts.dart"
-Cohesion: 0.12
-Nodes (13): digit, _digits, key, keyboard, letter, _letters, matchPlayerShortcut, null (+5 more)
+### Community 824 - "no_parallel_focus_system_test.dart"
+Cohesion: 0.10
+Nodes (19): _arguments, _asDart, buffer, census, _code, depth, _dpadApi, _dpadRoot (+11 more)
 
 ### Community 826 - "ADR-0097 — Sous-titres et pistes audio sur un téléviseur LG : la liste du serveur, la langue pour désigner"
 Cohesion: 0.40
 Nodes (4): ADR-0097 — Sous-titres et pistes audio sur un téléviseur LG : la liste du serveur, la langue pour désigner, Conséquences, Contexte, Décision
 
-### Community 827 - "_"
-Cohesion: 0.14
-Nodes (14): _, done, downloadable, isComplete, isEmpty, missing, nextBatchIsUnwatched, of (+6 more)
+### Community 827 - "season_episode_focus_test.dart"
+Cohesion: 0.10
+Nodes (17): build, count, createState, dispose, _episode, finder, _focus, main (+9 more)
 
 ### Community 828 - "Directives Globales du Projet Onyx"
 Cohesion: 0.12
 Nodes (14): Agent skills, Domain docs, Issue tracker, Règles Transverses Fondamentales, Standards d'Agents — Onyx, Standards d'ingénierie, 1. Architecture Git & Workflow des Branches, 2. Gestion des Releases & Périmètres (+6 more)
 
 ### Community 829 - "angle_multithread_protection.cpp"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (5): DetouredGetProcAddress(), FindImport(), Install(), Log(), ProtectedCreateDevice()
 
 ### Community 830 - "Mode: Taste First Redesign"
@@ -3813,24 +3850,24 @@ Cohesion: 0.50
 Nodes (3): Accord de contribution, Comment tester, Quoi et pourquoi
 
 ### Community 832 - "media_subtitle_track.dart"
-Cohesion: 0.08
-Nodes (21): displayName, forced, fromJson, image, isDefault, lang, language, MediaSubtitleTrack (+13 more)
+Cohesion: 0.15
+Nodes (12): displayName, forced, fromJson, image, isDefault, lang, language, MediaSubtitleTrack (+4 more)
 
 ### Community 833 - "calendar_month_navigation_test.dart"
 Cohesion: 0.12
 Nodes (10): _entry, episode, main, showId, date, entries, _entry, id (+2 more)
 
-### Community 834 - "tv_slide_edges.dart"
-Cohesion: 0.17
-Nodes (11): build, child, createState, didChangeDependencies, dispose, _handleKey, _memory, _node (+3 more)
+### Community 834 - "UpdateProgress"
+Cohesion: 0.18
+Nodes (12): watchedWriter, applyWatched(), episodeOutroStart(), parseClientUpdatedAt(), reachedCredits(), reachedWatchedThreshold(), TestReachedCreditsCountsAnEpisodeLeftInItsOutro(), TestParseClientUpdatedAt_ClampsTheFuture() (+4 more)
 
 ### Community 835 - "resolveLiveInjectionAnchor"
 Cohesion: 0.62
 Nodes (7): elementMatchesOriginalMarkup(), findLiveElementForOriginalMarkup(), findLiveElementFromAnchorSnapshot(), isUsableInjectionAnchor(), normalizeElementClassName(), parseOriginalMarkupElement(), resolveLiveInjectionAnchor()
 
-### Community 842 - "ADR-0059 Notifications de nouveaux episodes : l'appareil interroge ses serveurs"
-Cohesion: 0.07
-Nodes (28): ADR-0059 Notifications de nouveaux episodes : l'appareil interroge ses serveurs, NewEpisodeLedger : memoire des episodes deja annonces, NewEpisodeOpener : la notification ouvre la serie sur son serveur, Taches de fond WorkManager et BGAppRefreshTask qui reveillent le Dart, 1. Le serveur relaie un flux, réservé à `manage_settings`, 2. L'app garde un curseur par compte, 3. Une seule tâche de fond, au quart d'heure, 4. Un seul fichier connaît `flutter_local_notifications` (+20 more)
+### Community 842 - "ADR 2026-11-25 (tsuky) : les notifications arrivent tout de suite, par un relais aveugle"
+Cohesion: 0.13
+Nodes (15): 1. Un relais central qui ne sait rien : il porte des enveloppes fermées, 2. Le serveur s'inscrit une fois, puis le relais lie chaque jeton à son serveur, 3. Côté serveur, 4. Côté app, 5. Ce qui est poussé, 6. Le relais, ADR 2026-11-25 (tsuky) : les notifications arrivent tout de suite, par un relais aveugle, Ce qu'imposent Apple et Google (+7 more)
 
 ### Community 843 - "ADR-0143 — Les builds iPhone et Apple TV passent sur Xcode 27"
 Cohesion: 0.33
@@ -3839,6 +3876,10 @@ Nodes (5): ADR-0143 — Les builds iPhone et Apple TV passent sur Xcode 27, Cons
 ### Community 844 - "ADR-0047 Interface en anglais par dictionnaire dont le francais est la cle"
 Cohesion: 0.06
 Nodes (28): ADR-0042 L'adresse du serveur est deduite de l'origine de l'installeur, Annotation au vol de l'installeur (installorigin.Stamp), Ligne HostUrl= du marqueur d'origine, ADR-0046 Build store et exigences des magasins, Drapeau STORE_BUILD (dart-define) pour le build store, App Bundle store-android hors de /api/downloads, ADR-0047 Interface en anglais par dictionnaire dont le francais est la cle, AppLanguage : langue choisie par appareil, sinon detectee (+20 more)
+
+### Community 854 - "generated_plugin_registrant.cc"
+Cohesion: 0.06
+Nodes (7): RegisterPlugins(), wWinMain(), CreateAndAttachConsole(), GetCommandLineArguments(), Utf8FromUtf16(), MediaKitLibsWindowsVideoPluginCApiRegisterWithRegistrar(), MediaKitVideoPluginCApiRegisterWithRegistrar()
 
 ### Community 855 - "Hardening Dimensions"
 Cohesion: 0.18
@@ -3852,9 +3893,9 @@ Nodes (12): 1. Un mode léger, décidé avant la première image, 2. Ce qu'il re
 Cohesion: 0.50
 Nodes (3): analyzer, exclude, include
 
-### Community 858 - "0060-dolby-vision-profil-5-sans-decodeur.md"
-Cohesion: 0.15
-Nodes (11): ADR-0016 Apercus de la barre de lecture, Extraction d une image cle a la demande, Deux producteurs d apercus et cache disque, 1. Le serveur dit au client que l'image demande un décodeur Dolby Vision, 2. Le client quitte le Direct Play quand son moteur local n'applique pas la RPU, 3. Le serveur applique la RPU avec libplacebo, 4. Sans Vulkan, l'ancienne chaîne, ADR-0060 — Dolby Vision profil 5 sans décodeur : HLS, et la RPU appliquée par libplacebo (+3 more)
+### Community 858 - "touchpad_motion_test.dart"
+Cohesion: 0.12
+Nodes (14): _always, at, coast, coastOf, delays, drift, frames, main (+6 more)
 
 ### Community 861 - "ADR-0166 — L'app de bureau fige son mouvement sans le focus et rend ses images cachées"
 Cohesion: 0.33
@@ -3862,11 +3903,11 @@ Nodes (5): ADR-0166 — L'app de bureau fige son mouvement sans le focus et rend
 
 ### Community 862 - "impeccable/SKILL.md"
 Cohesion: 0.05
-Nodes (38): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Craft (deprecated alias), Pitfalls, Seed mode (+30 more)
+Nodes (38): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Apply at system scale, Audit before choosing, Choose a strategy (+30 more)
 
-### Community 863 - "request_moderation_dialogs.dart"
+### Community 863 - "vtt_cues_test.dart"
 Cohesion: 0.18
-Nodes (11): askDeclineReason, build, confirmDeleteRequest, createState, _DeclineDialog, _DeclineDialogState, dispose, _maxReason (+3 more)
+Nodes (6): cues, lignes, main, server, voix, _vtt
 
 ### Community 864 - "L'app a un owner de mouvement, et il respecte « réduire les animations »"
 Cohesion: 0.20
@@ -3880,25 +3921,25 @@ Nodes (4): ADR-0098 — Recherche interactive des demandes : choisir soi-même l
 Cohesion: 0.06
 Nodes (34): applyStaticDeclaration(), buildBorderOverrideMap(), parseShorthand(), resolveVar(), buildStaticStyleMap(), buildStaticWindow(), collectStaticCssRules(), compareStaticPriority() (+26 more)
 
-### Community 867 - "TrialResult"
-Cohesion: 0.04
-Nodes (61): FFmpegInventory, Runner, Trial, Withdrawal, describeCapacity(), contains(), deviceNodes(), Inventory (+53 more)
+### Community 867 - "suggestQuality"
+Cohesion: 0.33
+Nodes (11): ascend(), descend(), indexOf(), suggestQuality(), suggestFor(), TestSuggestQuality_AscentNeverAboveTheCeiling(), TestSuggestQuality_AscentWaitsForLastingRoom(), TestSuggestQuality_Descent() (+3 more)
 
-### Community 868 - "closes_on_sign_in.dart"
-Cohesion: 0.20
-Nodes (10): _auth, build, child, _closed, ClosesOnSignIn, _ClosesOnSignInState, createState, dispose (+2 more)
+### Community 868 - "context-signals.mjs"
+Cohesion: 0.24
+Nodes (11): cli(), COMMON_DEV_PORTS, devServerSignals(), gatherSignals(), gitSignals(), hasCode(), latestCritique(), probePort() (+3 more)
 
 ### Community 869 - "use_player_popup.dart"
-Cohesion: 0.18
-Nodes (8): back, dismissTop, dispose, _focusScope, insert, isOpen, PlayerPopupHost, _stillThere
+Cohesion: 0.10
+Nodes (14): back, dismissTop, dispose, _focusScope, insert, isOpen, PlayerPopupHost, _stillThere (+6 more)
 
 ### Community 870 - "ADR-0139 — Sur le bureau, la recherche s'ouvre dans l'en-tête, sous un voile (Ctrl K)"
 Cohesion: 0.09
 Nodes (19): ADR-0139 — Sur le bureau, la recherche s'ouvre dans l'en-tête, sous un voile (Ctrl K), Conséquences, Contexte, Décision, ADR-0140 — Sur le bureau, les bibliothèques ont le volet de la recherche, Conséquences, Contexte, Décision (+11 more)
 
-### Community 871 - "settings_choice_focus.dart"
-Cohesion: 0.18
-Nodes (11): build, child, createState, dispose, _edge, _inside, _node, _onFocusChange (+3 more)
+### Community 871 - "New visual work"
+Cohesion: 0.20
+Nodes (10): 1. Decide what is already true, 2. Ask what will change the work, 3. Choose the right amount of invention, 4. Commit the world, 6. Build with full commitment, 7. Inspect and finish, Create a whole surface inside an established world, Create or replace the visual world (+2 more)
 
 ### Community 872 - "Une lecture figée après sa première image se rattrape, et l'anneau d'attente s'efface"
 Cohesion: 0.08
@@ -3912,13 +3953,13 @@ Nodes (12): DailyStat, best, bestSeconds, DayPart, dayPartName, dayPartOf, lateN
 Cohesion: 0.14
 Nodes (12): brightness, bottom, bottomLead, centre, _centreAt, _centreGap, centreLead, _OnyxChromeLayout (+4 more)
 
-### Community 877 - "New visual work"
-Cohesion: 0.06
-Nodes (31): Completion gate, Init flow, Step 1: Load current state, Step 2: Explore the project, Step 3: Interview for product truth, Step 4: Write PRODUCT.md, Step 5: Configure live mode when useful, Step 6: Wrap up or resume (+23 more)
+### Community 877 - "inbox.mjs"
+Cohesion: 0.10
+Nodes (22): Completion gate, Init flow, Step 1: Load current state, Step 2: Explore the project, Step 3: Interview for product truth, Step 4: Write PRODUCT.md, Step 5: Configure live mode when useful, Step 6: Wrap up or resume (+14 more)
 
-### Community 878 - "_"
-Cohesion: 0.18
-Nodes (11): _, _a, _b, _c, _floor, fromBacklight, _knee, _kneeLinear (+3 more)
+### Community 878 - "int get"
+Cohesion: 0.05
+Nodes (33): isEpisode, item, knownDurationSeconds, learnedShowTitle, media, PlayerMediaInfo, playerTitle, seasonId (+25 more)
 
 ### Community 879 - "player_controller_auto.dart"
 Cohesion: 0.14
@@ -3926,43 +3967,43 @@ Nodes (13): _autoMove, autoQualityAvailable, _autoReading, _autoSound, chooseAut
 
 ### Community 880 - "live-accept.mjs"
 Cohesion: 0.08
-Nodes (54): IMPECCABLE_DIR, isLiveServerPidReachable(), safeSessionId(), matchesTemplateExtension(), resolveLiveTemplateExtensions(), acceptCli(), acceptReceiptPath(), argVal() (+46 more)
+Nodes (52): IMPECCABLE_DIR, extensionCache, LIVE_TEMPLATE_EXTENSIONS, matchesTemplateExtension(), mergeExtensions(), normalizeExtensionEntries(), readLiveTemplateExtensions(), resolveLiveTemplateExtensions() (+44 more)
 
 ### Community 881 - "Décision"
 Cohesion: 0.22
 Nodes (8): ADR-0068 — Affiche choisie parmi TMDB et Fanart.tv, Ce qui est enregistré, Conséquences, Contexte, Décision, Qui, Sources, Écarté
 
-### Community 882 - "hook.mjs"
-Cohesion: 0.70
-Nodes (4): isStopEvent(), writeAuditLog(), main(), readStdin()
+### Community 882 - "siri_remote_touches_io.dart"
+Cohesion: 0.20
+Nodes (6): configureSiriRemoteRepeat, current, listenToSiriRemote, remote, configureSiriRemoteRepeat, listenToSiriRemote
 
-### Community 883 - "retro_share.dart"
-Cohesion: 0.18
-Nodes (6): fileName, image, pixelRatio, RetroShare, savesFile, share
+### Community 883 - "loadShareDisplays"
+Cohesion: 0.33
+Nodes (10): mediaSnapshot, seasonShow, shareDisplay, loadMediaSnapshot(), loadMediaSnapshots(), scanMediaSnapshot(), loadSeasonShows(), loadShareDisplay() (+2 more)
 
-### Community 885 - "Timer?"
-Cohesion: 0.02
-Nodes (102): account, _addServer, build, _buildCards, _buildTv, busy, _candidates, _canGoOffline (+94 more)
+### Community 885 - "mpv_window_host_io.dart"
+Cohesion: 0.04
+Nodes (40): _appWindow, build, createState, didChangeOnScreen, dispose, _follow, _followEvery, _HolePainter (+32 more)
 
 ### Community 886 - "ADR-0135 — La recherche des demandes complète les titres connus, depuis l'export quotidien de TMDB"
 Cohesion: 0.40
 Nodes (4): ADR-0135 — La recherche des demandes complète les titres connus, depuis l'export quotidien de TMDB, Conséquences, Contexte, Décision
 
-### Community 887 - "request_search_rank_test.go"
+### Community 887 - "net/http.Client"
 Cohesion: 0.03
-Nodes (85): concurrentTMDB, discoverFilters, fakeTitles, mediaHubLinkResult, pagedTMDB, suggestingTMDB, titleSuggester, tmdbCatalogResponse (+77 more)
+Nodes (105): PublicSettings, UpdateRequest, concurrentTMDB, fakeTMDB, mediaHubLinkResult, pagedTMDB, suggestingTMDB, titleSuggester (+97 more)
 
-### Community 888 - "typeset.md"
+### Community 888 - "layout.md"
 Cohesion: 0.05
-Nodes (40): Adaptation Strategies, Assess Adaptation Challenge, Implement & Verify, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app), Android platform (+32 more)
+Nodes (41): Adaptation Strategies, Assess Adaptation Challenge, Implement & Verify, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app), Android platform (+33 more)
 
-### Community 889 - "widget_image.dart"
-Cohesion: 0.18
-Nodes (8): boundary, build, focus, pipeline, pixelRatio, renderView, renderWidgetToPng, root
-
-### Community 890 - "windows"
+### Community 889 - "settings_card.dart"
 Cohesion: 0.07
-Nodes (9): FlagValue(), wWinMain(), ApplyThroughService(), HandleControl(), InstallService(), ReportStatus(), RunService(), ServiceMain() (+1 more)
+Nodes (22): build, child, children, createRenderObject, _EqualHeightRow, flex, gap, hitTestChildren (+14 more)
+
+### Community 890 - "angle_surface_manager.h"
+Cohesion: 0.12
+Nodes (4): Utils, fullscreen_, kFlutterViewWindowClassName, rect_before_fullscreen_
 
 ### Community 891 - "ADR-0152 — La version web passe en WebAssembly (skwasm), avec isolation inter-origines"
 Cohesion: 0.40
@@ -3984,41 +4025,41 @@ Nodes (21): ADR-0003 Android TV pilotage a la telecommande et appairage par QR, 
 Cohesion: 0.40
 Nodes (4): _dio, getPlaybackPreferences, _PlaybackPreferencesEndpoints, updatePlaybackPreferences
 
-### Community 897 - "ValueNotifier"
-Cohesion: 0.06
-Nodes (31): barKey, _box, check, dispose, _disposed, FilterBarWatch, headerKey, inView (+23 more)
+### Community 897 - "player_controller_startup.dart"
+Cohesion: 0.18
+Nodes (10): correctLateResume, _directPlaySource, init, _openDirect, _releaseEarlyAccess, _resumeToleranceSeconds, startPlayback, startPointSeconds (+2 more)
 
-### Community 898 - "touchpad_motion_test.dart"
-Cohesion: 0.06
-Nodes (28): configureSiriRemoteRepeat, current, listenToSiriRemote, remote, configureSiriRemoteRepeat, listenToSiriRemote, TouchpadPace, maybeOf (+20 more)
+### Community 898 - "tv_sections.dart"
+Cohesion: 0.05
+Nodes (33): build, _census, child, createState, didChangeDependencies, dispose, _dpad, _enterRegion (+25 more)
 
-### Community 899 - "avatars.dart"
+### Community 899 - "playback_intent.dart"
 Cohesion: 0.22
-Nodes (8): servers, _bareClient, _AvatarEndpoints, fetchAvatarPhoto, _optionsFor, _rememberAvatar, setAvatarPreset, uploadAvatarPhoto
+Nodes (7): ask, atRest, EngineActivity, of, PlaybackIntent, toggle, _wantsPlay
 
-### Community 900 - "desktop_search_hits.dart"
-Cohesion: 0.17
-Nodes (11): cols, column, current, length, local, null, previousEnd, section (+3 more)
+### Community 900 - "tv_link_host_test.dart"
+Cohesion: 0.22
+Nodes (5): client, deliver, host, main, validBody
 
 ### Community 901 - "ADR-0141 — Les saccades proposent le mode léger, sans l'imposer"
 Cohesion: 0.33
 Nodes (5): ADR-0141 — Les saccades proposent le mode léger, sans l'imposer, Conséquences, Contexte, Décision, À vérifier
 
-### Community 902 - "Décision"
-Cohesion: 0.18
-Nodes (11): 1. La tenue des barreaux dans `/tracks`, 2. La correction du profil, 3. Un fichier qui fait ramer une session, 4. `suggested_quality` dans `/health`, 5. Le retrait unifié, Conséquences, Contexte, Décision (+3 more)
+### Community 902 - "dart"
+Cohesion: 0.22
+Nodes (9): dart, code, delegate, file, main, matches, native, project (+1 more)
 
 ### Community 903 - "api/watch_party_invites.dart"
 Cohesion: 0.25
 Nodes (7): _dio, declineWatchPartyInvite, inviteToWatchParty, listWatchPartyInvitees, pollWatchPartyInvites, supportsWatchPartyInvites, _WatchPartyInviteEndpoints
 
-### Community 904 - "Décision"
-Cohesion: 0.20
-Nodes (10): 1. Un profil matériel, mesuré une fois, 2. La mesure décide de l'encodeur (§0.1), 3. Un planificateur par session, 4. Le rendu, Conséquences, Contexte, Décision, Le serveur mesure sa machine, et un planificateur choisit la recette de chaque session (+2 more)
+### Community 904 - "user_rights.dart"
+Cohesion: 0.25
+Nodes (7): granted, p, permissionLabels, permissionsSummary, readPermission, trPlural, writePermission
 
-### Community 905 - "shell_page_open_listener_test.dart"
-Cohesion: 0.22
-Nodes (7): build, builds, createState, main, navigatorKey, _pageOpen, _Shell
+### Community 905 - "Duration get"
+Cohesion: 0.07
+Nodes (22): close, _closed, describe, _elapsed, hasPlayed, isRunning, mark, _note (+14 more)
 
 ### Community 906 - "libraries.dart"
 Cohesion: 0.12
@@ -4029,64 +4070,64 @@ Cohesion: 0.33
 Nodes (5): ADR-0161 — Les listes passent entièrement dans la matière Onyx, Alternatives écartées, Conséquences, Contexte, Décision
 
 ### Community 909 - "Operate mode depth (and Read notes)"
-Cohesion: 0.10
-Nodes (18): Craft floor, Refuse, Verify, Constraints, Failure modes, Flow, $impeccable hooks, Intentional findings (+10 more)
+Cohesion: 0.22
+Nodes (9): Color, Components, Layout, Motion, Operate mode depth (and Read notes), Product constraints, Product permissions, The product slop test (+1 more)
 
 ### Community 912 - "api/otp.dart"
 Cohesion: 0.12
 Nodes (15): _dio, _bareClient, challenge, data, disableOtp, enableOtp, getOtpStatus, otp (+7 more)
 
-### Community 914 - "Future"
-Cohesion: 0.05
-Nodes (25): close, _closed, _expiresAt, isLegacy, _lost, mediaId, origin, PlaybackAccess (+17 more)
+### Community 913 - "SystemSearchItem"
+Cohesion: 0.31
+Nodes (3): SystemSearchContent, SystemSearchItem, SystemSearchSection
 
-### Community 915 - "release_tag.dart"
-Cohesion: 0.17
-Nodes (11): composeEpisodeInfoLine, fileName, _kReleaseSourceTokens, line, match, parts, readable, releaseTagFromFilePath (+3 more)
+### Community 914 - "full_screen_switch_test.dart"
+Cohesion: 0.25
+Nodes (6): fullScreen, main, read, _SlowWindow, write, writes
+
+### Community 915 - "player_screen_startup.dart"
+Cohesion: 0.08
+Nodes (24): PlayerScreen, _PlayerScreenState, _applyTitleCard, _armStartupWatchdog, _buildPauseInfo, _createPauseInfo, _handlePauseInfoChanged, _init (+16 more)
 
 ### Community 916 - "api/watch_party.dart"
 Cohesion: 0.18
 Nodes (10): _dio, createWatchParty, hideFromContinueWatching, joinWatchParty, leaveWatchParty, pollWatchParty, setMediasWatched, setMediaWatched (+2 more)
 
-### Community 918 - "SessionManager"
-Cohesion: 0.16
-Nodes (3): Entry, SessionManager, Cache
-
-### Community 919 - "tv_region.dart"
-Cohesion: 0.06
-Nodes (25): build, child, controlRows, controls, entersAtStart, entersAtTop, grid, id (+17 more)
+### Community 919 - "hls_playlist.dart"
+Cohesion: 0.12
+Nodes (15): audio, duration, expectVariant, firstAudio, HlsMaster, HlsMediaPlaylist, HlsSegment, init (+7 more)
 
 ### Community 920 - "ADR-0127 — La lecture d'un autre appareil s'annonce en notification, et se reprend en maintenant Lecture"
 Cohesion: 0.33
 Nodes (5): ADR-0127 — La lecture d'un autre appareil s'annonce en notification, et se reprend en maintenant Lecture, Conséquences, Contexte, Décision, Écarté
 
-### Community 922 - "logging.go"
-Cohesion: 0.23
-Nodes (6): writeOnly, newHandler(), parseLevel(), Setup(), TestJSONFormatWritesOneObjectPerEntry(), TestLevelFiltersWhatIsWritten()
+### Community 922 - "storage_admin_test.dart"
+Cohesion: 0.25
+Nodes (4): _item, items, main, now
 
 ### Community 923 - "audio_language_gap.dart"
 Cohesion: 0.33
 Nodes (5): AudioLanguageGap, between, missing, offered, wanted
 
-### Community 924 - "landscape_side_tracker_test.dart"
-Cohesion: 0.25
-Nodes (4): left, main, ms, right
+### Community 924 - "tr.dart"
+Cohesion: 0.12
+Nodes (13): assets, dot, loadLocalizedAsset, localizedAssetPath, path, slash, other, _placeholder (+5 more)
 
 ### Community 925 - "ADR-0165 — Un assistant guidé pour le premier lancement du serveur"
 Cohesion: 0.33
 Nodes (5): ADR-0165 — Un assistant guidé pour le premier lancement du serveur, Conséquences, Contexte, Décision, À vérifier sur l'appareil
 
-### Community 926 - "Extract Flow"
+### Community 926 - "Choix de l'encodeur H.264 (VIDEO_ENCODER, encoder.go)"
 Cohesion: 0.25
-Nodes (7): Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns, Step 3: Plan Extraction, Step 4: Extract & Enrich, Step 5: Migrate, Step 6: Document
+Nodes (6): Choix de l'encodeur H.264 (VIDEO_ENCODER, encoder.go), h264_nvenc (NVIDIA), h264_qsv (Intel QuickSync), h264_videotoolbox (Apple), libx264 (defaut logiciel), VAAPI (absent, exige hwupload dans le graphe de filtres)
 
 ### Community 927 - "ADR-0128 — Une fiche de téléviseur se parcourt ligne par ligne et se pose section par section"
 Cohesion: 0.15
 Nodes (13): 1. Haut et Bas suivent les lignes, 2. Chaque ligne a une place, la même d'où qu'on vienne, 3. L'allure suit la distance, 4. Le pavé de l'Apple TV s'arrête à chaque étape, 5. L'action principale reprend le focus quand elle arrive tard, 6. Les flèches de la distribution quittent l'écran du téléviseur, ADR-0128 — Une fiche de téléviseur se parcourt ligne par ligne et se pose section par section, Ce que cela contredit (+5 more)
 
-### Community 928 - "subtitle_padding.dart"
-Cohesion: 0.29
-Nodes (6): fromTimelineTop, kSubtitleGapAboveTimeline, kSubtitlePaddingBase, kTimelineTopInset, resolve, SubtitlePaddingCalculator
+### Community 928 - "Dialect"
+Cohesion: 0.42
+Nodes (4): Dialect, dialectEntry, Client, remember()
 
 ### Community 929 - "ADR-0083 — Sur Android, Retour passe par le système et lui seul"
 Cohesion: 0.40
@@ -4100,6 +4141,10 @@ Nodes (9): Contexte pour l'exécutant, Design decision, Design documentation, Ev
 Cohesion: 0.39
 Nodes (6): tmdbWatchProvider, watchProviderRow, rankWatchProviders(), TestRankWatchProvidersBreaksTiesByName(), TestRankWatchProvidersPutsTheRegionsMostVisibleServicesFirst(), watchProviderRank()
 
+### Community 932 - "install_origin_formats.dart"
+Cohesion: 0.12
+Nodes (16): apkOriginBlockId, apkSigningBlockFooterLength, _apkSigningBlockMagic, apkSigningBlockSize, apkSigningBlockValue, at, data, fields (+8 more)
+
 ### Community 933 - "resolve-version.sh script"
 Cohesion: 0.42
 Nodes (8): bump(), check_platform(), highest(), newer(), platform_versions(), release_versions(), resolve-version.sh script, usage()
@@ -4109,8 +4154,8 @@ Cohesion: 0.07
 Nodes (14): continueWatching, discoveryMovies, discoveryShows, fromJson, HomeLibraryRow, HomeResponse, id, items (+6 more)
 
 ### Community 935 - "ADR-0056 Qualite automatique : descendre avant la coupure, remonter sur mesure"
-Cohesion: 0.06
-Nodes (24): ADR-0022 Menu de qualite comme echelle de debits, defaultCopyBitrateCeiling (plafond 12 Mbit/s, chemin HLS seulement), qualityForSourceHeight (seuil du palier natif), qualityLadder (paliers resolution et debit), ADR-0033 Sessions HLS bornees (nombre, disque, duree de vie), Gestionnaire de sessions HLS (manager.go), MAX_TRANSCODES (plafond global, reponse 503), Purge des anciens segments activee par purge=1 cote client (+16 more)
+Cohesion: 0.08
+Nodes (18): ADR-0022 Menu de qualite comme echelle de debits, defaultCopyBitrateCeiling (plafond 12 Mbit/s, chemin HLS seulement), qualityForSourceHeight (seuil du palier natif), qualityLadder (paliers resolution et debit), ADR-0053 Le lecteur descend seul quand la connexion ne suit pas (remplace), Barreau vise : premier a 70 % ou moins du debit en cours, Reglage Lecture > Connexion active d'office sur l'appareil, ADR-0056 Qualite automatique : descendre avant la coupure, remonter sur mesure (+10 more)
 
 ### Community 936 - "ADR-0136 — Hors Apple TV, la reprise d'un autre appareil passe par un bouton de la barre du haut"
 Cohesion: 0.33
@@ -4124,21 +4169,25 @@ Nodes (64): _, 2160, 360, audio, AutoLimit, AutoLine, AutoSource, AutoSourceDevi
 Cohesion: 0.40
 Nodes (4): ADR-0151 — Sur le web, les images se décodent à leur taille et la molette glisse, Conséquences, Contexte, Décision
 
-### Community 939 - "La chaîne VAAPI ne ramène plus le 4K en mémoire"
-Cohesion: 0.29
-Nodes (7): Ce qui était faux, Conséquences, Contexte, Décision, La chaîne VAAPI ne ramène plus le 4K en mémoire, À vérifier sur un serveur Intel, Écarté
+### Community 939 - "closes_on_sign_in.dart"
+Cohesion: 0.20
+Nodes (10): _auth, build, child, _closed, ClosesOnSignIn, _ClosesOnSignInState, createState, dispose (+2 more)
 
 ### Community 940 - "ADR-0153 — Pas de flou de fond sur le web"
 Cohesion: 0.40
 Nodes (4): ADR-0153 — Pas de flou de fond sur le web, Conséquences, Contexte, Décision
 
+### Community 941 - "retro_top_five_slide.dart"
+Cohesion: 0.06
+Nodes (21): build, posterWidth, RetroPosterFan, serverBaseUrl, spread, titles, kRetroSlides, ambient (+13 more)
+
 ### Community 942 - "media_shares.dart"
 Cohesion: 0.25
 Nodes (7): baseUrl, _dio, createMediaShare, deleteMediaShare, listMediaShares, _MediaShareEndpoints, mediaShareLink
 
-### Community 943 - "template-extensions.mjs"
-Cohesion: 0.36
-Nodes (6): extensionCache, LIVE_TEMPLATE_EXTENSIONS, mergeExtensions(), normalizeExtensionEntries(), readLiveTemplateExtensions(), safeReadJson()
+### Community 943 - "interface_tour.dart"
+Cohesion: 0.12
+Nodes (13): anchor, body, InterfaceTourReplay, InterfaceTourStep, interfaceTourSteps, isTv, of, request (+5 more)
 
 ### Community 944 - "ADR-0142 — Le volet prépare la fiche des affiches à l'écran"
 Cohesion: 0.40
@@ -4156,17 +4205,17 @@ Nodes (4): ADR-0134 — La recherche des demandes est rangée par pertinence, pa
 Cohesion: 0.33
 Nodes (5): ADR-0160 — Le détail d'une liste se range par onglet et se gère en lot, Alternatives écartées, Conséquences, Contexte, Décision
 
-### Community 950 - "notification_poster_web.dart"
-Cohesion: 0.33
-Nodes (4): bytes, filePath, load, NotificationPoster
+### Community 950 - "ADR-0164 — L'assistant du premier lancement : explorateur confiné à /media, test TMDB, état d'installation et verrou des demandes"
+Cohesion: 0.29
+Nodes (6): ADR-0164 — L'assistant du premier lancement : explorateur confiné à /media, test TMDB, état d'installation et verrou des demandes, Conséquences, Contexte, Décision, Écarté, kind()
 
-### Community 951 - "vtt.go"
-Cohesion: 0.39
-Nodes (6): formatVTTTime(), parseVTTTime(), ShiftVTT(), tail(), TestParseVTTTimeFormats(), TestShiftVTT()
+### Community 951 - "checkHeadingRhythmDOM"
+Cohesion: 0.62
+Nodes (7): checkHeadingRhythmDOM(), clusterTop(), edgeAbove(), edgeBelow(), hasOwnTopBoundary(), isVisibleFlow(), overlapsX()
 
-### Community 952 - "Policy"
-Cohesion: 0.28
-Nodes (4): LoginStep, Policy, New(), Handler
+### Community 952 - "Common Cognitive Load Violations"
+Cohesion: 0.12
+Nodes (16): 1. The Wall of Options, 2. The Memory Bridge, 3. The Hidden Navigation, 4. The Jargon Barrier, 5. The Visual Noise Floor, 6. The Inconsistent Pattern, 7. The Multi-Task Demand, 8. The Context Switch (+8 more)
 
 ### Community 953 - "07 : Calendrier PC, vue « Programme » et Mois repensé"
 Cohesion: 0.17
@@ -4177,8 +4226,8 @@ Cohesion: 0.25
 Nodes (7): _dio, browseFolders, completeSetup, getSetupGuide, _isMissing, _SetupEndpoints, testTmdbKey
 
 ### Community 955 - "Profile"
-Cohesion: 0.02
-Nodes (139): Correction, admit(), audioCost(), busyReason(), finiteSpeed(), planRung(), rungsBelow(), budgetManager() (+131 more)
+Cohesion: 0.05
+Nodes (55): Correction, Withdrawal, admit(), audioCost(), busyReason(), finiteSpeed(), planRung(), budgetManager() (+47 more)
 
 ### Community 956 - "generate-tvos-icons.py"
 Cohesion: 0.32
@@ -4200,13 +4249,21 @@ Nodes (5): Conséquences, Contexte, Décision, « Passer l'intro » compte à re
 Cohesion: 0.33
 Nodes (5): Conséquences, Contexte, Décision, En pause, l'heure se découpe dans l'image et la barre porte les chapitres, Écarté
 
-### Community 962 - "tv_contained_steps.dart"
-Cohesion: 0.25
-Nodes (7): beside, _inside, into, outOf, _placed, rowOf, TvContainedSteps
+### Community 961 - "player_controller_transport.dart"
+Cohesion: 0.29
+Nodes (6): _carry, pause, play, PlayerControllerTransport, togglePlayPause, wantsPlay
 
-### Community 965 - "currentSetupCode"
-Cohesion: 0.50
-Nodes (4): generateUserCode(), AnnounceSetupCode(), currentSetupCode(), setupCodeMatches()
+### Community 962 - "VoidCallback?"
+Cohesion: 0.02
+Nodes (101): NextSeason, UpcomingEpisode, atLaunch, build, episode, gap, LanguageGapOverlay, onContinue (+93 more)
+
+### Community 964 - "GetNextEpisode"
+Cohesion: 0.06
+Nodes (56): nextEpisodeResponse, nextSeasonPayload, seasonWatchStats, showSeasonPayload, TMDBEpisodeSummary, TMDBSeasonSummary, upcomingEpisodePayload, episodeAudioLanguages() (+48 more)
+
+### Community 965 - "static const"
+Cohesion: 0.06
+Nodes (26): _, legacyQualities, PlayerMenuChoices, qualityTiers, rateLabel, trimRate, active, build (+18 more)
 
 ### Community 966 - "checkHeadingRhythmDOM"
 Cohesion: 0.50
@@ -4224,25 +4281,57 @@ Nodes (5): _dio, getRetro, getRetroStatus, markRetroSeen, _RetroEndpoints
 Cohesion: 0.33
 Nodes (5): _dio, deleteAdminStorage, getAdminStorage, getAdminStorageDetails, _StorageAdminEndpoints
 
-### Community 975 - "player_controller_rescue.dart"
-Cohesion: 0.29
-Nodes (6): isPlaybackFrozen, _newRescue, PlayerControllerRescue, _rescueAfterFailure, _runRescue, _shouldAdvance
+### Community 970 - "Décision"
+Cohesion: 0.20
+Nodes (10): 1. Un profil matériel, mesuré une fois, 2. La mesure décide de l'encodeur (§0.1), 3. Un planificateur par session, 4. Le rendu, Conséquences, Contexte, Décision, Le serveur mesure sa machine, et un planificateur choisit la recette de chaque session (+2 more)
 
-### Community 979 - "request_releases.dart"
+### Community 971 - "$impeccable hooks"
+Cohesion: 0.33
+Nodes (6): Constraints, Failure modes, Flow, $impeccable hooks, Intentional findings, Routing
+
+### Community 972 - "PlaybackSession"
+Cohesion: 0.09
+Nodes (20): AetherPlaybackSession, ExoPlaybackSession, MpvPlaybackSession, PlaybackSession, WebOSPlaybackSession, _FakeSession, _FakeSession, _ContractProbe (+12 more)
+
+### Community 974 - "Les paramètres de l'utilisateur en cartes, sous la barre d'Onyx"
+Cohesion: 0.33
+Nodes (5): Conséquences, Contexte, Décision, Les paramètres de l'utilisateur en cartes, sous la barre d'Onyx, Pourquoi un rendu à deux passes plutôt qu'`IntrinsicHeight`
+
+### Community 975 - "OnyxPlaybackState"
+Cohesion: 0.33
+Nodes (5): OnyxPlaybackState, BUFFERING, ENDED, IDLE, READY
+
+### Community 976 - "Décision"
+Cohesion: 0.22
+Nodes (9): 1. Le serveur relaie un flux, réservé à `manage_settings`, 2. L'app garde un curseur par compte, 3. Une seule tâche de fond, au quart d'heure, 4. Un seul fichier connaît `flutter_local_notifications`, 5. Un interrupteur de plus, pour les administrateurs, ADR-0077 — Les administrateurs sont notifiés des nouvelles demandes, par la tâche des épisodes passée au quart d'heure, Conséquences, Contexte (+1 more)
+
+### Community 977 - "api/request_feed.dart"
 Cohesion: 0.40
-Nodes (4): _dio, getRequestReleases, grabRequestRelease, _RequestReleaseEndpoints
+Nodes (4): _accountClient, _noFeed, _RequestFeedEndpoints, requestFeedOf
+
+### Community 978 - "player_shortcuts.dart"
+Cohesion: 0.12
+Nodes (13): digit, _digits, key, keyboard, letter, _letters, matchPlayerShortcut, null (+5 more)
+
+### Community 979 - "Visualize: Direction Comps & Asset Production"
+Cohesion: 0.33
+Nodes (5): Generate three compositional options, Inventory implementation fidelity, One approval point, Produce only the assets the build needs, Visualize: Direction Comps & Asset Production
 
 ### Community 982 - "api/series_track_preferences.dart"
 Cohesion: 0.40
 Nodes (4): _dio, getSeriesTrackPreferences, _SeriesTrackPreferencesEndpoints, updateSeriesTrackPreferences
+
+### Community 984 - "live_subtitles.go (WebVTT ecrit par le FFmpeg de la session)"
+Cohesion: 0.25
+Nodes (7): ADR-0031 Sous-titres texte ecrits par la session HLS, Extraction prealable des sous-titres (mecanisme remplace), -flush_packets 1 (fichier lisible au fil de l'eau), live_subtitles.go (WebVTT ecrit par le FFmpeg de la session), LiveSubtitleLayer (peinture Flutter des sous-titres live), ShiftVTT (decalage des VTT, n'a plus lieu d'etre), VttCues (decoupe du WebVTT pour la peinture)
 
 ### Community 985 - "ADR-0127 — Le propriétaire d'une liste invite des comptes à la remplir"
 Cohesion: 0.33
 Nodes (5): ADR-0127 — Le propriétaire d'une liste invite des comptes à la remplir, Alternatives écartées, Conséquences, Contexte, Décision
 
 ### Community 986 - ".Releases"
-Cohesion: 0.18
-Nodes (7): GrabbedRelease, GrabRequest, releaseTargetFromQuery(), Client, ReleaseTarget, isRouteMissing(), Client
+Cohesion: 0.19
+Nodes (6): GrabbedRelease, GrabRequest, Client, ReleaseTarget, isRouteMissing(), Client
 
 ### Community 987 - "Sous Windows, le plein écran est tenu par le runner et non par window_manager"
 Cohesion: 0.40
@@ -4251,6 +4340,10 @@ Nodes (4): Conséquences, Contexte, Décision, Sous Windows, le plein écran est
 ### Community 988 - "Décision"
 Cohesion: 0.18
 Nodes (11): 1. Un budget par ressource, 2. L'admission, 3. Les pistes audio, 4. Les aperçus, 5. Le disque, Conséquences, Contexte, Décision (+3 more)
+
+### Community 989 - "ADR-0033 Sessions HLS bornees (nombre, disque, duree de vie)"
+Cohesion: 0.29
+Nodes (6): ADR-0033 Sessions HLS bornees (nombre, disque, duree de vie), Gestionnaire de sessions HLS (manager.go), MAX_TRANSCODES (plafond global, reponse 503), Purge des anciens segments activee par purge=1 cote client, retain_seconds (30 minutes de fenetre de recul), Espace de travail HLS_DIR et seuil HLS_MIN_FREE_MB
 
 ### Community 990 - "ADR-0072 — La liaison avec OnyxHub se teste depuis le serveur, et le catalogue lit ses disponibilités par page"
 Cohesion: 0.40
@@ -4284,41 +4377,93 @@ Nodes (11): Conséquences, Contexte, Décision, L'image, Le tone mapping sur la 
 Cohesion: 0.27
 Nodes (10): bindEditBadgeProxy(), editBadgeProxyTargets(), initEditBadge(), initEditBadgeHitProxies(), positionEditBadge(), proxyMouseEvent(), setImportantStyle(), styleEditBadgeProxy() (+2 more)
 
-### Community 998 - "go_pkg_log"
-Cohesion: 0.06
-Nodes (127): onyxHubImportRequest, setupLibrariesState, setupRequestsState, setupStateResponse, setupTMDBState, episodeToTranslate, LocalIdentityHints, movieRow (+119 more)
+### Community 998 - "ADR 2026-11-23-fytroz : sur l'Apple TV, Onyx rejoue lui-même les sons de navigation du système"
+Cohesion: 0.25
+Nodes (7): ADR 2026-11-23-fytroz : sur l'Apple TV, Onyx rejoue lui-même les sons de navigation du système, Conséquences, Contexte, Décision, Sources, À écouter sur une vraie Apple TV, Écarté
+
+### Community 999 - "season_download_plan_test.dart"
+Cohesion: 0.33
+Nodes (4): entry, episode, main, season
 
 ### Community 1000 - "ADR-0136 — Overseerr et Jellyseerr se branchent comme compagnons de demandes"
 Cohesion: 0.40
 Nodes (4): ADR-0136 — Overseerr et Jellyseerr se branchent comme compagnons de demandes, Conséquences, Contexte, Décision
 
+### Community 1001 - "vtt.go"
+Cohesion: 0.39
+Nodes (6): formatVTTTime(), parseVTTTime(), ShiftVTT(), tail(), TestParseVTTTimeFormats(), TestShiftVTT()
+
 ### Community 1002 - "version"
 Cohesion: 0.20
 Nodes (10): version, on, push, workflow_dispatch, branches, tags, description, required (+2 more)
+
+### Community 1003 - "search_match.dart"
+Cohesion: 0.13
+Nodes (14): buffer, foldForSearch, _folds, _leadingArticle, null, pendingSpace, q, queryWords (+6 more)
+
+### Community 1005 - "api/calendar.dart"
+Cohesion: 0.29
+Nodes (6): _dio, _calendarDay, _CalendarEndpoints, followCalendarShow, getCalendar, unfollowCalendarShow
 
 ### Community 1006 - "onyx"
 Cohesion: 0.22
 Nodes (8): container_name, image, platform, ports, restart, volumes, services, onyx
 
+### Community 1007 - "ADR-0129 — Un invité peut remplir une liste, ou seulement la voir"
+Cohesion: 0.33
+Nodes (5): ADR-0129 — Un invité peut remplir une liste, ou seulement la voir, Alternatives écartées, Conséquences, Contexte, Décision
+
 ### Community 1008 - "ping.go"
 Cohesion: 0.25
 Nodes (6): pingResponse, fillContract(), filled(), TestAPIContract(), TestPingAnnouncesLibraries(), pingPayload()
 
-### Community 1011 - "ADR-0001 Droits utilisateur et invitations"
-Cohesion: 0.04
-Nodes (44): ADR-0001 Droits utilisateur et invitations, Cycle de vie d un lien d invitation, Six permissions booleennes sur users, ADR-0002 Identification des medias et deduplication non destructive, pickReleaseYear choisit l annee de sortie, RelinkEpisodesToShows repare les bibliotheques, Session hors ligne sur profil mis en cache, ADR-0013 Plusieurs serveurs et demande d acces (+36 more)
+### Community 1009 - "La chaîne VAAPI ne ramène plus le 4K en mémoire"
+Cohesion: 0.29
+Nodes (7): Ce qui était faux, Conséquences, Contexte, Décision, La chaîne VAAPI ne ramène plus le 4K en mémoire, À vérifier sur un serveur Intel, Écarté
 
-### Community 1013 - "SAFE_TAGS"
-Cohesion: 0.16
-Nodes (19): checkElementMotion(), checkElementMotionDOM(), checkMotion(), checkElementMotion(), checkElementMotionDOM(), checkHeadingRhythmDOM(), clusterTop(), edgeAbove() (+11 more)
+### Community 1011 - "ADR-0001 Droits utilisateur et invitations"
+Cohesion: 0.03
+Nodes (48): ADR-0001 Droits utilisateur et invitations, Cycle de vie d un lien d invitation, Six permissions booleennes sur users, ADR-0002 Identification des medias et deduplication non destructive, pickReleaseYear choisit l annee de sortie, RelinkEpisodesToShows repare les bibliotheques, Session hors ligne sur profil mis en cache, ADR-0013 Plusieurs serveurs et demande d acces (+40 more)
+
+### Community 1013 - "stream_proxy_test.dart"
+Cohesion: 0.13
+Nodes (11): main, close, done, _echo, main, _proxy, received, server (+3 more)
+
+### Community 1014 - "HIDDEN_TEXT_EXCLUDE_TAGS"
+Cohesion: 0.40
+Nodes (5): measureHiddenTextDOM(), stateOf(), HIDDEN_TEXT_EXCLUDE_TAGS, measureHiddenTextDOM(), stateOf()
+
+### Community 1015 - "request_releases.dart"
+Cohesion: 0.40
+Nodes (4): _dio, getRequestReleases, grabRequestRelease, _RequestReleaseEndpoints
+
+### Community 1016 - "Mon compte montre le vrai compte, et son profil se modifie : image, nom, code"
+Cohesion: 0.40
+Nodes (4): Conséquences, Contexte, Décision, Mon compte montre le vrai compte, et son profil se modifie : image, nom, code
+
+### Community 1017 - "peers.dart"
+Cohesion: 0.50
+Nodes (3): _dio, getSuggestedPeerServers, _PeersEndpoints
+
+### Community 1019 - "runMigration"
+Cohesion: 0.50
+Nodes (4): migration, firstLine(), isAlreadyAppliedColumn(), runMigration()
+
+### Community 1020 - "listArtifacts"
+Cohesion: 0.21
+Nodes (13): artifactKind, artifactsResponse, candidate, DownloadArtifact, artifactKindFor(), bestPerPlatform(), compareVersions(), DownloadsDir() (+5 more)
+
+### Community 1021 - "generation-preflight.mjs"
+Cohesion: 0.30
+Nodes (9): buildGenerationPreflight(), compactError(), execFileAsync, insertTarget(), normalizeTarget(), replaceTarget(), runGenerationPreflight(), sourceResolutionCache (+1 more)
 
 ### Community 1024 - "La progression survit au remplacement d'un fichier"
 Cohesion: 0.40
 Nodes (4): Conséquences, Contexte, Décision, La progression survit au remplacement d'un fichier
 
-### Community 1028 - "main_shell.dart"
-Cohesion: 0.02
-Nodes (73): AppsPage, _AppsPageState, build, createState, _downloads, _icon, initState, _load (+65 more)
+### Community 1025 - "remote_playback.dart"
+Cohesion: 0.17
+Nodes (9): deviceName, fromJson, media, playback, PlaybackHandoff, RemotePlayback, session, tryParse (+1 more)
 
 ### Community 1029 - "ADR-0129 — Sur l'Apple TV, la recherche est l'écran du système, et toute recherche montre aussi les titres que le serveur n'a pas"
 Cohesion: 0.33
@@ -4331,6 +4476,18 @@ Nodes (5): ADR-0155 — Un seul docker-compose réglé par .env, et des biblioth
 ### Community 1031 - "ADR-0162 — L'affiche d'une série d'une liste dit où l'on en est"
 Cohesion: 0.33
 Nodes (5): ADR-0162 — L'affiche d'une série d'une liste dit où l'on en est, Alternatives écartées, Conséquences, Contexte, Décision
+
+### Community 1032 - "settings_choice_focus.dart"
+Cohesion: 0.18
+Nodes (11): build, child, createState, dispose, _edge, _inside, _node, _onFocusChange (+3 more)
+
+### Community 1034 - "RegExp"
+Cohesion: 0.17
+Nodes (9): _allowed, _callArguments, depth, _lazyScrollView, main, substring, _allowed, _blur (+1 more)
+
+### Community 1035 - "normalizePlaybackLogLines"
+Cohesion: 0.20
+Nodes (10): normalizePlaybackLogLines(), isValidUTF8(), logLines(), TestNormalizePlaybackLogsCutsOnCharacterBoundaries(), TestNormalizePlaybackLogsDropsBlankLines(), TestNormalizePlaybackLogsHoldsTheByteCeiling(), TestNormalizePlaybackLogsKeepsTheEnd(), TestNormalizePlaybackLogsNormalisesUnknownLevels() (+2 more)
 
 ### Community 1036 - "ADR-0102 — MediaHub lit Onyx avec la clé d'intégration"
 Cohesion: 0.40
@@ -4364,33 +4521,73 @@ Nodes (4): Conséquences, Contexte, Décision, Refonte Option A du calendrier bu
 Cohesion: 0.40
 Nodes (4): Conséquences, Contexte, Décision, Vue Mois du calendrier bureau : grille d'affiches et panneau du jour
 
-### Community 1045 - "peers.dart"
-Cohesion: 0.50
-Nodes (3): _dio, getSuggestedPeerServers, _PeersEndpoints
+### Community 1045 - "_"
+Cohesion: 0.18
+Nodes (11): _, _a, _b, _c, _floor, fromBacklight, _knee, _kneeLinear (+3 more)
 
 ### Community 1046 - "Contrat Onyx ↔ MediaHub (API d'intégration v1)"
 Cohesion: 0.50
 Nodes (3): Ce que MediaHub lit chez Onyx avec la clé (ADR-0102), Contrat Onyx ↔ MediaHub (API d'intégration v1), Se connecter à MediaHub avec son compte Onyx (ADR-0090)
 
+### Community 1047 - "release_version_resolution_test.dart"
+Cohesion: 0.18
+Nodes (10): git, main, origin, _release, repo, run, _script, skip (+2 more)
+
+### Community 1048 - "profile_avatar.dart"
+Cohesion: 0.27
+Nodes (9): InitialAvatar, key, parse, PhotoAvatar, _photoPrefix, PresetAvatar, _presetPrefix, ProfileAvatar (+1 more)
+
+### Community 1053 - "material_ui_migration_guard_test.dart"
+Cohesion: 0.22
+Nodes (8): _dartFiles, _forks, _ignore, _legacyImport, _legacyImports, main, _otherIgnores, _path
+
+### Community 1055 - "Extract Flow"
+Cohesion: 0.25
+Nodes (7): Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns, Step 3: Plan Extraction, Step 4: Extract & Enrich, Step 5: Migrate, Step 6: Document
+
+### Community 1071 - "iOS platform"
+Cohesion: 0.25
+Nodes (8): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography
+
+### Community 1073 - "player_controller_cut.dart"
+Cohesion: 0.25
+Nodes (7): _absorbCut, _adoptAccess, _newCutRecovery, _onAccessLost, PlayerControllerCut, _recoverCut, _reopenAfterCut
+
+### Community 1077 - "CustomClipper"
+Cohesion: 0.48
+Nodes (5): _HoleClipper, _TicketClipper, _TicketShape, _CircleClipper, _VeilClipper
+
+### Community 1078 - "syncEmby"
+Cohesion: 0.31
+Nodes (8): embySyncResult, embyPass(), embySyncFailed(), embyLink, refreshEmbyMedia(), RunEmbySync(), scanEmbyLink(), syncEmby()
+
+### Community 1080 - "index_test.go"
+Cohesion: 0.29
+Nodes (16): exportDay(), exportFiles(), exportServer(), filledIndex(), gz(), indexOf(), openTestIndex(), TestExportDayWaitsForThePublication() (+8 more)
+
+### Community 1081 - "mediahub_storage_details.go"
+Cohesion: 0.46
+Nodes (7): mediaHubStorageDetails, mediaHubStorageSeason, mediaHubStorageViewer, mediaHubViewerEpisode, mediaHubViewerSeason, loadStorageSeasons(), seasonPaths()
+
 ## Knowledge Gaps
-- **16695 isolated node(s):** `UserNotifications`, `useDesktopCaptionBar`, `useHiddenNativeTitleBar`, `macOSWindowControlsTopInset`, `tvShellHeaderTopGap` (+16690 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 23572 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **185 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **16863 isolated node(s):** `UserNotifications`, `useDesktopCaptionBar`, `useHiddenNativeTitleBar`, `macOSWindowControlsTopInset`, `tvShellHeaderTopGap` (+16858 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 23765 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **186 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Handle `generate`` connect `Handle `generate`` to `live.md`, `SpaceArrivalHop`, `DesignSystemGenerator`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **What connects `UserNotifications`, `useDesktopCaptionBar`, `useHiddenNativeTitleBar` to the rest of the system?**
-  _16695 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _16863 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `list_detail_screen.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.007765314926660914 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.008168642951251647 - nodes in this community are weakly interconnected._
 - **Why does `2. Wrap the element` connect `Handle `generate`` to `hook-before-edit.mjs`?**
-  _High betweenness centrality (0.077) - this node is a cross-community bridge._
-- **Should `settings_category_body.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.08666666666666667 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.078) - this node is a cross-community bridge._
+- **Should `scan_report.go` be split into smaller, more focused modules?**
+  _Cohesion score 0.04517508687516707 - nodes in this community are weakly interconnected._
 - **Why does `done()` connect `hook-before-edit.mjs` to `Handle `generate``?**
-  _High betweenness centrality (0.077) - this node is a cross-community bridge._
+  _High betweenness centrality (0.078) - this node is a cross-community bridge._
 - **Should `Create` be split into smaller, more focused modules?**
   _Cohesion score 0.061581920903954805 - nodes in this community are weakly interconnected._

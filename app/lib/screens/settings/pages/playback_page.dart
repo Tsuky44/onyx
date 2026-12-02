@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../services/playback_preferences_storage.dart';
-import '../../../theme/app_colors.dart';
 import '../../../utils/app_platform.dart';
 import '../../player/display_frame_rate.dart';
 import '../../player/playback/auto_quality.dart';
 import '../../player/hardware_decoding.dart';
 import '../../player/windows_video_render.dart';
 import '../widgets/settings_dropdown_label.dart';
-import '../widgets/settings_scope.dart';
 import '../widgets/settings_ui.dart';
+import 'playback_evening_preview.dart';
 import 'playback_still_watching_group.dart';
+import '../../../tv/tv_mode.dart';
 import '../../../l10n/tr.dart';
 import '../../../widgets/global/onyx_menu.dart';
 
@@ -69,136 +69,109 @@ class _PlaybackPageState extends State<PlaybackPage> {
 
     return SettingsPage(
       title: tr('Lecture'),
-      description:
-          tr('Comment les films et les séries se lisent. Vos préférences '
-              'suivent votre compte sur tous vos appareils ; seuls les '
-              'réglages du lecteur restent propres à celui-ci.'),
+      description: tr('Comment les films et les séries se lisent.'),
+      maxWidth: SettingsPage.cardsMaxWidth,
       children: [
-        const SettingsScopeHeading(SettingsScope.account),
-        SettingsGroup(
-          title: tr('Audio'),
-          children: [
-            SettingsTile(
-              icon: Icons.translate_rounded,
-              iconColor: AppColors.primary,
-              title: tr('Langue audio par défaut'),
-              subtitle:
-                  tr('Choisie à l’ouverture d’un média quand une piste '
-                      'correspondante existe.'),
-              showChevron: false,
-              trailing: !_loaded
-                  ? null
-                  : OnyxMenuButton<String?>(
-                      tooltip: tr('Langue audio par défaut'),
-                      onSelected: _setAudioLang,
-                      items: [
-                        for (final option in options)
-                          OnyxMenuItem<String?>(
-                            value: option.code,
-                            label: tr(option.label),
-                            checked: option.code == _audioLang,
-                          ),
-                      ],
-                      child: SettingsDropdownLabel(current),
-                    ),
-            ),
-          ],
-        ),
-        SettingsGroup(
-          title: tr('Séries'),
-          footer:
-              tr('Un épisode enchaîne déjà sur le suivant au bout de 5 '
-                  'secondes. Le récap et l’intro peuvent faire pareil.'),
-          children: [
-            SettingsSwitchTile(
-              icon: Icons.history_rounded,
-              title: tr('Passer le récap automatiquement'),
-              subtitle:
-                  tr('Quand le bouton « Passer le récap » apparaît, le récap '
-                      'de l’épisode précédent est sauté au bout de 5 '
-                      'secondes. Le moindre mouvement de souris ou appui sur '
-                      'une touche annule le saut.'),
-              value: PlaybackPreferencesStorage.autoSkipRecap,
-              onChanged: (value) async {
-                await PlaybackPreferencesStorage.setAutoSkipRecap(value);
-                if (mounted) setState(() {});
-              },
-            ),
-            SettingsSwitchTile(
-              icon: Icons.fast_forward_rounded,
-              title: tr('Passer l’intro automatiquement'),
-              subtitle:
-                  tr('Quand le bouton « Passer l’intro » apparaît, l’intro '
-                      'est sautée au bout de 5 secondes. Le moindre '
-                      'mouvement de souris ou appui sur une touche annule le '
-                      'saut.'),
-              value: PlaybackPreferencesStorage.autoSkipIntro,
-              onChanged: (value) async {
-                await PlaybackPreferencesStorage.setAutoSkipIntro(value);
-                if (mounted) setState(() {});
-              },
-            ),
-          ],
-        ),
-        StillWatchingSettingsGroup(
-          value: PlaybackPreferencesStorage.stillWatching,
-          onChanged: (value) async {
-            await PlaybackPreferencesStorage.setStillWatching(value);
-            if (mounted) setState(() {});
-          },
-        ),
-        const SettingsScopeHeading(SettingsScope.device),
-        // AetherEngine, sur les appareils Apple, choisit seul entre décodeur
-        // matériel et FFmpeg : le groupe n'aurait rien à y proposer.
-        if (!AppPlatform.isApple)
+        SettingsCardRow(children: [
           SettingsGroup(
-            title: tr('Vidéo'),
-            // Ils corrigent le matériel de cet appareil : les envoyer sur un
-            // autre y casserait une lecture qui marchait (ADR-0004).
-            footer: tr('Propres à cet appareil : ils dépendent de son matériel.'),
+            icon: Icons.graphic_eq_rounded,
+            title: tr('Audio et séries'),
+            scope: SettingsScope.account,
             children: [
-              SettingsChoiceTile<HardwareDecodingPreference>(
-                icon: Icons.memory_rounded,
-                title: tr('Décodage matériel'),
-                // Sous Windows, le rendu Direct3D 11 décode toujours sans
-                // copie (ADR-0158) : « Compatible » ne vaut que pour l'ancien.
-                subtitle: AppPlatform.isWindows
-                    ? tr('Passez sur « Compatible » si l’image est noire ou '
-                        'verte alors que le son fonctionne. « Compatible » '
-                        'ne s’applique qu’au rendu vidéo Ancien : avec '
-                        'Nouveau ou Automatique, le décodage se fait '
-                        'toujours sans copie.')
-                    : tr('Passez sur « Compatible » si l’image est noire ou '
-                        'verte alors que le son fonctionne.'),
-                footnote: tr('Prend effet à la prochaine lecture.'),
-                value: HardwareDecoding.preference,
-                options: [
-                  (HardwareDecodingPreference.auto, tr('Rapide')),
-                  (HardwareDecodingPreference.copy, tr('Compatible')),
-                  (HardwareDecodingPreference.off, tr('Logiciel')),
-                ],
+              SettingsTile(
+                title: tr('Langue audio par défaut'),
+                subtitle: tr('Quand une piste dans cette langue existe.'),
+                showChevron: false,
+                trailing: !_loaded
+                    ? null
+                    : OnyxMenuButton<String?>(
+                        tooltip: tr('Langue audio par défaut'),
+                        onSelected: _setAudioLang,
+                        items: [
+                          for (final option in options)
+                            OnyxMenuItem<String?>(
+                              value: option.code,
+                              label: tr(option.label),
+                              checked: option.code == _audioLang,
+                            ),
+                        ],
+                        child: SettingsDropdownLabel(current),
+                      ),
+              ),
+              SettingsSwitchTile(
+                title: tr('Passer le récap automatiquement'),
+                subtitle: tr('Au bout de 5 secondes ; un geste annule le '
+                    'saut.'),
+                value: PlaybackPreferencesStorage.autoSkipRecap,
                 onChanged: (value) async {
-                  await HardwareDecoding.setPreference(value);
+                  await PlaybackPreferencesStorage.setAutoSkipRecap(value);
                   if (mounted) setState(() {});
                 },
               ),
+              SettingsSwitchTile(
+                title: tr('Passer l’intro automatiquement'),
+                subtitle: tr('Au bout de 5 secondes ; un geste annule le '
+                    'saut.'),
+                value: PlaybackPreferencesStorage.autoSkipIntro,
+                onChanged: (value) async {
+                  await PlaybackPreferencesStorage.setAutoSkipIntro(value);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
+          ),
+          StillWatchingSettingsGroup(
+            value: PlaybackPreferencesStorage.stillWatching,
+            onChanged: (value) async {
+              await PlaybackPreferencesStorage.setStillWatching(value);
+              if (mounted) setState(() {});
+            },
+          ),
+          SettingsGroup(
+            icon: Icons.tv_rounded,
+            // AetherEngine, sur les appareils Apple, choisit seul entre
+            // décodeur matériel et FFmpeg : il ne reste que le réseau.
+            title: AppPlatform.isApple ? tr('Réseau') : tr('Vidéo et réseau'),
+            // Ils corrigent le matériel et la ligne de cet appareil : les
+            // envoyer sur un autre y casserait une lecture qui marchait
+            // (ADR-0004, ADR-0056).
+            scope: SettingsScope.device,
+            children: [
+              if (!AppPlatform.isApple)
+                SettingsChoiceTile<HardwareDecodingPreference>(
+                  title: tr('Décodage matériel'),
+                  // Sous Windows, le rendu Direct3D 11 décode toujours sans
+                  // copie (ADR-0158) : « Compatible » ne vaut que pour
+                  // l'ancien.
+                  subtitle: AppPlatform.isWindows
+                      ? tr('« Compatible » si l’image est noire ou verte avec '
+                          'le rendu Ancien.')
+                      : tr('« Compatible » si l’image est noire ou verte '
+                          'alors que le son fonctionne.'),
+                  footnote: tr('Prend effet à la prochaine lecture.'),
+                  value: HardwareDecoding.preference,
+                  options: [
+                    (HardwareDecodingPreference.auto, tr('Rapide')),
+                    (HardwareDecodingPreference.copy, tr('Compatible')),
+                    (HardwareDecodingPreference.off, tr('Logiciel')),
+                  ],
+                  onChanged: (value) async {
+                    await HardwareDecoding.setPreference(value);
+                    if (mounted) setState(() {});
+                  },
+                ),
               // Les deux rendus de Windows cohabitent (ADR-0158, phase 2) :
               // le choix est ouvert à tous, Automatique par défaut.
               if (AppPlatform.isWindows)
                 SettingsChoiceTile<WindowsVideoRenderChoice>(
-                  icon: Icons.layers_rounded,
                   title: tr('Rendu vidéo'),
-                  subtitle: tr('Ancien : ANGLE, avec la recopie de chaque '
-                      'image. Nouveau : mpv dessine lui-même en Direct3D 11, '
-                      'sans recopie, quel que soit le décodage matériel. '
-                      'Automatique : le nouveau, et l’ancien dès qu’il ne '
-                      'montre rien.'),
-                  footnote: tr('Prend effet à la prochaine lecture.'),
+                  subtitle: tr('Automatique : le nouveau, et l’ancien dès '
+                      'qu’il ne montre rien.'),
                   value: WindowsVideoRender.stored,
                   options: [
-                    (WindowsVideoRenderChoice.legacy, tr('Ancien')),
-                    (WindowsVideoRenderChoice.d3d11, tr('Nouveau')),
                     (WindowsVideoRenderChoice.auto, tr('Automatique')),
+                    (WindowsVideoRenderChoice.d3d11, tr('Nouveau')),
+                    (WindowsVideoRenderChoice.legacy, tr('Ancien')),
                   ],
                   onChanged: (value) async {
                     await WindowsVideoRender.setChoice(value);
@@ -208,44 +181,36 @@ class _PlaybackPageState extends State<PlaybackPage> {
               // Android seul laisse une app choisir le mode d'affichage.
               if (AppPlatform.isAndroid)
                 SettingsSwitchTile(
-                  icon: Icons.slow_motion_video_rounded,
                   title: tr('Adapter l’écran au film'),
-                  subtitle:
-                      tr('Cale la fréquence du téléviseur sur celle du film '
-                          'pour supprimer les saccades. Désactivez-le si la '
-                          'lecture se fige au démarrage.'),
+                  subtitle: tr('Cale la fréquence du téléviseur sur celle du '
+                      'film. À couper si la lecture se fige au démarrage.'),
                   value: DisplayFrameRate.enabled,
                   onChanged: (value) async {
                     await DisplayFrameRate.setEnabled(value);
                     if (mounted) setState(() {});
                   },
                 ),
+              SettingsSwitchTile(
+                title: tr('Qualité automatique'),
+                subtitle: tr('Baisse le débit avant que l’image ne se fige, '
+                    'puis le remonte.'),
+                value: AutoQualityPreference.enabled,
+                onChanged: (value) async {
+                  await AutoQualityPreference.setEnabled(value);
+                  if (mounted) setState(() {});
+                },
+              ),
             ],
           ),
-        SettingsGroup(
-          title: tr('Connexion'),
-          // La ligne est celle au bout de laquelle se trouve cet appareil :
-          // le réglage ne suit pas le compte (ADR-0056).
-          footer: tr('Propre à cet appareil : il dépend du réseau où il se '
-              'trouve.'),
-          children: [
-            SettingsSwitchTile(
-              icon: Icons.network_check_rounded,
-              title: tr('Qualité automatique'),
-              subtitle:
-                  tr('Une lecture démarre au fichier tel quel, baisse le '
-                      'débit avant que l’image ne se fige et le remonte '
-                      'quand la connexion va mieux. Sinon elle reste au '
-                      'fichier tel quel ; le menu Qualité du lecteur garde '
-                      'les deux choix.'),
-              value: AutoQualityPreference.enabled,
-              onChanged: (value) async {
-                await AutoQualityPreference.setEnabled(value);
-                if (mounted) setState(() {});
-              },
-            ),
-          ],
-        ),
+        ]),
+        // Une illustration, rien à y régler : sur un téléviseur elle ne
+        // serait qu'une étape de plus pour la télécommande.
+        if (!TvScope.of(context))
+          PlaybackEveningPreview(
+            skipRecap: PlaybackPreferencesStorage.autoSkipRecap,
+            skipIntro: PlaybackPreferencesStorage.autoSkipIntro,
+            stillWatching: PlaybackPreferencesStorage.stillWatching,
+          ),
       ],
     );
   }

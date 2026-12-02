@@ -23,7 +23,6 @@ class _NavigationSoundTileState extends State<NavigationSoundTile> {
   @override
   Widget build(BuildContext context) {
     return SettingsSwitchTile(
-      icon: Icons.volume_up_rounded,
       title: tr('Sons de navigation'),
       subtitle: tr('Le clic de l’Apple TV quand vous vous déplacez dans les '
           'menus, ouvrez une page ou revenez en arrière. Jamais pendant une '

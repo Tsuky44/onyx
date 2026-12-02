@@ -77,6 +77,7 @@ class _DailyWatchChartState extends State<DailyWatchChart> {
     final maxValue = daily.map((d) => d.watchedSeconds).fold<int>(0, math.max);
     final focus = _hovered == null ? null : daily[_hovered!];
     final total = daily.fold<int>(0, (s, d) => s + d.watchedSeconds);
+    final average = total ~/ daily.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,76 +105,106 @@ class _DailyWatchChartState extends State<DailyWatchChart> {
                     color: AppColors.textSecondary, fontSize: AppType.subhead),
               ),
             ),
+            if (average > 0) ...[
+              const SizedBox(width: 12),
+              const _DashedLine(width: 14),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  tr('Moyenne {0}', [formatWatchTime(average)]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: AppType.footnote),
+                ),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 16),
         SizedBox(
           height: 150,
-          child: LayoutBuilder(builder: (context, constraints) {
-            final gap = daily.length > 60
-                ? 1.0
-                : daily.length > 20
-                    ? 3.0
-                    : 6.0;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final (i, day) in daily.indexed) ...[
-                  if (i > 0) SizedBox(width: gap),
-                  Expanded(
-                    child: MouseRegion(
-                      onEnter: (_) => setState(() => _hovered = i),
-                      onExit: (_) => setState(() => _hovered = null),
-                      // Chaque jour se lit au survol ou au toucher ; à la
-                      // télécommande, c'est le focus qui le désigne (le chiffre
-                      // du dessus suit la barre), sans anneau sur une barre de
-                      // quelques pixels.
-                      child: TvFocusable(
-                        showRing: false,
-                        focusScale: 1.0,
-                        onFocusChange: (focused) => setState(() {
-                          if (focused) {
-                            _hovered = i;
-                          } else if (_hovered == i) {
-                            _hovered = null;
-                          }
-                        }),
-                        // Un lecteur d'écran lit la barre par ce nom, pas
-                        // par sa hauteur (ADR-0054).
-                        child: Semantics(
-                          label: tr('{0} · {1}', [
-                            chartBarLabel(grouped.step, day.date),
-                            formatWatchTime(day.watchedSeconds),
-                          ]),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(
-                                () => _hovered = _hovered == i ? null : i),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: TweenAnimationBuilder<double>(
-                                tween: Tween(
-                                  end: maxValue == 0
-                                      ? 0
-                                      : day.watchedSeconds / maxValue,
-                                ),
-                                duration: AppMotion.move(context,
-                                    Duration(milliseconds: 350 + i * 6)),
-                                curve: Curves.easeOutCubic,
-                                builder: (_, value, __) => Container(
-                                  height: math.max(3, 150 * value),
-                                  decoration: BoxDecoration(
-                                    color: day.watchedSeconds == 0
-                                        ? Colors.white.withValues(alpha: 0.06)
-                                        : _hovered == i
-                                            ? AppColors.accentMuted
-                                            : AppColors.primary.withValues(
-                                                alpha: _hovered == null
-                                                    ? 0.9
-                                                    : 0.5),
-                                    borderRadius: BorderRadius.vertical(
-                                      top: Radius.circular(
-                                          daily.length > 60 ? 1 : 4),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final gap = daily.length > 60
+                      ? 1.0
+                      : daily.length > 20
+                          ? 3.0
+                          : 6.0;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final (i, day) in daily.indexed) ...[
+                        if (i > 0) SizedBox(width: gap),
+                        Expanded(
+                          child: MouseRegion(
+                            onEnter: (_) => setState(() => _hovered = i),
+                            onExit: (_) => setState(() => _hovered = null),
+                            // Chaque jour se lit au survol ou au toucher ; à la
+                            // télécommande, c'est le focus qui le désigne (le chiffre
+                            // du dessus suit la barre), sans anneau sur une barre de
+                            // quelques pixels.
+                            child: TvFocusable(
+                              showRing: false,
+                              focusScale: 1.0,
+                              onFocusChange: (focused) => setState(() {
+                                if (focused) {
+                                  _hovered = i;
+                                } else if (_hovered == i) {
+                                  _hovered = null;
+                                }
+                              }),
+                              // Un lecteur d'écran lit la barre par ce nom, pas
+                              // par sa hauteur (ADR-0054).
+                              child: Semantics(
+                                label: tr('{0} · {1}', [
+                                  chartBarLabel(grouped.step, day.date),
+                                  formatWatchTime(day.watchedSeconds),
+                                ]),
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => setState(() =>
+                                      _hovered = _hovered == i ? null : i),
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: TweenAnimationBuilder<double>(
+                                      tween: Tween(
+                                        end: maxValue == 0
+                                            ? 0
+                                            : day.watchedSeconds / maxValue,
+                                      ),
+                                      duration: AppMotion.move(context,
+                                          Duration(milliseconds: 350 + i * 6)),
+                                      curve: Curves.easeOutCubic,
+                                      builder: (_, value, __) => Container(
+                                        height: math.max(3, 150 * value),
+                                        decoration: BoxDecoration(
+                                          // Le jour record et la barre visée en
+                                          // blanc, les autres en gris : l'accent
+                                          // reste au focus et à la progression.
+                                          color: day.watchedSeconds == 0
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.06)
+                                              : _hovered == i ||
+                                                      (_hovered == null &&
+                                                          day.watchedSeconds ==
+                                                              maxValue)
+                                                  ? AppColors.textPrimary
+                                                  : AppColors.textPrimary
+                                                      .withValues(
+                                                          alpha:
+                                                              _hovered == null
+                                                                  ? 0.26
+                                                                  : 0.18),
+                                          borderRadius: BorderRadius.vertical(
+                                            top: Radius.circular(
+                                                daily.length > 60 ? 1 : 4),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -181,13 +212,20 @@ class _DailyWatchChartState extends State<DailyWatchChart> {
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            );
-          }),
+                      ],
+                    ],
+                  );
+                }),
+              ),
+              if (average > 0 && maxValue > 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 150 * average / maxValue,
+                  child: const IgnorePointer(child: _DashedLine()),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -204,6 +242,37 @@ class _DailyWatchChartState extends State<DailyWatchChart> {
       ],
     );
   }
+}
+
+/// Le trait pointillé de la moyenne, dans le graphique et dans sa légende.
+class _DashedLine extends StatelessWidget {
+  const _DashedLine({this.width});
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        height: 1,
+        child: const CustomPaint(painter: _DashPainter()),
+      );
+}
+
+class _DashPainter extends CustomPainter {
+  const _DashPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.textPrimary.withValues(alpha: 0.55)
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 7) {
+      canvas.drawLine(
+          Offset(x, 0), Offset(math.min(x + 4, size.width), 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter oldDelegate) => false;
 }
 
 class HourWatchChart extends StatelessWidget {

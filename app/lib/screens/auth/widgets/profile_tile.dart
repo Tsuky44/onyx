@@ -72,7 +72,9 @@ class _ProfileTileState extends State<ProfileTile> {
         button: true,
         label: editing
             ? tr('Changer l’image de {0}', [name])
-            : tr('Regarder en tant que {0}', [name]),
+            : widget.account.profileLocked
+                ? tr('Regarder en tant que {0}, avec son code', [name])
+                : tr('Regarder en tant que {0}', [name]),
         onTap: widget.enabled ? action : null,
         excludeSemantics: true,
         child: TvFocusable(
@@ -119,6 +121,25 @@ class _ProfileTileState extends State<ProfileTile> {
                       ),
                     ),
                   ),
+                // Un profil à code le montre avant qu'on l'ouvre.
+                if (widget.account.profileLocked)
+                  const Positioned(
+                    top: 6,
+                    right: 6,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.posterTag,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(Icons.lock_rounded,
+                              size: 14, color: AppColors.textPrimary),
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 6,
                   bottom: 6,
@@ -128,10 +149,10 @@ class _ProfileTileState extends State<ProfileTile> {
                     curve: AppMotion.curve,
                     child: _StarButton(
                       filled: widget.isDefault,
-                      onPressed: (showPencil || widget.isDefault) &&
-                              widget.enabled
-                          ? widget.onToggleDefault
-                          : null,
+                      onPressed:
+                          (showPencil || widget.isDefault) && widget.enabled
+                              ? widget.onToggleDefault
+                              : null,
                       tooltip: widget.isDefault
                           ? tr('Profil par défaut de cet appareil')
                           : tr('Ouvrir {0} par défaut', [name]),

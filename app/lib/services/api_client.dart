@@ -638,7 +638,10 @@ class ApiClient
       final active = servers.active;
       if (active == null) return;
       await servers.writeProfile(active.id, jsonEncode(user.toJson()));
-      await servers.setAvatar(active.id, user.avatar);
+      await servers.rememberProfile(active.id,
+          avatar: user.avatar,
+          username: user.username,
+          profileLocked: user.canEditProfile ? user.profileLocked : null);
     } catch (_) {
       // Le profil en cache n'est qu'un confort hors ligne.
     }

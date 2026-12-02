@@ -15,12 +15,12 @@ class AboutGroup extends StatelessWidget {
   /// La formule imposée par les conditions de l'API TMDB, mot pour mot.
   static const String tmdbAttribution =
       'Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié '
-          'par TMDB.';
+      'par TMDB.';
 
   static const String responsibility =
       'Onyx ne fournit, n’héberge et ne vend aucun contenu. Vous êtes '
-          'responsable de votre serveur, de vos fichiers et des droits '
-          'associés.';
+      'responsable de votre serveur, de vos fichiers et des droits '
+      'associés.';
 
   void _open(BuildContext context, LegalDocument document) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -31,11 +31,11 @@ class AboutGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsGroup(
+      icon: Icons.info_outline_rounded,
       title: tr('À propos'),
       footer: '${tr(responsibility)}\n${tr(tmdbAttribution)}',
       children: [
         SettingsTile(
-          icon: Icons.info_outline_rounded,
           title: tr('Onyx {0}', [ClientIdentity.version]),
           subtitle: ClientIdentity.platform,
           showChevron: false,
@@ -43,9 +43,8 @@ class AboutGroup extends StatelessWidget {
         SettingsTile(
           icon: Icons.badge_outlined,
           title: ClientIdentity.deviceName,
-          subtitle:
-              tr('Le nom sous lequel cet appareil apparaît dans la liste '
-                  'des appareils connectés.'),
+          subtitle: tr('Le nom sous lequel cet appareil apparaît dans la liste '
+              'des appareils connectés.'),
           showChevron: false,
         ),
         SettingsTile(
