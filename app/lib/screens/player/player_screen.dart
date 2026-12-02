@@ -423,7 +423,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _playerController.timelinePreviews?.arrival
               ?.canFlyTo(target.inSeconds) ??
           false,
+      waiting: () => _engineWaits,
     );
+    // L'anneau se cache derrière un saut couvert : l'écran doit se redessiner
+    // quand le fondu rend l'image, même sur un film qui ne repart pas.
+    _introFade.veil.addListener(_rebuild);
+    _introFade.arrival.addListener(_rebuild);
     _party = PlayerWatchParty(
       controller: _playerController,
       api: () => _apiClient,
@@ -560,6 +565,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     _episodeNav?.dispose();
     // Avant le moteur : c'est à lui qu'il rend le son.
+    _introFade.veil.removeListener(_rebuild);
+    _introFade.arrival.removeListener(_rebuild);
     _introFade.dispose();
     _playerController.dispose();
     super.dispose();

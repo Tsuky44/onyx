@@ -53,6 +53,7 @@ class IntroSkipFade {
     required this.position,
     required this.mayFade,
     this.hasArrival,
+    this.waiting,
   }) {
     AppForeground.visible.addListener(_onForeground);
   }
@@ -70,6 +71,11 @@ class IntroSkipFade {
   /// L'image exacte de cette cible est prête et la pastille la montre : le
   /// saut se couvre d'elle au lieu du noir. Nul : toujours le noir.
   final bool Function(Duration target)? hasArrival;
+
+  /// Le moteur attend encore son image (tampon, recherche). Tant qu'il le
+  /// dit, l'écran reste couvert : rendu plus tôt, il montrait l'anneau
+  /// d'attente le temps d'un fondu, sur le film qui reprenait.
+  final bool Function()? waiting;
 
   /// La part du compte à rebours qui s'éteint : ses deux dernières secondes.
   static const Duration window = Duration(seconds: 2);
@@ -277,7 +283,7 @@ class IntroSkipFade {
     }
     if (now < landedAt) {
       _landedAt = now;
-    } else if (now - landedAt >= playedOn) {
+    } else if (now - landedAt >= playedOn && !(waiting?.call() ?? false)) {
       _giveBack();
     }
   }

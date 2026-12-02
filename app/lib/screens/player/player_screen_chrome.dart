@@ -567,7 +567,15 @@ extension _PlayerChrome on _PlayerScreenState {
   ///
   /// Une lecture figée que rien n'a relancée n'attend plus : elle a son
   /// panneau, comme un démarrage qui a dépassé son délai.
-  bool get _awaitingPicture =>
+  ///
+  /// Derrière un saut d'intro couvert (`IntroSkipFade.holdsScreen`), l'attente
+  /// ne se montre pas : l'écran est au fondu, qui ne se rend qu'une fois le
+  /// moteur reparti ([_engineWaits]). Allumé dessous, l'anneau restait le
+  /// temps de son propre fondu sur le film qui reprenait.
+  bool get _awaitingPicture => _engineWaits && !_introFade.holdsScreen;
+
+  /// Le moteur attend son image, que cela se montre ou non.
+  bool get _engineWaits =>
       !_playerController.rescueExhausted &&
       playerAwaitsPicture(
         hasFirstFrame: _playerController.hasFirstFrame,

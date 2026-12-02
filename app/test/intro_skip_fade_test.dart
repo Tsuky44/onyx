@@ -34,6 +34,7 @@ class _Bench {
       position: () => position,
       mayFade: () => mayFade,
       hasArrival: (_) => arrivalReady,
+      waiting: () => engineWaits,
     );
     nav = EpisodeNavigationController(
       apiClient: apiClient ?? ApiClient(),
@@ -68,6 +69,9 @@ class _Bench {
 
   /// L'image exacte de l'arrivée est chargée, et la pastille la montre.
   bool arrivalReady = false;
+
+  /// Le moteur dit attendre son image (tampon, recherche).
+  bool engineWaits = false;
   int skips = 0;
   int departures = 0;
 
@@ -370,6 +374,19 @@ void main() {
       bench.play(100);
       expect(bench.dark, isTrue, reason: 'annoncée, pas encore jouée');
       bench.play(100.25);
+      await expectGivenBack(tester, bench);
+    });
+
+    onBench('ne rend pas l’écran tant que le moteur dit attendre : l’anneau '
+        'surgirait sur le film qui reprend', (tester, bench) async {
+      await skipAway(tester, bench);
+      bench.engineWaits = true;
+      bench.play(100);
+      bench.play(100.25);
+      expect(bench.dark, isTrue, reason: 'le moteur attend encore');
+
+      bench.engineWaits = false;
+      bench.play(100.3);
       await expectGivenBack(tester, bench);
     });
 

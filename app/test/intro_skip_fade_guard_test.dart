@@ -102,6 +102,30 @@ void main() {
             'la cible annoncée, avant que l’image n’y soit.');
   });
 
+  test('aucun anneau d’attente ne se montre derrière un saut couvert, ni sur '
+      'le film qui en repart', () {
+    expect(read('player_screen_chrome.dart'),
+        contains('bool get _awaitingPicture => _engineWaits && '
+            '!_introFade.holdsScreen;'),
+        reason: 'Allumé sous l’image d’arrivée, l’anneau restait le temps de '
+            'son fondu sur le film qui reprenait.');
+    expect(read('player_screen.dart'), contains('waiting: () => _engineWaits,'),
+        reason: 'Rendu pendant que le moteur attend, l’écran montrerait '
+            'l’anneau aussitôt.');
+    expect(read('player_screen_flow.dart'),
+        contains('seekToAbsoluteSeconds(target, quiet: introSkip)'),
+        reason: 'mpv se dit en tampon une fois reparti : seul un film qui '
+            'n’avance pas mérite l’anneau.');
+    expect(read('player_screen.dart'),
+        contains('_introFade.arrival.addListener(_rebuild);'),
+        reason: 'Rendu par la garde sur un film figé, l’écran ne se '
+            'redessinait pas : ni image, ni anneau.');
+    expect(read('player_screen_flow.dart'),
+        contains('awaitingPicture: _engineWaits,'),
+        reason: 'La sortie doit voir l’attente même cachée : sinon elle reste '
+            'figée sur le serveur, et un second Retour dépile deux écrans.');
+  });
+
   test('le son est rendu avant que le moteur ne le soit', () {
     final screen = read('player_screen.dart');
     final fade = screen.indexOf('_introFade.dispose();');

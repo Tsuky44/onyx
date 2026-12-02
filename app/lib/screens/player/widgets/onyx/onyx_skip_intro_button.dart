@@ -19,8 +19,9 @@ import 'onyx_skip_intro_peek.dart';
 /// before the intro skips itself.
 ///
 /// Quand le fichier a les images de la barre de lecture ([previews]), ce
-/// compte à rebours a une fenêtre : elle montre la suite du film, l'image où
-/// le saut arrive (`SkipIntroPeekWindow`). Au saut, cette image grandit
+/// compte à rebours a une fenêtre : le passage sauté y file en avance rapide,
+/// puis elle se pose sur la suite du film, l'image où le saut arrive
+/// (`SkipIntroPeekWindow`). Au saut, cette image grandit
 /// jusqu'à devenir celle du film (`SkipArrivalFlight`) ; sans elle, l'image
 /// s'éteint et revient (`IntroSkipFade`). Voir
 /// `docs/adr/2026-12-02-fytroz-la-pastille-montre-la-suite.md`.
@@ -51,12 +52,17 @@ class OnyxSkipIntroButton extends StatefulWidget {
     this.segment = SkipSegment.intro,
     this.capsule = false,
     this.previews,
+    this.position,
     this.target,
   });
 
   /// Les images de la lecture, pour la fenêtre. Nul : la pastille garde son
   /// simple remplissage.
   final TimelinePreviews? previews;
+
+  /// Où en est la lecture : l'avance rapide de la fenêtre part de là. Lue
+  /// seulement quand le compte à rebours part.
+  final Duration? position;
 
   /// Où le saut arrive : l'image que la fenêtre montre.
   final Duration? target;
@@ -87,6 +93,10 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
 
   /// La fenêtre : c'est de là que l'image d'arrivée part.
   final GlobalKey _windowKey = GlobalKey();
+
+  /// Où en était la lecture au départ du compte à rebours : le début de
+  /// l'avance rapide, qui ne doit pas glisser avec la lecture.
+  Duration? _from;
 
   @override
   void initState() {
@@ -150,6 +160,7 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
       _fill.value = 0;
       return;
     }
+    _from = widget.position;
     _fill.duration = duration;
     _fill.forward(from: 0);
   }
@@ -159,6 +170,8 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     if (held) {
       _fill.stop();
     } else {
+      // Le compte à rebours repart de zéro, l'avance rapide d'où l'on est.
+      setState(() => _from = widget.position);
       _fill.forward(from: 0);
     }
     widget.onHoldChanged?.call(held);
@@ -237,8 +250,9 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
     );
   }
 
-  /// La pastille à fenêtre : du verre, le libellé et les secondes à gauche, la
-  /// suite du film à droite, et un trait qui s'allonge au pied.
+  /// La pastille à fenêtre : du verre, le libellé et les secondes à gauche,
+  /// l'avance rapide vers la suite du film à droite, et un trait qui s'allonge
+  /// au pied.
   Widget _buildPeek(TimelinePreviews previews, Duration target) {
     final seconds = widget.autoSkipIn!.inSeconds;
     return TvFocusable(
@@ -284,7 +298,9 @@ class _OnyxSkipIntroButtonState extends State<OnyxSkipIntroButton>
                     SkipIntroPeekWindow(
                       key: _windowKey,
                       previews: previews,
+                      from: _from ?? widget.position ?? target,
                       target: target,
+                      progress: _fill,
                     ),
                   ],
                 ),
@@ -374,11 +390,13 @@ class OnyxSkipIntroSlot extends StatelessWidget {
     this.focusRow = false,
     this.capsule = false,
     this.previews,
+    this.position,
     this.target,
   });
 
   /// Voir [OnyxSkipIntroButton.previews].
   final TimelinePreviews? previews;
+  final Duration? position;
   final Duration? target;
 
   /// Voir [OnyxSkipIntroButton.capsule].
@@ -394,6 +412,7 @@ class OnyxSkipIntroSlot extends StatelessWidget {
       segment: segment,
       capsule: capsule,
       previews: previews,
+      position: position,
       target: target,
     );
     return Padding(

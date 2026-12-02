@@ -132,6 +132,7 @@ void main() {
       TimelinePreviews? previews, {
       Duration? autoSkipIn = const Duration(seconds: 5),
       Duration target = arrivalAt,
+      Duration? position,
       SkipSegment segment = SkipSegment.intro,
       VoidCallback? onPressed,
       ValueChanged<bool>? onHoldChanged,
@@ -150,6 +151,7 @@ void main() {
               autoSkipIn: autoSkipIn,
               onHoldChanged: onHoldChanged,
               previews: previews,
+              position: position,
               target: target,
               segment: segment,
             ),
@@ -170,6 +172,78 @@ void main() {
         .widget<AnimatedOpacity>(
             find.descendant(of: window, matching: find.byType(AnimatedOpacity)))
         .opacity;
+
+    test('l’avance rapide prend les vignettes du passage, de la position à '
+        'juste avant la cible', () {
+      final vignettes =
+          TimelinePreviewManifest.fromJson(Map<String, dynamic>.from(manifest));
+      expect(
+        SkipIntroPeekWindow.fastForward(vignettes,
+            from: const Duration(seconds: 60), target: arrivalAt),
+        [6, 7, 8, 9, 10, 11],
+        reason: 'la 11e, à 1:50, est la dernière dans le passage ; après, '
+            'c’est l’arrivée, que montre l’image exacte',
+      );
+      expect(
+        SkipIntroPeekWindow.fastForward(vignettes,
+            from: const Duration(seconds: 112), target: arrivalAt),
+        isEmpty,
+        reason: 'une seule vignette : rien à faire défiler',
+      );
+      final long = SkipIntroPeekWindow.fastForward(vignettes,
+          from: Duration.zero, target: const Duration(seconds: 600));
+      expect(long, hasLength(SkipIntroPeekWindow.maxFrames));
+      expect(long.first, 0);
+      expect(long.last, 59);
+      expect(
+        SkipIntroPeekWindow.fastForward(null,
+            from: Duration.zero, target: arrivalAt),
+        isEmpty,
+      );
+    });
+
+    test('l’avance rapide accélère, finit avant le compte à rebours, et ne '
+        'revient jamais en arrière', () {
+      expect(SkipIntroPeekWindow.stepAt(6, 0), 0);
+      expect(SkipIntroPeekWindow.stepAt(6, SkipIntroPeekWindow.run), 6,
+          reason: 'la dernière seconde montre l’arrivée');
+      expect(SkipIntroPeekWindow.stepAt(6, 1), 6);
+      expect(SkipIntroPeekWindow.stepAt(0, 0.3), 0, reason: 'l’arrivée seule');
+      var last = 0;
+      for (var p = 0.0; p <= 1; p += 0.01) {
+        final step = SkipIntroPeekWindow.stepAt(6, p);
+        expect(step, greaterThanOrEqualTo(last));
+        last = step;
+      }
+      // Lent au départ : la première image tient plus longtemps qu'une du
+      // milieu.
+      expect(SkipIntroPeekWindow.stepAt(6, 0.12), 0);
+    });
+
+    testWidgets('le passage file en avance rapide dans la fenêtre, puis elle '
+        'se pose sur l’arrivée', (tester) async {
+      final previews = await previewsFor(tester, withArrival: true);
+      await pumpPill(tester, previews, position: const Duration(seconds: 60));
+      // Les vignettes demandées par la fenêtre arrivent, une à une.
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      await tester.pump();
+      int shown() => tester
+          .widget<IndexedStack>(
+              find.descendant(of: window, matching: find.byType(IndexedStack)))
+          .index!;
+
+      for (final index in [6, 7, 8, 9, 10, 11]) {
+        expect(previews.hasExact(index), isTrue, reason: 'vignette $index');
+      }
+      expect(shown(), 0);
+      await tester.pump(const Duration(milliseconds: 2000));
+      expect(shown(), inInclusiveRange(1, 5), reason: 'en pleine avance');
+      await tester.pump(const Duration(milliseconds: 2200));
+      expect(shown(), 6, reason: 'la dernière seconde : l’arrivée');
+      expect(tester.widget<RawImage>(exact).image, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('la fenêtre montre la suite du film, plus le passage sauté',
         (tester) async {

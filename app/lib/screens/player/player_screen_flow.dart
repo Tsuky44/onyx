@@ -126,7 +126,7 @@ extension _PlayerFlow on _PlayerScreenState {
       unawaited(party.sendSeek(Duration(seconds: target),
           playing: _playerController.wantsPlay));
     }
-    await _playerController.seekToAbsoluteSeconds(target);
+    await _playerController.seekToAbsoluteSeconds(target, quiet: introSkip);
   }
 
   /// La lecture s'arrête parce qu'on l'a décidé (minuterie, autre appareil,
@@ -569,7 +569,9 @@ extension _PlayerFlow on _PlayerScreenState {
         isWaiting: () => playerExitCannotWait(
           startupDone: _isInitialized,
           hasFirstFrame: _playerController.hasFirstFrame,
-          awaitingPicture: _awaitingPicture,
+          // L'attente du moteur, même cachée derrière un saut couvert : une
+          // sortie qui ne l'attend pas reste figée sur le serveur.
+          awaitingPicture: _engineWaits,
         ),
         cancelPending: _playerController.cancelStreams,
         // Tout de suite, pas à la destruction de l'écran : celle-ci n'arrive

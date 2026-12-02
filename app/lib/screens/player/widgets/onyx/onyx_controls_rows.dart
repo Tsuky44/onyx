@@ -48,6 +48,7 @@ extension _OnyxControlsRows on OnyxControlsLayer {
                     autoSkipIn: skipIntroCountdown,
                     onHoldChanged: onSkipIntroHold,
                     previews: previews,
+                    position: position,
                     target: skipIntroTarget,
                     segment: skipSegment,
                     focusRow: true,

@@ -1,6 +1,8 @@
 # La pastille montre la suite, et c'est elle qui grandit
 
-- **Statut :** accepté. Demande de l'utilisateur du 2026-12-02 : la pastille « Passer l'intro » reste
+- **Statut :** accepté, point 1 complété le même jour (`2026-12-02-fytroz-l-avance-rapide-de-la-pastille.md`) :
+  la fenêtre fait d'abord défiler le passage en avance rapide, l'arrivée n'en est plus que la
+  dernière seconde. Demande de l'utilisateur du 2026-12-02 : la pastille « Passer l'intro » reste
   telle quelle ; l'image de sa fenêtre doit être la suite de la vidéo, et c'est elle qui grandit
   jusqu'à devenir l'image du film quand l'intro se passe. Écrit sans Flutter sur la machine : **ni
   compilé, ni joué, ni vu sur un appareil**.
