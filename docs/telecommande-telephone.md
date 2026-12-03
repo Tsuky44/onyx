@@ -306,7 +306,12 @@ routes `PUT /api/me/remote/state` et `GET …/devices/:id/state` ; capacité
 monotone, état d'un autre compte invisible, bornes des champs, actions
 inconnues refusées.
 
-**Phase 2 — La télé publie et obéit.** `use_remote_state_publisher`,
+**Phase 2 — La télé publie et obéit.** *Faite le 2026-12-03 (`8eed1928`)* :
+`RemoteStatePublisher` relève l'état toutes les 400 ms et ne publie qu'au
+changement ; `RemoteInboxLoop` par compte du carnet ; le lecteur se décrit et
+répond dans `player_screen_remote_link.dart`, pistes par
+`remote_player_tracks.dart` ; l'état sérialisé reste dans les bornes du
+serveur. Prévu : `use_remote_state_publisher`,
 `PlayerRemoteControl` étendu, `RemoteControlInbox.apply` pour les nouvelles
 actions, état `idle` hors lecteur, avis « Piloté depuis ». La télé écoute pour
 chaque compte de son carnet et bascule sur le bon compte avant un `play`

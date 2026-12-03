@@ -1,13 +1,16 @@
 # Le téléphone pilote la télé
 
-- **Statut :** proposé. Phase 1 (serveur) faite et testée ; le reste suit
-  `docs/telecommande-telephone.md`.
+- **Statut :** proposé. Phase 1 (serveur) et phase 2 (la télé publie et
+  obéit) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
 - **Date :** 2026-12-03
 - **Portée :** le serveur (`server/remotecast/commands.go`, `state.go`,
   `server/handlers/remote_state.go`, `remote_control.go`, deux routes sous
   `/api/me/remote/`, la capacité `remote_state`) et côté app
   `models/remote_state.dart`, `models/remote_control.dart`,
-  `services/api/remote_control.dart`. Prolonge
+  `services/api/remote_control.dart`, `services/remote_control_inbox.dart`,
+  `remote_inbox_loop.dart`, `remote_state_publisher.dart` et, dans le
+  lecteur, `hooks/use_remote_control.dart`, `hooks/remote_player_tracks.dart`,
+  `player_screen_remote_link.dart`. Prolonge
   `2026-12-03-tsuky-envoyer-sur-un-appareil.md`.
 
 ## Contexte
@@ -55,9 +58,20 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
    `other_profile` ; ni ce qu'elle lit ni son état ne se disent, puisque c'est
    la lecture d'une autre personne. Un `play` y attend quand même : c'est lui
    qui fera passer la télé sur ce compte (phase 2 du plan).
+   Le passage sur ce compte ne demande pas son code de profil : l'ordre vient
+   d'un téléphone déjà connecté à ce compte (décision du 2026-12-03). Les
+   autres ordres venus d'un compte non affiché sont ignorés.
 6. **Une présence qui change réveille les télécommandes** sans changer de
    version : appareil parti, revenu, passé à une autre personne.
-7. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
+7. **La télé relève son état, elle ne l'écoute pas.** Toutes les 400 ms, le
+   lecteur se décrit (titre, phase, position, pistes, question à l'écran) ;
+   une requête ne part que si la description change, la position seule ne
+   comptant qu'en cas de saut de plus de 1,5 s. Une question, une piste ou un
+   épisode qui arrive passent par trop de chemins pour qu'un évènement par
+   chemin n'en oublie aucun. Les ordres passent par les gestes de l'écran
+   (mêmes méthodes que ses touches et ses boutons) : une séance « Regarder
+   ensemble » suit comme si on avait appuyé sur la télé.
+8. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
    parlent qu'à travers le serveur, depuis n'importe quel réseau.
 
 ### Écarté
@@ -78,6 +92,9 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
   ouvert.
 - Un serveur sans `remote_state` garde la télécommande d'avant (relecture de
   l'appareil toutes les deux secondes, cinq ordres).
+- L'app coupe un titre trop long et compte les pistes avant d'envoyer : un
+  état hors bornes serait refusé en entier.
 - Épinglé par `server/remotecast/commands_test.go`, `state_test.go`,
-  `server/handlers/remote_state_test.go`, `app/test/api_contract_test.dart` ;
+  `server/handlers/remote_state_test.go`, `app/test/api_contract_test.dart`,
+  `app/test/remote_control_test.dart`, `app/test/remote_state_test.dart` ;
   le format par `contract/remote_state.json`.
