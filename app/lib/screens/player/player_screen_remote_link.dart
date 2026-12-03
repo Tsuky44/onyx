@@ -69,13 +69,11 @@ extension _PlayerRemoteLink on _PlayerScreenState {
     final nav = _episodeNav;
     final ready = controller.hasFirstFrame;
     final session = ready ? controller.session : null;
-    final phase = !ready
-        ? RemotePlayerPhase.starting
-        : session!.isBuffering
-            ? RemotePlayerPhase.buffering
-            : controller.wantsPlay
-                ? RemotePlayerPhase.playing
-                : RemotePlayerPhase.paused;
+    final phase = RemotePlayerPhase.of(
+      ready: ready,
+      wantsPlay: controller.wantsPlay,
+      waiting: session?.isBuffering ?? false,
+    );
 
     RemotePrompt? prompt;
     var promptSeconds = 0;

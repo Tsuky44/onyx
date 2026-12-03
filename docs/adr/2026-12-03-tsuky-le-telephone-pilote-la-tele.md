@@ -2,7 +2,9 @@
 
 - **Statut :** proposé. Phases 1 (serveur), 2 (la télé publie et obéit),
   3 (un seul point de départ des lectures), 4 (le téléphone se connecte à
-  une télé) et 5 (mini-lecteur et télécommande) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
+  une télé) et 5 (mini-lecteur et télécommande) faites et testées ; phase 6
+  (essais réels) commencée sur Android et Android TV ; le reste suit
+  `docs/telecommande-telephone.md`.
 - **Date :** 2026-12-03
 - **Portée :** le serveur (`server/remotecast/commands.go`, `state.go`,
   `server/handlers/remote_state.go`, `remote_control.go`, deux routes sous
@@ -103,6 +105,12 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
    pilotée, qui suit `RemoteSession` ; celle d'avant pour « Envoyer sur un
    appareil » vers un PC ou un téléphone, et pour un serveur sans
    `remote_state`. `openRemoteControl` choisit.
+14. **La phase publiée suit la demande avant le moteur**
+   (`RemotePlayerPhase.of`) : un lecteur en pause qui cherche reste « en
+   pause », « en tampon » ne se dit que d'un lecteur qui veut lire. Le
+   téléphone tire le sens de son bouton de cette phase ; dite « en tampon »
+   pendant une recherche en pause, elle lui faisait envoyer « pause » à qui
+   voulait relancer (essais réels du 2026-12-03).
 
 ### Écarté
 

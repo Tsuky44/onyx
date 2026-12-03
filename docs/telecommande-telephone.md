@@ -377,6 +377,42 @@ enchaîner deux épisodes, changer de piste, télé éteinte en pleine lecture,
 téléphone en arrière-plan puis retour, « Reprendre sur ce téléphone », séance
 « Regarder ensemble » en cours. Apple TV/iPhone : fytroz.
 
+*Commencée le 2026-12-03*, téléphone Android (émulateur Pixel 9 Pro) contre
+Android TV (émulateur), serveur local construit depuis l'arbre de travail.
+Extraits H.264 720p de deux épisodes (le décodeur de l'émulateur TV ne lit
+pas la source 4K HEVC HDR). Passés : la liste montre la télé, connexion,
+reconnexion à la télé retenue quand l'app revient au premier plan, lancer
+depuis l'accueil et depuis une fiche (bouton « Reprendre S1 E2 · télé »),
+mini-lecteur, télécommande (pause, ±10 s, barre de temps, fin à), pistes
+audio et sous-titres, épisode suivant et précédent, enchaînement de E1 à E2
+en fin d'épisode, « Reprendre ici » (la télé s'arrête, le téléphone reprend
+à la même seconde, la télé montre l'avis ADR-0127), « Voir la fiche »,
+« Arrêter la lecture », app de la télé tuée en pleine lecture (le
+mini-lecteur s'en va, puis au bout de 30 s : « … ne répond plus. Les
+lectures reviennent sur cet appareil. »).
+
+Deux pannes trouvées et corrigées :
+
+- **Lecture après +10 s restait en pause.** Pendant une recherche, la télé
+  se disait « en tampon » même en pause ; le téléphone montrait alors le
+  bouton pause, et l'appui voulu comme « lecture » envoyait « pause ». La
+  phase publiée suit désormais la demande avant le moteur
+  (`RemotePlayerPhase.of`) : en pause, une recherche reste « en pause ».
+- **« Lecture sur … » ne s'effaçait jamais.** Un `SnackBar` avec action
+  reste à l'écran jusqu'au toucher ; il couvrait le mini-lecteur puis le bas
+  de la télécommande. Les deux messages de `remote_tv_playback.dart`
+  s'effacent seuls (`persist: false`).
+
+Vu, laissé tel quel : ouvrir le téléphone pendant que la télé démarre ne
+reconnecte pas tout de suite ; la reconnexion se refait au retour au premier
+plan, ou par le menu, comme prévu en 4.
+
+Pas encore couvert : « Passer l'intro » (les extraits n'ont pas de marques
+d'intro ; couvert par les tests), la question « Épisode suivant » à l'écran
+(l'extrait finit trop vite ; couverte par les tests), séance « Regarder
+ensemble » en cours, « Piloter » de l'avis ADR-0127, webOS et Windows en
+cible.
+
 **Plus tard (hors v1).** Commandes sur l'écran verrouillé du téléphone
 (MediaSession Android / Now Playing iOS) ; boutons de volume du téléphone vers
 la télé ; file d'attente « Lire ensuite » ; Google Cast/AirPlay restent écartés

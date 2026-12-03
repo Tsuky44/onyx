@@ -24,6 +24,33 @@ MediaAudioTrack _audio(int index, String lang) => MediaAudioTrack(
     index: index, typedIndex: index, codec: 'aac', language: lang);
 
 void main() {
+  group('la phase suit la demande avant le moteur', () {
+    RemotePlayerPhase phase(
+            {bool ready = true,
+            required bool wantsPlay,
+            bool waiting = false}) =>
+        RemotePlayerPhase.of(
+            ready: ready, wantsPlay: wantsPlay, waiting: waiting);
+
+    test('avant la première image, la télé démarre', () {
+      expect(phase(ready: false, wantsPlay: true), RemotePlayerPhase.starting);
+      expect(phase(ready: false, wantsPlay: false), RemotePlayerPhase.starting);
+    });
+
+    test('en pause qui cherche, la télé reste en pause', () {
+      // Dite « en tampon », elle faisait envoyer « pause » par le bouton
+      // lecture du téléphone : +10 s puis lecture la laissait arrêtée.
+      expect(phase(wantsPlay: false, waiting: true), RemotePlayerPhase.paused);
+      expect(phase(wantsPlay: false), RemotePlayerPhase.paused);
+    });
+
+    test('en lecture, une attente se dit en tampon', () {
+      expect(
+          phase(wantsPlay: true, waiting: true), RemotePlayerPhase.buffering);
+      expect(phase(wantsPlay: true), RemotePlayerPhase.playing);
+    });
+  });
+
   group('le relevé ne republie que ce qui change', () {
     test('une position qui avance au rythme annoncé ne republie pas', () {
       expect(

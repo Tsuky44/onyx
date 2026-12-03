@@ -53,6 +53,10 @@ Future<bool> playOnConnectedTv(
   } on RemoteSessionException catch (e) {
     messenger?.showSnackBar(SnackBar(
       content: Text(e.message),
+      // Une action garde le message à l'écran jusqu'à ce qu'on la touche :
+      // il couvrait la barre d'onglets, puis le mini-lecteur.
+      persist: false,
+      duration: const Duration(seconds: 6),
       action: SnackBarAction(
         label: tr('Lire ici'),
         onPressed: () => PlaybackLauncher.playHere(
@@ -69,6 +73,10 @@ Future<bool> playOnConnectedTv(
   final api = session.api;
   messenger?.showSnackBar(SnackBar(
     content: Text(tr('Lecture sur {0}', [name])),
+    // Sans cela, l'action le garde à l'écran, par-dessus le mini-lecteur
+    // qui mène déjà à la télécommande.
+    persist: false,
+    duration: const Duration(seconds: 4),
     action: api == null || !navigator.mounted
         ? null
         : SnackBarAction(

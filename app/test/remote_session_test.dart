@@ -318,6 +318,32 @@ void main() {
       expect(handled, isTrue);
       expect(api.sent, ['4 play 7 90']);
       expect(find.text('Lecture sur Salon'), findsOneWidget);
+      expect(find.text('Télécommande'), findsOneWidget);
+    });
+
+    testWidgets('le message s’efface seul, malgré son action', (tester) async {
+      // Une action le gardait à l'écran jusqu'au toucher : il couvrait le
+      // mini-lecteur et le bas de la télécommande (essais du 2026-12-03).
+      final context = await mount(tester);
+      session.accountChanged();
+      await session.connect(_salon);
+      await playOnConnectedTv(context, session, PlaybackRequest(media(7)));
+      await tester.pump();
+      expect(find.text('Lecture sur Salon'), findsOneWidget);
+      // L'attente ne court qu'une fois le message entré.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Lecture sur Salon'), findsNothing);
+
+      api.sendStatus = 409;
+      await playOnConnectedTv(context, session, PlaybackRequest(media(7)));
+      await tester.pump();
+      expect(find.text('Lire ici'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Lire ici'), findsNothing);
     });
 
     testWidgets('une vidéo de l’appareil reste ici', (tester) async {

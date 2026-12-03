@@ -34,6 +34,24 @@ enum RemotePlayerPhase {
 
   final String wire;
 
+  /// La phase d'un lecteur ouvert : [ready] quand la première image est là,
+  /// [wantsPlay] la dernière demande, [waiting] le moteur qui cherche ou
+  /// remplit son tampon.
+  ///
+  /// La demande prime sur le moteur : un lecteur en pause qui cherche reste
+  /// « en pause ». Dit « en tampon », il montrait au téléphone le bouton
+  /// pause, et l'appui suivant, voulu comme « lecture », repartait en pause
+  /// (essais du 2026-12-03 : +10 s puis lecture, la télé restait arrêtée).
+  static RemotePlayerPhase of({
+    required bool ready,
+    required bool wantsPlay,
+    required bool waiting,
+  }) {
+    if (!ready) return starting;
+    if (!wantsPlay) return paused;
+    return waiting ? buffering : playing;
+  }
+
   static RemotePlayerPhase parse(Object? wire) {
     for (final value in values) {
       if (value.wire == wire) return value;
