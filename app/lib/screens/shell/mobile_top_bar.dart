@@ -8,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_motion.dart';
 import '../../widgets/global/account_menu.dart';
 import '../../widgets/global/app_download_button.dart';
+import '../../widgets/global/remote_tv_button.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/onyx_mark.dart';
 import '../../widgets/global/onyx_wordmark.dart';
@@ -84,6 +85,7 @@ class MobileTopBar extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     ),
+                  const RemoteTvButton(),
                   const AppDownloadButton(),
                   const SizedBox(width: 4),
                   AccountMenu(authProvider: authProvider, plain: true),

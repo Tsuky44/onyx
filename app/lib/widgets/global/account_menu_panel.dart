@@ -28,6 +28,7 @@ enum AccountMenuAction implements AccountMenuChoice {
   manageProfiles,
   manageServers,
   watchParty,
+  controlTv,
   settings,
   linkDevice,
   signOut,
@@ -50,6 +51,7 @@ class AccountMenuPanel extends StatelessWidget {
     required this.canAddProfile,
     required this.canLinkDevice,
     required this.onChoice,
+    this.tvLabel,
     this.retroYear,
     this.scale = 1,
   });
@@ -67,6 +69,10 @@ class AccountMenuPanel extends StatelessWidget {
   final bool canAddProfile;
   final bool canLinkDevice;
   final ValueChanged<AccountMenuChoice> onChoice;
+
+  /// « Piloter une télé », ou « Connecté à Salon » ; nul, pas de ligne (sur
+  /// une télé, qui ne pilote pas une télé).
+  final String? tvLabel;
 
   /// Ce que le menu prend en plus sur un téléviseur, lu de plus loin.
   final double scale;
@@ -170,6 +176,13 @@ class AccountMenuPanel extends StatelessWidget {
                   scale: s,
                   onSelect: () => onChoice(AccountMenuAction.watchParty),
                 ),
+                if (tvLabel case final label?)
+                  _MenuRow(
+                    icon: AppIcons.television,
+                    label: label,
+                    scale: s,
+                    onSelect: () => onChoice(AccountMenuAction.controlTv),
+                  ),
                 _MenuRow(
                   icon: AppIcons.settings,
                   label: tr('Paramètres'),

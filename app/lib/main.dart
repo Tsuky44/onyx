@@ -86,7 +86,9 @@ import 'l10n/material_localizations.dart';
 import 'l10n/tr.dart';
 import 'services/watch_party_invites.dart';
 import 'services/remote_control_inbox.dart';
+import 'services/remote_session.dart';
 import 'widgets/global/remote_control_opener.dart';
+import 'widgets/global/remote_tv_playback.dart';
 
 /// Les licences de ce qu'aucun paquet Dart ne déclare : les polices embarquées
 /// — Manrope (OFL) et les icônes Phosphor (MIT) — et les moteurs de lecture
@@ -133,6 +135,10 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Les messages qui ne viennent d'aucun écran : la télé pilotée perdue.
+final GlobalKey<ScaffoldMessengerState> rootMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 /// The mouse's back side button does what the system back does: close the
 /// dialog, the player or the page on top.
@@ -326,6 +332,11 @@ void main() async {
   // Et les ordres envoyés depuis un autre appareil du compte.
   RemoteControlInbox.install(authProvider,
       openPlayer: remoteControlOpener(rootNavigatorKey));
+  // Et, depuis un téléphone, la télé qu'il pilote : les lectures y partent.
+  final remoteSession = RemoteSession.install(authProvider);
+  installTvPlayback(remoteSession);
+  remoteSession.messages.listen((message) => rootMessengerKey.currentState
+      ?.showSnackBar(SnackBar(content: Text(message))));
 
   // Les réglages de lecture suivent le compte (ADR-0043) : dès qu'on sait qui
   // est connecté, et sur quel serveur, l'appareil s'aligne sur lui. La clé ne
@@ -489,8 +500,7 @@ void main() async {
             value: watchListsProvider),
         ChangeNotifierProvider<SetupProvider>.value(value: setupProvider),
         ChangeNotifierProvider<RetroProvider>.value(value: retroProvider),
-        ChangeNotifierProvider<CalendarProvider>.value(
-            value: calendarProvider),
+        ChangeNotifierProvider<CalendarProvider>.value(value: calendarProvider),
         ChangeNotifierProvider(create: (_) => SearchProvider()),
       ],
       // Changer de langue reconstruit l'app entière : les textes sont lus par
@@ -560,12 +570,13 @@ class OnyxApp extends StatelessWidget {
                   dpad: dpad,
                   child: MaterialApp(
                     navigatorKey: rootNavigatorKey,
+                    scaffoldMessengerKey: rootMessengerKey,
                     title: 'Onyx',
                     debugShowCheckedModeBanner: false,
                     // Les textes de Material dans la langue de l'app ; une
                     // autre langue reconstruit l'app (ADR-0168).
-                    locale: AppMaterialLocalizations.localeOf(
-                        AppLanguage.current),
+                    locale:
+                        AppMaterialLocalizations.localeOf(AppLanguage.current),
                     supportedLocales: AppMaterialLocalizations.supportedLocales,
                     localizationsDelegates: AppMaterialLocalizations.delegates,
                     // Sur un téléviseur, chaque page est mise en page sur une

@@ -4,21 +4,30 @@ import '../../l10n/tr.dart';
 import '../../models/remote_control.dart';
 import '../../theme/app_icons.dart';
 
-/// L'icône d'un appareil, d'après la plateforme qu'il annonce.
-IconData remoteDeviceIcon(RemoteDevice device) {
+/// L'appareil est une télé, d'après la plateforme qu'il annonce : ce que
+/// « Piloter une télé » propose.
+bool remoteDeviceIsTv(RemoteDevice device) {
   final client = device.client;
-  if (client.startsWith('Android TV') || client.startsWith('tvOS')) {
-    return AppIcons.television;
+  if (client.startsWith('Android TV') ||
+      client.startsWith('tvOS') ||
+      client.startsWith('webOS')) {
+    return true;
   }
-  if (client.startsWith('Android') || client.startsWith('iOS')) {
-    return AppIcons.phone;
-  }
-  // Le web est aussi la page qu'ouvre un téléviseur LG (ADR-0076).
+  // Un téléviseur LG d'avant l'étiquette « webOS » s'annonçait comme le web :
+  // seul son nom pouvait le trahir.
   if (client.startsWith('Web')) {
     final name = device.name.toLowerCase();
-    return name.contains('lg') || name.contains('webos')
-        ? AppIcons.television
-        : AppIcons.computer;
+    return name.contains('lg') || name.contains('webos');
+  }
+  return false;
+}
+
+/// L'icône d'un appareil, d'après la plateforme qu'il annonce.
+IconData remoteDeviceIcon(RemoteDevice device) {
+  if (remoteDeviceIsTv(device)) return AppIcons.television;
+  final client = device.client;
+  if (client.startsWith('Android') || client.startsWith('iOS')) {
+    return AppIcons.phone;
   }
   return AppIcons.computer;
 }

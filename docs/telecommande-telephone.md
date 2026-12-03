@@ -330,7 +330,21 @@ Le crochet `PlaybackLauncher.elsewhere` attend la phase 4 ; le garde est
 non connecté, **rien ne change** pour personne : c'est une phase de
 plomberie, vérifiable seule.
 
-**Phase 4 — `RemoteSession` + entrée + fenêtre.** Service, ligne du menu,
+**Phase 4 — `RemoteSession` + entrée + fenêtre.** *Faite le 2026-12-03* :
+`services/remote_session.dart` (suivi de l'état, position avancée au rythme
+annoncé, pause et recherche montrées avant confirmation, télé lâchée après
+30 s sans réponse, oubliée si elle quitte le compte, relue toutes les 3 s
+quand elle n'a pas de boîte, retenue par compte et retrouvée à l'ouverture si
+elle est allumée) ; `widgets/global/remote_tv_picker.dart`,
+`remote_tv_button.dart`, `remote_tv_playback.dart` (le crochet
+`PlaybackLauncher.elsewhere`). En attendant le mini-lecteur de la phase 5, un
+lancement sur la télé se dit par un message avec « Télécommande », qui ouvre
+la télécommande d'avant ; un envoi raté propose « Lire ici ». Libellés
+retenus : « Piloter une télé » et, connecté, « Télé pilotée : Salon » (la
+forme neutre plutôt que « Connecté à »). Un téléviseur LG s'annonce
+désormais `webOS` et sous son nom de télé, plutôt que `Web` et
+« Navigateur » : sans cela la fenêtre ne pouvait pas le reconnaître.
+Prévu : service, ligne du menu,
 fenêtre de choix, indicateur dans les barres du haut, mémoire de la dernière
 télé. Le lanceur route vers la télé.
 

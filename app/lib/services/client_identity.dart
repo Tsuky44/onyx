@@ -38,6 +38,9 @@ abstract final class ClientIdentity {
   static String get version => _version;
 
   static String get platform {
+    // Avant le web : c'est la page qu'ouvre un téléviseur LG (ADR-0076), et
+    // un téléphone doit pouvoir la reconnaître comme une télé à piloter.
+    if (AppPlatform.isWebOS) return 'webOS';
     if (AppPlatform.isWeb) return 'Web';
     if (AppPlatform.isAndroid) return TvMode.isTv ? 'Android TV' : 'Android';
     if (AppPlatform.isIOS) return 'iOS';
@@ -51,7 +54,10 @@ abstract final class ClientIdentity {
   /// Le nom le plus parlant dont on dispose : le modèle sur Android, le nom de
   /// la machine sur ordinateur, la famille d'appareil ailleurs.
   static String get deviceName {
-    if (AppPlatform.isAndroid || AppPlatform.isIOS || AppPlatform.isTvOS) {
+    if (AppPlatform.isAndroid ||
+        AppPlatform.isIOS ||
+        AppPlatform.isTvOS ||
+        AppPlatform.isWebOS) {
       return TvMode.deviceName;
     }
     if (AppPlatform.isDesktop && AppPlatform.hostName.isNotEmpty) {

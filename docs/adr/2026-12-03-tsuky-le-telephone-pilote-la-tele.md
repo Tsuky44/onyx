@@ -1,7 +1,8 @@
 # Le téléphone pilote la télé
 
-- **Statut :** proposé. Phases 1 (serveur), 2 (la télé publie et obéit) et
-  3 (un seul point de départ des lectures) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
+- **Statut :** proposé. Phases 1 (serveur), 2 (la télé publie et obéit),
+  3 (un seul point de départ des lectures) et 4 (le téléphone se connecte à
+  une télé) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
 - **Date :** 2026-12-03
 - **Portée :** le serveur (`server/remotecast/commands.go`, `state.go`,
   `server/handlers/remote_state.go`, `remote_control.go`, deux routes sous
@@ -80,7 +81,18 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
    téléchargements passent par `play` : c'est le crochet qui saura les
    garder ici. Un test interdit de construire `PlayerScreen` ailleurs que
    dans le lanceur et le lecteur.
-9. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
+9. **Le téléphone tient une session avec une télé** (`RemoteSession`) :
+   la télé choisie dans « Piloter une télé » est retenue par compte sur
+   l'appareil, et retrouvée à l'ouverture de l'app si elle est allumée ;
+   éteinte, rien ne se passe. Une télé sans réponse pendant 30 s est lâchée
+   (les lectures reviennent sur le téléphone, avec un message) mais reste
+   retenue ; une télé retirée du compte (404) est oubliée. Un envoi raté ne
+   se rabat pas en silence sur le téléphone : le message propose « Lire
+   ici ». Une vidéo de l'appareil se lit toujours sur lui.
+10. **Une télé se reconnaît à la plateforme qu'elle annonce** : `Android TV`,
+   `tvOS`, `webOS`. Le téléviseur LG s'annonçait comme le web ; il dit
+   maintenant `webOS` et son nom de télé (`ClientIdentity`).
+11. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
    parlent qu'à travers le serveur, depuis n'importe quel réseau.
 
 ### Écarté
@@ -107,5 +119,6 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
   `server/handlers/remote_state_test.go`, `app/test/api_contract_test.dart`,
   `app/test/remote_control_test.dart`, `app/test/remote_state_test.dart`,
   `app/test/playback_launcher_test.dart`,
-  `app/test/playback_launcher_guard_test.dart` ;
+  `app/test/playback_launcher_guard_test.dart`,
+  `app/test/remote_session_test.dart`, `app/test/account_menu_test.dart` ;
   le format par `contract/remote_state.json`.

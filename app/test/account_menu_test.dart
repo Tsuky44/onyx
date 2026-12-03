@@ -42,6 +42,7 @@ class _FakeApiClient extends ApiClient {
 Widget _panel({
   ValueChanged<AccountMenuChoice>? onChoice,
   bool canLinkDevice = false,
+  String? tvLabel,
 }) =>
     AccountMenuPanel(
       profiles: const [_mathis, _lea],
@@ -49,6 +50,7 @@ Widget _panel({
       serverLabel: 'maison · Membre',
       canAddProfile: true,
       canLinkDevice: canLinkDevice,
+      tvLabel: tvLabel,
       onChoice: onChoice ?? (_) {},
     );
 
@@ -124,6 +126,22 @@ void main() {
       await tester.pumpWidget(
           MaterialApp(home: Center(child: _panel(canLinkDevice: true))));
       expect(find.text('Connecter un appareil'), findsOneWidget);
+    });
+
+    testWidgets('« Piloter une télé » n’est là que si on peut piloter',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Center(child: _panel())));
+      expect(find.text('Piloter une télé'), findsNothing,
+          reason: 'une télé ne pilote pas une télé');
+
+      final picked = <AccountMenuChoice>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: _panel(onChoice: picked.add, tvLabel: 'Piloter une télé'),
+        ),
+      ));
+      await tester.tap(find.text('Piloter une télé'));
+      expect(picked, [AccountMenuAction.controlTv]);
     });
   });
 
@@ -221,7 +239,8 @@ void main() {
 
     expect(find.text('Se déconnecter ?'), findsOneWidget);
     expect(auth.isAuthenticated, isTrue,
-        reason: 'la session reste ouverte tant que le dialogue n’est pas confirmé');
+        reason:
+            'la session reste ouverte tant que le dialogue n’est pas confirmé');
 
     await tester.tap(find.text('Annuler'));
     await tester.pumpAndSettle();
@@ -271,8 +290,7 @@ void main() {
         ];
         for (final (direction, expected) in route) {
           await nav.press(direction);
-          expect(_focused(), expected,
-              reason: '${direction.name} → $expected');
+          expect(_focused(), expected, reason: '${direction.name} → $expected');
         }
       });
     });

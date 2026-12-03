@@ -3546,6 +3546,50 @@ const Map<String, String> kEnglish = <String, String>{
       'Send to a device',
   'Piloté depuis {0}':
       'Controlled from {0}',
+  'Piloter une télé':
+      'Control a TV',
+  'Télé pilotée : {0}':
+      'Controlling {0}',
+  'Les films et les épisodes que vous lancez ici passent sur la télé choisie.':
+      'Films and episodes you start here play on the chosen TV.',
+  'Aucune télé pour l’instant. Ouvrez Onyx sur une télé où ce compte est connecté : elle apparaîtra ici.':
+      'No TV yet. Open Onyx on a TV signed in to this account: it will show up here.',
+  'Ouvrez Onyx sur cette télé':
+      'Open Onyx on this TV',
+  'Connectée':
+      'Connected',
+  'Utilisée par quelqu’un d’autre':
+      'Used by someone else',
+  'Prête':
+      'Ready',
+  'Impossible de chercher vos télés.':
+      'Couldn’t look for your TVs.',
+  'Les lectures se lancent maintenant sur {0}.':
+      'Playback now starts on {0}.',
+  'La connexion n’a pas abouti. Réessayez.':
+      'Couldn’t connect. Try again.',
+  'Se déconnecter de la télé':
+      'Disconnect from the TV',
+  'Télécommande':
+      'Remote',
+  'Lecture sur {0}':
+      'Playing on {0}',
+  'Lire ici':
+      'Play here',
+  'Cette vidéo n’existe que sur cet appareil : elle se lit ici.':
+      'This video only exists on this device: it plays here.',
+  'Connectez-vous pour piloter une télé.':
+      'Sign in to control a TV.',
+  'Mettez à jour le serveur Onyx pour piloter une télé.':
+      'Update the Onyx server to control a TV.',
+  'Aucune télé connectée.':
+      'No TV connected.',
+  'La télé {0} n’est plus connectée à ce compte.':
+      'The TV {0} is no longer signed in to this account.',
+  '{0} ne répond pas. Réessayez.':
+      '{0} isn’t answering. Try again.',
+  '{0} ne répond plus. Les lectures reviennent sur cet appareil.':
+      '{0} stopped answering. Playback is back on this device.',
   'Mettez à jour le serveur Onyx pour envoyer sur un appareil.':
       'Update the Onyx server to send to a device.',
   'Impossible de chercher vos appareils.':

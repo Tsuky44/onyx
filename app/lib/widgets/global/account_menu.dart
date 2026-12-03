@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/retro_provider.dart';
+import '../../services/remote_session.dart';
 import '../../screens/retro/home/retro_ring.dart';
 import '../../screens/retro/retro_screen.dart';
 import '../../screens/auth/add_user_flow.dart';
@@ -24,6 +25,8 @@ import 'interface_tour/tour_anchor.dart';
 import 'join_watch_party_dialog.dart';
 import 'onyx_dialog.dart';
 import 'profile_disc.dart';
+import 'remote_device_info.dart';
+import 'remote_tv_button.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
 
@@ -73,6 +76,14 @@ class _AccountMenuState extends State<AccountMenu> {
     final retro = Provider.of<RetroProvider?>(context, listen: false);
     final retroYear =
         retro != null && retro.available ? retro.status?.year : null;
+    // Une télé ne pilote pas une télé.
+    final tv = RemoteSession.instance;
+    final tvDevice = tv?.device;
+    final tvLabel = tv == null || TvScope.of(context)
+        ? null
+        : tvDevice != null
+            ? tr('Télé pilotée : {0}', [remoteDeviceName(tvDevice)])
+            : tr('Piloter une télé');
 
     final choice = await showAccountMenu(
       context: context,
@@ -89,6 +100,7 @@ class _AccountMenuState extends State<AccountMenu> {
                 '${auth.permissions.isAdmin ? tr('Administrateur') : tr('Membre')}',
         canAddProfile: active != null,
         canLinkDevice: canLinkTv,
+        tvLabel: tvLabel,
         retroYear: retroYear,
         scale: scale,
         onChoice: pick,
@@ -126,6 +138,8 @@ class _AccountMenuState extends State<AccountMenu> {
         );
       case AccountMenuAction.watchParty:
         await showJoinWatchPartyDialog(context, authProvider: auth);
+      case AccountMenuAction.controlTv:
+        await openRemoteTvPicker(context);
       // « Serveurs » a quitté ce menu : il ouvrait les mêmes Paramètres sur
       // une autre section.
       case AccountMenuAction.settings:
