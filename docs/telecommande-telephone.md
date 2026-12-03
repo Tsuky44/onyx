@@ -149,8 +149,10 @@ Ce qu'il faut ajouter :
   recherche…) ne visent que le lecteur ouvert par ce compte et sont ignorés
   sinon : on ne met pas en pause le film de quelqu'un d'autre.
 - **Code du profil** (ADR 2026-12-02-tsuky-mon-compte-et-son-profil) : l'ordre
-  vient d'un appareil déjà connecté à ce compte, ce qui vaut déverrouillage.
-  *Proposé* ; voir la décision 1.
+  vient d'un appareil déjà connecté à ce compte, ce qui vaut déverrouillage. La
+  télé bascule sans demander le code. *Décidé par Tsuky le 2026-12-03.* À dire
+  dans l'ADR : qui tient la télé ensuite a ce profil ouvert, comme après une
+  saisie du code.
 - Dans la fenêtre du téléphone, une télé sur un autre profil s'affiche
   **joignable**, avec « Utilisée par quelqu'un d'autre » et sans dire ce qu'elle
   lit (ce n'est pas la lecture de ce compte).
@@ -338,9 +340,8 @@ la télé ; file d'attente « Lire ensuite » ; Google Cast/AirPlay restent éca
 
 1. **Quelles télés.** *Décidé (Tsuky, 2026-12-03)* : toutes celles où le compte
    du téléphone est connecté, même sur un autre profil, sans condition de Wi-Fi
-   (3.5). **Reste ouvert :** si mon profil a un code, l'envoi depuis mon
-   téléphone l'ouvre-t-il sur la télé sans le demander ? *Proposé : oui*, le
-   téléphone est déjà connecté à ce compte.
+   (3.5). Un profil protégé par un code s'ouvre sur la télé sans le demander
+   quand l'envoi vient d'un téléphone connecté à ce compte.
 2. **Reconnexion à la réouverture de l'app.** *Proposé : automatique si la télé
    est joignable*, comme Spotify Connect.
 3. **Lancer depuis le téléphone ouvre-t-il la télécommande plein écran ?**
