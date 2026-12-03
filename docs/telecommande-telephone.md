@@ -297,7 +297,9 @@ test`, `dart format` sur les seuls fichiers touchés, `graphify update .`.
 tests serveur et app verts, commité seul (`e2448961`). Reste à l'essayer entre
 deux appareils réels.
 
-**Phase 1 — Serveur.** Nouvelles actions et validation dans `remotecast` et
+**Phase 1 — Serveur.** *Faite le 2026-12-03 (`9e67877c`)* ; la clé d'état
+s'appelle `playback` (et non `status`) et la réponse à une question est un
+booléen `accept`, voir l'ADR. Nouvelles actions et validation dans `remotecast` et
 `SendRemoteCommand` ; état publié par session (version, réveil, expiration) ;
 routes `PUT /api/me/remote/state` et `GET …/devices/:id/state` ; capacité
 `remote_state` ; contrats. Tests : réveil de l'attente d'état, version
