@@ -26,6 +26,7 @@ import '../../widgets/global/media_technical_section.dart';
 import '../../widgets/global/metadata_fix_sheet.dart';
 import '../../widgets/global/poster_picker_sheet.dart';
 import '../../widgets/global/share_media_button.dart';
+import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/watched_action_button.dart';
 import 'movie_more_button.dart';
 import '../../navigation/search_route_observer.dart';
@@ -432,6 +433,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                             // L'anneau d'un téléchargement lancé reste dans
                             // la rangée : la progression se lit sans ouvrir
                             // de menu.
+                            SendToDeviceButton(mediaId: _playbackMedia.id),
                             MediaDownloadButton(
                                 item: _playbackItem, statusOnly: true),
                           ]

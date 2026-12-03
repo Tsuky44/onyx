@@ -307,6 +307,7 @@ func revokeDevice(id int64, allowed func(ownerID int) bool) (bool, error) {
 	key := sessionKeyFromDigest(digest)
 	forgetSessionClient(key)
 	playbackActivity.dropSession(key)
+	remoteInbox.Forget(key)
 	return true, nil
 }
 

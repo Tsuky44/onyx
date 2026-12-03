@@ -409,6 +409,7 @@ func Logout(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 	}
 	forgetSessionClient(sessionKey(token))
 	playbackActivity.dropSession(sessionKey(token))
+	remoteInbox.Forget(sessionKey(token))
 
 	w.Write([]byte(`{"status": "success", "message": "Logged out successfully"}`))
 }

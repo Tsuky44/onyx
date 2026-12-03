@@ -94,6 +94,15 @@ abstract final class AppIcons {
   // Une lecture en cours sur un autre appareil du compte (ADR-0127).
   static const IconData devices =
       IconData(0xeba4, fontFamily: _regular); // devices
+  // Envoyer un média sur un autre appareil du compte.
+  static const IconData sendToDevice =
+      IconData(0xe404, fontFamily: _regular); // screencast
+  static const IconData television =
+      IconData(0xe754, fontFamily: _regular); // television
+  static const IconData computer =
+      IconData(0xe560, fontFamily: _regular); // desktop
+  static const IconData phone =
+      IconData(0xe1e0, fontFamily: _regular); // deviceMobile
   // Le message de l'administrateur à tous les comptes (ADR-0069).
   static const IconData announcement =
       IconData(0xe324, fontFamily: _regular); // megaphone

@@ -114,6 +114,9 @@ const (
 	// lecture en cours change, et dit où chacune en est à l'instant de la
 	// réponse (activity_live.go).
 	CapabilityActivityLive = "activity_live"
+	// GET /api/me/remote/devices et /inbox existent : envoyer un média sur un
+	// autre appareil du compte et le piloter.
+	CapabilityRemoteControl = "remote_control"
 )
 
 type pingResponse struct {
@@ -164,6 +167,7 @@ func pingPayload() pingResponse {
 			CapabilityRequestWithdraw,
 			CapabilityAccountProfile,
 			CapabilityActivityLive,
+			CapabilityRemoteControl,
 		},
 	}
 }

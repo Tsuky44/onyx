@@ -175,6 +175,14 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
                   tooltip: tr('Plein écran'),
                   onPressed: onToggleFullscreen,
                 ),
+              if (onSendToDevice != null)
+                _handheldGlassButton(
+                  m,
+                  id: 'send',
+                  icon: AppIcons.sendToDevice,
+                  tooltip: tr('Envoyer sur un appareil'),
+                  onPressed: onSendToDevice!,
+                ),
               if (onLockScreen != null)
                 _handheldGlassButton(
                   m,

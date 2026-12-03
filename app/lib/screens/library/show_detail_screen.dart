@@ -555,6 +555,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
                           ),
                     onPlay:
                         playTarget == null ? null : () => _playEpisode(playTarget),
+                    sendMediaId: playTarget?.media.id,
                     progress: resumeInProgress ? resumeEp.percentWatched : null,
                     progressLabel: resumeInProgress
                         ? formatRemaining(resumeEp.effectiveDuration -

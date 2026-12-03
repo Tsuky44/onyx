@@ -85,6 +85,8 @@ import 'l10n/localized_asset.dart';
 import 'l10n/material_localizations.dart';
 import 'l10n/tr.dart';
 import 'services/watch_party_invites.dart';
+import 'services/remote_control_inbox.dart';
+import 'widgets/global/remote_control_opener.dart';
 
 /// Les licences de ce qu'aucun paquet Dart ne déclare : les polices embarquées
 /// — Manrope (OFL) et les icônes Phosphor (MIT) — et les moteurs de lecture
@@ -321,6 +323,9 @@ void main() async {
   // L'app ouverte attend ses invitations « Regarder ensemble », ce qui la
   // rend invitable (ADR-0148).
   WatchPartyInviteInbox.install(authProvider);
+  // Et les ordres envoyés depuis un autre appareil du compte.
+  RemoteControlInbox.install(authProvider,
+      openPlayer: remoteControlOpener(rootNavigatorKey));
 
   // Les réglages de lecture suivent le compte (ADR-0043) : dès qu'on sait qui
   // est connecté, et sur quel serveur, l'appareil s'aligne sur lui. La clé ne

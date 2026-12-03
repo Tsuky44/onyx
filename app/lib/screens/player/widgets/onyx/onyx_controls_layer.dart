@@ -20,6 +20,7 @@ import 'onyx_skip_intro_button.dart';
 import 'onyx_tabs.dart';
 import 'onyx_tv_tabs.dart';
 import '../../../../l10n/tr.dart';
+import '../../../../theme/app_icons.dart';
 
 part 'onyx_chrome_layout.dart';
 part 'onyx_controls_rows.dart';
@@ -123,6 +124,10 @@ class OnyxControlsLayer extends StatelessWidget {
   /// hors d'un appareil tenu en main : une souris ou une télécommande ne
   /// touchent rien par accident.
   final VoidCallback? onLockScreen;
+
+  /// Passe le film sur un autre appareil du compte. Null sur un téléviseur,
+  /// et sans compte à qui envoyer.
+  final VoidCallback? onSendToDevice;
 
   // --- Conditional --------------------------------------------------------
 
@@ -280,6 +285,7 @@ class OnyxControlsLayer extends StatelessWidget {
     required this.onToggleFullscreen,
     this.onTogglePictureInPicture,
     this.onLockScreen,
+    this.onSendToDevice,
     this.timelineAnchorKey,
     this.onScrubbingChanged,
     this.onScrubStepBack,

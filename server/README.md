@@ -541,6 +541,17 @@ remplir ou à la voir) et `member_count` ; `GET /api/lists/:id` renvoie `members
 
 ---
 
+### 📲 Envoyer sur un autre appareil
+
+Authentifiées. On ne voit et on ne commande que les appareils de son compte (capacité `remote_control`).
+
+* `GET /api/me/remote/devices` : les autres appareils, `{"devices": [{"id", "name", "client", "reachable", "playing"}]}`. `reachable` : l'app y est ouverte. `playing` : ce qu'il lit, ou absent.
+* `GET /api/me/remote/devices/:id` : un seul appareil, pour la télécommande.
+* `POST /api/me/remote/devices/:id/commands` : `{"action": "play|pause|resume|seek|stop", "media_id", "position_seconds"}`. `204` ; `404` appareil ou média inconnu ; `409` app fermée.
+* `GET /api/me/remote/inbox?since=N` : long-poll de 20 s de l'appareil visé, qui le rend joignable. `{"commands": [{"seq", "action", "media_id", "position_seconds", "from", "media"}]}`.
+
+---
+
 ### 🏠 2. Accueil & Progression
 
 #### ➡️ Page d'Accueil (Dashboard)

@@ -34,6 +34,7 @@
     "calendar",
     "request_withdraw",
     "account_profile",
-    "activity_live"
+    "activity_live",
+    "remote_control"
   ]
 }

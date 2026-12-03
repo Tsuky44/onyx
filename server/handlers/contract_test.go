@@ -239,6 +239,8 @@ func TestAPIContract(t *testing.T) {
 		"mediahub_sso":         filled[mediahub.SSOTicket](),
 		"watch_party_invites":  filled[watchPartyInvitesResponse](),
 		"watch_party_invitees": filled[watchPartyInviteesResponse](),
+		"remote_devices":       filled[remoteDevicesResponse](),
+		"remote_inbox":         filled[remoteInboxResponse](),
 		"hls_start":            filled[streaming.StartResponse](),
 		"hls_health":           filled[streaming.SessionHealth](),
 		"retro_status":         filled[RetroStatus](),

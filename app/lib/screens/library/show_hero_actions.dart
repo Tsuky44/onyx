@@ -15,6 +15,7 @@ import '../../widgets/global/detail_more_items.dart';
 import '../../widgets/global/follow_show_button.dart';
 import '../../widgets/global/onyx_menu.dart';
 import '../../widgets/global/season_download_target.dart';
+import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/share_media_dialog.dart';
 import '../../widgets/global/share_media_button.dart';
 import 'widgets/show_metadata_menu.dart';
@@ -43,6 +44,7 @@ class ShowHeroActions extends StatelessWidget {
     required this.onChangePoster,
     this.nextAirDate,
     this.nextAirCaption,
+    this.sendMediaId,
   });
 
   final Media show;
@@ -65,6 +67,9 @@ class ShowHeroActions extends StatelessWidget {
   final VoidCallback onChangePoster;
   final String? nextAirDate;
   final String? nextAirCaption;
+
+  /// L'épisode que « Lecture » lancerait, pour l'envoyer sur un appareil.
+  final int? sendMediaId;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +108,8 @@ class ShowHeroActions extends StatelessWidget {
                 nextAirCaption: nextAirCaption,
               ),
               AddToListButton(title: ListableTitle.server(show), named: true),
+              if (sendMediaId != null)
+                SendToDeviceButton(mediaId: sendMediaId!),
               _ShowMoreButton(actions: this),
             ],
     );

@@ -6,6 +6,7 @@ import 'package:onyx/models/announcement.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/models/watch_list.dart';
 import 'package:onyx/models/server_capabilities.dart';
+import 'package:onyx/models/remote_control.dart';
 import 'package:onyx/models/watch_party_invite.dart';
 import 'package:onyx/models/media_request.dart';
 import 'package:onyx/models/my_request.dart';
@@ -584,6 +585,40 @@ void main() {
     expect(WatchPartyInviteStatus.parse('declined'),
         WatchPartyInviteStatus.declined);
     expect(WatchPartyInviteStatus.parse(''), WatchPartyInviteStatus.none);
+  });
+
+  test('envoyer sur un appareil : les appareils et leur boîte d’ordres', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.remoteControl),
+        isTrue);
+
+    final device = RemoteDevice.fromJson(
+        (_contract('remote_devices')['devices'] as List).single
+            as Map<String, dynamic>);
+    expect(device.id, greaterThan(0));
+    expect(device.name, isNotEmpty);
+    expect(device.client, isNotEmpty);
+    expect(device.reachable, isTrue);
+    final playing = device.playing!;
+    expect(playing.mediaId, greaterThan(0));
+    expect(playing.title, isNotEmpty);
+    expect(playing.subtitle, isNotEmpty);
+    expect(playing.showTitle, isNotEmpty);
+    expect(playing.posterUrl, isNotEmpty);
+    expect(playing.position, greaterThan(Duration.zero));
+    expect(playing.duration, greaterThan(Duration.zero));
+    expect(playing.paused, isTrue);
+
+    final command = RemoteCommand.fromJson(
+        (_contract('remote_inbox')['commands'] as List).single
+            as Map<String, dynamic>);
+    expect(command.seq, greaterThan(0));
+    expect(command.mediaId, greaterThan(0));
+    expect(command.position, greaterThan(Duration.zero));
+    expect(command.from, isNotEmpty);
+    expect(command.media, isNotNull,
+        reason: 'l’appareil ouvre son lecteur sans autre aller-retour');
   });
 
   test('le calendrier « À venir » : sorties et séries suivies', () {

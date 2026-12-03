@@ -115,6 +115,15 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
                   child: _buildTitleMark(m),
                 ),
               ),
+              if (onSendToDevice != null)
+                OnyxIconButton(
+                  key: const ValueKey('onyx-send'),
+                  icon: AppIcons.sendToDevice,
+                  tooltip: tr('Envoyer sur un appareil'),
+                  metrics: m,
+                  glass: true,
+                  onPressed: onSendToDevice!,
+                ),
               if (showVolume)
                 OnyxVolumeControl(
                   volume: volume,

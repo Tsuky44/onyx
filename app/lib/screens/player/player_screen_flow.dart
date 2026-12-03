@@ -564,6 +564,49 @@ extension _PlayerFlow on _PlayerScreenState {
 
   Future<void> _leavePlayer() => _exit.leave();
 
+  bool get _canSendToDevice =>
+      RemoteControlInbox.instance != null &&
+      _apiClient != null &&
+      !isDeviceVideoId(_info.media.id);
+
+  /// Passe ce film sur un autre appareil du compte, à la seconde où il en est.
+  Future<void> _sendToDevice() async {
+    final api = _apiClient;
+    if (api == null) return;
+    final mediaId = _info.media.id;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    _controlsTimer?.cancel();
+    final result = await showSendToDeviceSheet(context,
+        api: api, mediaId: mediaId, position: () => _playerController.position);
+    if (!mounted || _isLeaving) return;
+    if (result == null) {
+      _hideControlsWithDelay();
+      return;
+    }
+    _pauseByChoice();
+    // Envoyé : ce lecteur n'a plus rien à jouer, la télécommande le remplace.
+    // Sinon on pilote l'autre appareil, et le film reste ici, en pause.
+    if (result.sent) await _leavePlayer();
+    if (!navigator.mounted) return;
+    openRemoteControl(navigator,
+        api: api,
+        device: result.device,
+        expectedMediaId: result.sent ? mediaId : null);
+  }
+
+  /// Les ordres d'un autre appareil du compte arrivent à ce lecteur.
+  PlayerRemoteControl _createRemoteControl() => PlayerRemoteControl(
+        mediaId: () => _info.media.id,
+        isGone: () => _isLeaving || _isDisposing || !mounted,
+        isReady: () => _playerController.hasFirstFrame,
+        isPlaying: () => _playerController.wantsPlay,
+        togglePlayback: _togglePlayPause,
+        seekTo: (seconds) => unawaited(_seekTo(seconds)),
+        leave: () => unawaited(_leavePlayer()),
+        open: (media, resumeAtSeconds) =>
+            _navigateToEpisode(media, resumeAtSeconds: resumeAtSeconds),
+      );
+
   /// La sortie de cet écran, dans l'ordre que tient [PlayerExit].
   PlayerExit _createExit() => PlayerExit(
         isWaiting: () => playerExitCannotWait(

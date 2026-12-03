@@ -12,6 +12,7 @@ import '../models/device_pairing.dart';
 import '../models/server_account.dart';
 import '../models/server_capabilities.dart';
 import '../models/watch_party_invite.dart';
+import '../models/remote_control.dart';
 import '../l10n/app_language.dart';
 import 'client_identity.dart';
 import 'client_log.dart';
@@ -52,6 +53,7 @@ export 'api_types.dart';
 part 'api/account_admin.dart';
 part 'api/watch_party.dart';
 part 'api/watch_party_invites.dart';
+part 'api/remote_control.dart';
 part 'api/libraries.dart';
 part 'api/setup.dart';
 part 'api/library_admin.dart';
@@ -87,6 +89,7 @@ class ApiClient
         _AccountAdminEndpoints,
         _WatchPartyEndpoints,
         _WatchPartyInviteEndpoints,
+        _RemoteControlEndpoints,
         _LibraryEndpoints,
         _SetupEndpoints,
         _LibraryAdminEndpoints,

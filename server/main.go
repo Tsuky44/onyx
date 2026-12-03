@@ -93,6 +93,7 @@ func main() {
 	go safego.Forever("handlers.RunEmbySync", func() { handlers.RunEmbySync(playbackContext) })
 	go safego.Forever("handlers.RunPlaybackActivity", func() { handlers.RunPlaybackActivity(playbackContext) })
 	go safego.Forever("handlers.RunWatchParties", func() { handlers.RunWatchParties(playbackContext) })
+	go safego.Forever("handlers.RunRemoteControl", func() { handlers.RunRemoteControl(playbackContext) })
 	// Les genres des titres, lus après le scan pour « Mes stats ».
 	go safego.Forever("indexer.RunGenreFiller", func() { indexer.RunGenreFiller(playbackContext) })
 	// Les titres connus de TMDB, pour compléter la recherche des demandes (ADR-0135).
@@ -412,6 +413,12 @@ func main() {
 	router.DELETE("/api/calendar/follows/:tmdbId", handlers.RequireAuth(handlers.UnfollowCalendarShow))
 	router.GET("/api/me/devices", handlers.RequireAuth(handlers.ListMyDevices))
 	router.DELETE("/api/me/devices/:id", handlers.RequireAuth(handlers.RevokeMyDevice))
+	// Envoyer un média sur un autre appareil et le piloter. Une simple session
+	// suffit : on ne voit et on ne commande que les appareils de son compte.
+	router.GET("/api/me/remote/inbox", handlers.RequireAuth(handlers.PollRemoteInbox))
+	router.GET("/api/me/remote/devices", handlers.RequireAuth(handlers.ListRemoteDevices))
+	router.GET("/api/me/remote/devices/:id", handlers.RequireAuth(handlers.GetRemoteDevice))
+	router.POST("/api/me/remote/devices/:id/commands", handlers.RequireAuth(handlers.SendRemoteCommand))
 	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))
 	// Attendu par le tableau de bord ouvert (long-poll) : le même droit que la
 	// liste, dont c'est la version en direct.

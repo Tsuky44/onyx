@@ -1,0 +1,285 @@
+package handlers
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"project-player/server/models"
+	"project-player/server/remotecast"
+
+	"github.com/julienschmidt/httprouter"
+)
+
+// Envoyer un média sur un autre appareil du compte, et le piloter.
+//
+// Tout reste dans le compte : on ne voit et on ne commande que ses propres
+// sessions. La boîte elle-même (présence, file, expiration) vit dans le paquet
+// remotecast ; ce fichier traduit les requêtes.
+
+var remoteInbox = remotecast.New()
+
+// RunRemoteControl purge les boîtes des appareils partis.
+func RunRemoteControl(ctx context.Context) { remoteInbox.Run(ctx) }
+
+const (
+	// Au-delà, un appareil jamais revenu n'a plus sa place dans la liste.
+	remoteDeviceMemory = 14 * 24 * time.Hour
+	maxRemoteDevices   = 12
+)
+
+type remotePlayingView struct {
+	MediaID   int    `json:"media_id"`
+	Title     string `json:"title"`
+	Subtitle  string `json:"subtitle"`
+	ShowTitle string `json:"show_title"`
+	PosterURL string `json:"poster_url"`
+	Position  int    `json:"position_seconds"`
+	Duration  int    `json:"duration_seconds"`
+	Paused    bool   `json:"paused"`
+}
+
+type remoteDeviceView struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Client string `json:"client"`
+	// Reachable : l'app y est ouverte et recevrait une commande maintenant.
+	Reachable bool               `json:"reachable"`
+	Playing   *remotePlayingView `json:"playing,omitempty"`
+}
+
+type remoteDevicesResponse struct {
+	Devices []remoteDeviceView `json:"devices"`
+}
+
+type remoteCommandView struct {
+	Seq      int64                 `json:"seq"`
+	Action   string                `json:"action"`
+	MediaID  int                   `json:"media_id"`
+	Position int                   `json:"position_seconds"`
+	From     string                `json:"from"`
+	Media    *models.HomeMediaItem `json:"media,omitempty"`
+}
+
+type remoteInboxResponse struct {
+	Commands []remoteCommandView `json:"commands"`
+}
+
+// ownRemoteDevice est une session du compte, avec la clé de sa boîte.
+type ownRemoteDevice struct {
+	view remoteDeviceView
+	key  remotecast.Session
+}
+
+// ownRemoteDevices rend les autres appareils du compte : les joignables
+// d'abord, puis ceux vus récemment, à ouvrir pour pouvoir leur envoyer.
+func ownRemoteDevices(userID int, currentToken string) ([]ownRemoteDevice, error) {
+	// listDevices rend l'identifiant de ligne, pas l'empreinte du jeton :
+	// on la relit pour retrouver la boîte et la lecture de chaque session.
+	devices, err := listDevices(userID, currentToken)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := sessionKeysByID(userID)
+	if err != nil {
+		return nil, err
+	}
+	var reachable, away []ownRemoteDevice
+	for _, d := range devices {
+		key, ok := keys[d.ID]
+		if !ok || d.IsCurrent {
+			continue
+		}
+		item := ownRemoteDevice{key: key, view: remoteDeviceView{
+			ID: d.ID, Name: d.DeviceName, Client: d.Client,
+			Reachable: remoteInbox.Reachable(key, userID),
+		}}
+		if item.view.Reachable {
+			item.view.Playing = remotePlayingOf(key, userID)
+			reachable = append(reachable, item)
+			continue
+		}
+		if time.Since(d.LastSeenAt) <= remoteDeviceMemory && (d.DeviceName != "" || d.Client != "") {
+			away = append(away, item)
+		}
+	}
+	// Une reconnexion ouvre une session de plus pour le même appareil : on ne
+	// le propose pas deux fois comme absent.
+	known := make(map[string]bool, len(reachable))
+	for _, item := range reachable {
+		known[item.view.Name+"\x00"+platformOf(item.view.Client)] = true
+	}
+	out := reachable
+	for _, item := range away {
+		id := item.view.Name + "\x00" + platformOf(item.view.Client)
+		if known[id] || len(out) >= maxRemoteDevices {
+			continue
+		}
+		known[id] = true
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+func remotePlayingOf(key remotecast.Session, userID int) *remotePlayingView {
+	p, ok := playbackActivity.playbackOf(key, userID)
+	if !ok {
+		return nil
+	}
+	return &remotePlayingView{
+		MediaID: p.MediaID, Title: p.Title, Subtitle: p.Subtitle, ShowTitle: p.ShowTitle,
+		PosterURL: p.PosterURL, Position: p.Position, Duration: p.Duration, Paused: p.Paused,
+	}
+}
+
+// ownRemoteDeviceByID retrouve un appareil du compte par l'identifiant de la
+// liste. sql.ErrNoRows pour un appareil inconnu ou d'un autre compte.
+func ownRemoteDeviceByID(userID int, currentToken, raw string) (ownRemoteDevice, error) {
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		return ownRemoteDevice{}, sql.ErrNoRows
+	}
+	key, err := sessionKeyByID(userID, id)
+	if err != nil {
+		return ownRemoteDevice{}, err
+	}
+	if key == sessionKey(currentToken) {
+		return ownRemoteDevice{}, sql.ErrNoRows
+	}
+	client, _ := sessionClientSnapshot(key)
+	item := ownRemoteDevice{key: key, view: remoteDeviceView{
+		ID: id, Name: client.device, Client: client.client,
+		Reachable: remoteInbox.Reachable(key, userID),
+	}}
+	if item.view.Reachable {
+		item.view.Playing = remotePlayingOf(key, userID)
+	}
+	return item, nil
+}
+
+func writeRemoteDeviceError(w http.ResponseWriter, step string, err error) {
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		writeJSONError(w, http.StatusNotFound, "Appareil introuvable")
+	case errors.Is(err, remotecast.ErrOffline):
+		writeJSONError(w, http.StatusConflict, "Onyx n’est plus ouvert sur cet appareil")
+	case errors.Is(err, remotecast.ErrFlooded):
+		writeJSONError(w, http.StatusTooManyRequests, "Cet appareil ne répond plus aux commandes")
+	default:
+		log.Printf("%s: %v", step, err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
+	}
+}
+
+func writeRemoteJSON(w http.ResponseWriter, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// ListRemoteDevices liste les autres appareils du compte
+// (GET /api/me/remote/devices).
+func ListRemoteDevices(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
+	devices, err := ownRemoteDevices(userID, bearerToken(r))
+	if err != nil {
+		writeRemoteDeviceError(w, "ListRemoteDevices", err)
+		return
+	}
+	out := remoteDevicesResponse{Devices: make([]remoteDeviceView, 0, len(devices))}
+	for _, d := range devices {
+		out.Devices = append(out.Devices, d.view)
+	}
+	writeRemoteJSON(w, out)
+}
+
+// GetRemoteDevice dit où en est un appareil du compte, pour la télécommande
+// (GET /api/me/remote/devices/:id).
+func GetRemoteDevice(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
+	device, err := ownRemoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
+	if err != nil {
+		writeRemoteDeviceError(w, "GetRemoteDevice", err)
+		return
+	}
+	writeRemoteJSON(w, device.view)
+}
+
+// SendRemoteCommand dépose un ordre pour un appareil du compte
+// (POST /api/me/remote/devices/:id/commands).
+func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
+	var body struct {
+		Action   string `json:"action"`
+		MediaID  int    `json:"media_id"`
+		Position int    `json:"position_seconds"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil || body.Position < 0 {
+		writeJSONError(w, http.StatusBadRequest, "Commande invalide")
+		return
+	}
+	switch body.Action {
+	case remotecast.ActionPlay:
+		// Le média doit être lisible par ce compte : sinon l'appareil
+		// recevrait un ordre qu'il ne peut pas suivre.
+		if _, err := loadWatchPartyMedia(userID, body.MediaID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				writeJSONError(w, http.StatusNotFound, "Média introuvable")
+				return
+			}
+			writeRemoteDeviceError(w, "SendRemoteCommand: media", err)
+			return
+		}
+	case remotecast.ActionPause, remotecast.ActionResume, remotecast.ActionSeek, remotecast.ActionStop:
+		body.MediaID = 0
+	default:
+		writeJSONError(w, http.StatusBadRequest, "Commande invalide")
+		return
+	}
+	device, err := ownRemoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
+	if err != nil {
+		writeRemoteDeviceError(w, "SendRemoteCommand", err)
+		return
+	}
+	sender, _ := sessionClientSnapshot(sessionKey(bearerToken(r)))
+	if _, err := remoteInbox.Send(device.key, userID, remotecast.Command{
+		Action: body.Action, MediaID: body.MediaID, Position: body.Position, From: sender.device,
+	}); err != nil {
+		writeRemoteDeviceError(w, "SendRemoteCommand", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PollRemoteInbox attend les ordres destinés à cet appareil, et le rend
+// joignable pendant ce temps (GET /api/me/remote/inbox?since=N).
+func PollRemoteInbox(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
+	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+	commands := remoteInbox.Wait(r.Context(), sessionKey(bearerToken(r)), userID, since)
+	if r.Context().Err() != nil {
+		return
+	}
+	writeRemoteJSON(w, remoteInboxResponse{Commands: remoteCommandViews(userID, commands)})
+}
+
+// remoteCommandViews joint à un ordre de lecture le média tel que le compte le
+// voit : l'appareil ouvre son lecteur sans autre aller-retour. Un média disparu
+// entre-temps part sans fiche, et l'app l'ignore.
+func remoteCommandViews(userID int, commands []remotecast.Command) []remoteCommandView {
+	out := make([]remoteCommandView, 0, len(commands))
+	for _, c := range commands {
+		view := remoteCommandView{Seq: c.Seq, Action: c.Action, MediaID: c.MediaID, Position: c.Position, From: c.From}
+		if c.Action == remotecast.ActionPlay {
+			media, err := loadWatchPartyMedia(userID, c.MediaID)
+			if err != nil {
+				log.Printf("remoteCommandViews: media %d: %v", c.MediaID, err)
+			} else {
+				view.Media = media
+			}
+		}
+		out = append(out, view)
+	}
+	return out
+}

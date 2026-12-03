@@ -3542,4 +3542,40 @@ const Map<String, String> kEnglish = <String, String>{
       'A proxy answered {0} instead of the server, without saying why: the deletion may still be finishing. Refresh in a moment.',
   'La demande a été refusée sans explication (code {0}), sans doute par un proxy devant le serveur : rien n’a été supprimé.':
       'The request was refused without saying why (code {0}), probably by a proxy in front of the server: nothing was deleted.',
+  'Envoyer sur un appareil':
+      'Send to a device',
+  'Mettez à jour le serveur Onyx pour envoyer sur un appareil.':
+      'Update the Onyx server to send to a device.',
+  'Impossible de chercher vos appareils.':
+      'Couldn’t look for your devices.',
+  'Onyx n’est plus ouvert sur {0}.':
+      'Onyx is no longer open on {0}.',
+  'L’envoi n’a pas abouti. Réessayez.':
+      'Sending failed. Try again.',
+  'Aucun autre appareil. Ouvrez Onyx sur votre télé ou votre ordinateur, avec ce compte.':
+      'No other device. Open Onyx on your TV or computer, with this account.',
+  'Ouvrez Onyx sur cet appareil':
+      'Open Onyx on this device',
+  'En lecture : {0}':
+      'Playing: {0}',
+  'Prêt':
+      'Ready',
+  'Télécommande de {0}':
+      'Remote for {0}',
+  'Cet appareil n’est plus connecté.':
+      'This device is no longer signed in.',
+  'La lecture n’a pas démarré. Vérifiez qu’Onyx est ouvert sur {0}.':
+      'Playback didn’t start. Check that Onyx is open on {0}.',
+  'La commande n’a pas atteint l’appareil.':
+      'The command didn’t reach the device.',
+  'Lancement sur {0}…':
+      'Starting on {0}…',
+  'Rien n’est en lecture sur {0}.':
+      'Nothing is playing on {0}.',
+  'Reculer de 10 secondes':
+      'Back 10 seconds',
+  'Avancer de 10 secondes':
+      'Forward 10 seconds',
+  'Arrêter la lecture':
+      'Stop playback',
 };

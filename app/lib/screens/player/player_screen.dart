@@ -50,6 +50,10 @@ import 'hooks/use_player_popup.dart';
 import 'hooks/use_player_stats.dart';
 import 'hooks/use_player_tabs.dart';
 import 'hooks/use_player_watch_party.dart';
+import 'hooks/use_remote_control.dart';
+import '../../services/remote_control_inbox.dart';
+import '../../widgets/global/send_to_device_sheet.dart';
+import '../remote/remote_control_screen.dart';
 import 'hooks/use_player_invite.dart';
 import 'hooks/use_pause_info.dart';
 import 'hooks/use_window_focus.dart';
@@ -159,6 +163,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final PlaybackHandoffWatch _handoff;
   late final PlayerWatchParty _party;
   late final PlayerInviteWatch _invite;
+  late final PlayerRemoteControl _remoteControl;
   late final PauseInfoWatch _pauseInfo = _createPauseInfo();
 
   /// L'image et le son qui s'éteignent avant que l'intro ne se passe.
@@ -468,6 +473,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       resume: _playerController.play,
       leave: () => unawaited(_leavePlayer()),
     )..addListener(_rebuild);
+    _remoteControl = _createRemoteControl();
     _episodesPanel = EpisodesPanelController(
       api: () => _apiClient,
       currentSeasonId: _info.seasonId,
@@ -523,6 +529,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     StillWatching.instance.release();
     _party.dispose();
     _invite.dispose();
+    _remoteControl.dispose();
     _keyboardFocusNode.dispose();
     _playPauseFocusNode.dispose();
     _progressFocusNode.dispose();
