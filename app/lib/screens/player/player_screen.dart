@@ -117,6 +117,7 @@ part 'player_screen_flow.dart';
 part 'player_screen_overlays.dart';
 part 'player_screen_pause_info.dart';
 part 'player_screen_remote.dart';
+part 'player_screen_remote_link.dart';
 part 'player_screen_startup.dart';
 
 class PlayerScreen extends StatefulWidget {

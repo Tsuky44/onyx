@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/models/remote_control.dart';
+import 'package:onyx/models/remote_state.dart';
 import 'package:onyx/screens/remote/remote_control_screen.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/remote_control_inbox.dart';
@@ -14,13 +15,24 @@ RemoteCommand _command(
   String action, {
   int mediaId = 7,
   int position = 0,
+  bool fromStart = false,
+  int delta = 0,
+  String track = '',
+  String prompt = '',
+  bool accept = false,
+  String from = 'Pixel',
 }) =>
     RemoteCommand.fromJson({
       'seq': seq,
       'action': action,
       'media_id': action == 'play' ? mediaId : 0,
       'position_seconds': position,
-      'from': 'Pixel',
+      'from_start': fromStart,
+      'delta_seconds': delta,
+      'track': track,
+      'prompt': prompt,
+      'accept': accept,
+      'from': from,
       if (action == 'play')
         'media': {'id': mediaId, 'type': 'movie', 'title': 'Dune'},
     });
@@ -32,6 +44,10 @@ class _Player implements RemoteControlledPlayer {
   final int mediaId;
   final List<String> log = [];
 
+  /// À part : l'annonce « Piloté depuis » n'est pas un ordre.
+  final List<String> notices = [];
+  RemotePlayerState state = RemotePlayerState.idle;
+
   @override
   void applyPlaying(bool playing) => log.add(playing ? 'resume' : 'pause');
 
@@ -39,11 +55,39 @@ class _Player implements RemoteControlledPlayer {
   void applySeek(Duration position) => log.add('seek ${position.inSeconds}');
 
   @override
+  void applySeekBy(Duration delta) => log.add('seekBy ${delta.inSeconds}');
+
+  @override
+  void skipIntro() => log.add('skipIntro');
+
+  @override
+  void nextEpisode() => log.add('next');
+
+  @override
+  void previousEpisode() => log.add('previous');
+
+  @override
+  void selectAudio(String track) => log.add('audio $track');
+
+  @override
+  void selectSubtitle(String track) => log.add('subtitle "$track"');
+
+  @override
+  void answer(RemotePrompt prompt, {required bool accept}) =>
+      log.add('answer ${prompt.wire} $accept');
+
+  @override
+  void notice(String message) => notices.add(message);
+
+  @override
   void stop() => log.add('stop');
 
   @override
   void openMedia(HomeMediaItem media, Duration? position) =>
       log.add('open ${media.media.id} ${position?.inSeconds}');
+
+  @override
+  RemotePlayerState snapshot() => state;
 }
 
 class _Api extends ApiClient {
@@ -105,16 +149,16 @@ void main() {
     setUp(() {
       opened = [];
       inbox = RemoteControlInbox(
-        api: () => null,
+        listeners: () => const [],
         openPlayer: (media, position) =>
             opened.add('${media.media.id} ${position?.inSeconds}'),
       );
     });
 
     test('sans lecteur ouvert, « lire » en ouvre un', () {
-      inbox.apply(_command(1, 'pause'));
-      inbox.apply(_command(2, 'play', position: 90));
-      inbox.apply(_command(3, 'play', mediaId: 8));
+      inbox.receive(_command(1, 'pause'));
+      inbox.receive(_command(2, 'play', position: 90));
+      inbox.receive(_command(3, 'play', mediaId: 8));
       expect(opened, ['7 90', '8 null'],
           reason: 'sans position, l’appareil reprend où en est le compte');
     });
@@ -122,11 +166,11 @@ void main() {
     test('le lecteur ouvert reçoit les ordres', () {
       final player = _Player(7);
       inbox.attach(player);
-      inbox.apply(_command(1, 'pause'));
-      inbox.apply(_command(2, 'seek', position: 300));
-      inbox.apply(_command(3, 'play', position: 400));
-      inbox.apply(_command(4, 'play', mediaId: 9));
-      inbox.apply(_command(5, 'stop'));
+      inbox.receive(_command(1, 'pause'));
+      inbox.receive(_command(2, 'seek', position: 300));
+      inbox.receive(_command(3, 'play', position: 400));
+      inbox.receive(_command(4, 'play', mediaId: 9));
+      inbox.receive(_command(5, 'stop'));
       expect(player.log,
           ['pause', 'seek 300', 'seek 400', 'resume', 'open 9 null', 'stop']);
       expect(opened, isEmpty);
@@ -135,17 +179,135 @@ void main() {
     test('un ordre redonné ne s’exécute pas deux fois', () {
       final player = _Player(7);
       inbox.attach(player);
-      inbox.apply(_command(5, 'pause'));
-      inbox.apply(_command(5, 'pause'));
-      inbox.apply(_command(4, 'stop'));
+      inbox.receive(_command(5, 'pause'));
+      inbox.receive(_command(5, 'pause'));
+      inbox.receive(_command(4, 'stop'));
       expect(player.log, ['pause']);
     });
 
     test('un ordre inconnu d’un serveur plus récent est ignoré', () {
       final player = _Player(7);
       inbox.attach(player);
-      inbox.apply(_command(1, 'volume'));
+      inbox.receive(_command(1, 'volume'));
       expect(player.log, isEmpty);
+    });
+
+    test('chaque ordre fait le geste de la touche du même nom', () {
+      final player = _Player(7);
+      inbox.attach(player);
+      inbox.receive(_command(1, 'seek_by', delta: -10));
+      inbox.receive(_command(2, 'skip_intro'));
+      inbox.receive(_command(3, 'next_episode'));
+      inbox.receive(_command(4, 'previous_episode'));
+      inbox.receive(_command(5, 'set_audio', track: 'a1'));
+      inbox.receive(_command(6, 'set_subtitle'));
+      inbox.receive(_command(7, 'answer', prompt: 'next_up', accept: true));
+      inbox.receive(_command(8, 'answer'));
+      expect(player.log, [
+        'seekBy -10',
+        'skipIntro',
+        'next',
+        'previous',
+        'audio a1',
+        'subtitle ""',
+        'answer next_up true',
+      ]);
+    });
+
+    test('« depuis le début » repart de zéro, ouvert ou non', () {
+      final player = _Player(7);
+      inbox.receive(_command(1, 'play', fromStart: true, position: 300));
+      expect(opened, ['7 0']);
+      inbox.attach(player);
+      inbox.receive(_command(2, 'play', fromStart: true));
+      expect(player.log, ['seek 0', 'resume']);
+    });
+
+    test('le téléphone qui pilote s’annonce une fois, même avant le lecteur',
+        () {
+      inbox.receive(_command(1, 'play', from: 'Pixel'));
+      final player = _Player(7);
+      inbox.attach(player);
+      inbox.receive(_command(2, 'pause', from: 'Pixel'));
+      inbox.receive(_command(3, 'resume', from: 'iPhone'));
+      expect(player.notices, ['Piloté depuis Pixel', 'Piloté depuis iPhone']);
+    });
+
+    test('chaque compte a ses numéros', () {
+      final player = _Player(7);
+      inbox.attach(player);
+      inbox.receive(_command(5, 'pause'), key: 'a');
+      inbox.receive(_command(5, 'resume'), key: 'b');
+      expect(player.log, ['pause', 'resume']);
+    });
+  });
+
+  group('un compte que la télé n’affiche pas', () {
+    late List<String> events;
+    late bool switches;
+    late RemoteControlInbox inbox;
+
+    setUp(() {
+      events = [];
+      switches = true;
+      inbox = RemoteControlInbox(
+        listeners: () => const [],
+        openPlayer: (media, position) =>
+            events.add('open ${media.media.id} ${position?.inSeconds}'),
+        switchTo: (accountId) async {
+          events.add('switch $accountId');
+          return switches;
+        },
+      );
+    });
+
+    test('« lire » quitte le lecteur, passe sur ce compte, puis ouvre',
+        () async {
+      final player = _Player(3);
+      inbox.attach(player);
+      inbox.receive(_command(1, 'play', position: 60),
+          key: 'b', shown: false, accountId: 'b');
+      await pumpEventQueue();
+      expect(player.log, ['stop']);
+      expect(events, ['switch b', 'open 7 60']);
+    });
+
+    test('le reste viserait le lecteur de quelqu’un d’autre', () async {
+      final player = _Player(3);
+      inbox.attach(player);
+      for (final action in ['pause', 'stop', 'seek', 'next_episode']) {
+        inbox.receive(_command(events.length + 1, action),
+            key: 'b', shown: false, accountId: 'b');
+      }
+      await pumpEventQueue();
+      expect(player.log, isEmpty);
+      expect(events, isEmpty);
+    });
+
+    test('un passage refusé n’ouvre rien', () async {
+      switches = false;
+      inbox.receive(_command(1, 'play'),
+          key: 'b', shown: false, accountId: 'b');
+      await pumpEventQueue();
+      expect(events, ['switch b']);
+    });
+  });
+
+  group('pendant un passage d’épisode', () {
+    test('le dernier lecteur ouvert reçoit les ordres', () {
+      final inbox =
+          RemoteControlInbox(listeners: () => const [], openPlayer: (_, __) {});
+      final first = _Player(7);
+      final second = _Player(8);
+      inbox.attach(first);
+      inbox.attach(second);
+      inbox.receive(_command(1, 'pause'));
+      expect(first.log, isEmpty);
+      expect(second.log, ['pause']);
+      inbox.detach(second);
+      inbox.detach(first);
+      inbox.receive(_command(2, 'pause'));
+      expect(second.log, ['pause']);
     });
   });
 

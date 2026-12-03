@@ -5,11 +5,15 @@ part of '../api_client.dart';
 mixin _RemoteControlEndpoints {
   Dio get _dio;
 
-  /// Le serveur connaît les routes de la télécommande.
-  Future<bool> supportsRemoteControl() async {
+  /// Ce que le serveur sait de la télécommande : rien (null), la boîte
+  /// d'ordres (`remote_control`), ou aussi l'état publié (`remote_state`).
+  Future<ServerCapabilities?> remoteCapabilities() async {
     final ping = await _dio.get('/api/ping');
     final info = ServerCapabilities.tryParse(ping.data);
-    return info != null && info.supports(ServerCapabilities.remoteControl);
+    if (info == null || !info.supports(ServerCapabilities.remoteControl)) {
+      return null;
+    }
+    return info;
   }
 
   /// Attend les ordres postérieurs à [since], une vingtaine de secondes au

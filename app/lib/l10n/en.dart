@@ -3544,6 +3544,8 @@ const Map<String, String> kEnglish = <String, String>{
       'The request was refused without saying why (code {0}), probably by a proxy in front of the server: nothing was deleted.',
   'Envoyer sur un appareil':
       'Send to a device',
+  'Piloté depuis {0}':
+      'Controlled from {0}',
   'Mettez à jour le serveur Onyx pour envoyer sur un appareil.':
       'Update the Onyx server to send to a device.',
   'Impossible de chercher vos appareils.':

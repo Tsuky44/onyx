@@ -1,5 +1,24 @@
 import 'remote_control.dart';
 
+// Les bornes de `server/handlers/remote_state.go` : un état qui les dépasse
+// est refusé en entier. Un titre trop long se coupe plutôt que de priver la
+// télécommande de tout le reste.
+const _maxTextRunes = 300;
+const _maxTracks = 64;
+const _maxUrlBytes = 2048;
+const _maxRate = 4.0;
+const _maxPromptSeconds = 600;
+
+String _text(String value) {
+  final runes = value.runes;
+  return runes.length <= _maxTextRunes
+      ? value
+      : String.fromCharCodes(runes.take(_maxTextRunes));
+}
+
+/// Une adresse trop longue ne se coupe pas : elle ne mènerait nulle part.
+String _url(String value) => value.length > _maxUrlBytes ? '' : value;
+
 /// Où en est le lecteur d'un appareil.
 enum RemotePlayerPhase {
   /// Aucun lecteur ouvert.
@@ -58,12 +77,12 @@ class RemoteMediaInfo {
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'title': title,
-        'show_title': showTitle,
-        'season': season,
-        'episode': episode,
-        'poster_url': posterUrl,
-        'backdrop_url': backdropUrl,
+        'title': _text(title),
+        'show_title': _text(showTitle),
+        'season': season < 0 ? 0 : season,
+        'episode': episode < 0 ? 0 : episode,
+        'poster_url': _url(posterUrl),
+        'backdrop_url': _url(backdropUrl),
       };
 }
 
@@ -81,7 +100,7 @@ class RemoteEpisodeRef {
     return RemoteEpisodeRef(id: id, title: json['title'] as String? ?? '');
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title};
+  Map<String, dynamic> toJson() => {'id': id, 'title': _text(title)};
 }
 
 /// Une piste audio ou de sous-titres que le lecteur propose.
@@ -105,7 +124,19 @@ class RemoteTrack {
       );
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'label': label, 'selected': selected};
+      {'id': id, 'label': _text(label), 'selected': selected};
+
+  /// Au plus [_maxTracks], et une seule choisie : la première.
+  static List<Map<String, dynamic>> listToJson(List<RemoteTrack> tracks) {
+    var chosen = false;
+    return [
+      for (final track in tracks.take(_maxTracks))
+        {
+          ...track.toJson(),
+          'selected': track.selected && !chosen && (chosen = true),
+        },
+    ];
+  }
 
   static List<RemoteTrack> listFromJson(Object? json) => [
         if (json is List)
@@ -178,21 +209,31 @@ class RemotePlayerState {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'playback': playback.wire,
-        if (media != null) 'media': media!.toJson(),
-        'position_ms': position.inMilliseconds,
-        'duration_ms': duration.inMilliseconds,
-        'rate': rate,
-        'skip_intro': skipIntro,
-        if (nextEpisode != null) 'next_episode': nextEpisode!.toJson(),
-        if (previousEpisode != null)
-          'previous_episode': previousEpisode!.toJson(),
-        'audio': [for (final t in audio) t.toJson()],
-        'subtitles': [for (final t in subtitles) t.toJson()],
-        'prompt': prompt?.wire ?? '',
-        'prompt_seconds': promptSeconds,
-      };
+  /// Ce que le serveur accepte : sans titre, un lecteur n'a rien à montrer
+  /// et part comme [idle].
+  Map<String, dynamic> toJson() {
+    final media = this.media;
+    if (playback == RemotePlayerPhase.idle || media == null || media.id <= 0) {
+      return {'playback': RemotePlayerPhase.idle.wire};
+    }
+    return {
+      'playback': playback.wire,
+      'media': media.toJson(),
+      'position_ms': position.isNegative ? 0 : position.inMilliseconds,
+      'duration_ms': duration.isNegative ? 0 : duration.inMilliseconds,
+      'rate': rate.isNaN ? 0.0 : rate.clamp(0.0, _maxRate),
+      'skip_intro': skipIntro,
+      if (nextEpisode != null && nextEpisode!.id > 0)
+        'next_episode': nextEpisode!.toJson(),
+      if (previousEpisode != null && previousEpisode!.id > 0)
+        'previous_episode': previousEpisode!.toJson(),
+      'audio': RemoteTrack.listToJson(audio),
+      'subtitles': RemoteTrack.listToJson(subtitles),
+      'prompt': prompt?.wire ?? '',
+      'prompt_seconds':
+          prompt == null ? 0 : promptSeconds.clamp(0, _maxPromptSeconds),
+    };
+  }
 }
 
 /// Une réponse de `GET /api/me/remote/devices/:id/state` : l'état d'un
