@@ -525,6 +525,12 @@ func main() {
 	router.GET("/api/downloads/:file", handlers.ServeDownload)
 	// Download managers probe with HEAD before starting a 100 MB transfer.
 	router.HEAD("/api/downloads/:file", handlers.ServeDownload)
+	// Adresses courtes (/apk, /exe, /dmg…) qui redirigent vers l'installeur du
+	// moment, publiques elles aussi.
+	for _, shortcut := range handlers.DownloadShortcuts() {
+		router.GET(shortcut, handlers.ServeDownloadShortcut)
+		router.HEAD(shortcut, handlers.ServeDownloadShortcut)
+	}
 	// Plus d'envoi ni de suppression d'installeur par l'API : déposer un
 	// exécutable que tous les appareils proposent ensuite d'installer était le
 	// plus court chemin d'un compte administrateur vers chaque client. Les
