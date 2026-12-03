@@ -1,12 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
-import '../player/player_screen.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import '../../theme/app_icons.dart';
 import 'version_picker.dart';
@@ -39,12 +40,8 @@ Future<void> playShowEpisode(
     if (chosen == null || !context.mounted) return;
     episode = chosen.item;
   }
-  Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
-      settings: const RouteSettings(name: SearchRouteObserver.playerRouteName),
-      builder: (_) => PlayerScreen(media: episode, seasonNumber: seasonNumber),
-    ),
-  );
+  unawaited(
+      PlaybackLauncher.play(context, episode, seasonNumber: seasonNumber));
 }
 
 Future<MediaVersion?> _pickVersion(

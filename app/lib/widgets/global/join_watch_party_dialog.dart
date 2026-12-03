@@ -1,9 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../providers/auth_provider.dart';
-import '../../screens/player/player_screen.dart';
 import '../../services/watch_party.dart';
 import '../../tv/tv_deferred_keyboard.dart';
 import '../../theme/app_type.dart';
@@ -47,15 +46,12 @@ Future<void> openJoinedWatchParty(
   }
   // Le lecteur se recale à sa première image : partir d'ici suffit.
   final position = snapshot.position;
-  await Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
-      settings: const RouteSettings(name: SearchRouteObserver.playerRouteName),
-      builder: (_) => PlayerScreen(
-        media: media,
-        resumeAtSeconds: position.inSeconds,
-        startPaused: !snapshot.playing,
-      ),
-    ),
+  // La séance se regarde ici : c'est cet appareil qui la rejoint.
+  await PlaybackLauncher.playHere(
+    Navigator.of(context, rootNavigator: true),
+    media,
+    resumeAtSeconds: position.inSeconds,
+    startPaused: !snapshot.playing,
   );
 }
 
@@ -93,9 +89,8 @@ class _JoinWatchPartyDialogState extends State<_JoinWatchPartyDialog> {
       _error = null;
     });
     try {
-      final api = accountId == null
-          ? shared
-          : await shared.pinToAccount(accountId);
+      final api =
+          accountId == null ? shared : await shared.pinToAccount(accountId);
       final session = await WatchPartySession.join(
         api: api,
         accountId: accountId ?? WatchPartySession.defaultAccountKey,

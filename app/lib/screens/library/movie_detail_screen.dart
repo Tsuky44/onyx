@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'version_picker.dart';
 import 'package:provider/provider.dart';
@@ -29,8 +31,7 @@ import '../../widgets/global/share_media_button.dart';
 import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/watched_action_button.dart';
 import 'movie_more_button.dart';
-import '../../navigation/search_route_observer.dart';
-import '../player/player_screen.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../theme/app_icons.dart';
 import '../../l10n/tr.dart';
 import '../../models/watch_list.dart';
@@ -362,14 +363,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
       );
 
   void _play() {
-    final item = _playbackItem;
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        settings:
-            const RouteSettings(name: SearchRouteObserver.playerRouteName),
-        builder: (_) => PlayerScreen(media: item),
-      ),
-    );
+    unawaited(PlaybackLauncher.play(context, _playbackItem));
   }
 
   @override
@@ -438,30 +432,31 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                                 item: _playbackItem, statusOnly: true),
                           ]
                         : [
-                      WatchedActionButton(
-                        isWatched: _isFinished,
-                        isLoading: _loadingWatched || _loadingProgress,
-                        onPressed: _toggleWatched,
-                        compact: true,
-                      ),
-                      AddToListButton(title: ListableTitle.server(_media)),
-                      MediaDownloadButton(item: _playbackItem),
-                      ShareMediaButton(item: _playbackItem),
-                      if (canFixMetadata)
-                        IconButton(
-                          onPressed: _rematch,
-                          tooltip: tr('Corriger la fiche'),
-                          icon: const Icon(AppIcons.edit),
-                          color: AppColors.textSecondary,
-                        ),
-                      if (canFixMetadata)
-                        IconButton(
-                          onPressed: _changePoster,
-                          tooltip: tr('Changer l’affiche'),
-                          icon: const Icon(AppIcons.poster),
-                          color: AppColors.textSecondary,
-                        ),
-                    ],
+                            WatchedActionButton(
+                              isWatched: _isFinished,
+                              isLoading: _loadingWatched || _loadingProgress,
+                              onPressed: _toggleWatched,
+                              compact: true,
+                            ),
+                            AddToListButton(
+                                title: ListableTitle.server(_media)),
+                            MediaDownloadButton(item: _playbackItem),
+                            ShareMediaButton(item: _playbackItem),
+                            if (canFixMetadata)
+                              IconButton(
+                                onPressed: _rematch,
+                                tooltip: tr('Corriger la fiche'),
+                                icon: const Icon(AppIcons.edit),
+                                color: AppColors.textSecondary,
+                              ),
+                            if (canFixMetadata)
+                              IconButton(
+                                onPressed: _changePoster,
+                                tooltip: tr('Changer l’affiche'),
+                                icon: const Icon(AppIcons.poster),
+                                color: AppColors.textSecondary,
+                              ),
+                          ],
                   ),
                 ),
               ),
@@ -471,13 +466,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                 child: TvRegion.section(
                   id: 'versions',
                   child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 16),
                     child: VersionPicker(
                       versions: _versions,
                       selectedId: _selectedVersion?.item.media.id,
-                      helperText:
-                          tr('La meilleure qualité est sélectionnée par défaut.'),
+                      helperText: tr(
+                          'La meilleure qualité est sélectionnée par défaut.'),
                       onSelected: _selectVersion,
                     ),
                   ),
@@ -496,8 +491,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                       : CastSection(
                           cast: _details!.cast,
                           horizontalPadding: 0,
-                          onTapMember: (member) =>
-                              openPerson(context, member.tmdbId, name: member.name),
+                          onTapMember: (member) => openPerson(
+                              context, member.tmdbId,
+                              name: member.name),
                         ),
                 ),
               ),

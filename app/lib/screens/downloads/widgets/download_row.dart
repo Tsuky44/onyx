@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/offline_download.dart';
-import '../../../navigation/search_route_observer.dart';
+import '../../../navigation/playback_launcher.dart';
 import '../../../services/download_manager.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
@@ -14,19 +16,11 @@ import '../../../widgets/global/glass_chrome.dart';
 import '../../../widgets/global/local_file_image.dart';
 import '../../../widgets/global/media_download_button.dart';
 import '../../../widgets/global/onyx_menu.dart';
-import '../../player/player_screen.dart';
 
 /// Lance la lecture d'un téléchargement terminé, depuis le fichier local.
 void playDownload(BuildContext context, OfflineDownload entry) {
-  Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(
-      settings: const RouteSettings(name: SearchRouteObserver.playerRouteName),
-      builder: (_) => PlayerScreen(
-        media: entry.toHomeMediaItem(),
-        seasonNumber: entry.seasonNumber,
-      ),
-    ),
-  );
+  unawaited(PlaybackLauncher.play(context, entry.toHomeMediaItem(),
+      seasonNumber: entry.seasonNumber));
 }
 
 /// Ce que le menu d'une ligne peut faire, en plus de son action visible.

@@ -5,14 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/device_video.dart';
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../services/device_library/device_library.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/empty_state.dart';
-import '../player/player_screen.dart';
 import 'device_video_row.dart';
 import '../../widgets/global/onyx_dialog.dart';
 
@@ -145,14 +144,9 @@ class _DeviceLibraryScreenState extends State<DeviceLibraryScreen>
   }
 
   void _play(DeviceVideo video) {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        settings: const RouteSettings(
-          name: SearchRouteObserver.playerRouteName,
-        ),
-        builder: (_) => PlayerScreen(media: video.toHomeMediaItem()),
-      ),
-    );
+    // Une vidéo de l'appareil n'existe pas sur le serveur : le lanceur la
+    // garde ici même quand le téléphone pilote une télé.
+    unawaited(PlaybackLauncher.play(context, video.toHomeMediaItem()));
   }
 
   @override
@@ -272,8 +266,7 @@ class _DeviceLibraryScreenState extends State<DeviceLibraryScreen>
                     itemBuilder: (context, index) {
                       final video = videos[index];
                       final previous = index > 0 ? videos[index - 1] : null;
-                      final startsGroup =
-                          previous == null ||
+                      final startsGroup = previous == null ||
                           previous.folder != video.folder ||
                           previous.subfolder != video.subfolder;
                       return Column(

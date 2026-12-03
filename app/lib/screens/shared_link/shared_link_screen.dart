@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../models/media_share.dart';
 import '../../models/models.dart';
 import '../../models/shared_show.dart';
@@ -11,7 +11,6 @@ import '../../tv/tv_deferred_keyboard.dart';
 import '../../utils/format.dart';
 import '../../utils/poster_url.dart';
 import '../../widgets/global/app_network_image.dart';
-import '../player/player_screen.dart';
 import 'shared_link_show.dart';
 import 'shared_link_viewer.dart';
 import '../../theme/app_type.dart';
@@ -205,36 +204,36 @@ class _SharedLinkScreenState extends State<SharedLinkScreen> {
         _opening = false;
         _openingEpisode = null;
       });
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        settings:
-            const RouteSettings(name: SearchRouteObserver.playerRouteName),
-        builder: (_) => episode != null
-            // L'épisode d'une série part avec sa saison et sa série, comme
-            // depuis la fiche d'un compte : le lecteur sait alors enchaîner
-            // sur le suivant et lister les autres.
-            ? PlayerScreen(
-                media: episode,
-                seasonNumber: episode.media.seasonNumber,
-                resumeAtSeconds: episode.currentPositionSeconds,
-              )
-            : PlayerScreen(
-                media: Media(
-                  id: opened.mediaId,
-                  type: opened.media.mediaType == 'episode'
-                      ? MediaType.episode
-                      : MediaType.movie,
-                  title: opened.media.subtitle.isEmpty
-                      ? opened.media.title
-                      : '${opened.media.title} · ${opened.media.subtitle}',
-                  duration: opened.media.duration,
-                  posterUrl: opened.media.posterUrl,
-                  createdAt: DateTime.now(),
-                ),
-                // Où ce spectateur s'était arrêté, dit par l'ouverture : la
-                // page ne le savait pas encore si le mot de passe manquait.
-                resumeAtSeconds: opened.positionSeconds,
-              ),
-      ));
+      // Ici quoi qu'il arrive : un lien partagé n'a pas de compte, donc pas
+      // de télé à piloter.
+      final navigator = Navigator.of(context);
+      if (episode != null) {
+        // L'épisode d'une série part avec sa saison et sa série, comme depuis
+        // la fiche d'un compte : le lecteur sait alors enchaîner sur le
+        // suivant et lister les autres.
+        await PlaybackLauncher.playHere(navigator, episode,
+            seasonNumber: episode.media.seasonNumber,
+            resumeAtSeconds: episode.currentPositionSeconds);
+      } else {
+        await PlaybackLauncher.playHere(
+          navigator,
+          Media(
+            id: opened.mediaId,
+            type: opened.media.mediaType == 'episode'
+                ? MediaType.episode
+                : MediaType.movie,
+            title: opened.media.subtitle.isEmpty
+                ? opened.media.title
+                : '${opened.media.title} · ${opened.media.subtitle}',
+            duration: opened.media.duration,
+            posterUrl: opened.media.posterUrl,
+            createdAt: DateTime.now(),
+          ),
+          // Où ce spectateur s'était arrêté, dit par l'ouverture : la page ne
+          // le savait pas encore si le mot de passe manquait.
+          resumeAtSeconds: opened.positionSeconds,
+        );
+      }
       if (mounted) await _load();
     } on SharedLinkException catch (e) {
       if (!mounted) return;

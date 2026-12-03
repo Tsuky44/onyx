@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
@@ -5,7 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/models.dart';
 import '../../../navigation/detail_flight.dart';
-import '../../../navigation/search_route_observer.dart';
+import '../../../navigation/playback_launcher.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/search_provider.dart';
 import '../../../services/api_client.dart';
@@ -22,7 +24,6 @@ import '../../../widgets/global/poster_grid_display_menu.dart';
 import '../../../widgets/global/poster_grid_zoom_region.dart';
 import '../../../widgets/global/staggered_entrance.dart';
 import '../../library/widgets/library_spotlight_prefetch.dart';
-import '../../player/player_screen.dart';
 import '../../requests/request_availability.dart';
 import '../../requests/request_detail_launch.dart';
 import '../../requests/widgets/request_media_card.dart';
@@ -231,13 +232,7 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
           duration: media.duration,
           isFinished: false,
         );
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        settings:
-            const RouteSettings(name: SearchRouteObserver.playerRouteName),
-        builder: (_) => PlayerScreen(media: item),
-      ),
-    );
+    unawaited(PlaybackLauncher.play(context, item));
   }
 
   // ---------------------------------------------------------------------

@@ -14,7 +14,7 @@ import '../../utils/app_platform.dart';
 import '../../utils/hero_slides.dart';
 import '../../utils/on_screen.dart';
 import '../../navigation/detail_flight.dart';
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/interface_tour/tour_anchor.dart';
@@ -28,7 +28,6 @@ import '../../widgets/global/skeleton.dart';
 import '../../widgets/global/hero_banner.dart' show HeroBanner;
 import '../library/movie_detail_screen.dart';
 import '../library/show_detail_screen.dart';
-import '../player/player_screen.dart';
 import '../retro/home/retro_hero_slide.dart';
 import '../retro/home/retro_home_card.dart';
 import '../retro/retro_screen.dart';
@@ -156,12 +155,7 @@ class _HomeScreenState extends State<HomeScreen>
     dynamic media, {
     LaunchOrigin? origin,
   }) async {
-    await pushPosterLaunch(
-      Navigator.of(context, rootNavigator: true),
-      origin: origin,
-      settings: const RouteSettings(name: SearchRouteObserver.playerRouteName),
-      builder: (_) => PlayerScreen(media: media),
-    );
+    await PlaybackLauncher.play(context, media, origin: origin);
     // L'épisode à suivre d'une série du bandeau vient de changer (ADR-0154).
     HeroSeriesPreviewCache.clear();
     if (!context.mounted) return;

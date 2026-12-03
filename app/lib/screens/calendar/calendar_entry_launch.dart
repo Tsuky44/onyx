@@ -6,13 +6,12 @@ import '../../models/calendar.dart';
 import '../../models/media.dart';
 import '../../models/media_request.dart';
 import '../../navigation/detail_flight.dart';
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_client.dart';
 import '../../widgets/global/onyx_toast.dart';
 import '../library/movie_detail_screen.dart';
 import '../library/season_detail_screen.dart';
-import '../player/player_screen.dart';
 import '../requests/request_detail_launch.dart';
 
 /// Ouvre la fiche d'une sortie du calendrier.
@@ -23,7 +22,8 @@ import '../requests/request_detail_launch.dart';
 /// fiche, d'où il se lance. Un titre demandé que le serveur n'a pas encore
 /// ouvre sa fiche de demande, qui dit où il en est. Sans l'un ni l'autre, un
 /// toast rappelle la sortie.
-Future<void> openCalendarEntry(BuildContext context, CalendarEntry entry) async {
+Future<void> openCalendarEntry(
+    BuildContext context, CalendarEntry entry) async {
   final movie = entry.kind == CalendarEntryKind.movie;
   final mediaId = entry.mediaId;
   if (mediaId != null) {
@@ -93,16 +93,8 @@ Future<void> playCalendarEntry(BuildContext context, CalendarEntry entry) {
       showPosterUrl: entry.posterUrl,
       episodeTitle: entry.episodeName,
     );
-    return Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        settings:
-            const RouteSettings(name: SearchRouteObserver.playerRouteName),
-        builder: (_) => PlayerScreen(
-          media: episode,
-          seasonNumber: entry.seasonNumber,
-        ),
-      ),
-    );
+    return PlaybackLauncher.play(context, episode,
+        seasonNumber: entry.seasonNumber);
   }
   if (entry.kind == CalendarEntryKind.movie && entry.mediaId != null) {
     return Navigator.of(context).push(

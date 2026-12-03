@@ -5,10 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/remote_playback.dart';
-import '../../navigation/search_route_observer.dart';
+import '../../navigation/playback_launcher.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/home_provider.dart';
-import '../../screens/player/player_screen.dart';
 import '../../theme/app_motion.dart';
 import '../../utils/on_screen.dart';
 import '../../utils/poster_url.dart';
@@ -322,13 +321,12 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
     if (!mounted) return;
     setState(() => _current = null);
     _slot?.offer(null, null);
-    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-      settings: const RouteSettings(name: SearchRouteObserver.playerRouteName),
-      builder: (_) => PlayerScreen(
-        media: fresh.media,
-        resumeAtSeconds: fresh.session.positionSeconds,
-      ),
-    ));
+    // « Reprendre ici » : la lecture vient d'ailleurs vers cet appareil.
+    await PlaybackLauncher.playHere(
+      Navigator.of(context, rootNavigator: true),
+      fresh.media,
+      resumeAtSeconds: fresh.session.positionSeconds,
+    );
     if (!mounted) return;
     _opening = false;
     _hold.value = 0;
