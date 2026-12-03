@@ -49,6 +49,8 @@ import 'shell_tab_stack.dart';
 import 'shell_tabs.dart';
 import 'shell_tv_back.dart';
 import '../../widgets/global/remote_playback_slot.dart';
+import '../../widgets/global/remote_mini_player.dart';
+import '../../services/remote_session.dart';
 import '../../theme/app_icons.dart';
 import '../../l10n/tr.dart';
 
@@ -248,6 +250,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _miniPlayer.dispose();
     _calendar?.removeListener(_onCalendarChanged);
     PlayLink.pending.removeListener(_openPlayLink);
     _auth.removeListener(_onAuthChanged);
@@ -325,6 +328,19 @@ class _MainShellState extends State<MainShell> {
   /// par-dessus les onglets, dans [shellNavigatorKey].
   bool _pageOpen = false;
 
+  /// Le mini-lecteur de la télé pilotée : la coquille réserve sa place sous
+  /// le contenu des pages tant qu'il est là.
+  late final RemoteMiniPlayerVisibility _miniPlayer =
+      RemoteMiniPlayerVisibility(RemoteSession.instance)
+        ..addListener(_onPhoneSearchChanged);
+
+  /// Il s'efface sous le clavier et pendant la recherche, comme la barre.
+  bool _miniPlayerShown(BuildContext context) =>
+      _miniPlayer.value &&
+      !TvScope.of(context) &&
+      !_phoneSearch.isExpanded &&
+      MediaQuery.viewInsetsOf(context).bottom == 0;
+
   /// La barre d'onglets du téléphone réduite pendant que la page défile vers
   /// le bas (ADR-0142).
   final ValueNotifier<bool> _barMinimized = ValueNotifier(false);
@@ -379,10 +395,13 @@ class _MainShellState extends State<MainShell> {
       // elles lisent sa place dans leur marge du bas, comme celle de
       // l'indicateur d'accueil (ADR-0142).
       final reserve = MobileBottomNav.reserveFor(
-        MediaQuery.paddingOf(context),
-        keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
-        searching: _phoneSearch.isExpanded,
-      );
+            MediaQuery.paddingOf(context),
+            keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
+            searching: _phoneSearch.isExpanded,
+          ) +
+          (_miniPlayerShown(context)
+              ? RemoteMiniPlayer.height + RemoteMiniPlayer.gap
+              : 0);
       media = media.copyWith(
         padding: media.padding.copyWith(
           bottom: reserve > media.padding.bottom ? reserve : null,
@@ -406,10 +425,17 @@ class _MainShellState extends State<MainShell> {
     );
     if (isWide) {
       final headerHeight = shellHeaderHeight(context);
+      // Le mini-lecteur flotte dans le coin : le bas des pages lui laisse
+      // sa place.
+      final mini = _miniPlayerShown(context)
+          ? RemoteMiniPlayer.height + RemoteMiniPlayer.gap * 3
+          : 0.0;
       navigator = MediaQuery(
         data: media.copyWith(
-          padding: media.padding.copyWith(top: headerHeight),
-          viewPadding: media.viewPadding.copyWith(top: headerHeight),
+          padding: media.padding
+              .copyWith(top: headerHeight, bottom: media.padding.bottom + mini),
+          viewPadding: media.viewPadding.copyWith(
+              top: headerHeight, bottom: media.viewPadding.bottom + mini),
         ),
         child: navigator,
       );
@@ -612,6 +638,18 @@ class _MainShellState extends State<MainShell> {
                   onExpand: () => _barMinimized.value = false,
                 ),
               ),
+            ),
+          if (_miniPlayerShown(context))
+            Positioned(
+              left: isWide ? null : MobileBottomNav.side,
+              right: isWide ? 24 : MobileBottomNav.side,
+              width: isWide ? RemoteMiniPlayer.wideWidth : null,
+              bottom: isWide
+                  ? 24 + MediaQuery.paddingOf(context).bottom
+                  : MobileBottomNav.bottomFor(MediaQuery.paddingOf(context)) +
+                      MobileBottomNav.height +
+                      RemoteMiniPlayer.gap,
+              child: RemoteMiniPlayer(session: RemoteSession.instance!),
             ),
           if (isWide)
             Positioned(

@@ -4,14 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/tr.dart';
+import '../../models/remote_control.dart';
 import '../../models/remote_playback.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/home_provider.dart';
+import '../../screens/remote/tv_remote_screen.dart';
+import '../../services/remote_session.dart';
 import '../../theme/app_motion.dart';
 import '../../utils/on_screen.dart';
 import '../../utils/poster_url.dart';
 import '../../tv/tv_mode.dart';
+import 'remote_device_info.dart';
 import 'remote_playback_notice.dart';
 import 'remote_playback_slot.dart';
 
@@ -32,6 +37,10 @@ import 'remote_playback_slot.dart';
 ///   coquille (ADR-0136) ;
 /// - sur un téléphone, la même en plus ramassé, en bas de l'écran : toucher
 ///   reprend, la croix l'écarte.
+///
+/// La télé que ce téléphone pilote n'y paraît pas : le mini-lecteur la
+/// montre déjà. Sans télé pilotée, l'avis d'une télé gagne « Piloter »
+/// (docs/telecommande-telephone.md, 5.4).
 class RemotePlaybackBanner extends StatefulWidget {
   /// La notification en haut à droite, et non la carte ramassée du
   /// téléphone.
@@ -118,9 +127,15 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
   /// Le relâchement en attente de [RemotePlaybackBanner.holdBounce].
   Timer? _release;
 
+  /// La télé pilotée change : son avis s'en va ou revient.
+  void _onSession() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    RemoteSession.instance?.addListener(_onSession);
     // Ici et non à la première lecture : un bandeau qui ne s'en sert pas le
     // créerait dans `dispose`, quand l'arbre ne se lit plus.
     _hold = AnimationController(
@@ -199,6 +214,7 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
     _withdraw();
     _hold.dispose();
     _noticeFocus.dispose();
+    RemoteSession.instance?.removeListener(_onSession);
     super.dispose();
   }
 
@@ -334,9 +350,55 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
     unawaited(_refresh());
   }
 
+  /// [play], sauf s'il vient de la télé pilotée.
+  static RemotePlayback? _shown(RemotePlayback? play) {
+    final tv = RemoteSession.instance?.device;
+    if (play == null || tv == null) return play;
+    return play.session.deviceName == tv.name ? null : play;
+  }
+
+  /// « Piloter » : la télé de cet avis devient celle que l'on pilote, et sa
+  /// télécommande s'ouvre.
+  VoidCallback? _controlFor(RemotePlayback play) {
+    final session = RemoteSession.instance;
+    if (widget.notice || widget.hold || session == null) return null;
+    if (session.isConnected) return null;
+    final s = play.session;
+    final looksTv = remoteDeviceIsTv(RemoteDevice(
+        id: 0, name: s.deviceName, client: s.client, reachable: true));
+    return looksTv ? () => unawaited(_control(session, play)) : null;
+  }
+
+  Future<void> _control(RemoteSession session, RemotePlayback play) async {
+    final api = Provider.of<AuthProvider>(context, listen: false).apiClient;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final name = play.session.deviceName;
+    try {
+      final tvs = (await api.listRemoteDevices())
+          .where((d) => d.name == name && remoteDeviceIsTv(d))
+          .toList();
+      final tv =
+          tvs.where((d) => d.client == play.session.client).firstOrNull ??
+              tvs.firstOrNull;
+      if (tv == null) {
+        throw RemoteSessionException(
+            tr('{0} ne répond pas. Réessayez.', [name]));
+      }
+      await session.connect(tv);
+      unawaited(openTvRemote(navigator, session: session));
+    } on RemoteSessionException catch (e) {
+      messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      debugPrint('RemotePlaybackBanner: piloter $name: $e');
+      messenger?.showSnackBar(SnackBar(
+          content: Text(tr('La connexion n’a pas abouti. Réessayez.'))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final play = _current;
+    final play = _shown(_current);
     if (widget.notice) {
       // Elle entre et sort par la droite, comme une notification de tvOS.
       return AnimatedSwitcher(
@@ -404,6 +466,7 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
       compact: !widget.notice,
       onResume: direct && !_opening ? _resume : null,
       onDismiss: widget.hold ? null : () => _dismiss(play),
+      onControl: _controlFor(play),
     );
   }
 }

@@ -1,8 +1,8 @@
 # Le téléphone pilote la télé
 
 - **Statut :** proposé. Phases 1 (serveur), 2 (la télé publie et obéit),
-  3 (un seul point de départ des lectures) et 4 (le téléphone se connecte à
-  une télé) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
+  3 (un seul point de départ des lectures), 4 (le téléphone se connecte à
+  une télé) et 5 (mini-lecteur et télécommande) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
 - **Date :** 2026-12-03
 - **Portée :** le serveur (`server/remotecast/commands.go`, `state.go`,
   `server/handlers/remote_state.go`, `remote_control.go`, deux routes sous
@@ -94,6 +94,15 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
    maintenant `webOS` et son nom de télé (`ClientIdentity`).
 11. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
    parlent qu'à travers le serveur, depuis n'importe quel réseau.
+12. **Le mini-lecteur vit dans la coquille**, pas au-dessus du navigateur
+   racine comme le plan le prévoyait : tout ce qui doit le couvrir (lecteur,
+   télécommande, feuilles, dialogues) s'ouvre déjà sur la racine, et les
+   fiches s'ouvrent dans la coquille, où il reste visible. La coquille
+   réserve sa hauteur sous le contenu des pages.
+13. **Deux télécommandes** : la complète (`TvRemoteScreen`) pour la télé
+   pilotée, qui suit `RemoteSession` ; celle d'avant pour « Envoyer sur un
+   appareil » vers un PC ou un téléphone, et pour un serveur sans
+   `remote_state`. `openRemoteControl` choisit.
 
 ### Écarté
 
@@ -120,5 +129,6 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
   `app/test/remote_control_test.dart`, `app/test/remote_state_test.dart`,
   `app/test/playback_launcher_test.dart`,
   `app/test/playback_launcher_guard_test.dart`,
-  `app/test/remote_session_test.dart`, `app/test/account_menu_test.dart` ;
+  `app/test/remote_session_test.dart`, `app/test/account_menu_test.dart`,
+  `app/test/tv_remote_test.dart` ;
   le format par `contract/remote_state.json`.

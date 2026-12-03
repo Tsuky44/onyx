@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/tr.dart';
 import '../../models/remote_control.dart';
 import '../../services/api_client.dart';
+import '../../services/remote_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -14,6 +15,7 @@ import '../../utils/poster_url.dart';
 import '../../widgets/global/app_network_image.dart';
 import '../../widgets/global/app_slider.dart';
 import '../../widgets/global/remote_device_info.dart';
+import 'tv_remote_screen.dart';
 
 /// Ouvre la télécommande d'un appareil. [expectedMediaId] est le média qu'on
 /// vient d'y envoyer : tant qu'il n'a pas commencé, l'écran dit qu'il l'attend.
@@ -23,6 +25,14 @@ void openRemoteControl(
   required RemoteDevice device,
   int? expectedMediaId,
 }) {
+  // La télé pilotée a sa télécommande complète, qui suit la session ; les
+  // autres appareils (« Envoyer sur un appareil ») gardent celle-ci.
+  final session = RemoteSession.instance;
+  if (session != null && session.device?.id == device.id) {
+    unawaited(openTvRemote(navigator,
+        session: session, expectedMediaId: expectedMediaId));
+    return;
+  }
   navigator.push(
     MaterialPageRoute(
       builder: (_) => RemoteControlScreen(

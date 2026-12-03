@@ -3590,6 +3590,22 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} isn’t answering. Try again.',
   '{0} ne répond plus. Les lectures reviennent sur cet appareil.':
       '{0} stopped answering. Playback is back on this device.',
+  'En lecture sur {0} : {1}. Ouvrir la télécommande.':
+      'Playing on {0}: {1}. Open the remote.',
+  'Impossible d’ouvrir la fiche.':
+      'Couldn’t open the details.',
+  '{0} affiche un autre profil. Lancez un titre pour la reprendre.':
+      '{0} is showing another profile. Start a title to take it over.',
+  'Audio et sous-titres':
+      'Audio and subtitles',
+  'L’épisode suivant n’est pas dans la langue écoutée.':
+      'The next episode isn’t in the language you’re listening to.',
+  'Attendre':
+      'Wait',
+  'Piste sans nom':
+      'Unnamed track',
+  'Piloter':
+      'Control',
   'Mettez à jour le serveur Onyx pour envoyer sur un appareil.':
       'Update the Onyx server to send to a device.',
   'Impossible de chercher vos appareils.':

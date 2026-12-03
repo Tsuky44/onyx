@@ -9,7 +9,9 @@ import '../../utils/responsive.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
+import '../../services/remote_session.dart';
 import 'detail_hero.dart';
+import 'remote_device_info.dart';
 
 /// Le libellé du bouton principal d'une fiche.
 ///
@@ -81,7 +83,14 @@ class DetailActions extends StatefulWidget {
     this.progress,
     this.progressLabel,
     this.secondary = const [],
+    this.followsTv = true,
   });
+
+  /// Le bouton lance sur la télé pilotée quand il y en a une
+  /// ([RemoteSession]) : il le dit, avec l'icône télé et son nom
+  /// (docs/telecommande-telephone.md, 5.6). Faux pour une lecture qui reste
+  /// toujours ici (un lien partagé).
+  final bool followsTv;
 
   /// Les actions secondaires en disques de verre de 44 px, tous identiques :
   /// un bouton « Marquer vu » souligné à côté de trois icônes nues se lisait
@@ -143,15 +152,24 @@ class _DetailActionsState extends State<DetailActions> {
     final progressLabel = widget.progressLabel;
     final secondary = widget.secondary;
     final compact = AppLayout.isCompact(context);
+    final session = widget.followsTv ? RemoteSession.instance : null;
     final play = onPlay == null
         ? null
-        : HeroPill(
-            label: playLabel,
-            icon: AppIcons.play,
-            style: HeroPillStyle.primary,
-            autofocus: widget.autofocusPlay,
-            focusNode: _play,
-            onPressed: onPlay,
+        : ListenableBuilder(
+            listenable: session ?? Listenable.merge(const []),
+            builder: (context, _) {
+              final tv = session?.device;
+              return HeroPill(
+                label: tv == null
+                    ? playLabel
+                    : tr('{0} · {1}', [playLabel, remoteDeviceName(tv)]),
+                icon: tv == null ? AppIcons.play : AppIcons.television,
+                style: HeroPillStyle.primary,
+                autofocus: widget.autofocusPlay,
+                focusNode: _play,
+                onPressed: onPlay,
+              );
+            },
           );
     final progressLine = progress == null
         ? null

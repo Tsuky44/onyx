@@ -108,6 +108,8 @@ class _SharedLinkShowViewState extends State<SharedLinkShowView> {
               onBack: widget.onClose,
               emptyOverviewLabel: tr('Partagé avec vous sur Onyx.'),
               actions: DetailActions(
+                // Un lien partagé se lit toujours ici.
+                followsTv: false,
                 playLabel: detailPlayLabel(
                   resuming: resuming,
                   episode: resume?.media,

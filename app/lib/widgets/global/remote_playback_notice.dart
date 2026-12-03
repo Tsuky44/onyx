@@ -46,7 +46,13 @@ class RemotePlaybackNotice extends StatefulWidget {
     this.compact = false,
     this.focusNode,
     this.headerFocused,
+    this.onControl,
   });
+
+  /// « Piloter » : sur un téléphone, quand l'autre appareil est une télé et
+  /// qu'aucune n'est pilotée, de quoi la prendre en main d'ici
+  /// (docs/telecommande-telephone.md, 5.4).
+  final VoidCallback? onControl;
 
   final RemotePlayback play;
   final String? posterUrl;
@@ -234,6 +240,21 @@ class _RemotePlaybackNoticeState extends State<RemotePlaybackNotice> {
                 const SizedBox(width: 14),
                 Expanded(child: text),
                 const SizedBox(width: 14),
+                if (widget.onControl case final onControl?) ...[
+                  Padding(
+                    padding: EdgeInsets.only(top: dismiss == null ? 0 : 14),
+                    child: TextButton.icon(
+                      onPressed: onControl,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      icon: const Icon(AppIcons.television, size: 16),
+                      label: Text(tr('Piloter')),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Padding(
                   padding: EdgeInsets.only(top: dismiss == null ? 0 : 14),
                   child: const CustomPaint(

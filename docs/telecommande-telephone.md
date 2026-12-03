@@ -348,7 +348,26 @@ Prévu : service, ligne du menu,
 fenêtre de choix, indicateur dans les barres du haut, mémoire de la dernière
 télé. Le lanceur route vers la télé.
 
-**Phase 5 — Mini-lecteur et télécommande.** Mini-lecteur global, refonte de la
+**Phase 5 — Mini-lecteur et télécommande.** *Faite le 2026-12-03* :
+`widgets/global/remote_mini_player.dart`, posé dans la coquille plutôt qu'au
+-dessus du navigateur racine (le lecteur, la télécommande, les feuilles et les
+dialogues, tous sur la racine, le recouvrent d'eux-mêmes ; il reste visible sur
+les fiches, ouvertes dans le navigateur de la coquille). Au-dessus de la barre
+d'onglets sur téléphone, dans le coin en bas à droite ailleurs ; la coquille
+réserve sa hauteur, il s'efface sous le clavier et pendant la recherche. Pas de
+puce « Connecté à Salon » quand la télé ne lit rien : l'icône télé de la barre
+du haut le dit déjà. Télécommande complète : `screens/remote/tv_remote_screen.dart`
+(et `tv_remote_panels.dart` : questions de la télé, feuille des pistes), sur
+`RemoteSession`, ouverte par `openRemoteControl` quand l'appareil est la télé
+pilotée ; l'écran d'avant reste celui d'« Envoyer sur un appareil ». Pas
+d'aperçus d'images dans la barre de temps : la télé ne publie pas de quoi les
+trouver. « Reprendre ici » arrête la télé puis ouvre le lecteur à la même
+seconde, avec le titre complet que le serveur connaît des lectures du compte.
+Bouton de la fiche : « Lecture · Salon » avec l'icône télé (la clé
+`{0} sur {1}` veut déjà dire « {0} of {1} »), sauf sur un lien partagé, qui se
+lit toujours ici. L'avis ADR-0127 se tait pour la télé pilotée et, sans télé
+pilotée, gagne « Piloter » sur téléphone quand l'autre appareil est une télé.
+Prévu : mini-lecteur global, refonte de la
 télécommande plein écran, avis ADR-0127 adapté, libellés « Lire sur Salon ».
 
 **Phase 6 — Essais réels.** Téléphone Android (emulator-5556 / Pixel) contre

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/remote_control.dart';
+import '../../models/remote_state.dart';
 import '../../theme/app_icons.dart';
 
 /// L'appareil est une télé, d'après la plateforme qu'il annonce : ce que
@@ -41,3 +42,18 @@ String remoteDeviceName(RemoteDevice device) => device.name.isNotEmpty
 String remotePlayingTitle(RemotePlaying playing) => playing.showTitle.isEmpty
     ? playing.title
     : tr('{0} · {1}', [playing.showTitle, playing.subtitle]);
+
+/// La ligne principale d'un titre lu par une télé : la série, ou le film.
+String remoteMediaHeadline(RemoteMediaInfo media) =>
+    media.showTitle.isEmpty ? media.title : media.showTitle;
+
+/// La ligne d'en dessous pour un épisode : « S1 · É2 · Son titre ». Nulle
+/// pour un film.
+String? remoteMediaDetail(RemoteMediaInfo media) {
+  if (media.showTitle.isEmpty) return null;
+  if (media.episode <= 0) return media.title;
+  final code = media.season > 0
+      ? tr('S{0} · É{1}', [media.season, media.episode])
+      : tr('É{0}', [media.episode]);
+  return media.title.isEmpty ? code : tr('{0} · {1}', [code, media.title]);
+}
