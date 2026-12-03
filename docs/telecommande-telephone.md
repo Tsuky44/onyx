@@ -1,0 +1,330 @@
+# Le téléphone pilote la télé — plan d'implémentation
+
+> Rédigé le 2026-12-03 sur `tsuky`. Statut : **proposé**, rien n'est codé.
+
+## 1. Ce qu'on veut
+
+Sur le téléphone, **Menu du compte → « Piloter une télé »** ouvre une fenêtre qui
+liste les télés où Onyx est ouvert. On en choisit une : le téléphone est
+**connecté**. À partir de là :
+
+- l'app s'utilise **comme d'habitude** (accueil, fiches, recherche, calendrier,
+  téléchargements…), mais **toute lecture part sur la télé** au lieu de s'ouvrir
+  sur le téléphone ;
+- un **mini-lecteur** reste en bas de l'écran sur toutes les pages : affiche,
+  titre, lecture/pause, fine barre de progression. Un appui ouvre la
+  **télécommande plein écran**, un glissement vers le bas la referme. On n'y est
+  jamais bloqué ;
+- la télécommande fait **tout ce que fait le lecteur de la télé** : lecture/pause,
+  barre de temps, ±10 s, passer l'intro, épisode suivant/précédent, pistes audio
+  et sous-titres, « Vous regardez encore ? », compte à rebours de l'épisode
+  suivant, arrêt, et « Reprendre sur ce téléphone ».
+
+## 2. Ce qui existe déjà (non commité sur `tsuky`)
+
+Un socle « Envoyer sur un appareil » est déjà écrit dans l'arbre, **non suivi par
+Git** et **sans ADR** :
+
+| Couche | Fichier | Ce qu'il fait |
+|---|---|---|
+| Serveur, boîte | `server/remotecast/remotecast.go` | Une boîte d'ordres par session, en mémoire, réveillée par long-polling. Joignable = l'appareil attend sa boîte. Actions : `play`, `pause`, `resume`, `seek`, `stop`. |
+| Serveur, routes | `server/handlers/remote_control.go`, `remote_control_lookup.go` | `GET /api/me/remote/devices`, `GET …/devices/:id`, `POST …/devices/:id/commands`, `GET /api/me/remote/inbox?since=N`. Tout reste dans le compte. |
+| App, réception | `app/lib/services/remote_control_inbox.dart` | Boucle de long-polling, exécute les ordres sur le lecteur ouvert ou en ouvre un. |
+| App, lecteur | `app/lib/screens/player/hooks/use_remote_control.dart` | Le lecteur s'inscrit et applique pause/lecture/recherche/arrêt/changement de média. |
+| App, émission | `widgets/global/send_to_device_button.dart`, `send_to_device_sheet.dart` | Bouton sur les fiches film/série et dans le lecteur. |
+| App, télécommande | `screens/remote/remote_control_screen.dart` | Écran : pause, ±10 s, barre de temps, arrêt. Relit l'état toutes les secondes. |
+| Contrat | `contract/remote_devices.json`, `remote_inbox.json`, `remote_posters.json` | |
+
+On **garde** ce socle et on l'étend. Ce qui manque pour la demande :
+
+1. une **connexion durable** (aujourd'hui on envoie un titre, puis c'est fini) ;
+2. le **routage de toutes les lectures** de l'app vers la télé : aujourd'hui
+   `PlayerScreen(` est construit à ~14 endroits (accueil, fiche film, épisodes,
+   recherche, calendrier, téléchargements, notifications…) ;
+3. un **retour d'état riche** de la télé (intro visible, épisode suivant, pistes,
+   dialogues) : la télé ne remonte aujourd'hui que position/durée/pause via le
+   suivi de lecture ;
+4. les **ordres** correspondants (passer l'intro, épisode suivant, pistes…) ;
+5. le **mini-lecteur** global et l'**entrée dans le menu du compte**.
+
+## 3. Choix d'architecture
+
+### 3.1 Transport : on garde le long-polling
+
+Les ordres passent déjà par `remotecast` en long-polling : le `POST` du téléphone
+réveille l'attente de la télé immédiatement, la latence est celle d'un
+aller-retour. On ajoute **le chemin inverse** sur le même modèle :
+
+- la télé **publie son état** quand il change (`PUT /api/me/remote/state`,
+  regroupé sur ~150 ms) ;
+- le téléphone **attend l'état** suivant (`GET /api/me/remote/devices/:id/state?since=V`),
+  réveillé à chaque publication, 20 s au plus comme la boîte.
+
+La position n'est pas publiée à chaque seconde : l'état porte `position_ms` +
+`rate` + l'heure de mesure, et le téléphone avance la barre lui-même (comme
+`LivePosition` dans `activity_live.go`). On ne republie que sur un vrai
+changement (pause, recherche, média, pistes, intro, dialogue).
+
+**Écarté : WebSocket.** Nouvelle dépendance serveur, comportement des reverse
+proxies chez les auto-hébergeurs, et deux mécanismes de présence au lieu d'un
+(la présence des invitations, ADR-0148, est déjà en long-polling).
+
+### 3.2 Un seul point de départ des lectures : `PlaybackLauncher`
+
+Nouveau `app/lib/navigation/playback_launcher.dart` :
+
+```dart
+PlaybackLauncher.play(context, media,
+    {Duration? position, bool fromStart = false, int? seasonNumber, ...});
+```
+
+- **Non connecté** → pousse `PlayerScreen` exactement comme aujourd'hui.
+- **Connecté** et média envoyable → ordre `play` à la télé, retour haptique,
+  mini-lecteur affiché (ou « Lancement sur Salon… » tant que la télé n'a pas
+  annoncé le titre).
+- **Connecté mais média non envoyable** → lecture locale avec un message court :
+  vidéos de l'appareil (`isDeviceVideoId`), lien de partage (pas de compte),
+  serveur hors ligne avec copie téléchargée.
+
+Les ~14 appels directs à `PlayerScreen(` passent par lui. Un test d'architecture
+interdit ensuite `PlayerScreen(` hors du lanceur et du lecteur lui-même (même
+principe que le garde des 800 lignes).
+
+### 3.3 Côté téléphone : `RemoteSession`
+
+Nouveau `app/lib/services/remote_session.dart` (`ChangeNotifier`, fourni à toute
+l'app) :
+
+- `device` connecté (ou nul), `state` courant de la télé, `connect()`,
+  `disconnect()`, `send(RemoteCommand)` ;
+- boucle d'attente de l'état tant que l'app est visible, coupée en arrière-plan
+  (même cycle de vie que `RemoteControlInbox`) ;
+- **mise à jour optimiste** : appuyer sur pause change l'icône tout de suite,
+  l'état de la télé confirme ou corrige (la fenêtre `_settle` de l'écran actuel
+  passe ici) ;
+- la télé ne répond plus (409 « plus ouvert ») pendant 30 s → déconnexion
+  propre, message, lecture locale de nouveau ;
+- dernière télé **mémorisée par serveur + compte** ; à la réouverture de l'app,
+  reconnexion automatique **si elle est joignable**, sinon rien.
+
+### 3.4 Côté télé : publier l'état, exécuter plus d'ordres
+
+- Nouveau hook lecteur `use_remote_state_publisher.dart` : assemble l'état
+  depuis le lecteur et `EpisodeNavigationController` et le publie sur
+  changement. Hors lecteur, la télé publie `idle`.
+- `PlayerRemoteControl` gagne les nouvelles actions, branchées sur **les mêmes
+  fonctions que les touches** (`_skipIntroFromControl`, `_goToNextEpisode`,
+  sélection de pistes…) : une séance « Regarder ensemble » suit donc sans code
+  en plus.
+- Sur la télé, petit avis discret au premier ordre d'un nouvel appareil :
+  « Piloté depuis Pixel de Tsuky » (le champ `From` existe déjà).
+- Vaut pour Android TV, webOS, Windows et Apple TV : sur Apple TV le lecteur
+  natif reste piloté par Flutter (ADR-0120), donc le même hook s'applique.
+  **La vérification Apple TV est pour fytroz** (pas de release Apple côté tsuky).
+
+## 4. Contrat
+
+### 4.1 Ordres (étend `remotecast` + `SendRemoteCommand`)
+
+| Action | Champs | Effet sur la télé |
+|---|---|---|
+| `play` | `media_id`, `position_seconds`, **`from_start`** (nouveau) | Ouvre/remplace le média. `from_start` distingue « Reprendre » de « Depuis le début ». |
+| `pause` / `resume` / `stop` | — | Existant. |
+| `seek` | `position_seconds` | Existant, absolu (barre de temps). |
+| **`seek_by`** | `delta_seconds` (±600 max) | ±10 s : relatif, pour que trois appuis rapides fassent bien 30 s. |
+| **`skip_intro`** | — | Comme le bouton « Passer l'intro ». Sans effet s'il n'est pas affiché. |
+| **`next_episode`** / **`previous_episode`** | — | Comme dans le lecteur, y compris l'attente de langue. |
+| **`set_audio`** | `track` | Piste audio par identifiant donné dans l'état. |
+| **`set_subtitle`** | `track` (vide = désactivés) | Idem. |
+| **`answer`** | `prompt`, `choice` | Répond au dialogue affiché : « Vous regardez encore ? », « Continuer en japonais », compte à rebours de l'épisode suivant (lancer / annuler). |
+
+Le serveur valide la liste des actions, borne les champs, garde le média de
+`play` lisible par le compte (déjà fait), et ne transmet `track`/`prompt` que
+sous forme de jetons courts (pas de texte libre).
+
+### 4.2 État publié par la télé
+
+```json
+{
+  "version": 42,
+  "status": "playing | paused | buffering | idle | starting",
+  "media": { "id": 1, "title": "…", "show_title": "…", "season": 1, "episode": 3,
+             "poster_url": "…", "backdrop_url": "…" },
+  "position_ms": 123000, "duration_ms": 2580000, "rate": 1.0, "measured_at": "…",
+  "skip_intro": true,
+  "next_episode": { "id": 2, "title": "…" },
+  "previous_episode": { "id": 0, "title": "…" },
+  "audio": [{ "id": "a1", "label": "Français 5.1", "selected": true }],
+  "subtitles": [{ "id": "s2", "label": "Anglais", "selected": false }],
+  "prompt": { "kind": "still_watching | language_gap | next_up", "seconds_left": 8 }
+}
+```
+
+`remotecast` garde le dernier état par session (en mémoire, comme la boîte),
+avec un numéro de version et un canal réveillé à chaque publication. Fichiers de
+contrat : `contract/remote_state.json`, mise à jour de `remote_inbox.json` ;
+`api_contract_test.dart` les relit. Une capacité `remote_state` dans
+`server_capabilities` permet à un téléphone récent face à un serveur ancien de
+retomber sur l'écran actuel (relecture de l'appareil toutes les secondes).
+
+## 5. Interface
+
+### 5.1 Entrée : menu du compte
+
+Dans `account_menu_panel.dart`, nouvelle ligne **« Piloter une télé »** (icône
+télé), sous « Rejoindre une séance ». Connecté, elle devient **« Connecté à
+Salon »**, qui rouvre la même fenêtre.
+
+> « Connecter un appareil » existe déjà (appairage d'une télé par QR, ADR-0003) :
+> d'où un autre verbe, pour ne pas confondre les deux lignes.
+
+Pas de ligne sur une télé (une télé ne pilote pas une télé).
+
+### 5.2 La fenêtre « Piloter une télé »
+
+Cadre de dialogue Onyx partagé (ADR-0128) :
+
+- les télés **joignables** en tête, avec ce qu'elles lisent (« Salon · Dune,
+  1:12:40 ») ; les télés vues récemment mais fermées, grisées, avec « Ouvrez
+  Onyx sur cette télé » ;
+- filtre sur la plateforme annoncée (Android TV, webOS, tvOS). Les PC et autres
+  téléphones restent accessibles par l'actuel « Envoyer sur un appareil » ;
+- connecté : la télé active cochée + **« Se déconnecter »** ;
+- vide : explication courte + rafraîchissement automatique tant que la fenêtre
+  est ouverte (une télé qu'on allume apparaît sans rien toucher).
+
+### 5.3 Indicateur permanent
+
+Connecté, une **icône télé pleine** apparaît dans la barre du haut du téléphone
+(`mobile_top_bar.dart`) et du bureau (`shell_desktop_header.dart`). Un appui
+ouvre la fenêtre de la 5.2.
+
+### 5.4 Mini-lecteur
+
+Nouveau `widgets/global/remote_mini_player.dart`, posé **au-dessus du
+Navigator** (dans le `builder` de `MaterialApp`, `main.dart`) pour rester visible
+sur les pages poussées (fiches, recherche) et pas seulement dans la coquille.
+
+- affiche, titre / épisode, lecture/pause, ligne de progression qui avance seule ;
+- au-dessus de la barre d'onglets, il **réserve sa hauteur** (padding de la
+  coquille) pour ne rien masquer ;
+- caché sur la télécommande plein écran, dans un lecteur local, et quand la télé
+  ne lit rien (alors une puce « Connecté à Salon » plus discrète) ;
+- appui → télécommande ; glissement vers le haut aussi.
+
+Sur le téléphone, l'avis « Lecture sur un autre appareil — Reprendre ici »
+(`remote_playback_banner.dart`, ADR-0127) **cède la place au mini-lecteur** quand
+cette télé est celle qu'on pilote. Non connecté, cet avis gagne un second bouton
+**« Piloter »**.
+
+### 5.5 Télécommande plein écran
+
+On fait évoluer `remote_control_screen.dart` (route modale, fermeture par
+glissement vers le bas ou retour, la lecture continue) :
+
+- fond flouté de l'image du titre, affiche, titre et épisode ;
+- barre de temps avec aperçus d'images (ADR-0016) et heure de fin (ADR-0163) ;
+- rangée centrale : −10 s, **lecture/pause**, +10 s ;
+- **« Passer l'intro »** apparaît quand la télé l'affiche ;
+- épisode précédent / suivant ;
+- bouton **Audio et sous-titres** → feuille avec les pistes de la télé ;
+- dialogues de la télé reflétés en carte : « Vous regardez encore ? » (Oui),
+  « Épisode suivant dans 8 s » (Lancer / Annuler), « Continuer en japonais » ;
+- **« Voir la fiche »** → ouvre la fiche ; ce qu'on y lance part sur la télé ;
+- **« Reprendre sur ce téléphone »** → arrête la télé et ouvre le lecteur local à
+  la même seconde (la passation `playback_handoff.go` existe) ;
+- **Arrêter**.
+
+Retour haptique léger à chaque ordre. Les gestes de la télécommande ne passent
+jamais par le lecteur local.
+
+### 5.6 Boutons de lecture
+
+Connecté, les boutons « Lire / Reprendre » des fiches portent une petite icône
+télé et un libellé **« Lire sur Salon »**, pour qu'on sache où la lecture part.
+
+### 5.7 i18n
+
+Chaque chaîne en FR (clé `tr()`) et EN (`app/lib/l10n/en.dart`), formulations
+neutres. Messages d'erreur serveur nouveaux : `server/i18n/en.go`.
+
+## 6. Phases
+
+Chaque phase se termine par `go vet`/`go test` (Docker golang:1.27), `flutter
+test`, `dart format` sur les seuls fichiers touchés, `graphify update .`.
+
+**Phase 0 — Mettre le socle au propre.** Relire et commiter « Envoyer sur un
+appareil » (déjà écrit, non suivi), avec son ADR manquant. Sans ça, tout le reste
+se mélange avec lui dans un seul commit illisible.
+
+**Phase 1 — Serveur.** Nouvelles actions et validation dans `remotecast` et
+`SendRemoteCommand` ; état publié par session (version, réveil, expiration) ;
+routes `PUT /api/me/remote/state` et `GET …/devices/:id/state` ; capacité
+`remote_state` ; contrats. Tests : réveil de l'attente d'état, version
+monotone, état d'un autre compte invisible, bornes des champs, actions
+inconnues refusées.
+
+**Phase 2 — La télé publie et obéit.** `use_remote_state_publisher`,
+`PlayerRemoteControl` étendu, `RemoteControlInbox.apply` pour les nouvelles
+actions, état `idle` hors lecteur, avis « Piloté depuis ». Tests unitaires de
+l'assemblage de l'état et de chaque ordre.
+
+**Phase 3 — `PlaybackLauncher`.** Remplacer les ~14 constructions de
+`PlayerScreen` ; test d'architecture qui les interdit ailleurs. À ce stade,
+non connecté, **rien ne change** pour personne : c'est une phase de
+plomberie, vérifiable seule.
+
+**Phase 4 — `RemoteSession` + entrée + fenêtre.** Service, ligne du menu,
+fenêtre de choix, indicateur dans les barres du haut, mémoire de la dernière
+télé. Le lanceur route vers la télé.
+
+**Phase 5 — Mini-lecteur et télécommande.** Mini-lecteur global, refonte de la
+télécommande plein écran, avis ADR-0127 adapté, libellés « Lire sur Salon ».
+
+**Phase 6 — Essais réels.** Téléphone Android (emulator-5556 / Pixel) contre
+Android TV et webOS (simulateur), puis PC Windows en cible. Scénarios :
+connexion, lancer depuis l'accueil / une fiche / « Continuer », passer l'intro,
+enchaîner deux épisodes, changer de piste, télé éteinte en pleine lecture,
+téléphone en arrière-plan puis retour, « Reprendre sur ce téléphone », séance
+« Regarder ensemble » en cours. Apple TV/iPhone : fytroz.
+
+**Plus tard (hors v1).** Commandes sur l'écran verrouillé du téléphone
+(MediaSession Android / Now Playing iOS) ; boutons de volume du téléphone vers
+la télé ; file d'attente « Lire ensuite » ; Google Cast/AirPlay restent écartés
+(ADR-0055).
+
+## 7. Décisions à prendre (avec la proposition par défaut)
+
+1. **Profil de la télé.** Une télé n'apparaît que si elle est sur **le même
+   profil** que le téléphone (le socle actuel filtre par compte). Une télé
+   familiale sur un autre profil reste invisible. *Proposé : même profil en v1.*
+   Suite possible : « la télé passe sur mon profil » quand elle a déjà ce profil
+   enregistré (ADR-0078), ce qui demande que la télé écoute pour tous ses
+   profils.
+2. **Reconnexion à la réouverture de l'app.** *Proposé : automatique si la télé
+   est joignable*, comme Spotify Connect.
+3. **Lancer depuis le téléphone ouvre-t-il la télécommande plein écran ?**
+   *Proposé : non*, seulement le mini-lecteur, pour qu'on continue de naviguer.
+4. **Cibles de la fenêtre.** *Proposé : télés seulement* (Android TV, webOS,
+   tvOS) ; PC et téléphones restent dans « Envoyer sur un appareil ».
+5. **Libellé du menu.** *Proposé : « Piloter une télé » / « Control a TV ».*
+
+## 8. Fichiers touchés (estimation)
+
+Serveur : `remotecast/remotecast.go` (+ état), `handlers/remote_control.go`,
+nouveau `handlers/remote_state.go`, `main.go` (routes), `handlers/capabilities`,
+`i18n/en.go`, `contract/remote_state.json`, tests.
+
+App : nouveaux `navigation/playback_launcher.dart`,
+`services/remote_session.dart`, `models/remote_state.dart`,
+`screens/player/hooks/use_remote_state_publisher.dart`,
+`widgets/global/remote_mini_player.dart`,
+`widgets/global/remote_tv_picker_dialog.dart` ; modifiés
+`remote_control_inbox.dart`, `use_remote_control.dart`,
+`remote_control_screen.dart`, `account_menu_panel.dart`, `account_menu.dart`,
+`mobile_top_bar.dart`, `shell_desktop_header.dart`, `remote_playback_banner.dart`,
+`main.dart`, `services/api/*` (appels), `server_capabilities.dart`, les ~14
+appelants de `PlayerScreen`, `l10n/en.dart`, tests.
+
+ADR : `docs/adr/2026-12-03-tsuky-le-telephone-pilote-la-tele.md` (transport en
+long-polling, état publié par la télé, lanceur unique, même profil).
