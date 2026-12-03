@@ -319,7 +319,13 @@ chaque compte de son carnet et bascule sur le bon compte avant un `play`
 bascule de compte, et d'une pause venue d'un autre compte que celui qui lit
 (ignorée).
 
-**Phase 3 — `PlaybackLauncher`.** Remplacer les ~14 constructions de
+**Phase 3 — `PlaybackLauncher`.** *Faite le 2026-12-03 (`fc3b8254`)* :
+`app/lib/navigation/playback_launcher.dart`. Sept départs passent par `play`
+(accueil, fiche film, épisode, calendrier, recherche, téléchargements, vidéos
+de l'appareil), quatre par `playHere` (lien partagé, « Regarder ensemble »,
+« Reprendre ici », ordre reçu) ; le lecteur garde ses trois remplacements.
+Le crochet `PlaybackLauncher.elsewhere` attend la phase 4 ; le garde est
+`test/playback_launcher_guard_test.dart`. Prévu : remplacer les ~14 constructions de
 `PlayerScreen` ; test d'architecture qui les interdit ailleurs. À ce stade,
 non connecté, **rien ne change** pour personne : c'est une phase de
 plomberie, vérifiable seule.

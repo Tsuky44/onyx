@@ -1,7 +1,7 @@
 # Le téléphone pilote la télé
 
-- **Statut :** proposé. Phase 1 (serveur) et phase 2 (la télé publie et
-  obéit) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
+- **Statut :** proposé. Phases 1 (serveur), 2 (la télé publie et obéit) et
+  3 (un seul point de départ des lectures) faites et testées ; le reste suit `docs/telecommande-telephone.md`.
 - **Date :** 2026-12-03
 - **Portée :** le serveur (`server/remotecast/commands.go`, `state.go`,
   `server/handlers/remote_state.go`, `remote_control.go`, deux routes sous
@@ -71,7 +71,16 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
    chemin n'en oublie aucun. Les ordres passent par les gestes de l'écran
    (mêmes méthodes que ses touches et ses boutons) : une séance « Regarder
    ensemble » suit comme si on avait appuyé sur la télé.
-8. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
+8. **Toute lecture part de `PlaybackLauncher`.** `play` est la lecture que
+   la personne demande ; un crochet unique, `elsewhere`, posé par la
+   télécommande du téléphone, la fera partir sur la télé. `playHere` est
+   celle qui ne peut que rester sur l'appareil : lien partagé (pas de
+   compte), séance « Regarder ensemble » qu'on rejoint, « Reprendre ici »,
+   ordre reçu d'une télécommande. Les vidéos de l'appareil et les
+   téléchargements passent par `play` : c'est le crochet qui saura les
+   garder ici. Un test interdit de construire `PlayerScreen` ailleurs que
+   dans le lanceur et le lecteur.
+9. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
    parlent qu'à travers le serveur, depuis n'importe quel réseau.
 
 ### Écarté
@@ -96,5 +105,7 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
   état hors bornes serait refusé en entier.
 - Épinglé par `server/remotecast/commands_test.go`, `state_test.go`,
   `server/handlers/remote_state_test.go`, `app/test/api_contract_test.dart`,
-  `app/test/remote_control_test.dart`, `app/test/remote_state_test.dart` ;
+  `app/test/remote_control_test.dart`, `app/test/remote_state_test.dart`,
+  `app/test/playback_launcher_test.dart`,
+  `app/test/playback_launcher_guard_test.dart` ;
   le format par `contract/remote_state.json`.
