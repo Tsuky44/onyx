@@ -20,10 +20,10 @@ liste les télés où Onyx est ouvert. On en choisit une : le téléphone est
   et sous-titres, « Vous regardez encore ? », compte à rebours de l'épisode
   suivant, arrêt, et « Reprendre sur ce téléphone ».
 
-## 2. Ce qui existe déjà (non commité sur `tsuky`)
+## 2. Ce qui existe déjà
 
-Un socle « Envoyer sur un appareil » est déjà écrit dans l'arbre, **non suivi par
-Git** et **sans ADR** :
+Le socle « Envoyer sur un appareil » est commité sur `tsuky` (`e2448961`), avec
+son ADR `docs/adr/2026-12-03-tsuky-envoyer-sur-un-appareil.md` :
 
 | Couche | Fichier | Ce qu'il fait |
 |---|---|---|
@@ -253,9 +253,9 @@ neutres. Messages d'erreur serveur nouveaux : `server/i18n/en.go`.
 Chaque phase se termine par `go vet`/`go test` (Docker golang:1.27), `flutter
 test`, `dart format` sur les seuls fichiers touchés, `graphify update .`.
 
-**Phase 0 — Mettre le socle au propre.** Relire et commiter « Envoyer sur un
-appareil » (déjà écrit, non suivi), avec son ADR manquant. Sans ça, tout le reste
-se mélange avec lui dans un seul commit illisible.
+**Phase 0 — Mettre le socle au propre.** *Faite le 2026-12-03* : socle relu,
+tests serveur et app verts, commité seul (`e2448961`). Reste à l'essayer entre
+deux appareils réels.
 
 **Phase 1 — Serveur.** Nouvelles actions et validation dans `remotecast` et
 `SendRemoteCommand` ; état publié par session (version, réveil, expiration) ;
