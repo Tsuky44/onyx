@@ -28,15 +28,6 @@ const (
 	maxPending = 16
 )
 
-// Les actions qu'un appareil sait exécuter.
-const (
-	ActionPlay   = "play"
-	ActionPause  = "pause"
-	ActionResume = "resume"
-	ActionSeek   = "seek"
-	ActionStop   = "stop"
-)
-
 var (
 	// ErrOffline : l'appareil n'attend plus sa boîte.
 	ErrOffline = errors.New("device is not waiting for commands")
@@ -44,14 +35,25 @@ var (
 	ErrFlooded = errors.New("too many pending commands")
 )
 
-// Command est un ordre déposé dans la boîte d'un appareil.
+// Command est un ordre déposé dans la boîte d'un appareil. Seuls les champs de
+// son action comptent : voir [Validate].
 type Command struct {
 	Seq      int64
 	Action   string
 	MediaID  int
 	Position int
-	From     string
-	at       time.Time
+	// FromStart : « Depuis le début » plutôt que reprendre (play).
+	FromStart bool
+	// Delta : un pas relatif, en secondes (seek_by).
+	Delta int
+	// Track : une piste annoncée par l'état de l'appareil (set_audio,
+	// set_subtitle ; vide coupe les sous-titres).
+	Track string
+	// Prompt et Accept : la réponse à une question affichée (answer).
+	Prompt string
+	Accept bool
+	From   string
+	at     time.Time
 }
 
 // Session désigne un appareil : l'empreinte de son jeton.
@@ -64,6 +66,11 @@ type box struct {
 	seen    time.Time
 	// Fermé puis remplacé à chaque dépôt : c'est ce qui réveille l'attente.
 	changed chan struct{}
+	// shown : l'appareil affiche ce compte. Faux pour un compte que l'appareil
+	// garde dans son carnet pendant qu'une autre personne le regarde : il
+	// écoute quand même, pour passer sur ce compte à la demande.
+	shown bool
+	state published
 }
 
 // Store tient les boîtes de tous les appareils.
@@ -86,10 +93,23 @@ func newStore(now func() time.Time) *Store {
 func (s *Store) boxLocked(key Session, userID int) *box {
 	b := s.boxes[key]
 	if b == nil || b.userID != userID {
-		b = &box{userID: userID, changed: make(chan struct{})}
+		b = &box{userID: userID, changed: make(chan struct{}), shown: true,
+			state: published{changed: make(chan struct{})}}
 		s.boxes[key] = b
 	}
 	return b
+}
+
+// Presence dit si l'appareil recevrait une commande maintenant, et s'il
+// affiche ce compte (shown) ou une autre personne.
+func (s *Store) Presence(key Session, userID int) (reachable, shown bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b := s.boxes[key]
+	if b == nil || b.userID != userID || !s.reachableLocked(b) {
+		return false, false
+	}
+	return true, b.shown
 }
 
 func (s *Store) reachableLocked(b *box) bool {
@@ -155,16 +175,27 @@ func (s *Store) takeLocked(b *box, since int64) []Command {
 
 // Wait attend les commandes postérieures à since, [Window] au plus, et tient
 // l'appareil pour joignable pendant ce temps. Un appel abandonné par l'app
-// (arrière-plan, fermeture) la retire aussitôt de la liste.
-func (s *Store) Wait(ctx context.Context, key Session, userID int, since int64) []Command {
-	return s.wait(ctx, key, userID, since, Window)
+// (arrière-plan, fermeture) la retire aussitôt de la liste. shown dit si
+// l'appareil affiche ce compte (voir [Store.Presence]).
+func (s *Store) Wait(ctx context.Context, key Session, userID int, since int64, shown bool) []Command {
+	return s.waitShown(ctx, key, userID, since, shown, Window)
 }
 
 func (s *Store) wait(ctx context.Context, key Session, userID int, since int64, window time.Duration) []Command {
+	return s.waitShown(ctx, key, userID, since, true, window)
+}
+
+func (s *Store) waitShown(ctx context.Context, key Session, userID int, since int64, shown bool, window time.Duration) []Command {
 	s.mu.Lock()
 	b := s.boxLocked(key, userID)
+	// Revenu, ou passé à une autre personne : les télécommandes le voient
+	// sans attendre la fin de leur attente.
+	if !s.reachableLocked(b) || b.shown != shown {
+		wakeStateLocked(b)
+	}
 	b.waiting++
 	b.seen = s.now()
+	b.shown = shown
 	out := s.takeLocked(b, since)
 	changed := b.changed
 	s.mu.Unlock()
@@ -187,6 +218,7 @@ func (s *Store) wait(ctx context.Context, key Session, userID int, since int64, 
 	if abandoned {
 		if b.waiting == 0 {
 			b.seen = time.Time{}
+			wakeStateLocked(b)
 		}
 		return nil
 	}
@@ -198,6 +230,9 @@ func (s *Store) wait(ctx context.Context, key Session, userID int, since int64, 
 func (s *Store) Forget(key Session) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if b := s.boxes[key]; b != nil {
+		wakeStateLocked(b)
+	}
 	delete(s.boxes, key)
 }
 

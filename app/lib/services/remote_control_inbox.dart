@@ -193,6 +193,17 @@ class RemoteControlInbox {
         player?.applySeek(command.position);
       case RemoteAction.stop:
         player?.stop();
+      case RemoteAction.seekBy ||
+            RemoteAction.skipIntro ||
+            RemoteAction.nextEpisode ||
+            RemoteAction.previousEpisode ||
+            RemoteAction.setAudio ||
+            RemoteAction.setSubtitle ||
+            RemoteAction.answer:
+        // Le lecteur ne les applique pas encore (phase 2 de
+        // docs/telecommande-telephone.md) : ignorés, comme une app plus
+        // ancienne ignore une action qu'elle ne connaît pas.
+        break;
     }
   }
 }

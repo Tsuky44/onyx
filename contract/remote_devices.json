@@ -5,6 +5,7 @@
       "name": "name-value",
       "client": "client-value",
       "reachable": true,
+      "other_profile": true,
       "playing": {
         "media_id": 2,
         "title": "title-value",

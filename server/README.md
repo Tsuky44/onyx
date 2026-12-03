@@ -545,10 +545,12 @@ remplir ou à la voir) et `member_count` ; `GET /api/lists/:id` renvoie `members
 
 Authentifiées. On ne voit et on ne commande que les appareils de son compte (capacité `remote_control`).
 
-* `GET /api/me/remote/devices` : les autres appareils, `{"devices": [{"id", "name", "client", "reachable", "playing"}]}`. `reachable` : l'app y est ouverte. `playing` : ce qu'il lit, ou absent.
+* `GET /api/me/remote/devices` : les autres appareils, `{"devices": [{"id", "name", "client", "reachable", "other_profile", "playing"}]}`. `reachable` : l'app y est ouverte. `other_profile` : joignable, mais l'appareil affiche une autre personne qui garde ce compte dans son carnet (sans `playing`). `playing` : ce qu'il lit, ou absent.
 * `GET /api/me/remote/devices/:id` : un seul appareil, pour la télécommande.
-* `POST /api/me/remote/devices/:id/commands` : `{"action": "play|pause|resume|seek|stop", "media_id", "position_seconds"}`. `204` ; `404` appareil ou média inconnu ; `409` app fermée.
-* `GET /api/me/remote/inbox?since=N` : long-poll de 20 s de l'appareil visé, qui le rend joignable. `{"commands": [{"seq", "action", "media_id", "position_seconds", "from", "media"}]}`.
+* `POST /api/me/remote/devices/:id/commands` : `{"action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept"}`. Actions : `play` (`media_id`, `position_seconds`, `from_start`), `pause`, `resume`, `seek` (`position_seconds`), `stop` ; avec la capacité `remote_state` : `seek_by` (`delta_seconds`, ±600), `skip_intro`, `next_episode`, `previous_episode`, `set_audio` (`track`), `set_subtitle` (`track`, vide coupe), `answer` (`prompt` : `still_watching|language_gap|next_up`, `accept`). Les champs qu'une action n'utilise pas sont effacés. `204` ; `400` commande invalide ; `404` appareil ou média inconnu ; `409` app fermée.
+* `GET /api/me/remote/inbox?since=N&shown=0|1` : long-poll de 20 s de l'appareil visé, qui le rend joignable. `shown=0` : l'appareil écoute pour un compte de son carnet qu'il n'affiche pas (absent : il l'affiche). `{"commands": [{"seq", "action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept", "from", "media"}]}`.
+* `PUT /api/me/remote/state` (capacité `remote_state`) : l'appareil publie ce que son lecteur montre à ses télécommandes, à chaque changement. `{"playback": "idle|starting|playing|paused|buffering", "media": {"id", "title", "show_title", "season", "episode", "poster_url", "backdrop_url"}, "position_ms", "duration_ms", "rate", "skip_intro", "next_episode": {"id", "title"}, "previous_episode", "audio": [{"id", "label", "selected"}], "subtitles", "prompt", "prompt_seconds"}`. `204` ; `400` état invalide (32 Kio, 64 pistes, une choisie au plus).
+* `GET /api/me/remote/devices/:id/state?since=V` : long-poll de 20 s de l'état suivant, ou d'un changement de présence ; sans `since`, réponse immédiate. `{"version", "reachable", "other_profile", "age_ms", "state"}`. La position avance de `age_ms` à `rate`. `state` est absent si l'appareil n'a rien publié ou affiche une autre personne.
 
 ---
 

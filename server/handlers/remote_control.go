@@ -49,8 +49,12 @@ type remoteDeviceView struct {
 	Name   string `json:"name"`
 	Client string `json:"client"`
 	// Reachable : l'app y est ouverte et recevrait une commande maintenant.
-	Reachable bool               `json:"reachable"`
-	Playing   *remotePlayingView `json:"playing,omitempty"`
+	Reachable bool `json:"reachable"`
+	// OtherProfile : joignable, mais l'appareil affiche une autre personne
+	// qui garde ce compte dans son carnet. Un envoi l'y fait passer ; ce que
+	// l'autre personne regarde ne se dit pas.
+	OtherProfile bool               `json:"other_profile"`
+	Playing      *remotePlayingView `json:"playing,omitempty"`
 }
 
 type remoteDevicesResponse struct {
@@ -58,12 +62,17 @@ type remoteDevicesResponse struct {
 }
 
 type remoteCommandView struct {
-	Seq      int64                 `json:"seq"`
-	Action   string                `json:"action"`
-	MediaID  int                   `json:"media_id"`
-	Position int                   `json:"position_seconds"`
-	From     string                `json:"from"`
-	Media    *models.HomeMediaItem `json:"media,omitempty"`
+	Seq       int64                 `json:"seq"`
+	Action    string                `json:"action"`
+	MediaID   int                   `json:"media_id"`
+	Position  int                   `json:"position_seconds"`
+	FromStart bool                  `json:"from_start"`
+	Delta     int                   `json:"delta_seconds"`
+	Track     string                `json:"track"`
+	Prompt    string                `json:"prompt"`
+	Accept    bool                  `json:"accept"`
+	From      string                `json:"from"`
+	Media     *models.HomeMediaItem `json:"media,omitempty"`
 }
 
 type remoteInboxResponse struct {
@@ -97,10 +106,9 @@ func ownRemoteDevices(userID int, currentToken string) ([]ownRemoteDevice, error
 		}
 		item := ownRemoteDevice{key: key, view: remoteDeviceView{
 			ID: d.ID, Name: d.DeviceName, Client: d.Client,
-			Reachable: remoteInbox.Reachable(key, userID),
 		}}
+		item.fillPresence(userID)
 		if item.view.Reachable {
-			item.view.Playing = remotePlayingOf(key, userID)
 			reachable = append(reachable, item)
 			continue
 		}
@@ -124,6 +132,18 @@ func ownRemoteDevices(userID int, currentToken string) ([]ownRemoteDevice, error
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+// fillPresence dit si l'appareil est joignable, s'il affiche ce compte, et ce
+// qu'il y lit. La lecture d'une autre personne ne se montre pas.
+func (d *ownRemoteDevice) fillPresence(userID int) {
+	reachable, shown := remoteInbox.Presence(d.key, userID)
+	d.view.Reachable = reachable
+	d.view.OtherProfile = reachable && !shown
+	d.view.Playing = nil
+	if reachable && shown {
+		d.view.Playing = remotePlayingOf(d.key, userID)
+	}
 }
 
 func remotePlayingOf(key remotecast.Session, userID int) *remotePlayingView {
@@ -154,11 +174,8 @@ func ownRemoteDeviceByID(userID int, currentToken, raw string) (ownRemoteDevice,
 	client, _ := sessionClientSnapshot(key)
 	item := ownRemoteDevice{key: key, view: remoteDeviceView{
 		ID: id, Name: client.device, Client: client.client,
-		Reachable: remoteInbox.Reachable(key, userID),
 	}}
-	if item.view.Reachable {
-		item.view.Playing = remotePlayingOf(key, userID)
-	}
+	item.fillPresence(userID)
 	return item, nil
 }
 
@@ -212,19 +229,31 @@ func GetRemoteDevice(w http.ResponseWriter, r *http.Request, ps httprouter.Param
 // (POST /api/me/remote/devices/:id/commands).
 func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	var body struct {
-		Action   string `json:"action"`
-		MediaID  int    `json:"media_id"`
-		Position int    `json:"position_seconds"`
+		Action    string `json:"action"`
+		MediaID   int    `json:"media_id"`
+		Position  int    `json:"position_seconds"`
+		FromStart bool   `json:"from_start"`
+		Delta     int    `json:"delta_seconds"`
+		Track     string `json:"track"`
+		Prompt    string `json:"prompt"`
+		Accept    bool   `json:"accept"`
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil || body.Position < 0 {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil {
 		writeJSONError(w, http.StatusBadRequest, "Commande invalide")
 		return
 	}
-	switch body.Action {
-	case remotecast.ActionPlay:
+	cmd, err := remotecast.Validate(remotecast.Command{
+		Action: body.Action, MediaID: body.MediaID, Position: body.Position, FromStart: body.FromStart,
+		Delta: body.Delta, Track: body.Track, Prompt: body.Prompt, Accept: body.Accept,
+	})
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "Commande invalide")
+		return
+	}
+	if cmd.Action == remotecast.ActionPlay {
 		// Le média doit être lisible par ce compte : sinon l'appareil
 		// recevrait un ordre qu'il ne peut pas suivre.
-		if _, err := loadWatchPartyMedia(userID, body.MediaID); err != nil {
+		if _, err := loadWatchPartyMedia(userID, cmd.MediaID); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				writeJSONError(w, http.StatusNotFound, "Média introuvable")
 				return
@@ -232,11 +261,6 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 			writeRemoteDeviceError(w, "SendRemoteCommand: media", err)
 			return
 		}
-	case remotecast.ActionPause, remotecast.ActionResume, remotecast.ActionSeek, remotecast.ActionStop:
-		body.MediaID = 0
-	default:
-		writeJSONError(w, http.StatusBadRequest, "Commande invalide")
-		return
 	}
 	device, err := ownRemoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
 	if err != nil {
@@ -244,9 +268,8 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 		return
 	}
 	sender, _ := sessionClientSnapshot(sessionKey(bearerToken(r)))
-	if _, err := remoteInbox.Send(device.key, userID, remotecast.Command{
-		Action: body.Action, MediaID: body.MediaID, Position: body.Position, From: sender.device,
-	}); err != nil {
+	cmd.From = sender.device
+	if _, err := remoteInbox.Send(device.key, userID, cmd); err != nil {
 		writeRemoteDeviceError(w, "SendRemoteCommand", err)
 		return
 	}
@@ -254,10 +277,14 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 }
 
 // PollRemoteInbox attend les ordres destinés à cet appareil, et le rend
-// joignable pendant ce temps (GET /api/me/remote/inbox?since=N).
+// joignable pendant ce temps (GET /api/me/remote/inbox?since=N&shown=0|1).
+// shown=0 : l'appareil garde ce compte dans son carnet mais affiche une autre
+// personne. Absent, comme dans une app plus ancienne : il l'affiche.
 func PollRemoteInbox(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
-	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
-	commands := remoteInbox.Wait(r.Context(), sessionKey(bearerToken(r)), userID, since)
+	query := r.URL.Query()
+	since, _ := strconv.ParseInt(query.Get("since"), 10, 64)
+	shown := query.Get("shown") != "0"
+	commands := remoteInbox.Wait(r.Context(), sessionKey(bearerToken(r)), userID, since, shown)
 	if r.Context().Err() != nil {
 		return
 	}
@@ -270,7 +297,10 @@ func PollRemoteInbox(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 func remoteCommandViews(userID int, commands []remotecast.Command) []remoteCommandView {
 	out := make([]remoteCommandView, 0, len(commands))
 	for _, c := range commands {
-		view := remoteCommandView{Seq: c.Seq, Action: c.Action, MediaID: c.MediaID, Position: c.Position, From: c.From}
+		view := remoteCommandView{
+			Seq: c.Seq, Action: c.Action, MediaID: c.MediaID, Position: c.Position, FromStart: c.FromStart,
+			Delta: c.Delta, Track: c.Track, Prompt: c.Prompt, Accept: c.Accept, From: c.From,
+		}
 		if c.Action == remotecast.ActionPlay {
 			media, err := loadWatchPartyMedia(userID, c.MediaID)
 			if err != nil {

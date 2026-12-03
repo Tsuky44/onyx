@@ -117,6 +117,11 @@ const (
 	// GET /api/me/remote/devices et /inbox existent : envoyer un média sur un
 	// autre appareil du compte et le piloter.
 	CapabilityRemoteControl = "remote_control"
+	// L'appareil publie son état (PUT /api/me/remote/state) et la
+	// télécommande l'attend (GET /api/me/remote/devices/:id/state) ; les ordres
+	// passer l'intro, épisode suivant, pistes, ±N s et réponse aux questions
+	// existent ; la boîte écoute aussi un compte non affiché (shown=0).
+	CapabilityRemoteState = "remote_state"
 )
 
 type pingResponse struct {
@@ -168,6 +173,7 @@ func pingPayload() pingResponse {
 			CapabilityAccountProfile,
 			CapabilityActivityLive,
 			CapabilityRemoteControl,
+			CapabilityRemoteState,
 		},
 	}
 }

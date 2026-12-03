@@ -35,6 +35,7 @@
     "request_withdraw",
     "account_profile",
     "activity_live",
-    "remote_control"
+    "remote_control",
+    "remote_state"
   ]
 }

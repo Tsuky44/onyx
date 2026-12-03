@@ -1,0 +1,83 @@
+# Le téléphone pilote la télé
+
+- **Statut :** proposé. Phase 1 (serveur) faite et testée ; le reste suit
+  `docs/telecommande-telephone.md`.
+- **Date :** 2026-12-03
+- **Portée :** le serveur (`server/remotecast/commands.go`, `state.go`,
+  `server/handlers/remote_state.go`, `remote_control.go`, deux routes sous
+  `/api/me/remote/`, la capacité `remote_state`) et côté app
+  `models/remote_state.dart`, `models/remote_control.dart`,
+  `services/api/remote_control.dart`. Prolonge
+  `2026-12-03-tsuky-envoyer-sur-un-appareil.md`.
+
+## Contexte
+
+Demande de l'utilisateur : depuis le téléphone, se connecter à une télé, puis
+utiliser l'app comme d'habitude, mais que toute lecture parte sur la télé, et
+tout piloter depuis le téléphone : avancer, reculer, pause, passer l'intro,
+épisode suivant, pistes. « Envoyer sur un appareil » savait lancer un titre et
+le mettre en pause, rien de plus, et la télécommande devinait l'état de la télé
+d'après les signaux de lecture ordinaires, relus toutes les deux secondes.
+
+Choix faits avec lui le 2026-12-03 : **toutes les télés où le compte du
+téléphone est connecté**, même si elles affichent une autre personne ; **pas de
+condition de Wi-Fi** ; un profil protégé par un code **s'ouvre sans le code**
+quand l'envoi vient d'un téléphone connecté à ce compte.
+
+## Décision
+
+1. **L'appareil publie son état, la télécommande l'attend.** `PUT
+   /api/me/remote/state` remplace l'état de la session qui l'envoie ;
+   `GET /api/me/remote/devices/:id/state?since=V` attend la version suivante,
+   20 s au plus, sur le modèle de la boîte d'ordres. L'état dit ce qui est lu,
+   où, à quel rythme, si « Passer l'intro » est affiché, les épisodes voisins,
+   les pistes et la question affichée. La position n'est publiée qu'au
+   changement : la réponse porte `age_ms`, et la télécommande l'avance seule,
+   sans dépendre de l'horloge des appareils.
+2. **Toujours du long-polling, pas de WebSocket.** Le même mécanisme que la
+   boîte d'ordres et la présence des invitations (ADR-0148) ; ni dépendance
+   nouvelle, ni comportement incertain derrière les reverse proxies des
+   installations auto-hébergées.
+3. **L'état reste en mémoire, validé par le serveur** : `playback` dans une
+   liste fermée, un titre obligatoire hors `idle`, positions et rythme bornés,
+   64 pistes au plus dont une choisie, identifiants de piste courts
+   (`[A-Za-z0-9._:-]{1,64}`), questions dans une liste fermée. Le paquet
+   `remotecast` garde l'état tel quel, sans le lire.
+4. **Les ordres s'étendent** : `seek_by` (relatif, ±600 s, pour que trois
+   appuis fassent bien trente secondes), `skip_intro`, `next_episode`,
+   `previous_episode`, `set_audio`, `set_subtitle` (vide coupe), `answer`
+   (`still_watching`, `language_gap`, `next_up`, accepté ou non), et
+   `from_start` pour `play`. `remotecast.Validate` tient la liste et efface ce
+   qu'une action n'utilise pas.
+5. **Une télé écoute pour chaque compte de son carnet.** Elle attend la boîte
+   de la personne affichée et, avec `shown=0`, celle des autres comptes qu'elle
+   garde sur ce serveur. La liste du téléphone la montre alors joignable avec
+   `other_profile` ; ni ce qu'elle lit ni son état ne se disent, puisque c'est
+   la lecture d'une autre personne. Un `play` y attend quand même : c'est lui
+   qui fera passer la télé sur ce compte (phase 2 du plan).
+6. **Une présence qui change réveille les télécommandes** sans changer de
+   version : appareil parti, revenu, passé à une autre personne.
+7. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
+   parlent qu'à travers le serveur, depuis n'importe quel réseau.
+
+### Écarté
+
+- **WebSocket**, voir 2.
+- **Publier l'état à chaque seconde** : quarante fois plus de requêtes pour une
+  barre qui avance de toute façon à un rythme connu.
+- **Limiter la liste aux télés qui affichent ce compte** : une télé familiale
+  sur le profil d'un autre aurait paru éteinte.
+
+## Conséquences
+
+- Une télé qui garde trois comptes tient trois attentes de 20 s.
+- **Sécurité :** on ne commande et on ne lit que les sessions de son compte
+  (`404` sinon) ; l'état d'une session n'est visible que si l'appareil affiche
+  ce compte. Ouvrir un profil à code depuis le téléphone revient à taper le
+  code : la personne qui tient ensuite la télécommande de la télé a ce profil
+  ouvert.
+- Un serveur sans `remote_state` garde la télécommande d'avant (relecture de
+  l'appareil toutes les deux secondes, cinq ordres).
+- Épinglé par `server/remotecast/commands_test.go`, `state_test.go`,
+  `server/handlers/remote_state_test.go`, `app/test/api_contract_test.dart` ;
+  le format par `contract/remote_state.json`.

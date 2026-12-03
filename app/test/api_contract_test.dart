@@ -7,6 +7,7 @@ import 'package:onyx/models/models.dart';
 import 'package:onyx/models/watch_list.dart';
 import 'package:onyx/models/server_capabilities.dart';
 import 'package:onyx/models/remote_control.dart';
+import 'package:onyx/models/remote_state.dart';
 import 'package:onyx/models/watch_party_invite.dart';
 import 'package:onyx/models/media_request.dart';
 import 'package:onyx/models/my_request.dart';
@@ -240,8 +241,7 @@ void main() {
         'play_id': 'ab12',
       },
     );
-    final source =
-        File('../server/handlers/activity.go').readAsStringSync();
+    final source = File('../server/handlers/activity.go').readAsStringSync();
     for (final key in ['position_ms', 'rate', 'beat_ms', 'play_id']) {
       expect(source, contains('json:"$key"'));
     }
@@ -619,6 +619,53 @@ void main() {
     expect(command.from, isNotEmpty);
     expect(command.media, isNotNull,
         reason: 'l’appareil ouvre son lecteur sans autre aller-retour');
+    expect(command.fromStart, isTrue);
+    expect(command.delta, greaterThan(Duration.zero));
+    expect(command.track, isNotEmpty);
+    expect(command.prompt, RemotePrompt.nextUp);
+    expect(command.accept, isTrue);
+    expect(device.otherProfile, isTrue);
+  });
+
+  test('la télécommande : l’état publié par l’appareil', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.remoteState),
+        isTrue);
+
+    final update = RemoteStateUpdate.fromJson(_contract('remote_state'));
+    expect(update.version, greaterThan(0));
+    expect(update.reachable, isTrue);
+    expect(update.otherProfile, isTrue);
+    expect(update.age, greaterThan(Duration.zero));
+    final state = update.state!;
+    expect(state.playback, RemotePlayerPhase.playing);
+    final media = state.media!;
+    expect(media.id, greaterThan(0));
+    expect(media.title, isNotEmpty);
+    expect(media.showTitle, isNotEmpty);
+    expect(media.season, greaterThan(0));
+    expect(media.episode, greaterThan(0));
+    expect(media.posterUrl, isNotEmpty);
+    expect(media.backdropUrl, isNotEmpty);
+    expect(state.position, greaterThan(Duration.zero));
+    expect(state.duration, greaterThan(Duration.zero));
+    expect(state.rate, greaterThan(0));
+    expect(state.skipIntro, isTrue);
+    expect(state.nextEpisode!.id, greaterThan(0));
+    expect(state.nextEpisode!.title, isNotEmpty);
+    expect(state.previousEpisode!.id, greaterThan(0));
+    expect(state.audio.single.id, isNotEmpty);
+    expect(state.audio.single.label, isNotEmpty);
+    expect(state.audio.single.selected, isTrue);
+    expect(state.subtitles.single.id, isNotEmpty);
+    expect(state.prompt, RemotePrompt.nextUp);
+    expect(state.promptSeconds, greaterThan(0));
+
+    // Ce que la télé publie, le serveur le relit : mêmes clés dans les deux
+    // sens.
+    final again = RemotePlayerState.fromJson(state.toJson());
+    expect(again.toJson(), state.toJson());
   });
 
   test('le calendrier « À venir » : sorties et séries suivies', () {
@@ -690,7 +737,8 @@ void main() {
     expect(report.marathon?.title, 'title-value');
     expect(report.marathon?.episodes, greaterThan(0));
     expect(report.firstPlay, isNull,
-        reason: 'at n’est pas une date dans le contrat : la séance est écartée');
+        reason:
+            'at n’est pas une date dans le contrat : la séance est écartée');
     expect(report.devices.single.label, 'label-value');
     expect(report.directPercent, greaterThan(0));
     expect(report.server.members, greaterThan(0));

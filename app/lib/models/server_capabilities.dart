@@ -100,6 +100,11 @@ class ServerCapabilities {
   /// appareil du compte et le piloter.
   static const remoteControl = 'remote_control';
 
+  /// L'appareil publie son état et la télécommande l'attend ; ordres passer
+  /// l'intro, épisodes, pistes, ±N s, réponses ; écoute d'un compte non
+  /// affiché.
+  static const remoteState = 'remote_state';
+
   bool supports(String capability) => capabilities.contains(capability);
 
   /// Null quand la réponse n'est pas celle d'un serveur Onyx qui va bien.

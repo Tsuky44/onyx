@@ -51,6 +51,9 @@ var contractValues = map[string]string{
 	// /health : la suggestion est une clé de barreau.
 	"suggested_quality": "1080p",
 	"video_mode":        "encode",
+	// L'état d'un lecteur et la question qu'il pose (remote_state.go).
+	"playback": "playing",
+	"prompt":   "next_up",
 }
 
 var contractTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -241,6 +244,7 @@ func TestAPIContract(t *testing.T) {
 		"watch_party_invitees": filled[watchPartyInviteesResponse](),
 		"remote_devices":       filled[remoteDevicesResponse](),
 		"remote_inbox":         filled[remoteInboxResponse](),
+		"remote_state":         filled[remoteStateResponse](),
 		"hls_start":            filled[streaming.StartResponse](),
 		"hls_health":           filled[streaming.SessionHealth](),
 		"retro_status":         filled[RetroStatus](),

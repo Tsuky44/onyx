@@ -39,17 +39,27 @@ func remoteRequest(method, path, token, body string) *http.Request {
 // requête est abandonnée à la fin du test.
 func joinRemoteInbox(t *testing.T, userID int, token string) {
 	t.Helper()
+	listenRemoteInbox(t, userID, token, true)
+}
+
+// listenRemoteInbox est joinRemoteInbox pour un compte que l’appareil affiche
+// (shown) ou garde seulement dans son carnet.
+func listenRemoteInbox(t *testing.T, userID int, token string, shown bool) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		remoteInbox.Wait(ctx, sessionKey(token), userID, 0)
+		remoteInbox.Wait(ctx, sessionKey(token), userID, 0, shown)
 	}()
 	t.Cleanup(func() {
 		cancel()
 		<-done
 	})
-	for !remoteInbox.Reachable(sessionKey(token), userID) {
+	for {
+		if reachable, isShown := remoteInbox.Presence(sessionKey(token), userID); reachable && isShown == shown {
+			return
+		}
 		select {
 		case <-done:
 			return

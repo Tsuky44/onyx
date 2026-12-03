@@ -12,6 +12,8 @@ var en = map[string]string{
 	"Onyx n’est plus ouvert sur cet appareil":   "Onyx is no longer open on this device",
 	"Cet appareil ne répond plus aux commandes": "This device has stopped answering commands",
 	"Commande invalide":                         "Invalid command",
+	"État de lecture invalide":                  "Invalid playback state",
+	"Paramètre « since » invalide":              "Invalid \"since\" parameter",
 	"Aucun compte Emby lié":                     "No Emby account linked",
 	"Aucun compte MediaHub ne s'appelle « {0} » : MediaHub retrouve chaque compte d'Onyx par son nom, et un nom inconnu peut demander sans retrouver ses demandes.":                  "No MediaHub account is named \"{0}\": MediaHub matches each Onyx account by name, and an unknown name can make requests without ever seeing them again.",
 	"Aucun compte {0} ne s'appelle « {1} » : ce compte, comme tout compte d'Onyx sans homonyme, agit par le compte de la clé (« {2} »), dont il partage les demandes et les droits.": "No {0} account is named \"{1}\": this account, like every Onyx account without a namesake, acts through the key's account (\"{2}\"), sharing its requests and permissions.",

@@ -419,6 +419,10 @@ func main() {
 	router.GET("/api/me/remote/devices", handlers.RequireAuth(handlers.ListRemoteDevices))
 	router.GET("/api/me/remote/devices/:id", handlers.RequireAuth(handlers.GetRemoteDevice))
 	router.POST("/api/me/remote/devices/:id/commands", handlers.RequireAuth(handlers.SendRemoteCommand))
+	// L'état que l'appareil montre à ses télécommandes : chacun ne publie que
+	// le sien et n'attend que celui des appareils de son compte.
+	router.PUT("/api/me/remote/state", handlers.RequireAuth(handlers.PublishRemoteState))
+	router.GET("/api/me/remote/devices/:id/state", handlers.RequireAuth(handlers.WaitRemoteDeviceState))
 	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))
 	// Attendu par le tableau de bord ouvert (long-poll) : le même droit que la
 	// liste, dont c'est la version en direct.

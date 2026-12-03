@@ -13,6 +13,7 @@ import '../models/server_account.dart';
 import '../models/server_capabilities.dart';
 import '../models/watch_party_invite.dart';
 import '../models/remote_control.dart';
+import '../models/remote_state.dart';
 import '../l10n/app_language.dart';
 import 'client_identity.dart';
 import 'client_log.dart';

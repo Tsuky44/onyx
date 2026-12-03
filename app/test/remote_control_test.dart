@@ -66,8 +66,13 @@ class _Api extends ApiClient {
     required RemoteAction action,
     int mediaId = 0,
     Duration position = Duration.zero,
+    bool fromStart = false,
+    Duration delta = Duration.zero,
+    String track = '',
+    RemotePrompt? prompt,
+    bool accept = false,
   }) async =>
-      sent.add('$deviceId ${action.name} $mediaId ${position.inSeconds}');
+      sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}');
 }
 
 Map<String, dynamic> _device(

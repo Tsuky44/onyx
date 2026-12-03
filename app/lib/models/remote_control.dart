@@ -7,6 +7,7 @@ class RemoteDevice {
     required this.name,
     required this.client,
     required this.reachable,
+    this.otherProfile = false,
     this.playing,
   });
 
@@ -18,6 +19,11 @@ class RemoteDevice {
 
   /// Onyx y est ouvert : un envoi y arrive maintenant.
   final bool reachable;
+
+  /// Joignable, mais l'appareil affiche une autre personne qui garde ce compte
+  /// dans son carnet : un envoi l'y fait passer. Ce qu'elle regarde ne se dit
+  /// pas, [playing] est alors nul.
+  final bool otherProfile;
   final RemotePlaying? playing;
 
   factory RemoteDevice.fromJson(Map<String, dynamic> json) {
@@ -27,6 +33,7 @@ class RemoteDevice {
       name: json['name'] as String? ?? '',
       client: json['client'] as String? ?? '',
       reachable: json['reachable'] == true,
+      otherProfile: json['other_profile'] == true,
       playing: playing is Map<String, dynamic>
           ? RemotePlaying.fromJson(playing)
           : null,
@@ -83,8 +90,64 @@ class RemotePlaying {
       );
 }
 
-/// Les ordres qu'un appareil sait exécuter (voir `server/remotecast`).
-enum RemoteAction { play, pause, resume, seek, stop }
+/// Les ordres qu'un appareil sait exécuter (voir
+/// `server/remotecast/commands.go`). Tous sauf les cinq premiers demandent la
+/// capacité `remote_state`.
+enum RemoteAction {
+  play('play'),
+  pause('pause'),
+  resume('resume'),
+  seek('seek'),
+  stop('stop'),
+
+  /// ±N secondes, relatif à la position de l'appareil.
+  seekBy('seek_by'),
+  skipIntro('skip_intro'),
+  nextEpisode('next_episode'),
+  previousEpisode('previous_episode'),
+  setAudio('set_audio'),
+
+  /// Une piste vide coupe les sous-titres.
+  setSubtitle('set_subtitle'),
+
+  /// Répond à la question que le lecteur affiche.
+  answer('answer');
+
+  const RemoteAction(this.wire);
+
+  /// Le nom sur le fil.
+  final String wire;
+
+  static RemoteAction? parse(Object? wire) {
+    for (final action in values) {
+      if (action.wire == wire) return action;
+    }
+    return null;
+  }
+}
+
+/// Les questions qu'un lecteur pose, et auxquelles la télécommande répond.
+enum RemotePrompt {
+  /// « Vous regardez encore ? » (ADR-0045).
+  stillWatching('still_watching'),
+
+  /// L'épisode suivant n'a pas la langue écoutée.
+  languageGap('language_gap'),
+
+  /// Le compte à rebours de l'épisode suivant.
+  nextUp('next_up');
+
+  const RemotePrompt(this.wire);
+
+  final String wire;
+
+  static RemotePrompt? parse(Object? wire) {
+    for (final prompt in values) {
+      if (prompt.wire == wire) return prompt;
+    }
+    return null;
+  }
+}
 
 /// Un ordre reçu d'un autre appareil du compte.
 class RemoteCommand {
@@ -94,6 +157,11 @@ class RemoteCommand {
     required this.mediaId,
     required this.position,
     required this.from,
+    this.fromStart = false,
+    this.delta = Duration.zero,
+    this.track = '',
+    this.prompt,
+    this.accept = false,
     this.media,
   });
 
@@ -105,6 +173,19 @@ class RemoteCommand {
   final int mediaId;
   final Duration position;
 
+  /// « Depuis le début » plutôt que reprendre ([RemoteAction.play]).
+  final bool fromStart;
+
+  /// Le pas de [RemoteAction.seekBy].
+  final Duration delta;
+
+  /// La piste de [RemoteAction.setAudio] ou [RemoteAction.setSubtitle].
+  final String track;
+
+  /// La question à laquelle [RemoteAction.answer] répond, et la réponse.
+  final RemotePrompt? prompt;
+  final bool accept;
+
   /// Le nom de l'appareil qui envoie.
   final String from;
   final HomeMediaItem? media;
@@ -113,10 +194,15 @@ class RemoteCommand {
     final media = json['media'];
     return RemoteCommand(
       seq: (json['seq'] as num?)?.toInt() ?? 0,
-      action: RemoteAction.values.asNameMap()[json['action']],
+      action: RemoteAction.parse(json['action']),
       mediaId: (json['media_id'] as num?)?.toInt() ?? 0,
       position:
           Duration(seconds: (json['position_seconds'] as num?)?.toInt() ?? 0),
+      fromStart: json['from_start'] == true,
+      delta: Duration(seconds: (json['delta_seconds'] as num?)?.toInt() ?? 0),
+      track: json['track'] as String? ?? '',
+      prompt: RemotePrompt.parse(json['prompt']),
+      accept: json['accept'] == true,
       from: json['from'] as String? ?? '',
       media:
           media is Map<String, dynamic> ? HomeMediaItem.fromJson(media) : null,
