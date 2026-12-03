@@ -122,6 +122,41 @@ l'app) :
   natif reste piloté par Flutter (ADR-0120), donc le même hook s'applique.
   **La vérification Apple TV est pour fytroz** (pas de release Apple côté tsuky).
 
+### 3.5 Quelles télés : toutes celles où mon compte est connecté
+
+*Décidé par Tsuky le 2026-12-03.* La fenêtre liste **toutes les télés où le
+compte du téléphone est connecté**, où qu'elles soient. Rien ne passe par le
+Wi-Fi : le téléphone et la télé ne se parlent qu'à travers le serveur Onyx, donc
+ça marche aussi en 4G ou depuis une autre maison. Pas de découverte locale
+(mDNS/SSDP), comme le disait déjà l'ADR du socle.
+
+« Connecté » veut dire : la télé garde une session de ce compte dans son carnet
+(ADR-0078), **même si elle affiche en ce moment une autre personne**. Le socle ne
+couvre pas encore ce cas : une télé n'attend ses ordres que pour la personne
+affichée, si bien qu'une télé familiale sur le profil d'un autre apparaît grisée
+(« Ouvrez Onyx sur cet appareil ») alors qu'elle est allumée.
+
+Ce qu'il faut ajouter :
+
+- **La télé écoute pour chaque compte de son carnet sur le serveur actif**, pas
+  seulement pour la personne affichée : `RemoteControlInbox` tient une attente
+  par compte (deux à quatre en pratique, une requête de 20 s chacune), chacune
+  avec le jeton de ce compte. Le serveur n'a rien à changer : chaque session
+  est déjà sa propre boîte.
+- **Un ordre `play` pour un compte qui n'est pas affiché fait passer la télé sur
+  ce compte** (la bascule ordinaire d'ADR-0078, qui vide ce que la personne
+  précédente avait chargé), puis ouvre le lecteur. Les autres ordres (pause,
+  recherche…) ne visent que le lecteur ouvert par ce compte et sont ignorés
+  sinon : on ne met pas en pause le film de quelqu'un d'autre.
+- **Code du profil** (ADR 2026-12-02-tsuky-mon-compte-et-son-profil) : l'ordre
+  vient d'un appareil déjà connecté à ce compte, ce qui vaut déverrouillage.
+  *Proposé* ; voir la décision 1.
+- Dans la fenêtre du téléphone, une télé sur un autre profil s'affiche
+  **joignable**, avec « Utilisée par quelqu'un d'autre » et sans dire ce qu'elle
+  lit (ce n'est pas la lecture de ce compte).
+- Une télé où le compte s'est déconnecté (session révoquée, retirée du carnet)
+  disparaît de la liste : c'est déjà le cas (`revokeDevice` oublie la boîte).
+
 ## 4. Contrat
 
 ### 4.1 Ordres (étend `remotecast` + `SendRemoteCommand`)
@@ -184,8 +219,11 @@ Pas de ligne sur une télé (une télé ne pilote pas une télé).
 
 Cadre de dialogue Onyx partagé (ADR-0128) :
 
+- **toutes les télés où le compte est connecté** (voir 3.5), sans condition de
+  Wi-Fi ;
 - les télés **joignables** en tête, avec ce qu'elles lisent (« Salon · Dune,
-  1:12:40 ») ; les télés vues récemment mais fermées, grisées, avec « Ouvrez
+  1:12:40 »), ou « Utilisée par quelqu'un d'autre » si elle est sur un autre
+  profil ; les télés vues récemment mais fermées, grisées, avec « Ouvrez
   Onyx sur cette télé » ;
 - filtre sur la plateforme annoncée (Android TV, webOS, tvOS). Les PC et autres
   téléphones restent accessibles par l'actuel « Envoyer sur un appareil » ;
@@ -266,8 +304,11 @@ inconnues refusées.
 
 **Phase 2 — La télé publie et obéit.** `use_remote_state_publisher`,
 `PlayerRemoteControl` étendu, `RemoteControlInbox.apply` pour les nouvelles
-actions, état `idle` hors lecteur, avis « Piloté depuis ». Tests unitaires de
-l'assemblage de l'état et de chaque ordre.
+actions, état `idle` hors lecteur, avis « Piloté depuis ». La télé écoute pour
+chaque compte de son carnet et bascule sur le bon compte avant un `play`
+(voir 3.5). Tests unitaires de l'assemblage de l'état, de chaque ordre, de la
+bascule de compte, et d'une pause venue d'un autre compte que celui qui lit
+(ignorée).
 
 **Phase 3 — `PlaybackLauncher`.** Remplacer les ~14 constructions de
 `PlayerScreen` ; test d'architecture qui les interdit ailleurs. À ce stade,
@@ -295,18 +336,17 @@ la télé ; file d'attente « Lire ensuite » ; Google Cast/AirPlay restent éca
 
 ## 7. Décisions à prendre (avec la proposition par défaut)
 
-1. **Profil de la télé.** Une télé n'apparaît que si elle est sur **le même
-   profil** que le téléphone (le socle actuel filtre par compte). Une télé
-   familiale sur un autre profil reste invisible. *Proposé : même profil en v1.*
-   Suite possible : « la télé passe sur mon profil » quand elle a déjà ce profil
-   enregistré (ADR-0078), ce qui demande que la télé écoute pour tous ses
-   profils.
+1. **Quelles télés.** *Décidé (Tsuky, 2026-12-03)* : toutes celles où le compte
+   du téléphone est connecté, même sur un autre profil, sans condition de Wi-Fi
+   (3.5). **Reste ouvert :** si mon profil a un code, l'envoi depuis mon
+   téléphone l'ouvre-t-il sur la télé sans le demander ? *Proposé : oui*, le
+   téléphone est déjà connecté à ce compte.
 2. **Reconnexion à la réouverture de l'app.** *Proposé : automatique si la télé
    est joignable*, comme Spotify Connect.
 3. **Lancer depuis le téléphone ouvre-t-il la télécommande plein écran ?**
    *Proposé : non*, seulement le mini-lecteur, pour qu'on continue de naviguer.
-4. **Cibles de la fenêtre.** *Proposé : télés seulement* (Android TV, webOS,
-   tvOS) ; PC et téléphones restent dans « Envoyer sur un appareil ».
+4. **Cibles de la fenêtre.** *Décidé* : les télés (Android TV, webOS, tvOS) ;
+   PC et téléphones restent dans « Envoyer sur un appareil ».
 5. **Libellé du menu.** *Proposé : « Piloter une télé » / « Control a TV ».*
 
 ## 8. Fichiers touchés (estimation)
@@ -327,4 +367,5 @@ App : nouveaux `navigation/playback_launcher.dart`,
 appelants de `PlayerScreen`, `l10n/en.dart`, tests.
 
 ADR : `docs/adr/2026-12-03-tsuky-le-telephone-pilote-la-tele.md` (transport en
-long-polling, état publié par la télé, lanceur unique, même profil).
+long-polling, état publié par la télé, lanceur unique, toutes les télés où le
+compte est connecté et bascule de profil).
