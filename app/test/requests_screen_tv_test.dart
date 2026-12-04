@@ -47,7 +47,7 @@ void main() {
 
   TvNavHarness.forEachEngine((engine) {
     testWidgets(
-        'sur un téléviseur, les filtres avancés sont un bouton de l’en-tête, '
+        'sur un téléviseur, les filtres avancés sont un bouton de la barre, '
         'pas un bouton flottant hors d’atteinte', (tester) async {
       await _pump(tester, engine);
 

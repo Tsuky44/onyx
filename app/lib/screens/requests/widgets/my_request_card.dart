@@ -17,6 +17,7 @@ import 'my_request_status_pill.dart';
 import 'request_journey_track.dart';
 import 'request_season_pills.dart';
 import 'request_stepper.dart';
+import 'request_tv_target.dart';
 import 'request_waiting_note.dart';
 
 /// Ce que la modération propose sur une carte, ou null pour aucune action.
@@ -126,7 +127,7 @@ class MyRequestCard extends StatelessWidget {
         final posterWidth = !_followed
             ? (compact ? 56.0 : 64.0)
             : (compact ? 76.0 : 96.0);
-        return Material(
+        final card = Material(
           color: AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -140,6 +141,7 @@ class MyRequestCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
+            canRequestFocus: RequestTvTarget.inkFocusable(context),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,6 +166,12 @@ class MyRequestCard extends StatelessWidget {
               ),
             ),
           ),
+        );
+        return RequestTvTarget(
+          onSelect: onTap,
+          borderRadius: BorderRadius.circular(16),
+          hasActions: !actions.isEmpty,
+          child: card,
         );
       },
     );
@@ -476,7 +484,8 @@ class _ModerationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     VoidCallback? enabled(VoidCallback? action) => busy ? null : action;
-    return Wrap(
+    return RequestTvActions(
+        child: Wrap(
       alignment: WrapAlignment.end,
       spacing: 4,
       children: [
@@ -502,6 +511,6 @@ class _ModerationBar extends StatelessWidget {
             label: Text(tr('Approuver')),
           ),
       ],
-    );
+    ));
   }
 }

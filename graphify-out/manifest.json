@@ -1884,15 +1884,15 @@
     "semantic_hash": ""
   },
   "app/lib/screens/requests/requests_screen.dart": {
-    "mtime": 1796425515.0684226,
-    "seen": 1796425538.7100208,
-    "ast_hash": "4cbd2272733071bd50f51b83fc86e082",
+    "mtime": 1796427474.39329,
+    "seen": 1796427942.863638,
+    "ast_hash": "91aec93c978c50eae922e8fbc108bfdd",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/my_request_card.dart": {
-    "mtime": 1796425515.0684226,
-    "seen": 1796425538.7100246,
-    "ast_hash": "42909a5ec1696f923efd7e1124996a5f",
+    "mtime": 1796427367.0757234,
+    "seen": 1796427942.8636422,
+    "ast_hash": "dc4b7aa3d493700edb0c46447863fe8c",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_filters_sheet.dart": {
@@ -11982,9 +11982,9 @@
     "semantic_hash": ""
   },
   "app/test/requests_screen_tv_test.dart": {
-    "mtime": 1796425515.1310291,
-    "seen": 1796425538.711591,
-    "ast_hash": "9435d6ca6e5fea4f3924f918b6a16c83",
+    "mtime": 1796427571.5763874,
+    "seen": 1796427942.8649328,
+    "ast_hash": "66bab3ce119b8ebfa5c91e0398acbca5",
     "semantic_hash": ""
   },
   "app/test/tv_focus_ring_test.dart": {
@@ -16380,9 +16380,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/calendar/widgets/calendar_display_view.dart": {
-    "mtime": 1796425515.0365756,
-    "seen": 1796425538.7095008,
-    "ast_hash": "cbf18173b4809cf87fc65f013d901941",
+    "mtime": 1796426340.612965,
+    "seen": 1796427942.863197,
+    "ast_hash": "c74ba703d896a8d0fef57f7030b39e86",
     "semantic_hash": ""
   },
   "app/lib/screens/calendar/widgets/calendar_month_view.dart": {
@@ -16644,9 +16644,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_counters.dart": {
-    "mtime": 1796425515.0684226,
-    "seen": 1796425538.7100291,
-    "ast_hash": "d0d16917bc28856ef665ad269b2f1a62",
+    "mtime": 1796427367.0763268,
+    "seen": 1796427942.8636467,
+    "ast_hash": "aeea0ad2b8c74d2bf601e0ec7961ca77",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_search_field.dart": {
@@ -16662,15 +16662,15 @@
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/requests_header.dart": {
-    "mtime": 1796425515.0684226,
-    "seen": 1796425538.710086,
-    "ast_hash": "4785ad56e0664f08c29a474b5e82125d",
+    "mtime": 1796427367.076947,
+    "seen": 1796427942.8637016,
+    "ast_hash": "de927e0233a1d90b3a801119018076ae",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/requests_in_flight_strip.dart": {
-    "mtime": 1796425515.0684226,
-    "seen": 1796425538.710087,
-    "ast_hash": "cf628a2d77092ea0a9a61469deceaf51",
+    "mtime": 1796426898.0590787,
+    "seen": 1796427942.8637033,
+    "ast_hash": "b60929911c4a216f46e19762020ddabb",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/requests_view_switch.dart": {
@@ -18135,6 +18135,42 @@
     "mtime": 1796425517.0430293,
     "seen": 1796425538.7142956,
     "ast_hash": "55b2f872a2c3624c80aba180072ba2c5",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/requests/widgets/request_tv_target.dart": {
+    "mtime": 1796427341.3630946,
+    "seen": 1796427942.8636947,
+    "ast_hash": "df83a4ef5b2afcd58f93e7c369659c16",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/requests/widgets/requests_tv_toolbar.dart": {
+    "mtime": 1796427389.2395475,
+    "seen": 1796427942.8637042,
+    "ast_hash": "4d0e199d9271ccd2eb654d0bddcaceee",
+    "semantic_hash": ""
+  },
+  "app/test/calendar_tv_navigation_map_test.dart": {
+    "mtime": 1796426320.45718,
+    "seen": 1796427942.8645864,
+    "ast_hash": "9610e66c6cc0302e87d113c2f0dfbe52",
+    "semantic_hash": ""
+  },
+  "app/test/requests_tv_navigation_map_test.dart": {
+    "mtime": 1796427555.0229588,
+    "seen": 1796427942.864934,
+    "ast_hash": "ab12d58e56739e5ba0a8273f97c32259",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-04-fytroz-a-venir-a-la-telecommande.md": {
+    "mtime": 1796427504.4671004,
+    "seen": 1796427942.866782,
+    "ast_hash": "6b735f3fc27d5fddb701c93784feaee7",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-04-fytroz-les-demandes-a-deux-vues-sur-un-televiseur.md": {
+    "mtime": 1796427571.5723207,
+    "seen": 1796427942.8667834,
+    "ast_hash": "d4ff9f54d3b03c57107064764d6cac40",
     "semantic_hash": ""
   }
 }

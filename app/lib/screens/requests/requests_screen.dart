@@ -34,6 +34,7 @@ import 'widgets/request_search_field.dart';
 import 'widgets/request_type_switch.dart';
 import 'widgets/requests_header.dart';
 import 'widgets/requests_in_flight_strip.dart';
+import 'widgets/requests_tv_toolbar.dart';
 import 'widgets/requests_view_switch.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -60,8 +61,12 @@ class _RequestsScreenState extends State<RequestsScreen> {
   /// filtré sur place.
   final _mineSearchController = TextEditingController();
 
-  /// La vue montrée, hors téléviseur : le catalogue ou les demandes du compte.
+  /// La vue montrée : le catalogue ou les demandes du compte.
   RequestsView _view = RequestsView.discover;
+
+  /// Le sélecteur de vue suit l'en-tête d'une vue à l'autre
+  /// ([RequestsHeader.viewsKey]).
+  final _viewsKey = GlobalKey(debugLabel: 'requests-views');
 
   final _scrollController = ScrollController();
 
@@ -262,9 +267,9 @@ class _RequestsScreenState extends State<RequestsScreen> {
     return switch (provider.type) {
       'movie' => tr('Films populaires'),
       'tv' => tr('Séries populaires'),
-      // Hors téléviseur, « Demandes » est déjà le titre de la page : celui
-      // de la grille dit ce qu'elle range.
-      _ => TvMode.isTv ? tr('Demander') : tr('Populaires'),
+      // « Demandes » est déjà le titre de la page : celui de la grille dit ce
+      // qu'elle range.
+      _ => tr('Populaires'),
     };
   }
 
@@ -280,12 +285,15 @@ class _RequestsScreenState extends State<RequestsScreen> {
     if (mounted) unawaited(_provider.refreshMine());
   }
 
-  /// L'en-tête des deux vues, hors téléviseur : la recherche y est celle de
-  /// la vue montrée.
+  /// L'en-tête des deux vues : la recherche y est celle de la vue montrée.
   Widget _buildHeader(MediaRequestsProvider provider,
           {bool showTitle = true}) =>
       RequestsHeader(
         showTitle: showTitle,
+        viewsKey: _viewsKey,
+        // Dans « Mes demandes », redescendre de la barre ramène à la demande
+        // qu'on avait quittée.
+        entersPage: TvMode.isTv && _view == RequestsView.discover,
         view: _view,
         onViewChanged: _showView,
         showViews: _hasMyRequests,
@@ -354,68 +362,20 @@ class _RequestsScreenState extends State<RequestsScreen> {
   /// sur une ligne sans se replier.
   static const double _oneBarFrom = 1180;
 
-  /// L'en-tête d'un téléviseur : sélecteur de type à gauche, recherche au
-  /// milieu, filtres avancés à droite, sur une seule ligne. Les deux flancs
-  /// sont de même largeur (`Expanded`) pour que la recherche reste vraiment
-  /// centrée. Quand le flanc gauche ne laisse plus la place au sélecteur, la
-  /// recherche passe au-dessus.
-  Widget _buildSearchAndTypeRow() {
-    final typeSwitch = RequestTypeSwitch(
-      selected: _draftType,
-      onChanged: (type) {
-        setState(() => _draftType = type);
-        _reloadCatalog();
-      },
-    );
-    // Sur un téléviseur, les filtres avancés prennent la place du menu
-    // d'affichage (absent là-bas) : flottant au-dessus de la grille, le bouton
-    // n'était sur la ligne d'aucune affiche, et la télécommande ne l'atteignait
-    // jamais.
-    final displayMenu = _filtersButton();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const searchWidth = 360.0;
-        final sideWidth = (constraints.maxWidth - searchWidth) / 2;
-        if (sideWidth >= RequestTypeSwitch.width + 16) {
-          return Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: typeSwitch,
-                ),
-              ),
-              SizedBox(width: searchWidth, child: _buildSearchField()),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: displayMenu,
-                ),
-              ),
-            ],
-          );
-        }
-        return Column(
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: _buildSearchField(),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [typeSwitch, displayMenu],
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _filtersButton() => TextButton.icon(
-        onPressed: _openAdvancedFilters,
-        icon: const Icon(AppIcons.filters),
-        label: Text(tr('Filtres avancés')),
+  /// La barre d'un téléviseur : le type et les filtres avancés
+  /// ([RequestsTvToolbar]).
+  Widget _buildTvToolbar(MediaRequestsProvider provider) => RequestsTvToolbar(
+        type: _draftType,
+        onTypeChanged: (type) {
+          setState(() => _draftType = type);
+          _reloadCatalog();
+        },
+        onOpenFilters: _openAdvancedFilters,
+        filtersActive: !provider.filters.isDefault,
+        onClearFilters: () {
+          setState(() => _draftFilters = RequestCatalogFilters.defaults);
+          _reloadCatalog();
+        },
       );
 
   Widget _buildSearchField() => RequestSearchField(
@@ -439,7 +399,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
     final tv = TvMode.isTv;
     final topInset = shellTabTopInset(context, embedded: widget.embedded);
 
-    if (!tv && _view == RequestsView.mine) {
+    if (_view == RequestsView.mine) {
       return Scaffold(
         backgroundColor: AppColors.background,
         body: Column(
@@ -475,8 +435,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
         if (request.progress case final progress?)
           '${request.mediaType.name}:${request.tmdbId}': progress,
     };
-    final showsInFlight = !tv &&
-        _hasMyRequests &&
+    final showsInFlight = _hasMyRequests &&
         provider.query.isEmpty &&
         provider.inFlight.isNotEmpty;
 
@@ -516,8 +475,12 @@ class _RequestsScreenState extends State<RequestsScreen> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
-                          horizontalPadding, topInset, horizontalPadding, 20),
-                      child: _buildTvHeader(provider, compact),
+                          horizontalPadding, topInset, horizontalPadding, 16),
+                      // Le même en-tête qu'ailleurs, mais il défile avec la
+                      // page, comme le bandeau de l'accueil. Épinglé, il
+                      // prendrait à chaque rangée d'affiches une hauteur que
+                      // l'écran d'un salon n'a pas.
+                      child: _buildHeader(provider),
                     ),
                   )
                 else
@@ -526,50 +489,52 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     horizontalPadding: horizontalPadding,
                     width: constraints.maxWidth - horizontalPadding * 2,
                   ),
-                if (!tv)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                          horizontalPadding, 0, horizontalPadding, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (showsInFlight) ...[
-                            const SizedBox(height: 8),
-                            // Le bandeau n'existe que s'il reste une demande
-                            // en route : tant qu'on le voit, il se relit.
-                            LiveRefresh(
-                              onRefresh: _provider.refreshMine,
-                              child: RequestsInFlightStrip(
-                                requests: provider.inFlight,
-                                onOpen: _openRequest,
-                                onSeeAll: () => _showView(RequestsView.mine),
-                              ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        horizontalPadding, 0, horizontalPadding, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showsInFlight) ...[
+                          const SizedBox(height: 8),
+                          // Le bandeau n'existe que s'il reste une demande
+                          // en route : tant qu'on le voit, il se relit.
+                          LiveRefresh(
+                            onRefresh: _provider.refreshMine,
+                            child: RequestsInFlightStrip(
+                              requests: provider.inFlight,
+                              onOpen: _openRequest,
+                              onSeeAll: () => _showView(RequestsView.mine),
                             ),
-                            const SizedBox(height: 24),
-                          ],
+                          ),
+                          const SizedBox(height: 24),
+                        ],
+                        if (tv)
+                          _buildTvToolbar(provider)
+                        else
                           KeyedSubtree(
                             key: _filterBar.barKey,
                             child: _buildToolbar(compact),
                           ),
-                          const SizedBox(height: 24),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              _title(provider),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: AppType.headline,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                              ),
+                        const SizedBox(height: 24),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            _title(provider),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: AppType.headline,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
+                ),
                 if (provider.isLoading)
                   const SliverFillRemaining(child: LoadingView())
                 else if (provider.errorMessage != null &&
@@ -624,7 +589,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                                   index: index,
                                   child: RequestMediaCard(
                                     item: item,
-                                    labelledStatus: !tv,
+                                    labelledStatus: true,
                                     progress: progressOf[
                                         '${item.mediaType.name}:${item.id}'],
                                   ),
@@ -683,61 +648,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
         ),
       ),
     ];
-  }
-
-  /// L'en-tête d'un téléviseur, resté tel quel : le titre de la grille,
-  /// « Mes demandes » en bouton, puis la ligne du type et de la recherche. La
-  /// télécommande y a ses repères, et le sélecteur de vue n'y est pas encore
-  /// passé.
-  Widget _buildTvHeader(MediaRequestsProvider provider, bool compact) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(_title(provider),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: compact ? 26 : 32)),
-            ),
-            if (_hasMyRequests)
-              TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const MyRequestsScreen())),
-                icon: const Icon(AppIcons.request),
-                label: Text(tr('Mes demandes')),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(tr('Recherchez et demandez de nouveaux films et séries'),
-            style: TextStyle(color: AppColors.textSecondary)),
-        const SizedBox(height: 20),
-        _buildSearchAndTypeRow(),
-        if (!provider.filters.isDefault) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              Chip(
-                label: Text(tr('Filtres avancés actifs')),
-                deleteIcon: const Icon(AppIcons.close, size: 16),
-                onDeleted: () {
-                  setState(() {
-                    _draftFilters = RequestCatalogFilters.defaults;
-                  });
-                  _reloadCatalog();
-                },
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
   }
 
   /// Le panneau latéral des filtres posé à droite de la page
