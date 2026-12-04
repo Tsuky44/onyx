@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/tr.dart';
-import '../../models/remote_control.dart';
 import '../../models/remote_playback.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../providers/auth_provider.dart';
@@ -16,7 +15,6 @@ import '../../theme/app_motion.dart';
 import '../../utils/on_screen.dart';
 import '../../utils/poster_url.dart';
 import '../../tv/tv_mode.dart';
-import 'remote_device_info.dart';
 import 'remote_playback_notice.dart';
 import 'remote_playback_slot.dart';
 
@@ -357,16 +355,14 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
     return play.session.deviceName == tv.name ? null : play;
   }
 
-  /// « Piloter » : la télé de cet avis devient celle que l'on pilote, et sa
-  /// télécommande s'ouvre.
+  /// « Piloter » : l'appareil de cet avis devient celui que l'on pilote, et
+  /// sa télécommande s'ouvre. Télé, ordinateur ou téléphone : tous se
+  /// pilotent.
   VoidCallback? _controlFor(RemotePlayback play) {
     final session = RemoteSession.instance;
     if (widget.notice || widget.hold || session == null) return null;
     if (session.isConnected) return null;
-    final s = play.session;
-    final looksTv = remoteDeviceIsTv(RemoteDevice(
-        id: 0, name: s.deviceName, client: s.client, reachable: true));
-    return looksTv ? () => unawaited(_control(session, play)) : null;
+    return () => unawaited(_control(session, play));
   }
 
   Future<void> _control(RemoteSession session, RemotePlayback play) async {
@@ -376,7 +372,7 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
     final name = play.session.deviceName;
     try {
       final tvs = (await api.listRemoteDevices())
-          .where((d) => d.name == name && remoteDeviceIsTv(d))
+          .where((d) => d.name == name && d.reachable)
           .toList();
       final tv =
           tvs.where((d) => d.client == play.session.client).firstOrNull ??

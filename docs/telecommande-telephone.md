@@ -229,6 +229,15 @@ Cadre de dialogue Onyx partagé (ADR-0128) :
   Onyx sur cette télé » ;
 - filtre sur la plateforme annoncée (Android TV, webOS, tvOS). Les PC et autres
   téléphones restent accessibles par l'actuel « Envoyer sur un appareil » ;
+
+*Changé le 2026-12-04, à la demande de Tsuky* : la fenêtre devient
+**« Piloter un appareil »** et propose **tout appareil du compte**, télé,
+ordinateur ou téléphone, chacun avec l'icône de sa plateforme. Elle ne montre
+**que ceux où Onyx est ouvert** : un appareil éteint ou fermé n'y figure plus
+(plus de ligne grisée « Ouvrez Onyx sur cette télé »). Seul l'appareil piloté
+reste, même muet, avec « Ne répond pas pour l'instant », pour pouvoir
+« Arrêter de piloter ». L'avis ADR-0127 propose « Piloter » quel que soit
+l'autre appareil. Une télé, elle, ne pilote toujours rien.
 - connecté : la télé active cochée + **« Se déconnecter »** ;
 - vide : explication courte + rafraîchissement automatique tant que la fenêtre
   est ouverte (une télé qu'on allume apparaît sans rien toucher).

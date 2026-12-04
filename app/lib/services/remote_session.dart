@@ -206,12 +206,13 @@ class RemoteSession extends ChangeNotifier {
     final account = _account();
     final api = await _api();
     if (account == null || api == null) {
-      throw RemoteSessionException(tr('Connectez-vous pour piloter une télé.'));
+      throw RemoteSessionException(
+          tr('Connectez-vous pour piloter un appareil.'));
     }
     final caps = await api.remoteCapabilities();
     if (caps == null || !caps.supports(ServerCapabilities.remoteState)) {
       throw RemoteSessionException(
-          tr('Mettez à jour le serveur Onyx pour piloter une télé.'));
+          tr('Mettez à jour le serveur Onyx pour piloter un appareil.'));
     }
     _accountKey = account;
     _attach(device, api);
@@ -252,7 +253,7 @@ class RemoteSession extends ChangeNotifier {
     final device = _device;
     final api = _client;
     if (device == null || api == null) {
-      throw RemoteSessionException(tr('Aucune télé connectée.'));
+      throw RemoteSessionException(tr('Aucun appareil connecté.'));
     }
     _guess(action, position: position, delta: delta);
     try {
@@ -273,7 +274,7 @@ class RemoteSession extends ChangeNotifier {
       final name = device.name.isEmpty ? device.client : device.name;
       throw RemoteSessionException(switch (e.response?.statusCode) {
         409 => tr('Onyx n’est plus ouvert sur {0}.', [name]),
-        404 => tr('La télé {0} n’est plus connectée à ce compte.', [name]),
+        404 => tr('L’appareil {0} n’est plus connecté à ce compte.', [name]),
         _ => tr('{0} ne répond pas. Réessayez.', [name]),
       });
     }
@@ -441,7 +442,7 @@ class RemoteSession extends ChangeNotifier {
         if (generation != _generation || CancelToken.isCancel(e)) return;
         if (e.response?.statusCode == 404) {
           _lose(
-              tr('La télé {0} n’est plus connectée à ce compte.',
+              tr('L’appareil {0} n’est plus connecté à ce compte.',
                   [_nameOf(device)]),
               forget: true);
           return;

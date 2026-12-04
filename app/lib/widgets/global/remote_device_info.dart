@@ -5,8 +5,8 @@ import '../../models/remote_control.dart';
 import '../../models/remote_state.dart';
 import '../../theme/app_icons.dart';
 
-/// L'appareil est une télé, d'après la plateforme qu'il annonce : ce que
-/// « Piloter une télé » propose.
+/// L'appareil est une télé, d'après la plateforme qu'il annonce : son icône
+/// le dit. Tout appareil du compte se pilote, télé ou non.
 bool remoteDeviceIsTv(RemoteDevice device) {
   final client = device.client;
   if (client.startsWith('Android TV') ||

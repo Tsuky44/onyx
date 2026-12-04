@@ -3546,30 +3546,28 @@ const Map<String, String> kEnglish = <String, String>{
       'Send to a device',
   'Piloté depuis {0}':
       'Controlled from {0}',
-  'Piloter une télé':
-      'Control a TV',
-  'Télé pilotée : {0}':
+  'Piloter un appareil':
+      'Control a device',
+  'Appareil piloté : {0}':
       'Controlling {0}',
-  'Les films et les épisodes que vous lancez ici passent sur la télé choisie.':
-      'Films and episodes you start here play on the chosen TV.',
-  'Aucune télé pour l’instant. Ouvrez Onyx sur une télé où ce compte est connecté : elle apparaîtra ici.':
-      'No TV yet. Open Onyx on a TV signed in to this account: it will show up here.',
-  'Ouvrez Onyx sur cette télé':
-      'Open Onyx on this TV',
-  'Connectée':
+  'Les films et les épisodes que vous lancez ici passent sur l’appareil choisi.':
+      'Films and episodes you start here play on the chosen device.',
+  'Aucun appareil pour l’instant. Ouvrez Onyx sur une télé, un ordinateur ou un autre téléphone où ce compte est connecté : il apparaîtra ici.':
+      'No device yet. Open Onyx on a TV, a computer or another phone signed in to this account: it will show up here.',
+  'Ne répond pas pour l’instant':
+      'Not responding right now',
+  'Connecté':
       'Connected',
-  'Utilisée par quelqu’un d’autre':
+  'Utilisé par quelqu’un d’autre':
       'Used by someone else',
   'Prête':
       'Ready',
-  'Impossible de chercher vos télés.':
-      'Couldn’t look for your TVs.',
   'Les lectures se lancent maintenant sur {0}.':
       'Playback now starts on {0}.',
   'La connexion n’a pas abouti. Réessayez.':
       'Couldn’t connect. Try again.',
-  'Se déconnecter de la télé':
-      'Disconnect from the TV',
+  'Arrêter de piloter':
+      'Stop controlling',
   'Télécommande':
       'Remote',
   'Lecture sur {0}':
@@ -3578,14 +3576,12 @@ const Map<String, String> kEnglish = <String, String>{
       'Play here',
   'Cette vidéo n’existe que sur cet appareil : elle se lit ici.':
       'This video only exists on this device: it plays here.',
-  'Connectez-vous pour piloter une télé.':
-      'Sign in to control a TV.',
-  'Mettez à jour le serveur Onyx pour piloter une télé.':
-      'Update the Onyx server to control a TV.',
-  'Aucune télé connectée.':
-      'No TV connected.',
-  'La télé {0} n’est plus connectée à ce compte.':
-      'The TV {0} is no longer signed in to this account.',
+  'Connectez-vous pour piloter un appareil.':
+      'Sign in to control a device.',
+  'Mettez à jour le serveur Onyx pour piloter un appareil.':
+      'Update the Onyx server to control a device.',
+  'L’appareil {0} n’est plus connecté à ce compte.':
+      '{0} is no longer signed in to this account.',
   '{0} ne répond pas. Réessayez.':
       '{0} isn’t answering. Try again.',
   '{0} ne répond plus. Les lectures reviennent sur cet appareil.':

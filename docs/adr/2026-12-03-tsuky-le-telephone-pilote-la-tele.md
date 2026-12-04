@@ -30,6 +30,10 @@ téléphone est connecté**, même si elles affichent une autre personne ; **pas
 condition de Wi-Fi** ; un profil protégé par un code **s'ouvre sans le code**
 quand l'envoi vient d'un téléphone connecté à ce compte.
 
+Élargi le 2026-12-04 : **tout appareil du compte se pilote**, pas seulement
+les télés, et la liste ne montre **que les appareils où Onyx est ouvert**
+(décision 10).
+
 ## Décision
 
 1. **L'appareil publie son état, la télécommande l'attend.** `PUT
@@ -91,9 +95,17 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
    retenue ; une télé retirée du compte (404) est oubliée. Un envoi raté ne
    se rabat pas en silence sur le téléphone : le message propose « Lire
    ici ». Une vidéo de l'appareil se lit toujours sur lui.
-10. **Une télé se reconnaît à la plateforme qu'elle annonce** : `Android TV`,
-   `tvOS`, `webOS`. Le téléviseur LG s'annonçait comme le web ; il dit
-   maintenant `webOS` et son nom de télé (`ClientIdentity`).
+10. **Tout appareil du compte se pilote, s'il a Onyx ouvert.** La liste
+   « Piloter un appareil » (`remoteTargetsOf`) garde les appareils
+   joignables, quelle que soit leur plateforme, plus celui qu'on pilote déjà
+   pour pouvoir s'en défaire ; un appareil éteint ou fermé n'y figure pas.
+   La plateforme annoncée ne sert plus qu'à l'icône : une télé se reconnaît
+   à `Android TV`, `tvOS`, `webOS` (le téléviseur LG s'annonçait comme le
+   web ; il dit maintenant `webOS` et son nom de télé, `ClientIdentity`).
+   Une télé ne pilote rien : pas de ligne dans son menu. Le serveur listait
+   déjà tous les autres appareils du compte ; rien n'y change. Les noms de
+   fichiers et de classes (`RemoteTvPicker`, `TvRemoteScreen`…) restent ceux
+   de la v1 des télés.
 11. **Pas de découverte sur le réseau local.** Le téléphone et la télé ne se
    parlent qu'à travers le serveur, depuis n'importe quel réseau.
 12. **Le mini-lecteur vit dans la coquille**, pas au-dessus du navigateur
@@ -117,6 +129,11 @@ quand l'envoi vient d'un téléphone connecté à ce compte.
 - **WebSocket**, voir 2.
 - **Publier l'état à chaque seconde** : quarante fois plus de requêtes pour une
   barre qui avance de toute façon à un rythme connu.
+- **Ne piloter que les télés** (v1 du 2026-12-03) : un ordinateur ou un
+  téléphone lit avec le même lecteur et obéit aux mêmes ordres ; les réserver
+  à « Envoyer sur un appareil » privait d'une télécommande complète.
+- **Montrer grisés les appareils fermés** : on ne peut rien en faire, et la
+  liste s'allongeait de chaque appareil vu un jour.
 - **Limiter la liste aux télés qui affichent ce compte** : une télé familiale
   sur le profil d'un autre aurait paru éteinte.
 

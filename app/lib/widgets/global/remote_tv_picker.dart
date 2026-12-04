@@ -16,9 +16,10 @@ import 'adaptive_panel.dart';
 import 'empty_state.dart';
 import 'remote_device_info.dart';
 
-/// « Piloter une télé » : les télés où ce compte est connecté, d'où qu'on
-/// soit (docs/telecommande-telephone.md, 5.2). En toucher une la connecte :
-/// les lectures demandées partent ensuite sur elle.
+/// « Piloter un appareil » : les autres appareils du compte où Onyx est
+/// ouvert, télé, ordinateur ou téléphone, d'où qu'on soit
+/// (docs/telecommande-telephone.md, 5.2). En toucher un le connecte : les
+/// lectures demandées partent ensuite sur lui.
 Future<void> showRemoteTvPicker(
   BuildContext context, {
   required RemoteSession session,
@@ -35,26 +36,31 @@ Future<void> showRemoteTvPicker(
   );
 }
 
-/// Ce que la ligne d'une télé dit d'elle.
-String remoteTvStatus(RemoteDevice device, {required bool connected}) {
-  if (!device.reachable) return tr('Ouvrez Onyx sur cette télé');
-  if (connected) return tr('Connectée');
-  if (device.otherProfile) return tr('Utilisée par quelqu’un d’autre');
+/// Ce que la ligne d'un appareil dit de lui.
+String remoteTargetStatus(RemoteDevice device, {required bool connected}) {
+  if (connected) {
+    return device.reachable
+        ? tr('Connecté')
+        : tr('Ne répond pas pour l’instant');
+  }
+  if (device.otherProfile) return tr('Utilisé par quelqu’un d’autre');
   final playing = device.playing;
   if (playing != null) {
     return tr('En lecture : {0}', [remotePlayingTitle(playing)]);
   }
-  return tr('Prête');
+  return tr('Prêt');
 }
 
-/// Les télés de la liste, celles où Onyx est ouvert d'abord.
-List<RemoteDevice> remoteTvsOf(List<RemoteDevice> devices) {
-  final tvs = devices.where(remoteDeviceIsTv).toList();
-  return [
-    ...tvs.where((d) => d.reachable),
-    ...tvs.where((d) => !d.reachable),
-  ];
-}
+/// Les appareils de la liste : ceux où Onyx est ouvert, quels qu'ils soient.
+/// Un appareil éteint ou sans Onyx lancé n'y figure pas : le toucher ne
+/// mènerait à rien. Seul [connectedId], celui qu'on pilote, reste même
+/// quand il ne répond plus, pour s'en déconnecter.
+List<RemoteDevice> remoteTargetsOf(List<RemoteDevice> devices,
+        {int? connectedId}) =>
+    [
+      for (final d in devices)
+        if (d.reachable || d.id == connectedId) d,
+    ];
 
 class RemoteTvPicker extends StatefulWidget {
   const RemoteTvPicker({super.key, required this.session, required this.api});
@@ -68,10 +74,11 @@ class RemoteTvPicker extends StatefulWidget {
 
 class _RemoteTvPickerState extends State<RemoteTvPicker>
     with OnScreenState<RemoteTvPicker> {
-  /// Une télé qu'on allume apparaît sans rouvrir la fenêtre.
+  /// Un appareil où l'on ouvre Onyx apparaît sans rouvrir la fenêtre, et
+  /// celui qu'on ferme s'en va.
   static const Duration _refreshEvery = Duration(seconds: 4);
 
-  List<RemoteDevice>? _tvs;
+  List<RemoteDevice>? _devices;
   String? _error;
   String? _connectError;
   int? _connecting;
@@ -112,7 +119,7 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
       final devices = await widget.api.listRemoteDevices();
       if (mounted) {
         setState(() {
-          _tvs = remoteTvsOf(devices);
+          _devices = remoteTargetsOf(devices, connectedId: _session.device?.id);
           _error = null;
         });
       }
@@ -121,10 +128,10 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
       if (!mounted) return;
       final outdated = e is DioException && e.response?.statusCode == 404;
       // Une relecture manquée garde la liste déjà là.
-      if (_tvs == null) {
+      if (_devices == null) {
         setState(() => _error = outdated
-            ? tr('Mettez à jour le serveur Onyx pour piloter une télé.')
-            : tr('Impossible de chercher vos télés.'));
+            ? tr('Mettez à jour le serveur Onyx pour piloter un appareil.')
+            : tr('Impossible de chercher vos appareils.'));
       }
     } finally {
       _loading = false;
@@ -193,7 +200,7 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
             Padding(
               padding: EdgeInsets.fromLTRB(20, panel ? 18 : 0, 20, 4),
               child: Text(
-                tr('Piloter une télé'),
+                tr('Piloter un appareil'),
                 style: const TextStyle(
                     fontSize: AppType.title3, fontWeight: FontWeight.w700),
               ),
@@ -202,7 +209,7 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Text(
                 tr('Les films et les épisodes que vous lancez ici passent sur '
-                    'la télé choisie.'),
+                    'l’appareil choisi.'),
                 style: const TextStyle(
                     color: AppColors.textSecondary, fontSize: AppType.caption),
               ),
@@ -234,7 +241,7 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
                     const Spacer(),
                     TextButton(
                       onPressed: _disconnect,
-                      child: Text(tr('Se déconnecter de la télé')),
+                      child: Text(tr('Arrêter de piloter')),
                     ),
                   ],
                 ),
@@ -247,8 +254,8 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
   }
 
   Widget _body() {
-    final tvs = _tvs;
-    if (tvs == null) {
+    final devices = _devices;
+    if (devices == null) {
       if (_error != null) {
         return SingleChildScrollView(
           child: ErrorStateView(
@@ -265,32 +272,32 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
         child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
       );
     }
-    if (tvs.isEmpty) {
+    if (devices.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
         child: Text(
-          tr('Aucune télé pour l’instant. Ouvrez Onyx sur une télé où ce '
-              'compte est connecté : elle apparaîtra ici.'),
+          tr('Aucun appareil pour l’instant. Ouvrez Onyx sur une télé, un '
+              'ordinateur ou un autre téléphone où ce compte est connecté : '
+              'il apparaîtra ici.'),
           style: const TextStyle(color: AppColors.textSecondary, height: 1.45),
         ),
       );
     }
-    // Quelques télés au plus : rien à construire paresseusement.
+    // Quelques appareils au plus : rien à construire paresseusement.
     return SingleChildScrollView(
-      child: Column(children: [for (final tv in tvs) _row(tv)]),
+      child: Column(children: [for (final d in devices) _row(d)]),
     );
   }
 
   Widget _row(RemoteDevice device) {
     final connected = _session.device?.id == device.id;
     return ListTile(
-      enabled: device.reachable || connected,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      leading:
-          Icon(AppIcons.television, color: connected ? AppColors.accent : null),
+      leading: Icon(remoteDeviceIcon(device),
+          color: connected ? AppColors.accent : null),
       title: Text(remoteDeviceName(device),
           maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(remoteTvStatus(device, connected: connected),
+      subtitle: Text(remoteTargetStatus(device, connected: connected),
           maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: _connecting == device.id
           ? const SizedBox.square(
@@ -300,9 +307,7 @@ class _RemoteTvPickerState extends State<RemoteTvPicker>
           : connected
               ? const Icon(AppIcons.check, color: AppColors.accent)
               : null,
-      onTap: device.reachable || connected
-          ? () => unawaited(_connect(device))
-          : null,
+      onTap: () => unawaited(_connect(device)),
     );
   }
 }

@@ -255,7 +255,8 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(AppIcons.television, size: 18, color: AppColors.accent),
+            Icon(device == null ? AppIcons.devices : remoteDeviceIcon(device),
+                size: 18, color: AppColors.accent),
             const SizedBox(width: 8),
             Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
           ],
@@ -294,8 +295,7 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
           if (busy)
             const CircularProgressIndicator(strokeWidth: 2.5)
           else
-            const Icon(AppIcons.television,
-                size: 44, color: AppColors.textMuted),
+            const Icon(AppIcons.devices, size: 44, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
             text,
@@ -307,7 +307,7 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
       );
 
   Widget _body(String name) {
-    if (!_session.isConnected) return _message(tr('Aucune télé connectée.'));
+    if (!_session.isConnected) return _message(tr('Aucun appareil connecté.'));
     if (_session.otherProfile) {
       return _message(tr(
           '{0} affiche un autre profil. Lancez un titre pour la reprendre.',

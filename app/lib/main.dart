@@ -332,7 +332,8 @@ void main() async {
   // Et les ordres envoyés depuis un autre appareil du compte.
   RemoteControlInbox.install(authProvider,
       openPlayer: remoteControlOpener(rootNavigatorKey));
-  // Et, depuis un téléphone, la télé qu'il pilote : les lectures y partent.
+  // Et l'appareil que celui-ci pilote (télé, ordinateur, téléphone) : les
+  // lectures y partent.
   final remoteSession = RemoteSession.install(authProvider);
   installTvPlayback(remoteSession);
   remoteSession.messages.listen((message) => rootMessengerKey.currentState
