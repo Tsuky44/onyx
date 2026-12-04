@@ -38,6 +38,12 @@ type DownloadArtifact struct {
 	// BuiltAt is the file's modification time (RFC3339), or the moment the
 	// Release asset was uploaded: when the artifact was produced.
 	BuiltAt string `json:"built_at"`
+	// DirectURL is the file's own address on GitHub, for a Release asset only.
+	// The in-app updater downloads from there first: GitHub's CDN beats a home
+	// server's upload link, and the update needs none of the ADR-0042 stamping
+	// that only this server can add. Empty for a file dropped in the downloads
+	// directory, which exists nowhere else.
+	DirectURL string `json:"direct_url,omitempty"`
 
 	// fromRelease: the file is a Release asset, fetched on first download
 	// rather than sitting in the downloads directory.

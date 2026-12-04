@@ -2,10 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/remote_control.dart';
-import '../../models/remote_state.dart';
-import '../../services/remote_session.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 
 /// La question que le lecteur de la télé affiche, reflétée en carte sur la
@@ -115,103 +112,4 @@ class _TvRemotePromptCardState extends State<TvRemotePromptCard> {
       ),
     );
   }
-}
-
-/// La feuille « Audio et sous-titres » : les pistes que la télé propose,
-/// cochées comme elle les a choisies. Un choix part tout de suite et ferme la
-/// feuille.
-Future<void> showTvRemoteTracks(
-  BuildContext context, {
-  required RemoteSession session,
-  required void Function(RemoteAction action, String track) choose,
-}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.surfaceElevated,
-      builder: (sheet) => ListenableBuilder(
-        listenable: session,
-        builder: (sheet, _) {
-          final state = session.state;
-          final audio = state?.audio ?? const <RemoteTrack>[];
-          final subtitles = state?.subtitles ?? const <RemoteTrack>[];
-          void pick(RemoteAction action, String track) {
-            Navigator.of(sheet).pop();
-            choose(action, track);
-          }
-
-          return ConstrainedBox(
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(sheet).height * 0.75),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.only(bottom: 16),
-              children: [
-                if (audio.isNotEmpty) ...[
-                  _Header(tr('Audio')),
-                  for (final track in audio)
-                    _TrackTile(
-                      label: track.label,
-                      selected: track.selected,
-                      onTap: () => pick(RemoteAction.setAudio, track.id),
-                    ),
-                ],
-                _Header(tr('Sous-titres')),
-                _TrackTile(
-                  label: tr('Désactivés'),
-                  selected: !subtitles.any((t) => t.selected),
-                  onTap: () => pick(RemoteAction.setSubtitle, ''),
-                ),
-                for (final track in subtitles)
-                  _TrackTile(
-                    label: track.label,
-                    selected: track.selected,
-                    onTap: () => pick(RemoteAction.setSubtitle, track.id),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-class _Header extends StatelessWidget {
-  const _Header(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-        child: Text(text,
-            style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-                fontSize: AppType.footnote)),
-      );
-}
-
-class _TrackTile extends StatelessWidget {
-  const _TrackTile({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-        title: Text(label.isEmpty ? tr('Piste sans nom') : label),
-        selected: selected,
-        trailing: selected
-            ? const Icon(AppIcons.check, color: AppColors.accent, size: 20)
-            : null,
-        onTap: onTap,
-      );
 }

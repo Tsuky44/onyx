@@ -23,6 +23,22 @@ func SetReleaseSource(s *releasedl.Source) {
 	releaseSource = s
 }
 
+// UpdaterInstaller says whether name is a package the installed apps fetch to
+// update themselves: the Windows ZIP, the DMG and the APK. Every running app
+// asks for it within minutes of a new server version, so releasedl downloads
+// it ahead of them (releasedl.Config.Prefetch).
+func UpdaterInstaller(name string) bool {
+	kind, ok := artifactKindFor(name)
+	if !ok {
+		return false
+	}
+	switch kind.platform {
+	case "windows-portable", "macos", "android":
+		return true
+	}
+	return false
+}
+
 // releaseCandidates are the Release assets that look like installers; the
 // platformForExt whitelist drops checksums, notes and anything else attached.
 func releaseCandidates(ctx context.Context) []candidate {
@@ -33,6 +49,7 @@ func releaseCandidates(ctx context.Context) []candidate {
 			continue
 		}
 		c.artifact.fromRelease = true
+		c.artifact.DirectURL = asset.URL
 		found = append(found, c)
 	}
 	return found

@@ -156,6 +156,7 @@ class _NextEpisodePageState extends State<NextEpisodePage> {
                   fraction: counting
                       ? _fraction(seconds, widget.countdownTotal)
                       : null,
+                  remaining: counting ? Duration(seconds: seconds) : null,
                   onTap: widget.onPlayNext,
                 ),
               ),
@@ -366,6 +367,7 @@ class _NextImage extends StatelessWidget {
     required this.item,
     required this.layout,
     required this.fraction,
+    required this.remaining,
     required this.onTap,
   });
 
@@ -374,6 +376,9 @@ class _NextImage extends StatelessWidget {
 
   /// La part du délai qui reste, ou nul quand rien ne compte.
   final double? fraction;
+
+  /// Le temps qui reste, ou nul quand rien ne compte.
+  final Duration? remaining;
   final VoidCallback onTap;
 
   @override
@@ -407,7 +412,13 @@ class _NextImage extends StatelessWidget {
                   errorWidget: const SizedBox.shrink(),
                 ),
               const ColoredBox(color: OnyxChromeTheme.nextEpisodeImageVeil),
-              Center(child: _PlayDisc(size: layout.discSize, fraction: fraction)),
+              Center(
+                child: _PlayDisc(
+                  size: layout.discSize,
+                  fraction: fraction,
+                  remaining: remaining,
+                ),
+              ),
             ],
           ),
         ),
@@ -419,29 +430,80 @@ class _NextImage extends StatelessWidget {
 /// Le disque de lecture, cerné par le compte à rebours qui se vide jusqu'à
 /// l'enchaînement. Sans compte à rebours (gelé, ou la minuterie de veille),
 /// l'anneau reste vide : l'image n'attend plus que d'être touchée.
-class _PlayDisc extends StatelessWidget {
-  const _PlayDisc({required this.size, required this.fraction});
+///
+/// L'anneau se vide d'un seul mouvement, du moment où le compte démarre
+/// jusqu'à zéro, plutôt que de rejouer une animation à chaque seconde : les
+/// battements de la minuterie n'arrivent jamais pile à la fin de la
+/// précédente, et l'arc marquait un temps à chaque cran. Il suit aussi
+/// « réduire les animations » : c'est une jauge, pas un déplacement.
+class _PlayDisc extends StatefulWidget {
+  const _PlayDisc({
+    required this.size,
+    required this.fraction,
+    required this.remaining,
+  });
 
   final double size;
   final double? fraction;
+  final Duration? remaining;
 
   @override
-  Widget build(BuildContext context) {
-    final target = fraction;
-    return TweenAnimationBuilder<double>(
-      // Une seconde par cran, sans courbe : l'arc avance à vitesse constante
-      // entre deux battements du compte à rebours. Sous « réduire les
-      // animations », il saute d'un cran par seconde.
-      tween: Tween<double>(end: target ?? 0),
-      duration: target == null
-          ? Duration.zero
-          : AppMotion.move(context, const Duration(seconds: 1)),
-      builder: (context, value, _) => CustomPaint(
-        size: Size.square(size),
-        painter: _DiscPainter(value),
-      ),
-    );
+  State<_PlayDisc> createState() => _PlayDiscState();
+}
+
+class _PlayDiscState extends State<_PlayDisc>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ring = AnimationController(
+    vsync: this,
+    value: 0,
+    // Une jauge du temps qui reste : la raccourcir sous « réduire les
+    // animations » la viderait avant que le compte n'arrive à zéro.
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
   }
+
+  @override
+  void didUpdateWidget(_PlayDisc oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.fraction == null) != (widget.fraction == null)) _sync();
+  }
+
+  /// Lance la descente quand le compte démarre, l'arrête quand il cesse. Les
+  /// secondes qui tombent entre-temps n'y touchent pas.
+  void _sync() {
+    final fraction = widget.fraction;
+    final remaining = widget.remaining;
+    if (fraction == null || remaining == null) {
+      _ring
+        ..stop()
+        ..value = 0;
+      return;
+    }
+    _ring.value = fraction;
+    if (remaining > Duration.zero) {
+      _ring.animateTo(0, duration: remaining, curve: Curves.linear);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _ring,
+        builder: (context, _) => CustomPaint(
+          size: Size.square(widget.size),
+          painter: _DiscPainter(_ring.value),
+        ),
+      );
 }
 
 class _DiscPainter extends CustomPainter {

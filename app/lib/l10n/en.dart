@@ -3592,8 +3592,6 @@ const Map<String, String> kEnglish = <String, String>{
       'Couldn’t open the details.',
   '{0} affiche un autre profil. Lancez un titre pour la reprendre.':
       '{0} is showing another profile. Start a title to take it over.',
-  'Audio et sous-titres':
-      'Audio and subtitles',
   'L’épisode suivant n’est pas dans la langue écoutée.':
       'The next episode isn’t in the language you’re listening to.',
   'Attendre':
@@ -3636,4 +3634,7 @@ const Map<String, String> kEnglish = <String, String>{
       'Forward 10 seconds',
   'Arrêter la lecture':
       'Stop playback',
+  'Sur {0}': 'On {0}',
+  'Reprendre sur ce téléphone': 'Resume on this phone',
+  'Plus d’options': 'More options',
 };

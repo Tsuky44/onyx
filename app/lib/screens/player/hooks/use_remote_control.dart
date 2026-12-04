@@ -6,6 +6,7 @@ import '../../../services/remote_control_inbox.dart';
 // Ce qu'il faut à l'écran pour se décrire et répondre à la télécommande.
 export '../../../models/remote_control.dart' show RemotePrompt;
 export '../../../models/remote_state.dart';
+export 'remote_player_settings.dart';
 export 'remote_player_tracks.dart';
 
 /// Le lecteur ouvert à la télécommande d'un autre appareil du compte.
@@ -30,6 +31,7 @@ class PlayerRemoteControl implements RemoteControlledPlayer {
     required this.chooseAudio,
     required this.chooseSubtitle,
     required this.respond,
+    required this.chooseSetting,
     required this.showNotice,
     required this.leave,
     required this.open,
@@ -59,6 +61,9 @@ class PlayerRemoteControl implements RemoteControlledPlayer {
 
   /// Répond à la question si elle est à l'écran.
   final void Function(RemotePrompt prompt, bool accept) respond;
+
+  /// Applique un choix de qualité, de vitesse, de cadrage ou de minuterie.
+  final void Function(RemoteSettingKey key, String choice) chooseSetting;
   final void Function(String message) showNotice;
   final void Function() leave;
   final void Function(HomeMediaItem media, int? resumeAtSeconds) open;
@@ -115,6 +120,11 @@ class PlayerRemoteControl implements RemoteControlledPlayer {
   @override
   void answer(RemotePrompt prompt, {required bool accept}) {
     if (!isGone()) respond(prompt, accept);
+  }
+
+  @override
+  void selectSetting(RemoteSettingKey key, String choice) {
+    if (!isGone() && isReady()) chooseSetting(key, choice);
   }
 
   @override

@@ -13,9 +13,10 @@ import (
 )
 
 const playingState = `{"playback":"playing","media":{"id":7,"title":"Pilote","show_title":"Severance","season":1,"episode":1},
-"position_ms":61000,"duration_ms":3300000,"rate":1,"skip_intro":true,"next_episode":{"id":8,"title":"Half Loop"},
+"position_ms":61000,"duration_ms":3300000,"rate":1,"skip_intro":true,"skip_recap":true,"next_episode":{"id":8,"title":"Half Loop"},
 "audio":[{"id":"a1","label":"Anglais 5.1","selected":true}],"subtitles":[{"id":"s2","label":"Français","selected":false}],
-"prompt":"next_up","prompt_seconds":8}`
+"prompt":"next_up","prompt_seconds":8,
+"settings":[{"setting":"quality","choices":[{"id":"auto","label":"Auto","detail":"1080p","selected":true},{"id":"720p","label":"720p"}]}]}`
 
 func publishRemoteState(t *testing.T, userID int, token, body string) int {
 	t.Helper()
@@ -55,8 +56,9 @@ func TestTheRemoteReadsWhatTheTVPublished(t *testing.T) {
 		t.Fatalf("state: %d %+v", code, got)
 	}
 	s := got.State
-	if s == nil || s.Playback != "playing" || s.Media == nil || s.Media.ID != 7 || !s.SkipIntro ||
-		s.NextEpisode == nil || len(s.Audio) != 1 || s.Prompt != "next_up" || s.PromptSeconds != 8 {
+	if s == nil || s.Playback != "playing" || s.Media == nil || s.Media.ID != 7 || !s.SkipIntro || !s.SkipRecap ||
+		s.NextEpisode == nil || len(s.Audio) != 1 || s.Prompt != "next_up" || s.PromptSeconds != 8 ||
+		len(s.Settings) != 1 || s.Settings[0].Key != "quality" || s.Settings[0].Choices[0].Detail != "1080p" {
 		t.Fatalf("state = %+v", s)
 	}
 	if code, _ := readRemoteState(t, alex, "alex-phone", tv); code != http.StatusNotFound {
@@ -75,6 +77,8 @@ func TestAnUnreadableStateIsRefused(t *testing.T) {
 		"two selected tracks":   `{"playback":"paused","media":{"id":7},"audio":[{"id":"a","selected":true},{"id":"b","selected":true}]}`,
 		"track id with a space": `{"playback":"paused","media":{"id":7},"subtitles":[{"id":"s 1"}]}`,
 		"unknown question":      `{"playback":"paused","media":{"id":7},"prompt":"rate_us"}`,
+		"unknown setting":       `{"playback":"paused","media":{"id":7},"settings":[{"setting":"volume","choices":[]}]}`,
+		"setting twice":         `{"playback":"paused","media":{"id":7},"settings":[{"setting":"speed","choices":[]},{"setting":"speed","choices":[]}]}`,
 		"not json":              `playing`,
 	} {
 		if code := publishRemoteState(t, lea, "lea-tv", body); code != http.StatusBadRequest {

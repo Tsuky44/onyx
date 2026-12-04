@@ -18,6 +18,7 @@ RemoteCommand _command(
   bool fromStart = false,
   int delta = 0,
   String track = '',
+  String setting = '',
   String prompt = '',
   bool accept = false,
   String from = 'Pixel',
@@ -30,6 +31,7 @@ RemoteCommand _command(
       'from_start': fromStart,
       'delta_seconds': delta,
       'track': track,
+      if (setting.isNotEmpty) 'setting': setting,
       'prompt': prompt,
       'accept': accept,
       'from': from,
@@ -77,6 +79,10 @@ class _Player implements RemoteControlledPlayer {
       log.add('answer ${prompt.wire} $accept');
 
   @override
+  void selectSetting(RemoteSettingKey key, String choice) =>
+      log.add('${key.wire} $choice');
+
+  @override
   void notice(String message) => notices.add(message);
 
   @override
@@ -113,6 +119,7 @@ class _Api extends ApiClient {
     bool fromStart = false,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async =>
@@ -203,6 +210,11 @@ void main() {
       inbox.receive(_command(6, 'set_subtitle'));
       inbox.receive(_command(7, 'answer', prompt: 'next_up', accept: true));
       inbox.receive(_command(8, 'answer'));
+      inbox.receive(
+          _command(9, 'set_setting', setting: 'quality', track: '720p'));
+      inbox
+          .receive(_command(10, 'set_setting', setting: 'volume', track: '11'));
+      inbox.receive(_command(11, 'set_setting', setting: 'speed'));
       expect(player.log, [
         'seekBy -10',
         'skipIntro',
@@ -211,6 +223,7 @@ void main() {
         'audio a1',
         'subtitle ""',
         'answer next_up true',
+        'quality 720p',
       ]);
     });
 

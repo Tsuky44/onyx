@@ -108,6 +108,7 @@ class _Api extends ApiClient {
     bool fromStart = false,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async {

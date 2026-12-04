@@ -170,10 +170,13 @@ class EpisodeNavigationController extends ChangeNotifier {
   /// de zéro quand il s'en va.
   bool introAutoSkipHeld = false;
 
-  /// Le délai avant l'épisode suivant. 13 s plutôt que 5 : la page plein
-  /// cadre donne un résumé à lire, et 5 s ne laissaient pas le temps d'arriver
-  /// jusqu'au bouton « Plus tard ».
-  static const int nextEpisodeCountdownSeconds = 13;
+  /// Le délai avant l'épisode suivant. 8 s : de quoi lire le titre et
+  /// atteindre « Plus tard », sans faire attendre qui veut enchaîner.
+  static const int nextEpisodeCountdownSeconds = 8;
+
+  /// Le temps passé sur « Lire dans 0 s » avant d'enchaîner : le compte
+  /// arrive à zéro sous les yeux, au lieu de partir à 1.
+  static const Duration nextEpisodeZeroBeat = Duration(milliseconds: 500);
 
   // Timer for outro auto-play
   Timer? _outroTimer;
@@ -181,7 +184,7 @@ class EpisodeNavigationController extends ChangeNotifier {
   int get outroCountdownSeconds => _outroCountdownSeconds;
 
   /// Plus court que l'épisode suivant : une intro dure rarement plus d'une
-  /// minute, et en passer 13 s à attendre reviendrait à la regarder.
+  /// minute, et en passer 8 s à attendre reviendrait à la regarder.
   static const int autoSkipIntroSeconds = 5;
 
   Timer? _introTimer;
@@ -607,9 +610,15 @@ class EpisodeNavigationController extends ChangeNotifier {
       _outroCountdownSeconds--;
       if (_outroCountdownSeconds <= 0) {
         timer.cancel();
-        outroAutoPlayActive = false;
-        onAutoPlay?.call();
-        return; // Don't notify - widget is already destroyed
+        _outroCountdownSeconds = 0;
+        notifyListeners();
+        // Un geste pendant ce battement gèle encore : il annule _outroTimer.
+        _outroTimer = Timer(nextEpisodeZeroBeat, () {
+          outroAutoPlayActive = false;
+          onAutoPlay?.call();
+          // Pas de notification : la page est déjà démontée.
+        });
+        return;
       }
       notifyListeners();
     });

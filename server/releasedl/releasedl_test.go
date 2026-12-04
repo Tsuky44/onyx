@@ -27,13 +27,21 @@ type fakeGitHub struct {
 	stalled    atomic.Bool
 	unstall    chan struct{}
 	resumeOnce sync.Once
+
+	// filesHeld fait attendre les fichiers jusqu'à releaseFiles : un transfert
+	// qui dure plus longtemps que la patience du client.
+	filesHeld   atomic.Bool
+	filesGate   chan struct{}
+	releaseOnce sync.Once
 }
+
+func (f *fakeGitHub) releaseFiles() { f.releaseOnce.Do(func() { close(f.filesGate) }) }
 
 func (f *fakeGitHub) resume() { f.resumeOnce.Do(func() { close(f.unstall) }) }
 
 func newFakeGitHub(t *testing.T, releases map[string][]string, latest string) *fakeGitHub {
 	t.Helper()
-	f := &fakeGitHub{releases: releases, latest: latest, unstall: make(chan struct{})}
+	f := &fakeGitHub{releases: releases, latest: latest, unstall: make(chan struct{}), filesGate: make(chan struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/Tsuky44/player/releases/", func(w http.ResponseWriter, r *http.Request) {
 		f.apiHits.Add(1)
@@ -65,6 +73,9 @@ func newFakeGitHub(t *testing.T, releases map[string][]string, latest string) *f
 	})
 	mux.HandleFunc("/files/", func(w http.ResponseWriter, r *http.Request) {
 		f.fileHits.Add(1)
+		if f.filesHeld.Load() {
+			<-f.filesGate
+		}
 		name := filepath.Base(r.URL.Path)
 		content := payload(name)
 		if f.truncated {
@@ -75,6 +86,7 @@ func newFakeGitHub(t *testing.T, releases map[string][]string, latest string) *f
 	f.server = httptest.NewServer(mux)
 	t.Cleanup(f.server.Close)
 	t.Cleanup(f.resume) // avant Close, qui attend les requêtes en cours
+	t.Cleanup(f.releaseFiles)
 	return f
 }
 
@@ -85,6 +97,19 @@ func waitRefresh(s *Source) {
 	s.mu.Unlock()
 	if done != nil {
 		<-done
+	}
+}
+
+// waitDownloads attend la fin des téléchargements d'installeurs en cours.
+func waitDownloads(s *Source) {
+	s.mu.Lock()
+	pending := make([]*job, 0, len(s.jobs))
+	for _, j := range s.jobs {
+		pending = append(pending, j)
+	}
+	s.mu.Unlock()
+	for _, j := range pending {
+		<-j.done
 	}
 }
 
@@ -277,5 +302,66 @@ func TestDisabledSourceOffersNothing(t *testing.T) {
 	}
 	if _, err := src.Ensure(context.Background(), Asset{Name: "x.apk"}); err == nil {
 		t.Fatal("nil source downloaded something")
+	}
+}
+
+// Un client qui raccroche (délai de l'app, reverse proxy qui coupe une réponse
+// muette) annulait le téléchargement depuis GitHub et jetait ce qui était
+// reçu : chaque nouvel essai repartait de zéro et pouvait échouer pareil. Le
+// téléchargement continue, et l'essai suivant le retrouve.
+func TestAbandonedRequestDoesNotCancelTheDownload(t *testing.T) {
+	f := newFakeGitHub(t, map[string][]string{"v1.2.0": {"Onyx-1.2.0-windows.zip"}}, "v1.2.0")
+	src := newSource(t, f, "1.2.0", t.TempDir())
+	asset, _ := src.Find(context.Background(), "Onyx-1.2.0-windows.zip")
+
+	f.filesHeld.Store(true)
+	impatient, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := src.Ensure(impatient, asset); err == nil {
+		t.Fatal("Ensure returned before the file arrived")
+	}
+
+	f.releaseFiles()
+	path, err := src.Ensure(context.Background(), asset)
+	if err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if raw, _ := os.ReadFile(path); string(raw) != payload("Onyx-1.2.0-windows.zip") {
+		t.Fatalf("content = %q", raw)
+	}
+	if hits := f.fileHits.Load(); hits != 1 {
+		t.Errorf("the file was fetched %d times, want 1: the retry restarted the download", hits)
+	}
+}
+
+func TestUpdatePackagesArePrefetchedBeforeAnyoneAsks(t *testing.T) {
+	f := newFakeGitHub(t, map[string][]string{
+		"v1.2.0": {"Onyx-1.2.0-android.apk", "Onyx-1.2.0-windows.exe"},
+	}, "v1.2.0")
+	src := New(Config{
+		Version:  "1.2.0",
+		APIBase:  f.server.URL,
+		CacheDir: t.TempDir(),
+		Prefetch: func(name string) bool { return filepath.Ext(name) == ".apk" },
+	})
+
+	src.Warm()
+	waitRefresh(src)
+	waitDownloads(src)
+
+	ctx := context.Background()
+	apk, _ := src.Find(ctx, "Onyx-1.2.0-android.apk")
+	if _, cached := src.Cached(apk); !cached {
+		t.Error("the update package was not fetched ahead of the apps")
+	}
+	exe, _ := src.Find(ctx, "Onyx-1.2.0-windows.exe")
+	if _, cached := src.Cached(exe); cached {
+		t.Error("a file Prefetch does not name was fetched anyway")
+	}
+	if _, err := src.Ensure(ctx, apk); err != nil {
+		t.Fatal(err)
+	}
+	if hits := f.fileHits.Load(); hits != 1 {
+		t.Errorf("GitHub served %d files, want 1", hits)
 	}
 }

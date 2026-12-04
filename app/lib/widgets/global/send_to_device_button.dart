@@ -20,7 +20,7 @@ class SendToDeviceButton extends StatelessWidget {
     final result = await showSendToDeviceSheet(context,
         api: api, mediaId: mediaId, anchor: context);
     if (result == null || !navigator.mounted) return;
-    openRemoteControl(navigator,
+    await connectAndOpenRemoteControl(navigator,
         api: api,
         device: result.device,
         expectedMediaId: result.sent ? mediaId : null);

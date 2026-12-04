@@ -22,7 +22,10 @@ import '../../widgets/global/app_network_image.dart';
 import '../../widgets/global/app_slider.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/remote_device_info.dart';
+import '../../widgets/global/remote_tv_picker.dart';
 import 'tv_remote_panels.dart';
+import 'tv_remote_parts.dart';
+import 'tv_remote_settings.dart';
 
 /// Le nom de route de la télécommande : on ne l'empile pas deux fois.
 const String tvRemoteRouteName = '/tv-remote';
@@ -49,9 +52,11 @@ Future<void> openTvRemote(
 }
 
 /// La télécommande plein écran de la télé pilotée
-/// (docs/telecommande-telephone.md, 5.5) : ce qu'elle lit, la barre de
-/// temps, ±10 s, lecture/pause, « Passer l'intro », les épisodes, les
-/// pistes, les questions du lecteur, la fiche, la reprise ici et l'arrêt.
+/// (docs/telecommande-telephone.md, 5.5) : l'appareil piloté, qu'on change
+/// d'un appui ; l'image du titre, la barre de temps, ±10 s, lecture/pause,
+/// « Passer l'intro », les questions du lecteur ; en onglets « À suivre » et
+/// « Paramètres » (qualité, pistes, vitesse, cadrage, minuterie) ; la reprise
+/// ici, et dans le menu la fiche et l'arrêt.
 ///
 /// Tout passe par [RemoteSession] : l'état suivi en continu, les ordres
 /// montrés avant confirmation. Fermer l'écran ne touche pas à la lecture.
@@ -79,9 +84,19 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
   /// Un tic par seconde pour la barre et les comptes à rebours.
   Timer? _tick;
   final Stopwatch _opened = Stopwatch()..start();
-  late bool _awaiting = widget.expectedMediaId != null;
+  // Le titre attendu peut déjà jouer quand l'écran s'ouvre (la connexion a
+  // apporté l'état avant lui) : rien n'arriverait alors pour lever l'attente.
+  late bool _awaiting = widget.expectedMediaId != null &&
+      _session.state?.media?.id != widget.expectedMediaId;
   double? _dragging;
   bool _busy = false;
+
+  /// L'onglet du bas : « À suivre » (séries) ou « Paramètres ».
+  int _tab = 0;
+
+  /// L'image large de la fiche de [_artworkFor], que la télé n'annonce pas.
+  int? _artworkFor;
+  String? _artwork;
 
   @override
   void initState() {
@@ -127,6 +142,7 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
     Duration position = Duration.zero,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async {
@@ -136,6 +152,7 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
           position: position,
           delta: delta,
           track: track,
+          setting: setting,
           prompt: prompt,
           accept: accept);
       return true;
@@ -241,6 +258,8 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
     final poster = media == null
         ? null
         : cardPosterUrl(media.posterUrl, serverBaseUrl: _session.api?.baseUrl);
+    final active = _active;
+    final api = _session.api;
     return Scaffold(
       backgroundColor: AppColors.background,
       extendBodyBehindAppBar: true,
@@ -252,15 +271,57 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(device == null ? AppIcons.devices : remoteDeviceIcon(device),
-                size: 18, color: AppColors.accent),
-            const SizedBox(width: 8),
-            Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
-          ],
+        // L'appareil piloté, qu'un appui change : « Piloter un appareil ».
+        title: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.textPrimary,
+            backgroundColor: AppColors.surfaceElevated.withValues(alpha: 0.7),
+            shape:
+                const StadiumBorder(side: BorderSide(color: Color(0x1FFFFFFF))),
+            padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
+            minimumSize: const Size(0, 36),
+          ),
+          onPressed: api == null
+              ? null
+              : () => unawaited(
+                  showRemoteTvPicker(context, session: _session, api: api)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(device == null ? AppIcons.devices : remoteDeviceIcon(device),
+                  size: 18, color: AppColors.accent),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: AppType.body, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 4),
+              const Icon(AppIcons.expand,
+                  size: 16, color: AppColors.textSecondary),
+            ],
+          ),
         ),
+        actions: [
+          if (active != null)
+            PopupMenuButton<VoidCallback>(
+              tooltip: tr('Plus d’options'),
+              icon: const Icon(AppIcons.more),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: () => unawaited(_openDetails(active.$2)),
+                  enabled: !_busy,
+                  child: Text(tr('Voir la fiche')),
+                ),
+                PopupMenuItem(
+                  value: () => unawaited(_stop()),
+                  child: Text(tr('Arrêter la lecture')),
+                ),
+              ],
+            ),
+        ],
       ),
       body: Stack(
         children: [
@@ -274,12 +335,16 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
                   Navigator.of(context).maybePop();
                 }
               },
-              child: Center(
+              child: Align(
+                alignment:
+                    active == null ? Alignment.center : Alignment.topCenter,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 440),
-                    child: _body(name),
+                    child: active == null
+                        ? _idle(name)
+                        : _playing(active.$1, active.$2, name),
                   ),
                 ),
               ),
@@ -306,7 +371,24 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
         ],
       );
 
-  Widget _body(String name) {
+  /// Ce que la télé lit, quand il y a de quoi la piloter ; nul sinon.
+  (RemotePlayerState, RemoteMediaInfo)? get _active {
+    if (!_session.isConnected || _session.otherProfile || !_session.reachable) {
+      return null;
+    }
+    final state = _session.state;
+    final media = state?.media;
+    if (_awaiting ||
+        state == null ||
+        media == null ||
+        state.playback == RemotePlayerPhase.idle) {
+      return null;
+    }
+    return (state, media);
+  }
+
+  /// Rien à piloter : pourquoi.
+  Widget _idle(String name) {
     if (!_session.isConnected) return _message(tr('Aucun appareil connecté.'));
     if (_session.otherProfile) {
       return _message(tr(
@@ -316,76 +398,82 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
     if (!_session.reachable) {
       return _message(tr('Onyx n’est plus ouvert sur {0}.', [name]));
     }
-    final state = _session.state;
-    final media = state?.media;
     if (_awaiting) {
       return _message(tr('Lancement sur {0}…', [name]), busy: true);
     }
-    if (state == null ||
-        media == null ||
-        state.playback == RemotePlayerPhase.idle) {
-      return _message(widget.expectedMediaId != null &&
-              _opened.elapsed >= TvRemoteScreen.launchLimit
-          ? tr(
-              'La lecture n’a pas démarré. Vérifiez qu’Onyx est '
-              'ouvert sur {0}.',
-              [name])
-          : tr('Rien n’est en lecture sur {0}.', [name]));
-    }
-    return _playing(state, media);
+    return _message(widget.expectedMediaId != null &&
+            _opened.elapsed >= TvRemoteScreen.launchLimit
+        ? tr(
+            'La lecture n’a pas démarré. Vérifiez qu’Onyx est '
+            'ouvert sur {0}.',
+            [name])
+        : tr('Rien n’est en lecture sur {0}.', [name]));
   }
 
-  Widget _playing(RemotePlayerState state, RemoteMediaInfo media) {
+  /// L'image large du titre : celle que la télé annonce, sinon celle de sa
+  /// fiche (cherchée une fois par titre), sinon l'affiche.
+  String? _artworkUrl(RemoteMediaInfo media) {
+    final base = _session.api?.baseUrl;
+    final wide = media.backdropUrl.isNotEmpty
+        ? media.backdropUrl
+        : (_artworkFor == media.id ? _artwork : null);
+    if (wide != null && wide.isNotEmpty) {
+      return backdropImageUrl(wide, serverBaseUrl: base);
+    }
+    if (_artworkFor != media.id) unawaited(_loadArtwork(media.id));
+    return cardPosterUrl(media.posterUrl, serverBaseUrl: base);
+  }
+
+  Future<void> _loadArtwork(int id) async {
+    final api = _session.api;
+    if (api == null || _artworkFor == id) return;
+    _artworkFor = id;
+    _artwork = null;
+    try {
+      final details = await api.getMediaDetails(id);
+      if (!mounted || _artworkFor != id) return;
+      setState(() => _artwork = details.backdropUrl);
+    } catch (e) {
+      // L'affiche reste : elle suffit à reconnaître le titre.
+      debugPrint('TvRemote: image de $id: $e');
+    }
+  }
+
+  Widget _playing(RemotePlayerState state, RemoteMediaInfo media, String name) {
     final position = _session.position;
     final total = state.duration.inSeconds.toDouble();
     final shown = _dragging ?? position.inSeconds.toDouble();
     final paused = state.playback == RemotePlayerPhase.paused;
     final starting = state.playback == RemotePlayerPhase.starting;
     final detail = remoteMediaDetail(media);
-    final remaining = (state.duration - position).inSeconds;
+    final remaining = (state.duration - Duration(seconds: shown.round()));
     final prompt = state.prompt;
+    final series = media.showTitle.isNotEmpty;
+    final tabs = [if (series) tr('À suivre'), tr('Paramètres')];
+    final tab = _tab.clamp(0, tabs.length - 1);
+    final settingsTab = tab == tabs.length - 1;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-            boxShadow: [
-              BoxShadow(
-                  color: Color(0x80000000),
-                  blurRadius: 30,
-                  offset: Offset(0, 12)),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 172,
-              height: 258,
-              child: AppNetworkImage(
-                url: cardPosterUrl(media.posterUrl,
-                    serverBaseUrl: _session.api?.baseUrl),
-                errorWidget: const ColoredBox(
-                  color: AppColors.surfaceElevated,
-                  child: Icon(AppIcons.movie,
-                      size: 44, color: AppColors.textMuted),
-                ),
-              ),
-            ),
-          ),
+        TvRemoteArtwork(
+          url: _artworkUrl(media),
+          deviceName: name,
+          skipLabel: state.skipIntro
+              ? (state.skipRecap ? tr('Passer le récap') : tr('Passer l’intro'))
+              : null,
+          onSkip: () => unawaited(_send(RemoteAction.skipIntro)),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         Text(
           remoteMediaHeadline(media),
-          textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-              fontSize: AppType.title3, fontWeight: FontWeight.w700),
+              fontSize: AppType.title2, fontWeight: FontWeight.w700),
         ),
         if (detail != null) ...[
           const SizedBox(height: 4),
           Text(detail,
-              textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: AppColors.textSecondary)),
@@ -401,7 +489,7 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
                 _send(RemoteAction.answer, prompt: prompt, accept: accept)),
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         // La recherche part au relâchement : une par glissé, pas une par point.
         Listener(
           onPointerUp: (_) => _commitDrag(),
@@ -416,103 +504,83 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
         ),
         Row(
           children: [
-            Text(_clock(Duration(seconds: shown.round()))),
+            Text(_clock(Duration(seconds: shown.round())),
+                style: const TextStyle(fontSize: AppType.footnote)),
             Expanded(
               child: Text(
-                total > 0 ? tr('Fin à {0}', [formatEndClock(remaining)]) : '',
+                total > 0
+                    ? tr('Fin à {0}', [formatEndClock(remaining.inSeconds)])
+                    : '',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     color: AppColors.textMuted, fontSize: AppType.caption),
               ),
             ),
-            Text(_clock(state.duration),
-                style: const TextStyle(color: AppColors.textSecondary)),
+            Text(
+                total > 0
+                    ? '−${_clock(remaining.isNegative ? Duration.zero : remaining)}'
+                    : '',
+                style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: AppType.footnote)),
           ],
         ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            IconButton(
-              iconSize: 30,
-              tooltip: tr('Épisode précédent'),
-              icon: const Icon(Icons.skip_previous_rounded),
-              onPressed: state.previousEpisode == null
-                  ? null
-                  : () => unawaited(_send(RemoteAction.previousEpisode)),
-            ),
-            IconButton(
-              iconSize: 34,
-              tooltip: tr('Reculer de 10 secondes'),
-              icon: const Icon(Icons.replay_10_rounded),
-              onPressed: () => unawaited(_send(RemoteAction.seekBy,
-                  delta: const Duration(seconds: -10))),
-            ),
-            IconButton.filled(
-              iconSize: 40,
-              tooltip: paused ? tr('Lecture') : tr('Pause'),
-              icon: Icon(paused ? AppIcons.play : AppIcons.pause),
-              onPressed: starting
-                  ? null
-                  : () => unawaited(
-                      _send(paused ? RemoteAction.resume : RemoteAction.pause)),
-            ),
-            IconButton(
-              iconSize: 34,
-              tooltip: tr('Avancer de 10 secondes'),
-              icon: const Icon(Icons.forward_10_rounded),
-              onPressed: () => unawaited(_send(RemoteAction.seekBy,
-                  delta: const Duration(seconds: 10))),
-            ),
-            IconButton(
-              iconSize: 30,
-              tooltip: tr('Épisode suivant'),
-              icon: const Icon(Icons.skip_next_rounded),
-              onPressed: state.nextEpisode == null
-                  ? null
-                  : () => unawaited(_send(RemoteAction.nextEpisode)),
-            ),
-          ],
+        const SizedBox(height: 10),
+        TvRemoteTransport(
+          paused: paused,
+          onToggle: starting
+              ? null
+              : () => unawaited(
+                  _send(paused ? RemoteAction.resume : RemoteAction.pause)),
+          onBack: () => unawaited(
+              _send(RemoteAction.seekBy, delta: const Duration(seconds: -10))),
+          onForward: () => unawaited(
+              _send(RemoteAction.seekBy, delta: const Duration(seconds: 10))),
+          onPrevious: state.previousEpisode == null
+              ? null
+              : () => unawaited(_send(RemoteAction.previousEpisode)),
+          onNext: state.nextEpisode == null
+              ? null
+              : () => unawaited(_send(RemoteAction.nextEpisode)),
         ),
-        if (state.skipIntro) ...[
-          const SizedBox(height: 8),
-          FilledButton.tonalIcon(
-            onPressed: () => unawaited(_send(RemoteAction.skipIntro)),
-            icon: const Icon(AppIcons.forward, size: 18),
-            label: Text(tr('Passer l’intro')),
+        const SizedBox(height: 18),
+        if (tabs.length > 1) ...[
+          TvRemoteTabs(
+            labels: tabs,
+            selected: tab,
+            onSelect: (i) => setState(() => _tab = i),
           ),
+          const SizedBox(height: 14),
         ],
-        const SizedBox(height: 20),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            if (state.audio.length > 1 || state.subtitles.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => unawaited(showTvRemoteTracks(context,
-                    session: _session,
-                    choose: (action, track) =>
-                        unawaited(_send(action, track: track)))),
-                icon: const Icon(AppIcons.subtitles, size: 18),
-                label: Text(tr('Audio et sous-titres')),
-              ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : () => unawaited(_openDetails(media)),
-              icon: const Icon(AppIcons.info, size: 18),
-              label: Text(tr('Voir la fiche')),
-            ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : () => unawaited(_resumeHere(state)),
-              icon: const Icon(AppIcons.phone, size: 18),
-              label: Text(tr('Reprendre ici')),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(_stop()),
-              icon: const Icon(AppIcons.stop, size: 18),
-              label: Text(tr('Arrêter la lecture')),
-            ),
-          ],
+        if (settingsTab)
+          TvRemoteSettings(
+            state: state,
+            onAudio: (id) => unawaited(_send(RemoteAction.setAudio, track: id)),
+            onSubtitle: (id) =>
+                unawaited(_send(RemoteAction.setSubtitle, track: id)),
+            onSetting: (key, id) => unawaited(
+                _send(RemoteAction.setSetting, setting: key, track: id)),
+          )
+        else
+          TvRemoteUpNext(
+            state: state,
+            onNext: () => unawaited(_send(RemoteAction.nextEpisode)),
+            onPrevious: () => unawaited(_send(RemoteAction.previousEpisode)),
+            onDetails: _busy ? null : () => unawaited(_openDetails(media)),
+          ),
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            backgroundColor: AppColors.surfaceElevated,
+            foregroundColor: AppColors.textPrimary,
+            side: const BorderSide(color: Color(0x1FFFFFFF)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: _busy ? null : () => unawaited(_resumeHere(state)),
+          icon: const Icon(AppIcons.phone, size: 18),
+          label: Text(tr('Reprendre sur ce téléphone')),
         ),
       ],
     );

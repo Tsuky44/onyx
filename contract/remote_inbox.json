@@ -8,6 +8,7 @@
       "from_start": true,
       "delta_seconds": 4,
       "track": "track-value",
+      "setting": "quality",
       "prompt": "next_up",
       "accept": true,
       "from": "from-value",

@@ -287,6 +287,16 @@ glissement vers le bas ou retour, la lecture continue) :
 Retour haptique léger à chaque ordre. Les gestes de la télécommande ne passent
 jamais par le lecteur local.
 
+*Changé le 2026-12-04, à la demande de Tsuky* (maquette validée, voir
+`docs/adr/2026-12-04-tsuky-reglages-du-lecteur-depuis-le-telephone.md`) :
+l'appareil piloté est une pastille en haut, qui ouvre « Piloter un appareil » ;
+l'image du titre passe en 16:9, « Passer l'intro » posé dessus ; sous les
+commandes, deux onglets, **« À suivre »** (séries : épisodes voisins, tous les
+épisodes) et **« Paramètres »** : la **qualité** dépliée en tête, puis audio,
+sous-titres, vitesse, format d'image et minuterie de veille, tout ce que le menu
+à roue crantée de la télé propose. « Voir la fiche » et « Arrêter » passent dans
+le menu ⋯ ; « Reprendre sur ce téléphone » reste en bas.
+
 ### 5.6 Boutons de lecture
 
 Connecté, les boutons « Lire / Reprendre » des fiches portent une petite icône

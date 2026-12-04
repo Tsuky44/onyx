@@ -64,6 +64,7 @@ func main() {
 			Version:  buildinfo.Version,
 			Repo:     repo,
 			CacheDir: filepath.Join(filepath.Dir(absDbPath), "release-cache"),
+			Prefetch: handlers.UpdaterInstaller,
 		})
 		source.Warm()
 		handlers.SetReleaseSource(source)

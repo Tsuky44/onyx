@@ -623,6 +623,7 @@ void main() {
     expect(command.delta, greaterThan(Duration.zero));
     expect(command.track, isNotEmpty);
     expect(command.prompt, RemotePrompt.nextUp);
+    expect(command.setting, RemoteSettingKey.quality);
     expect(command.accept, isTrue);
     expect(device.otherProfile, isTrue);
   });
@@ -661,6 +662,10 @@ void main() {
     expect(state.subtitles.single.id, isNotEmpty);
     expect(state.prompt, RemotePrompt.nextUp);
     expect(state.promptSeconds, greaterThan(0));
+    final quality = state.setting(RemoteSettingKey.quality)!;
+    expect(quality.choices.single.id, isNotEmpty);
+    expect(quality.choices.single.detail, isNotEmpty);
+    expect(quality.selected, isNotNull);
 
     // Ce que la télé publie, le serveur le relit : mêmes clés dans les deux
     // sens.

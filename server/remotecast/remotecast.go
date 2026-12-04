@@ -47,8 +47,11 @@ type Command struct {
 	// Delta : un pas relatif, en secondes (seek_by).
 	Delta int
 	// Track : une piste annoncée par l'état de l'appareil (set_audio,
-	// set_subtitle ; vide coupe les sous-titres).
+	// set_subtitle ; vide coupe les sous-titres), ou le choix d'un réglage
+	// (set_setting).
 	Track string
+	// Setting : le réglage que set_setting change (Setting*).
+	Setting string
 	// Prompt et Accept : la réponse à une question affichée (answer).
 	Prompt string
 	Accept bool

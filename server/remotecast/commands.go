@@ -24,6 +24,19 @@ const (
 	ActionSetSubtitle     = "set_subtitle"
 	// ActionAnswer répond à la question que le lecteur affiche.
 	ActionAnswer = "answer"
+	// ActionSetSetting change un réglage du lecteur (Setting*) pour l'un des
+	// choix que l'état de l'appareil annonce (Track porte son identifiant).
+	ActionSetSetting = "set_setting"
+)
+
+// Les réglages du lecteur qu'un téléphone change, ceux du menu à roue crantée
+// hors pistes : la qualité, la vitesse, le cadrage de l'image et la minuterie
+// de veille.
+const (
+	SettingQuality = "quality"
+	SettingSpeed   = "speed"
+	SettingDisplay = "display"
+	SettingSleep   = "sleep"
 )
 
 // Les questions qu'un lecteur peut poser, et auxquelles le téléphone répond.
@@ -57,6 +70,15 @@ func ValidTrack(id string) bool { return trackID.MatchString(id) }
 func ValidPrompt(kind string) bool {
 	switch kind {
 	case PromptStillWatching, PromptLanguageGap, PromptNextUp:
+		return true
+	}
+	return false
+}
+
+// ValidSetting dit si key est un réglage qu'un lecteur annonce.
+func ValidSetting(key string) bool {
+	switch key {
+	case SettingQuality, SettingSpeed, SettingDisplay, SettingSleep:
 		return true
 	}
 	return false
@@ -97,6 +119,11 @@ func Validate(cmd Command) (Command, error) {
 			return Command{}, ErrInvalid
 		}
 		out.Prompt, out.Accept = cmd.Prompt, cmd.Accept
+	case ActionSetSetting:
+		if !ValidSetting(cmd.Setting) || !ValidTrack(cmd.Track) {
+			return Command{}, ErrInvalid
+		}
+		out.Setting, out.Track = cmd.Setting, cmd.Track
 	case ActionPause, ActionResume, ActionStop, ActionSkipIntro,
 		ActionNextEpisode, ActionPreviousEpisode:
 	default:
