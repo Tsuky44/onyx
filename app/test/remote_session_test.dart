@@ -11,6 +11,7 @@ import 'package:onyx/models/server_capabilities.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/remote_session.dart';
 import 'package:onyx/theme/app_icons.dart';
+import 'package:onyx/widgets/global/device_picker.dart';
 import 'package:onyx/widgets/global/remote_device_info.dart';
 import 'package:onyx/widgets/global/remote_tv_picker.dart';
 import 'package:onyx/widgets/global/remote_tv_playback.dart';
@@ -72,6 +73,9 @@ class _Api extends ApiClient {
           if (remoteState) ServerCapabilities.remoteState,
         },
       );
+
+  @override
+  Future<List<RemoteDevice>> listRemoteDevices() async => [device];
 
   @override
   Future<RemoteDevice> getRemoteDevice(int id) async {
@@ -261,7 +265,7 @@ void main() {
     expect(memory.saved, {'moi': 4}, reason: 'elle reste retenue pour moi');
   });
 
-  test('la fenêtre montre tout appareil où Onyx est ouvert', () {
+  test('la fenêtre range à part les appareils où Onyx est fermé', () {
     const devices = [
       RemoteDevice(
           id: 1, name: 'Bureau', client: 'Windows 1.4', reachable: true),
@@ -271,10 +275,13 @@ void main() {
       RemoteDevice(
           id: 4, name: 'Pixel', client: 'Android 1.4', reachable: true),
     ];
-    expect(remoteTargetsOf(devices).map((d) => d.id), [1, 3, 4],
-        reason: 'télé, ordinateur, téléphone ; pas la télé éteinte');
-    expect(
-        remoteTargetsOf(devices, connectedId: 2).map((d) => d.id), [1, 2, 3, 4],
+    List<int> online({int? selectedId}) => [
+          for (final d in devices)
+            if (devicePickerIsOnline(d, selectedId: selectedId)) d.id,
+        ];
+    expect(online(), [1, 3, 4],
+        reason: 'télé, ordinateur, téléphone ; la télé éteinte est repliée');
+    expect(online(selectedId: 2), [1, 2, 3, 4],
         reason: 'celui qu’on pilote reste, pour s’en déconnecter');
     expect(remoteDeviceIsTv(devices[1]), isTrue);
     expect(remoteDeviceIcon(devices[0]), AppIcons.computer);
@@ -296,6 +303,23 @@ void main() {
         RemoteDevice(id: 5, name: 'Chambre', client: 'webOS', reachable: false);
     expect(remoteTargetStatus(off, connected: true),
         'Ne répond pas pour l’instant');
+  });
+
+  testWidgets('toucher cet appareil-ci arrête de piloter', (tester) async {
+    session.accountChanged();
+    await session.connect(_salon);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: RemoteTvPicker(session: session, api: api)),
+    ));
+    await tester.pump();
+    expect(find.text('Piloté'), findsOneWidget);
+    expect(find.text('Ouvrir la télécommande'), findsOneWidget);
+
+    await tester.tap(find.text('Les lectures restent ici'));
+    await tester.pump();
+    expect(session.isConnected, isFalse);
+    // Démonte la fenêtre pour que sa minuterie s'arrête.
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   group('une lecture demandée, télé connectée', () {

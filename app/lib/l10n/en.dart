@@ -3637,4 +3637,46 @@ const Map<String, String> kEnglish = <String, String>{
   'Sur {0}': 'On {0}',
   'Reprendre sur ce téléphone': 'Resume on this phone',
   'Plus d’options': 'More options',
+  'Ce navigateur':
+      'This browser',
+  'Ce téléphone':
+      'This phone',
+  'Cette tablette':
+      'This tablet',
+  'Cet ordinateur':
+      'This computer',
+  'Onyx ouvert · {0}':
+      'Onyx open · {0}',
+  'Aucun autre appareil ouvert. Ouvrez Onyx sur une télé, un ordinateur ou un autre téléphone connecté à ce compte : il apparaîtra ici tout seul.':
+      'No other device open. Open Onyx on a TV, a computer or another phone signed in to this account: it will show up here on its own.',
+  '{0} appareil hors ligne':
+      '{0} device offline',
+  '{0} appareils hors ligne':
+      '{0} devices offline',
+  'Ce que vous lancez ici passe sur l’appareil choisi.':
+      'What you start here plays on the chosen device.',
+  'Les lectures restent ici':
+      'Playback stays here',
+  'Piloté':
+      'Controlled',
+  'Ouvrez Onyx dessus pour les piloter':
+      'Open Onyx on them to control them',
+  'Ouvrir la télécommande':
+      'Open the remote',
+  'Quelqu’un d’autre utilise cet appareil. Y lancer quand même ?':
+      'Someone else is using this device. Start it there anyway?',
+  'Remplacer la lecture en cours sur cet appareil ?':
+      'Replace what is playing on this device?',
+  'Remplacer':
+      'Replace',
+  'Continuer sur…':
+      'Continue on…',
+  'Lire sur…':
+      'Play on…',
+  'Reprend à {0} sur l’appareil choisi.':
+      'Resumes at {0} on the chosen device.',
+  'En lecture ici':
+      'Playing here',
+  'Ouvrez Onyx dessus pour y lire':
+      'Open Onyx on them to play there',
 };

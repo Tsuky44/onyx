@@ -123,7 +123,8 @@ class _Api extends ApiClient {
     RemotePrompt? prompt,
     bool accept = false,
   }) async =>
-      sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}');
+      sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}'
+          '${fromStart ? ' début' : ''}');
 }
 
 Map<String, dynamic> _device(
@@ -344,9 +345,15 @@ void main() {
     ));
     await tester.tap(find.text('ouvrir'));
     await tester.pumpAndSettle();
+    expect(find.text('Continuer sur…'), findsOneWidget);
+    expect(find.text('En lecture ici'), findsOneWidget);
     expect(find.text('Prêt'), findsOneWidget);
-    expect(find.text('Ouvrez Onyx sur cet appareil'), findsOneWidget);
+    expect(find.text('Chambre'), findsNothing,
+        reason: 'un appareil fermé est replié en bas');
 
+    await tester.tap(find.text('1 appareil hors ligne'));
+    await tester.pump();
+    expect(find.text('Ouvrez Onyx sur cet appareil'), findsOneWidget);
     await tester.tap(find.text('Chambre'));
     await tester.pump();
     expect(api.sent, isEmpty);
@@ -356,6 +363,35 @@ void main() {
     expect(api.sent, ['1 play 7 42']);
     expect(result?.sent, isTrue);
     expect(result?.device.id, 1);
+  });
+
+  testWidgets('remplacer une lecture en cours se demande d’abord',
+      (tester) async {
+    final api = _Api([_device(1, 'Salon', playing: _dune)]);
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showSendToDeviceSheet(context,
+              api: api, mediaId: 9, resumeAt: const Duration(minutes: 3)),
+          child: const Text('ouvrir'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('ouvrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lire sur…'), findsOneWidget);
+
+    await tester.tap(find.text('Depuis le début'));
+    await tester.pump();
+    await tester.tap(find.text('Salon'));
+    await tester.pump();
+    expect(api.sent, isEmpty, reason: 'Salon lit Dune : on demande');
+    expect(find.text('Remplacer la lecture en cours sur cet appareil ?'),
+        findsOneWidget);
+
+    await tester.tap(find.text('Remplacer'));
+    await tester.pumpAndSettle();
+    expect(api.sent, ['1 play 9 0 début']);
   });
 
   testWidgets('la télécommande attend le média envoyé, puis le pilote',

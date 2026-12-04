@@ -427,7 +427,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                             // L'anneau d'un téléchargement lancé reste dans
                             // la rangée : la progression se lit sans ouvrir
                             // de menu.
-                            SendToDeviceButton(mediaId: _playbackMedia.id),
+                            SendToDeviceButton(
+                              mediaId: _playbackMedia.id,
+                              title: _playbackMedia.title,
+                              resumeAt: _hasProgress
+                                  ? Duration(seconds: _currentPosition)
+                                  : null,
+                            ),
                             MediaDownloadButton(
                                 item: _playbackItem, statusOnly: true),
                           ]

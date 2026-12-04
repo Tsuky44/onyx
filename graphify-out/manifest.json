@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "app/lib/l10n/en.dart": {
-    "mtime": 1796376773.2862494,
-    "seen": 1796383370.5835373,
-    "ast_hash": "a88ee56cd59ba9c1a909bba61b2699b2",
+    "mtime": 1796391589.684023,
+    "seen": 1796391897.587223,
+    "ast_hash": "243ff9538acaa0b4f70793dbe5ef75a5",
     "semantic_hash": ""
   },
   "app/lib/l10n/tr.dart": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/library/movie_detail_screen.dart": {
-    "mtime": 1796310457.104061,
-    "seen": 1796383370.5840378,
-    "ast_hash": "f064cb65ad794a1712fe979c2d2577df",
+    "mtime": 1796391556.2243192,
+    "seen": 1796391897.5877228,
+    "ast_hash": "c2523edc75e44d628c31e1559bf19766",
     "semantic_hash": ""
   },
   "app/lib/screens/library/person_detail_screen.dart": {
@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/library/show_detail_screen.dart": {
-    "mtime": 1796304214.374407,
-    "seen": 1796383370.5840378,
-    "ast_hash": "403790f481057a523292e139cd8da2b2",
+    "mtime": 1796391570.5488565,
+    "seen": 1796391897.5877228,
+    "ast_hash": "525da7f672ae61f94a9338e416c94696",
     "semantic_hash": ""
   },
   "app/lib/screens/library/show_episode_actions.dart": {
@@ -13020,9 +13020,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/library/show_hero_actions.dart": {
-    "mtime": 1796304214.373409,
-    "seen": 1796383370.5840378,
-    "ast_hash": "380bbe254a3f1f066524f45ebc35efb8",
+    "mtime": 1796391637.8487508,
+    "seen": 1796391897.5877228,
+    "ast_hash": "8a6cfa578299f142f77ffffb7f213bb2",
     "semantic_hash": ""
   },
   "app/lib/screens/library/version_picker.dart": {
@@ -17952,9 +17952,9 @@
     "semantic_hash": ""
   },
   "app/lib/widgets/global/remote_tv_picker.dart": {
-    "mtime": 1796374663.2740788,
-    "seen": 1796383370.5850372,
-    "ast_hash": "9fb4679227d14f0e112139686c93e7c8",
+    "mtime": 1796391523.01159,
+    "seen": 1796391897.589223,
+    "ast_hash": "77fe7157e130e40eb6f67266ddaaab50",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/remote_tv_playback.dart": {
@@ -17964,15 +17964,15 @@
     "semantic_hash": ""
   },
   "app/lib/widgets/global/send_to_device_button.dart": {
-    "mtime": 1796376248.5922382,
-    "seen": 1796383370.5850372,
-    "ast_hash": "a237d2971541f6cd8f806c3de06a01dd",
+    "mtime": 1796391556.2233136,
+    "seen": 1796391897.589223,
+    "ast_hash": "9535e2f5bef3665dfcc750a6c81ba4d3",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/send_to_device_sheet.dart": {
-    "mtime": 1796304673.7981174,
-    "seen": 1796383370.5850372,
-    "ast_hash": "1d45f6431c26d7482caf7a383965ae0a",
+    "mtime": 1796391637.8392303,
+    "seen": 1796391897.589223,
+    "ast_hash": "8e17bccd865b732eb3ed61e3e523189a",
     "semantic_hash": ""
   },
   "app/test/playback_launcher_guard_test.dart": {
@@ -17988,15 +17988,15 @@
     "semantic_hash": ""
   },
   "app/test/remote_control_test.dart": {
-    "mtime": 1796376648.1760588,
-    "seen": 1796383370.5855372,
-    "ast_hash": "217b2d5a9ac92f96852419e12aed77ed",
+    "mtime": 1796391625.3267548,
+    "seen": 1796391897.589223,
+    "ast_hash": "36226b6b1511905711773b25f799a89e",
     "semantic_hash": ""
   },
   "app/test/remote_session_test.dart": {
-    "mtime": 1796376435.369426,
-    "seen": 1796383370.5855372,
-    "ast_hash": "ff764ff195d80b9c43fbe7618c6f7edc",
+    "mtime": 1796391680.3641346,
+    "seen": 1796391897.589223,
+    "ast_hash": "a909d5e5f3c01748b1d130c90fa75d4d",
     "semantic_hash": ""
   },
   "app/test/remote_state_test.dart": {
@@ -18159,6 +18159,24 @@
     "mtime": 1796385708.1443996,
     "seen": 1796385853.2192943,
     "ast_hash": "173ee7c0f7e38cf8f3fc1ec7689932bd",
+    "semantic_hash": ""
+  },
+  "app/lib/widgets/global/device_picker.dart": {
+    "mtime": 1796391637.8337278,
+    "seen": 1796391897.5887241,
+    "ast_hash": "aead8576b236a681ba0a31192187daf5",
+    "semantic_hash": ""
+  },
+  "app/lib/widgets/global/device_picker_row.dart": {
+    "mtime": 1796391637.835728,
+    "seen": 1796391897.5887241,
+    "ast_hash": "5980b79b29cb9be453a83e5ee263726f",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-04-tsuky-un-seul-selecteur-d-appareil.md": {
+    "mtime": 1796391713.3791463,
+    "seen": 1796391897.5917258,
+    "ast_hash": "bbbba3aff995d4189ba81fa857aa5a50",
     "semantic_hash": ""
   }
 }
