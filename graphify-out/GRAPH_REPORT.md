@@ -1,7 +1,7 @@
 # Graph Report - project playeur  (2026-12-04)
 
 ## Corpus Check
-- 2817 files · ~5,692,673 words
+- 2817 files · ~5,692,636 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 177 file(s) not represented in the graph (top: (none) 43, .csv 24, .xml 20)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1b74be81`
+- Built from commit: `a0347b2e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -4807,16 +4807,16 @@ Nodes (71): AppScrollBehavior, episodeTag, null, releaseFolderHint, chromeMayAut
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Handle `generate`` connect `SpaceArrivalHop` to `impeccable/SKILL.md`, `DesignSystemGenerator`?**
-  _High betweenness centrality (0.078) - this node is a cross-community bridge._
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
 - **What connects `UserNotifications`, `useDesktopCaptionBar`, `useHiddenNativeTitleBar` to the rest of the system?**
   _18889 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `../../theme/app_icons.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.006703295021502579 - nodes in this community are weakly interconnected._
 - **Why does `2. Wrap the element` connect `SpaceArrivalHop` to `hook-lib.mjs`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+  _High betweenness centrality (0.069) - this node is a cross-community bridge._
 - **Should `playback_logs_export.go` be split into smaller, more focused modules?**
   _Cohesion score 0.06565656565656566 - nodes in this community are weakly interconnected._
 - **Why does `done()` connect `hook-lib.mjs` to `SpaceArrivalHop`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+  _High betweenness centrality (0.069) - this node is a cross-community bridge._
 - **Should `dart:async` be split into smaller, more focused modules?**
   _Cohesion score 0.018459191456903126 - nodes in this community are weakly interconnected._

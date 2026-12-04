@@ -160,10 +160,9 @@ class EpisodeNavigationController extends ChangeNotifier {
   bool introAutoSkipActive = false;
 
   /// Set the moment a key, a remote button or a finger is used during that
-  /// countdown. Like the outro's own freeze it never thaws: someone is
-  /// watching, and the intro they are watching is not one to jump over behind
-  /// their back. Une souris qui bouge ne gèle pas : elle met en attente,
-  /// le temps de survoler la pastille ([holdIntroAutoSkip]).
+  /// countdown. Like the outro's freeze it never thaws: someone is watching.
+  /// Une souris qui bouge ne gèle pas : elle met en attente, le temps de
+  /// survoler la pastille ([holdIntroAutoSkip]).
   bool introAutoSkipFrozen = false;
 
   /// Le pointeur est sur la pastille : le compte à rebours attend, et repart
@@ -174,11 +173,9 @@ class EpisodeNavigationController extends ChangeNotifier {
   /// atteindre « Plus tard », sans faire attendre qui veut enchaîner.
   static const int nextEpisodeCountdownSeconds = 8;
 
-  /// Le temps passé sur « Lire dans 0 s » avant d'enchaîner : le compte
-  /// arrive à zéro sous les yeux, au lieu de partir à 1.
+  /// Le temps sur « Lire dans 0 s » : le compte arrive à zéro sous les yeux.
   static const Duration nextEpisodeZeroBeat = Duration(milliseconds: 500);
 
-  // Timer for outro auto-play
   Timer? _outroTimer;
   int _outroCountdownSeconds = nextEpisodeCountdownSeconds;
   int get outroCountdownSeconds => _outroCountdownSeconds;
@@ -199,10 +196,9 @@ class EpisodeNavigationController extends ChangeNotifier {
           : null;
 
   /// Le passage qui vient d'être sauté, seul ou par la pastille, et que la
-  /// lecture n'a pas encore quitté pour de bon. Ses positions continuent
-  /// d'arriver entre-temps, plusieurs secondes durant quand le saut
-  /// reconstruit une session HLS, et chacune ramènerait la pastille avec un
-  /// compte à rebours neuf.
+  /// lecture n'a pas encore quitté : ses positions arrivent encore quelques
+  /// secondes (le saut reconstruit parfois une session HLS), et chacune
+  /// ramènerait la pastille avec un compte à rebours neuf.
   SkipSegment? _skippedSegment;
 
   /// La seconde où la lecture a été vue hors de [_skippedSegment].
