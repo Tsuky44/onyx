@@ -3,7 +3,6 @@ package indexer
 import (
 	"log"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"project-player/server/database"
@@ -59,8 +58,11 @@ func RelinkEpisodesToShows(seriesRoot string) int {
 	}
 	rows.Close()
 
-	showIDByTitle := map[string]int{}
-	seasonIDByKey := map[string]int{}
+	// Clé : le dossier de la série, pas son titre. Deux dossiers homonymes
+	// ("One Piece (1999)" et "ONE PIECE (2023)") donnent le même titre affiché
+	// et finissaient sous la même série.
+	showIDByFolder := map[string]int{}
+	seasonIDByKey := map[[2]int]int{}
 	moved := 0
 
 	for _, ep := range episodes {
@@ -80,22 +82,20 @@ func RelinkEpisodesToShows(seriesRoot string) int {
 			continue
 		}
 
-		titleKey := strings.ToLower(showTitle)
-		showID, cached := showIDByTitle[titleKey]
+		searchKey := resolveShowTMDBSearchKeyFromPath(parts, fileName)
+		showFolderPath := resolveShowFolderPath(seriesRoot, parts)
+		folderKey := showFolderPath + "\x00" + searchKey
+		showID, cached := showIDByFolder[folderKey]
 		if !cached {
-			showID, err = findOrCreateShow(
-				showTitle,
-				resolveShowTMDBSearchKeyFromPath(parts, fileName),
-				resolveShowFolderPath(seriesRoot, parts),
-			)
+			showID, err = findOrCreateShow(showTitle, searchKey, showFolderPath)
 			if err != nil {
 				log.Printf("Indexer relink: cannot resolve show %q: %v", showTitle, err)
 				continue
 			}
-			showIDByTitle[titleKey] = showID
+			showIDByFolder[folderKey] = showID
 		}
 
-		seasonKey := titleKey + "|" + strconv.Itoa(seasonNum)
+		seasonKey := [2]int{showID, seasonNum}
 		seasonID, cached := seasonIDByKey[seasonKey]
 		if !cached {
 			seasonID, err = findOrCreateSeason(showID, seasonNum)
