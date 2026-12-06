@@ -422,7 +422,7 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 	var waiting *mediaHubWaiting
 	var requestState mediahub.RequestState
 	if availability := fetchMediaHubAvailability(tmdbID, mtStr, mediaHubHTTPClient); availability != nil {
-		waiting = availability.Waiting
+		waiting = explainTitleWaiting(r, mtStr, tmdbID, availability.Waiting, availability.AwaitingRelease)
 		requestState = availability.RequestState
 		if availability.Status != "" {
 			status = availability.Status

@@ -6,8 +6,9 @@ import "slices"
 // Les exemples réels sont épinglés dans contract/mediahub/ (ADR-0089).
 
 // Waiting dit, en français et prêt à afficher, pourquoi rien ne se télécharge
-// encore. MediaHub donne la date de sortie attendue ; OnyxHub donnait l'heure
-// de la prochaine tentative.
+// encore. MediaHub donne la date de sortie attendue et l'heure de la prochaine
+// recherche ; OnyxHub ne donnait que l'heure. Le serveur précise le message
+// des sorties que TMDB connaît avant de le rendre (handlers/request_waiting.go).
 type Waiting struct {
 	Message       string `json:"message"`
 	ReleaseDate   string `json:"releaseDate,omitempty"`

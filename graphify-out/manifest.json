@@ -1920,9 +1920,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_progress_panel.dart": {
-    "mtime": 1796587238.515518,
-    "seen": 1796588099.6375666,
-    "ast_hash": "91a724a9a7c910240cb8d671669ccd71",
+    "mtime": 1796593445.3724892,
+    "seen": 1796593871.898494,
+    "ast_hash": "d6d9a543492e49f019302348580bea5d",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_release_sheet.dart": {
@@ -7458,9 +7458,9 @@
     "semantic_hash": ""
   },
   "server/handlers/mediahub.go": {
-    "mtime": 1796587239.7246146,
-    "seen": 1796588099.6422434,
-    "ast_hash": "7f5e0a8caaa5c140e6df57c8a6c1fb09",
+    "mtime": 1796593213.7086391,
+    "seen": 1796593871.9004724,
+    "ast_hash": "07bf8593ebbd00ff91ca8fe9d9ff1f2a",
     "semantic_hash": ""
   },
   "server/handlers/mediahub_batch.go": {
@@ -7878,9 +7878,9 @@
     "semantic_hash": ""
   },
   "server/handlers/tmdb_requests.go": {
-    "mtime": 1796587702.7461026,
-    "seen": 1796588099.6426551,
-    "ast_hash": "e6ed68eb778b25632a6fdb73b18257b7",
+    "mtime": 1796593213.7091126,
+    "seen": 1796593871.9006746,
+    "ast_hash": "938bde7ddfac270375fd094c577ddc63",
     "semantic_hash": ""
   },
   "server/handlers/tmdb_shared.go": {
@@ -8292,9 +8292,9 @@
     "semantic_hash": ""
   },
   "server/mediahub/lots.go": {
-    "mtime": 1796587239.742102,
-    "seen": 1796588099.6428795,
-    "ast_hash": "f39b1894cef16bb0dbbe93d0f50a0c97",
+    "mtime": 1796593172.6669888,
+    "seen": 1796593871.9007647,
+    "ast_hash": "11edd7fd08c103b33055f06f6b702732",
     "semantic_hash": ""
   },
   "server/mediahub/mediahub_test.go": {
@@ -8340,9 +8340,9 @@
     "semantic_hash": ""
   },
   "server/mediahub/types.go": {
-    "mtime": 1796589933.2824817,
-    "seen": 1796590066.839038,
-    "ast_hash": "f7517b69a191c1c9c06037f9d62cef44",
+    "mtime": 1796593445.3728828,
+    "seen": 1796593871.9007885,
+    "ast_hash": "bfd874cba19700461acb32fcac867feb",
     "semantic_hash": ""
   },
   "server/medialang/medialang.go": {
@@ -10788,9 +10788,9 @@
     "semantic_hash": ""
   },
   "server/README.md": {
-    "mtime": 1796590048.0217257,
-    "seen": 1796590066.8398597,
-    "ast_hash": "33facbb4cc05e83705342ad4c2d6c1d5",
+    "mtime": 1796593464.116399,
+    "seen": 1796593871.9015198,
+    "ast_hash": "0e40dedbdf0a191f6f8faeb4647be5db",
     "semantic_hash": ""
   },
   "app/android/app/src/main/res/mipmap-hdpi/ic_launcher.png": {
@@ -13716,9 +13716,9 @@
     "semantic_hash": ""
   },
   "server/i18n/en.go": {
-    "mtime": 1796589914.2755883,
-    "seen": 1796590066.8389285,
-    "ast_hash": "1a50a9a306dfdec8fc9f8baf288f359d",
+    "mtime": 1796593491.6964002,
+    "seen": 1796593871.9006932,
+    "ast_hash": "7152134911a7ebd8e85f8c94804f96fb",
     "semantic_hash": ""
   },
   "server/i18n/i18n.go": {
@@ -16464,9 +16464,9 @@
     "semantic_hash": ""
   },
   "server/calendar/calendar.go": {
-    "mtime": 1796587239.722631,
-    "seen": 1796588099.641941,
-    "ast_hash": "b481db0f5c8f78399c960cf1ea5add4b",
+    "mtime": 1796593172.6666632,
+    "seen": 1796593871.900328,
+    "ast_hash": "7508ff4a1ee8e65264478d432a8c1bf1",
     "semantic_hash": ""
   },
   "server/calendar/calendar_test.go": {
@@ -16476,15 +16476,15 @@
     "semantic_hash": ""
   },
   "server/calendar/release.go": {
-    "mtime": 1796587239.72291,
-    "seen": 1796588099.6419446,
-    "ast_hash": "74125c9377fee18574866b358fb1034e",
+    "mtime": 1796593172.666441,
+    "seen": 1796593871.9003298,
+    "ast_hash": "2d000203ae461b5e39d22a45e7c88e5f",
     "semantic_hash": ""
   },
   "server/calendar/release_test.go": {
-    "mtime": 1796587239.72291,
-    "seen": 1796588099.6419466,
-    "ast_hash": "aebcace0906a103c126f74076a2d066d",
+    "mtime": 1796593321.4453773,
+    "seen": 1796593871.9003308,
+    "ast_hash": "f5f74359e62c920aaa31faa3860e888a",
     "semantic_hash": ""
   },
   "server/handlers/calendar.go": {
@@ -16506,9 +16506,9 @@
     "semantic_hash": ""
   },
   "server/handlers/calendar_tmdb.go": {
-    "mtime": 1796587239.7246146,
-    "seen": 1796588099.6420512,
-    "ast_hash": "66fe1832497de8338a45c3751aa25a8c",
+    "mtime": 1796593172.6668406,
+    "seen": 1796593871.900388,
+    "ast_hash": "a001dd0732194c8151760aae70f20552",
     "semantic_hash": ""
   },
   "docs/adr/2026-11-27-tsuky-calendrier-sorties-serveur.md": {
@@ -17160,9 +17160,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_waiting_note.dart": {
-    "mtime": 1796587238.515518,
-    "seen": 1796588099.637595,
-    "ast_hash": "2ea9715755b36a7a47f325128147195a",
+    "mtime": 1796593445.37271,
+    "seen": 1796593871.898517,
+    "ast_hash": "46af8c604707b3194b19d613ae8b13d9",
     "semantic_hash": ""
   },
   "app/lib/screens/settings/pages/server_page.dart": {
@@ -18207,6 +18207,24 @@
     "mtime": 1796592551.7317603,
     "seen": 1796592570.714844,
     "ast_hash": "159e94c9b3e7c85122f509b734f2fb1e",
+    "semantic_hash": ""
+  },
+  "server/handlers/request_waiting.go": {
+    "mtime": 1796593271.1963916,
+    "seen": 1796593871.9005373,
+    "ast_hash": "f7ba220127884b1b80679754353e7fbf",
+    "semantic_hash": ""
+  },
+  "server/handlers/request_waiting_test.go": {
+    "mtime": 1796593321.4453773,
+    "seen": 1796593871.9005387,
+    "ast_hash": "e6aa40726e6be4377b6eeb49730e74d3",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-06-fytroz-la-raison-d-attente-dit-la-date-et-la-cause.md": {
+    "mtime": 1796593464.12333,
+    "seen": 1796593871.901469,
+    "ast_hash": "79472725c3c5d515b3b9f6b866eb9d01",
     "semantic_hash": ""
   }
 }

@@ -200,6 +200,11 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   lot devenu disponible depuis moins de dix heures `"arrived": { "count", "importedAt", "recap":
   { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce
   qui vient d'arriver et le temps mis, que la carte de « Mes demandes » garde affichés.
+  `waiting.message` est précisé par le serveur quand la raison tient à la sortie (une date attendue,
+  une recherche prévue) : ce que TMDB dit des sorties du film (salle, numérique, Blu-ray) ou de la
+  diffusion de la saison, puis le délai avant la prochaine recherche, dans la langue de l'appel.
+  `GET /api/requests/media/:id` rend la même phrase. Une demande pas encore partie garde la phrase
+  du compagnon.
 * `GET /api/requests/access` (`request_media`, ADR-0089) — `{ "service", "version"?, "linked",
   "requestsByName", "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les
   droits du compte MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr :

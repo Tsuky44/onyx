@@ -618,9 +618,12 @@ class _JourneyCard extends StatelessWidget {
           ],
           if (waiting case final reason?) ...[
             const SizedBox(height: 10),
+            // Sur la fiche, la raison se lit entière : ce qui bloque, la
+            // date attendue, puis la prochaine recherche.
             RequestWaitingNote(
               message: reason,
               dotCenter: RequestJourneyTrack.firstDotCenter(labels: labels),
+              maxLines: 6,
             ),
           ],
           if (note case final noteText?) ...[
