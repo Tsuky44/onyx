@@ -8,7 +8,9 @@
 - **Portée :** `app/lib/screens/requests/my_requests_screen.dart`, `requests_screen.dart`,
   `widgets/request_season_list.dart`, `widgets/request_season_panel.dart`,
   `app/lib/providers/media_requests_provider.dart`, `app/lib/widgets/global/live_refresh.dart`,
-  `app/lib/models/media_request.dart`, `server/handlers/request_watch.go` (nouveau),
+  `app/lib/models/media_request.dart`, `app/lib/models/my_request.dart`,
+  `server/mediahub/types.go`, `server/mediahub/requests.go`, `server/handlers/mediahub_link.go`,
+  `contract/requests_access.json`, `server/handlers/request_watch.go` (nouveau),
   `server/handlers/tmdb_requests.go` (`GET /api/requests/media/:id` et
   `/api/requests/media/:id/seasons/:num/episodes`).
 - **Complète** l'[ADR du 2026-11-30](2026-11-30-fytroz-l-onglet-demandes-a-deux-vues-et-suit-ses-demandes.md)
@@ -60,19 +62,31 @@ Trois gênes sur l'onglet Demandes.
   d'envoi (`busy`), et un refus du compagnon (Overseerr ne laisse retirer que ce qui attend une
   décision) aurait fait réapparaître une carte disparue.
 - **Qu'Onyx tienne son propre registre de ce que chaque compte a demandé.** Voir « Limites » : la
-  cause est chez MediaHub, et la règle aurait existé deux fois (ADR-0089).
+  cause est chez MediaHub, corrigée chez lui, et la règle aurait existé deux fois (ADR-0089).
 
 ## Limites
 
-Une demande peut encore manquer dans « Les miennes » pour des raisons qui tiennent à MediaHub, lues
-dans son code le 2026-12-06 et **non corrigées ici** :
+Une demande manquait dans « Les miennes » pour des raisons qui tenaient à MediaHub, lues dans son
+code le 2026-12-06. Trois sont corrigées chez lui le même jour, sur la branche `fytroz-mes-demandes`
+de `Tsuky44/mediahub` (partie de `FyTrOz`, **à relire et fusionner** : tant qu'elle ne tourne pas,
+rien ne change) :
 
-- un film qui a déjà une ligne `media_requests` (d'un autre compte, ou ancienne) : la ligne est
-  reprise et garde son premier demandeur (`lib/services/media-requests.ts`) ;
-- une saison déjà demandée par un autre compte : aucune ligne n'est créée pour le second ;
-- une release envoyée par la recherche interactive (`POST /releases`) : aucune ligne de demande ;
-- un compte Onyx sans compte MediaHub lié : ses lignes n'ont pas de `userId`, et `scope=mine` rend
-  une liste vide (l'écran le dit déjà).
+- un film déjà demandé par un autre compte : la ligne était reprise et gardait son premier
+  demandeur. Chaque demandeur a désormais sa ligne (`lib/services/request-owner.ts`) ;
+- une saison déjà demandée par un autre compte : aucune ligne n'était créée pour le second. Même
+  règle ;
+- un compte Onyx sans compte MediaHub : ses lignes n'ont pas de `userId`, et `scope=mine` rendait
+  une liste vide. MediaHub les retrouve par le nom présenté (`X-Player-Username`) et l'annonce par
+  la fonction `my-requests-by-name` de son ping.
+
+Onyx lit cette fonction (`mediahub.Ping.RequestsByName`, `requestsByName` dans
+`GET /api/requests/access`) : l'avertissement « vos demandes partent, mais ne se retrouvent pas
+ici » et la réserve du test du lien ne s'affichent plus que devant un MediaHub qui ne l'annonce pas.
+
+Reste, **non corrigé** : une release envoyée par la recherche interactive (`POST /releases`) ne
+crée aucune ligne de demande. Lui en donner une n'est pas sans risque : le rapprochement périodique
+de MediaHub renvoie au gestionnaire toute demande dont il ne connaît pas le titre, et une ligne née
+d'un seul épisode pris à la main pourrait relancer le téléchargement de la saison entière.
 
 ## Conséquences
 
@@ -83,4 +97,6 @@ dans son code le 2026-12-06 et **non corrigées ici** :
 - Tests : `server/handlers/request_watch_test.go`, `app/test/request_watched_episodes_test.dart`,
   « supprimer une demande garde la liste à sa place » et « une demande partie ailleurs dans l'app
   relit la liste » dans `app/test/my_requests_test.dart`, `onReturn` dans
-  `app/test/live_refresh_test.dart`.
+  `app/test/live_refresh_test.dart`, « un compte sans homonyme n'est prévenu que si MediaHub ne lui
+  rend pas ses demandes » dans `app/test/my_requests_test.dart`,
+  `TestAnUnknownNameFindsItsRequestsOnlyWhereMediaHubSaysSo` côté serveur.

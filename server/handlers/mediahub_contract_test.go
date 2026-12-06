@@ -295,6 +295,46 @@ func TestMediaHubContractAccessCarriesTheAccountsRights(t *testing.T) {
 	}
 }
 
+// Un compte sans homonyme chez MediaHub : celui qui annonce my-requests-by-name
+// lui rend ses demandes par son nom, un plus ancien non. Le test du lien et
+// les droits du compte le disent.
+func TestAnUnknownNameFindsItsRequestsOnlyWhereMediaHubSaysSo(t *testing.T) {
+	cases := []struct {
+		name     string
+		features string
+		want     bool
+		note     string
+	}{
+		{"MediaHub à jour", `"my-requests","my-requests-by-name"`, true, "retrouve ses demandes par son nom"},
+		{"MediaHub d'avant", `"my-requests"`, false, "sans retrouver ses demandes"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			seedRequestUser(t, 1, "admin")
+			v1Stub(t, map[string]http.HandlerFunc{
+				"GET /ping": func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = w.Write([]byte(`{"status":"ok","service":"mediahub","version":"1.0.0","apiVersion":1,"features":[` + c.features +
+						`],"webhookConfigured":true,"user":{"linked":false,"id":0,"name":"admin","role":"user","can":{"request":true}}}`))
+				},
+			})
+			recorder := httptest.NewRecorder()
+			MediaHubRequestAccess(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/access", nil), nil, 1)
+			var access mediahub.Access
+			if err := json.Unmarshal(recorder.Body.Bytes(), &access); err != nil {
+				t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
+			}
+			if access.Linked || access.RequestsByName != c.want {
+				t.Fatalf("droits = %+v", access)
+			}
+			result := runLinkTest(t, `{}`)
+			if !result.OK || len(result.Notes) != 1 || !strings.Contains(result.Notes[0], "« admin »") ||
+				!strings.Contains(result.Notes[0], c.note) {
+				t.Fatalf("réserves = %+v", result)
+			}
+		})
+	}
+}
+
 func TestSeasonChoiceFollowsMediaHubsAllSeasonsSetting(t *testing.T) {
 	cases := []struct {
 		name string

@@ -201,10 +201,12 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce
   qui vient d'arriver et le temps mis, que la carte de « Mes demandes » garde affichés.
 * `GET /api/requests/access` (`request_media`, ADR-0089) — `{ "service", "version"?, "linked",
-  "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les droits du compte
-  MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr : ceux du compte de
-  même nom, sinon du compte de la clé). `readAllRequests`, `moderate`, `delete` et
+  "requestsByName", "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les
+  droits du compte MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr :
+  ceux du compte de même nom, sinon du compte de la clé). `readAllRequests`, `moderate`, `delete` et
   `interactiveSearch` ne sont vrais que pour qui a aussi `manage_settings` chez Onyx.
+  `requestsByName` : MediaHub rend ses demandes à un compte sans homonyme chez lui, par son nom (la
+  fonction `my-requests-by-name` de son ping) ; faux, elles partent sans se retrouver.
 * `GET /api/requests/progress?tmdbId=&type=movie|tv` (`request_media`) — le téléchargement et
   l'import du titre, lus chez MediaHub (`GET /progress/:tmdbId`) : `{ "active", "downloading",
   "download": { "progress", "timeleft", "speed", "size", "sizeLeft", "releaseTitle" } | null,

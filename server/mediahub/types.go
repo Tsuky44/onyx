@@ -1,5 +1,7 @@
 package mediahub
 
+import "slices"
+
 // Les messages de l'API d'intégration v1 de MediaHub, tels qu'Onyx les lit.
 // Les exemples réels sont épinglés dans contract/mediahub/ (ADR-0089).
 
@@ -149,4 +151,15 @@ type Ping struct {
 	// saisons ». Absent chez un MediaHub d'avant ce champ : nil.
 	RequestAllSeasons *bool     `json:"requestAllSeasons"`
 	User              *PingUser `json:"user"`
+}
+
+// requestsByNameFeature est la fonction du ping d'un MediaHub qui retrouve par
+// son nom les demandes d'un compte sans homonyme chez lui.
+const requestsByNameFeature = "my-requests-by-name"
+
+// RequestsByName : un compte que MediaHub ne connaît pas y retrouve quand
+// même ses demandes. Faux chez un MediaHub plus ancien, qui les laisse partir
+// sans les lui rendre.
+func (p Ping) RequestsByName() bool {
+	return slices.Contains(p.Features, requestsByNameFeature)
 }

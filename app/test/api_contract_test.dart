@@ -440,6 +440,7 @@ void main() {
     final access = RequestAccess.fromJson(_contract('requests_access'));
     expect(access.service, 'mediahub');
     expect(access.linked, isTrue);
+    expect(access.requestsByName, isTrue);
     expect(access.canModerate && access.canReadAll && access.canDelete, isTrue);
     expect(access.canInteractiveSearch, isTrue);
     expect(access.canRetryImport, isTrue);

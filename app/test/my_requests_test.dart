@@ -498,6 +498,35 @@ void main() {
     expect(find.text('Aucune demande'), findsOneWidget);
   });
 
+  testWidgets(
+      'un compte sans homonyme n’est prévenu que si MediaHub ne lui rend pas '
+      'ses demandes', (tester) async {
+    Future<void> open({required bool byName}) async {
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        key: ValueKey(byName),
+        value: _Api(const [],
+            access: RequestAccess(
+              service: 'mediahub',
+              linked: false,
+              requestsByName: byName,
+              canRequest: true,
+              canReadAll: false,
+              canModerate: false,
+              canDelete: false,
+            )),
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    final notice = find.textContaining('ne se retrouvent pas ici');
+    await open(byName: false);
+    expect(notice, findsOneWidget);
+    await open(byName: true);
+    expect(notice, findsNothing);
+    expect(find.text('Aucune demande'), findsOneWidget);
+  });
+
   test('lit un lot de MediaHub : saisons, refus et raison d’attente', () {
     final request = MyRequest.fromJson({
       'requestIds': [41, 42],

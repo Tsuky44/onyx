@@ -97,7 +97,12 @@ func mediaHubV1LinkResult(lang string, ping mediahub.Ping, as mediahub.Account) 
 		message = i18n.T(lang, "MediaHub {0} répond et accepte la clé.", ping.Version)
 	}
 	var notes []string
-	if as.Username != "" && (ping.User == nil || !ping.User.Linked) {
+	switch {
+	case as.Username == "" || (ping.User != nil && ping.User.Linked):
+	case ping.RequestsByName():
+		notes = append(notes, i18n.T(lang, "Aucun compte MediaHub ne s'appelle « {0} » : un nom inconnu demande et "+
+			"retrouve ses demandes par son nom, avec les seuls droits d'un compte sans rôle.", as.Username))
+	default:
 		notes = append(notes, i18n.T(lang, "Aucun compte MediaHub ne s'appelle « {0} » : MediaHub retrouve chaque compte "+
 			"d'Onyx par son nom, et un nom inconnu peut demander sans retrouver ses demandes.", as.Username))
 	}

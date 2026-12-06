@@ -15,6 +15,7 @@ var en = map[string]string{
 	"État de lecture invalide":                  "Invalid playback state",
 	"Paramètre « since » invalide":              "Invalid \"since\" parameter",
 	"Aucun compte Emby lié":                     "No Emby account linked",
+	"Aucun compte MediaHub ne s'appelle « {0} » : un nom inconnu demande et retrouve ses demandes par son nom, avec les seuls droits d'un compte sans rôle.": "No MediaHub account is named \"{0}\": an unknown name can make requests and finds them again by its name, with only the rights of an account without a role.",
 	"Aucun compte MediaHub ne s'appelle « {0} » : MediaHub retrouve chaque compte d'Onyx par son nom, et un nom inconnu peut demander sans retrouver ses demandes.":                  "No MediaHub account is named \"{0}\": MediaHub matches each Onyx account by name, and an unknown name can make requests without ever seeing them again.",
 	"Aucun compte {0} ne s'appelle « {1} » : ce compte, comme tout compte d'Onyx sans homonyme, agit par le compte de la clé (« {2} »), dont il partage les demandes et les droits.": "No {0} account is named \"{1}\": this account, like every Onyx account without a namesake, acts through the key's account (\"{2}\"), sharing its requests and permissions.",
 	"Aucun titre correspondant sur TMDB":                                                                         "No matching title found on TMDB",

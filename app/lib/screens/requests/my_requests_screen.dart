@@ -328,7 +328,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               ],
             ),
           ),
-        if (!_access.linked && _scope == _Scope.mine)
+        if (_unlinkedNotice)
           Padding(
             padding: EdgeInsets.fromLTRB(padding, 12, padding, 0),
             child: Text(
@@ -351,9 +351,15 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  /// Ce que vaut un compte sans homonyme chez le compagnon : MediaHub ne
-  /// retrouve pas ses demandes, Overseerr et Jellyseerr les rangent avec
-  /// celles du compte de la clé (ADR-0136).
+  /// Le compte n'a pas d'homonyme chez le compagnon, et « Les miennes » n'est
+  /// pas ce qu'il attend. Un MediaHub qui retrouve ses demandes par son nom
+  /// n'a rien à lui dire.
+  bool get _unlinkedNotice =>
+      _scope == _Scope.mine && !_access.linked && !_access.requestsByName;
+
+  /// Ce que vaut un compte sans homonyme chez le compagnon : un MediaHub
+  /// d'avant ne retrouve pas ses demandes, Overseerr et Jellyseerr les rangent
+  /// avec celles du compte de la clé (ADR-0136).
   String _unlinkedText(RequestService service) => service.isSeerr
       ? tr(
           '{0} n’a pas de compte à votre nom : vos demandes passent par le '
