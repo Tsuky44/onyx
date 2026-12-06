@@ -7,7 +7,10 @@ import '../../theme/lite_mode.dart';
 import '../../tv/tv_focus.dart';
 import '../../tv/tv_focus_ring.dart';
 import '../../tv/tv_mode.dart';
+import '../../utils/app_platform.dart';
 import 'app_network_image.dart';
+import 'poster_flip/poster_flip_menu.dart' show PosterFlipSource;
+import 'poster_more_button.dart';
 import 'pressable.dart';
 import '../../theme/app_icons.dart';
 
@@ -74,6 +77,11 @@ class PosterCard extends StatefulWidget {
   /// champ pendant que les flèches parcourent la grille (ADR-0139).
   final PosterHighlight highlight;
 
+  /// Le menu de l'affiche : clic droit, appui long, « ⋯ » au survol d'une
+  /// souris, touche menu de la télécommande. Reçoit de quoi retourner
+  /// l'affiche sur place (`showPosterFlipMenu`). Nul, la carte n'a pas de menu.
+  final void Function(PosterFlipSource source)? onMenu;
+
   const PosterCard({
     super.key,
     required this.posterUrl,
@@ -91,6 +99,7 @@ class PosterCard extends StatefulWidget {
     this.onPrefetch,
     this.scrollAlignment = 0.5,
     this.highlight = PosterHighlight.none,
+    this.onMenu,
   });
 
   static const double radius = 12;
@@ -132,6 +141,13 @@ class PosterCard extends StatefulWidget {
 class _PosterCardState extends State<PosterCard> {
   bool _hovered = false;
   bool _focused = false;
+
+  /// L'affiche telle qu'on la voit, soulevée par le focus ([PosterLift]) :
+  /// c'est elle que le menu retourne.
+  final _faceKey = GlobalKey();
+
+  void _openMenu() => widget.onMenu
+      ?.call(PosterFlipSource(key: _faceKey, poster: _posterImage()));
 
   /// Hover and D-pad focus are the same state as far as this card is concerned:
   /// "the user is pointing at me". One flag drives one highlight, so the mouse
@@ -187,8 +203,11 @@ class _PosterCardState extends State<PosterCard> {
   Widget build(BuildContext context) {
     final compact = widget.compact;
 
+    final hasMenu = widget.onMenu != null;
+
     return TvFocusable(
       onSelect: widget.onTap,
+      onContextMenu: hasMenu ? _openMenu : null,
       autofocus: widget.autofocus,
       borderRadius: BorderRadius.circular(PosterCard.radius),
       // The artwork lights up on its own below; a ring around the title lines
@@ -212,85 +231,106 @@ class _PosterCardState extends State<PosterCard> {
           setState(() => _hovered = false);
           _cancelPrefetch();
         },
-        child: Pressable(
-          onTap: widget.onTap,
-          // Touch has no hover: the press itself is the earliest signal, a
-          // hundred-odd ms before the tap is confirmed.
-          onTapDown: widget.onPrefetch == null ? null : _prefetchNow,
-          builder: (context, pressed) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _maybeLabelled(PressScale(
-                  pressed: pressed,
-                  child: PosterLift(
-                    active: _active,
-                    focused: _focused,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ClipRRect(
-                          borderRadius:
-                              BorderRadius.circular(PosterCard.radius),
-                          child: _poster(),
-                        ),
-                        PosterHoverOverlay(
-                          active: _active,
-                          focused: _focused ||
-                              widget.highlight == PosterHighlight.ringed,
-                          showPlay: false,
-                        ),
-                        if (widget.hoverDetails != null)
-                          PosterHoverDetails(
+        child: GestureDetector(
+          onSecondaryTapDown: hasMenu ? (_) => _openMenu() : null,
+          onLongPressStart: hasMenu ? (_) => _openMenu() : null,
+          child: Pressable(
+            onTap: widget.onTap,
+            // Touch has no hover: the press itself is the earliest signal, a
+            // hundred-odd ms before the tap is confirmed.
+            onTapDown: widget.onPrefetch == null ? null : _prefetchNow,
+            builder: (context, pressed) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _maybeLabelled(PressScale(
+                    pressed: pressed,
+                    child: PosterLift(
+                      active: _active,
+                      focused: _focused,
+                      child: Stack(
+                        key: _faceKey,
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(PosterCard.radius),
+                            child: _poster(),
+                          ),
+                          PosterHoverOverlay(
                             active: _active,
-                            // Le texte s'arrête au-dessus de la barre de
-                            // progression, qui reste lisible sous le cartouche.
-                            bottomClearance:
-                                widget.footerOverlay == null ? 0 : 8,
-                            child: widget.hoverDetails!,
+                            focused: _focused ||
+                                widget.highlight == PosterHighlight.ringed,
+                            showPlay: false,
                           ),
-                        ...widget.overlays,
-                        if (widget.footerOverlay != null)
-                          Positioned(
-                            left: PosterCard.overlayInset,
-                            right: PosterCard.overlayInset,
-                            bottom: PosterCard.overlayInset,
-                            child: widget.footerOverlay!,
-                          ),
-                      ],
+                          if (widget.hoverDetails != null)
+                            PosterHoverDetails(
+                              active: _active,
+                              // Le texte s'arrête au-dessus de la barre de
+                              // progression, qui reste lisible sous le cartouche.
+                              bottomClearance:
+                                  widget.footerOverlay == null ? 0 : 8,
+                              child: widget.hoverDetails!,
+                            ),
+                          ...widget.overlays,
+                          if (widget.footerOverlay != null)
+                            Positioned(
+                              left: PosterCard.overlayInset,
+                              right: PosterCard.overlayInset,
+                              bottom: PosterCard.overlayInset,
+                              child: widget.footerOverlay!,
+                            ),
+                          // À la souris seulement, et à gauche : la pastille
+                          // « vu » tient le coin droit. Le doigt a l'appui
+                          // long, la télécommande sa touche menu ; un « ⋯ »
+                          // sur chaque affiche d'une grille de téléphone la
+                          // couvrirait de boutons.
+                          if (hasMenu &&
+                              !TvScope.of(context) &&
+                              !AppPlatform.isMobile)
+                            Positioned(
+                              top: PosterCard.overlayInset - 4,
+                              left: PosterCard.overlayInset - 4,
+                              child: PosterMoreButton(
+                                visible: _active,
+                                onPressed: (_) => _openMenu(),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )),
+                ),
+                if (widget.showMeta) ...[
+                  SizedBox(height: compact ? 7 : 9),
+                  Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 13 : 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      letterSpacing: -0.1,
+                      color: widget.dimmed
+                          ? AppColors.textSecondary
+                          : AppColors.textPrimary,
                     ),
                   ),
-                )),
-              ),
-              if (widget.showMeta) ...[
-                SizedBox(height: compact ? 7 : 9),
-                Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 13 : 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                    letterSpacing: -0.1,
-                    color: widget.dimmed
-                        ? AppColors.textSecondary
-                        : AppColors.textPrimary,
+                  const SizedBox(height: 3),
+                  Text(
+                    widget.subtitle ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 11 : 12,
+                      height: 1.2,
+                      color: AppColors.textMuted,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  widget.subtitle ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 11 : 12,
-                    height: 1.2,
-                    color: AppColors.textMuted,
-                  ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

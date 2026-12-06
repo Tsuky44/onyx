@@ -606,6 +606,27 @@ class LibraryProvider extends ChangeNotifier {
     return results.length;
   }
 
+  /// Toute une série d'un coup, dans un sens ou dans l'autre : ce que fait
+  /// « Marquer comme vue » au dos d'une affiche de la bibliothèque.
+  ///
+  /// Les saisons puis leurs épisodes sont relus, et ceux que le serveur
+  /// possède partent dans un seul lot ([setMediasWatched]). La grille des
+  /// séries est relue ensuite : ses décomptes viennent du serveur. Renvoie le
+  /// nombre d'épisodes changés.
+  Future<int> setShowWatched(int showId, bool watched) async {
+    final seasons = await apiClient.getShowSeasons(showId);
+    final episodes = await Future.wait([
+      for (final season in seasons) apiClient.getSeasonEpisodes(season.id),
+    ]);
+    final changed = await setMediasWatched([
+      for (final season in episodes)
+        for (final episode in season)
+          if (episode.isAvailable) episode.media.id,
+    ], watched);
+    await Future.wait([loadShows(silent: true), reloadOpenLibraries()]);
+    return changed;
+  }
+
   void _patchLocalProgress(
     int mediaId, {
     required bool isFinished,

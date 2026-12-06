@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "app/lib/l10n/en.dart": {
-    "mtime": 1796592442.0448663,
-    "seen": 1796592570.7100384,
-    "ast_hash": "77309370aa1de877fbaf5c2b565f9426",
+    "mtime": 1796597243.511787,
+    "seen": 1796597847.7869606,
+    "ast_hash": "db18c86534a9e854c409ebadefe82163",
     "semantic_hash": ""
   },
   "app/lib/l10n/tr.dart": {
@@ -960,9 +960,9 @@
     "semantic_hash": ""
   },
   "app/lib/providers/library_provider.dart": {
-    "mtime": 1796587238.4991424,
-    "seen": 1796588099.6368165,
-    "ast_hash": "ce0d0bb2e3f5876f2de50bcd6162fe0f",
+    "mtime": 1796597232.928679,
+    "seen": 1796597847.787067,
+    "ast_hash": "ff3e50bea9cdabdeadb8158ce4b3f443",
     "semantic_hash": ""
   },
   "app/lib/providers/media_requests_provider.dart": {
@@ -3408,9 +3408,9 @@
     "semantic_hash": ""
   },
   "app/lib/widgets/global/media_card.dart": {
-    "mtime": 1796587238.5377738,
-    "seen": 1796588099.6406655,
-    "ast_hash": "55a79c82211a9a9e3b081395194afad2",
+    "mtime": 1796597217.2617784,
+    "seen": 1796597847.7882054,
+    "ast_hash": "7c95e2f4b209e81f7d7da4dd4cd7966b",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/media_detail_widgets.dart": {
@@ -3498,9 +3498,9 @@
     "semantic_hash": ""
   },
   "app/lib/widgets/global/poster_card.dart": {
-    "mtime": 1796587238.5377738,
-    "seen": 1796588099.640691,
-    "ast_hash": "b0abf76ee5f9b035a19d0f7e3aef5c15",
+    "mtime": 1796597217.3454463,
+    "seen": 1796597847.7882347,
+    "ast_hash": "30afc14e325dc50c5b87bb6b342cc164",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/poster_flight.dart": {
@@ -12354,15 +12354,15 @@
     "semantic_hash": ""
   },
   "app/lib/widgets/global/poster_flip/poster_flip_back.dart": {
-    "mtime": 1796587238.5377738,
-    "seen": 1796588099.6406956,
-    "ast_hash": "356161a1ac496b0a2c5f8f4e82a3c9d1",
+    "mtime": 1796597110.2134426,
+    "seen": 1796597847.7882395,
+    "ast_hash": "ff92e54a7dec1b1c53ee21e1a03a2b8d",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/poster_flip/poster_flip_menu.dart": {
-    "mtime": 1796587238.5394478,
-    "seen": 1796588099.6406965,
-    "ast_hash": "4291015874ed32c6e6f0691620c94b03",
+    "mtime": 1796597110.2174425,
+    "seen": 1796597847.7882414,
+    "ast_hash": "cc3b87e889e8cae04d251c217bd6bb37",
     "semantic_hash": ""
   },
   "app/test/poster_flip_menu_tv_test.dart": {
@@ -18225,6 +18225,24 @@
     "mtime": 1796593464.12333,
     "seen": 1796593871.901469,
     "ast_hash": "79472725c3c5d515b3b9f6b866eb9d01",
+    "semantic_hash": ""
+  },
+  "app/lib/widgets/global/media_poster_menu.dart": {
+    "mtime": 1796597217.2507524,
+    "seen": 1796597847.7882137,
+    "ast_hash": "25c764714c49adb7194ed17e9ca798b5",
+    "semantic_hash": ""
+  },
+  "app/test/media_poster_menu_test.dart": {
+    "mtime": 1796597353.2520404,
+    "seen": 1796597847.7884505,
+    "ast_hash": "bc84bdd204e839365b1b76eeaf58dc2c",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-06-fytroz-les-affiches-de-la-bibliotheque-se-retournent.md": {
+    "mtime": 1796597830.2734683,
+    "seen": 1796597847.7903354,
+    "ast_hash": "e1f4e2731ed9f5306288d9cd2f9f0a49",
     "semantic_hash": ""
   }
 }

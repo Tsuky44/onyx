@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
@@ -30,6 +31,23 @@ class PosterFlipAction<T> {
   final bool destructive;
 }
 
+/// Ce que le dos écrit sous le titre : où l'on en est, puis les actions.
+///
+/// Le dos l'écoute : une affiche de la bibliothèque se retourne tout de suite,
+/// et ce que seul le serveur sait (l'épisode à reprendre d'une série, si le
+/// titre est déjà dans une liste) s'y écrit quand il répond.
+class PosterFlipContent<T> {
+  const PosterFlipContent({
+    this.subtitle,
+    this.progress,
+    required this.actions,
+  });
+
+  final String? subtitle;
+  final double? progress;
+  final List<PosterFlipAction<T>> actions;
+}
+
 /// Le dos d'une affiche retournée : l'affiche floutée sous un voile, le titre,
 /// où l'on en est, puis les actions.
 class PosterFlipBack<T> extends StatelessWidget {
@@ -37,9 +55,7 @@ class PosterFlipBack<T> extends StatelessWidget {
     super.key,
     required this.poster,
     required this.title,
-    required this.subtitle,
-    required this.progress,
-    required this.actions,
+    required this.content,
     required this.borderRadius,
     required this.onSelected,
     this.onClose,
@@ -47,9 +63,7 @@ class PosterFlipBack<T> extends StatelessWidget {
 
   final Widget poster;
   final String title;
-  final String? subtitle;
-  final double? progress;
-  final List<PosterFlipAction<T>> actions;
+  final ValueListenable<PosterFlipContent<T>> content;
   final BorderRadius borderRadius;
   final ValueChanged<T> onSelected;
 
@@ -61,8 +75,6 @@ class PosterFlipBack<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final blurs = glassBlurs(context);
-    final progress = this.progress;
-    final subtitle = this.subtitle;
 
     return ClipRRect(
       borderRadius: borderRadius,
@@ -101,60 +113,9 @@ class PosterFlipBack<T> extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  // Le titre ne passe pas sous le bouton retour.
-                  padding: EdgeInsets.only(right: onClose == null ? 0 : 30),
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: AppType.callout,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: AppType.caption,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-                if (progress != null) ...[
-                  const SizedBox(height: 10),
-                  ProgressPill(value: progress.clamp(0.0, 1.0)),
-                ],
-                const Spacer(),
-                TvRegion.list(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < actions.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 4),
-                        _ActionTile(
-                          action: actions[i],
-                          first: i == 0,
-                          onSelected: () => onSelected(actions[i].value),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+            child: ValueListenableBuilder<PosterFlipContent<T>>(
+              valueListenable: content,
+              builder: (context, content, _) => _column(content),
             ),
           ),
           if (onClose != null)
@@ -165,6 +126,70 @@ class PosterFlipBack<T> extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _column(PosterFlipContent<T> content) {
+    final subtitle = content.subtitle;
+    final progress = content.progress;
+    final actions = content.actions;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          // Le titre ne passe pas sous le bouton retour.
+          padding: EdgeInsets.only(right: onClose == null ? 0 : 30),
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: AppType.callout,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppType.caption,
+              height: 1.3,
+            ),
+          ),
+        ],
+        if (progress != null) ...[
+          const SizedBox(height: 10),
+          ProgressPill(value: progress.clamp(0.0, 1.0)),
+        ],
+        const Spacer(),
+        TvRegion.list(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) const SizedBox(height: 4),
+                _ActionTile(
+                  // Par valeur : une action dont le libellé change
+                  // (« Dans vos listes ») garde son focus.
+                  key: ValueKey(actions[i].value),
+                  action: actions[i],
+                  first: i == 0,
+                  onSelected: () => onSelected(actions[i].value),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -227,6 +252,7 @@ class _CloseButtonState extends State<_CloseButton> {
 /// l'Apple TV : lisible de trois mètres, sans anneau de plus sur la carte.
 class _ActionTile<T> extends StatefulWidget {
   const _ActionTile({
+    super.key,
     required this.action,
     required this.first,
     required this.onSelected,

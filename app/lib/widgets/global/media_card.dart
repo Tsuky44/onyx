@@ -7,6 +7,7 @@ import '../../navigation/detail_prefetch.dart';
 import '../../services/api_client.dart';
 import '../../utils/format.dart';
 import '../../utils/poster_url.dart';
+import 'media_poster_menu.dart';
 import 'poster_card.dart';
 import 'poster_card_details.dart';
 import 'progress_pill.dart';
@@ -72,11 +73,25 @@ class MediaCard extends StatelessWidget {
     final inProgress = progress != null && progress! > 0 && progress! < 0.99;
     final badge = WatchBadge.forMedia(media, watched: watched);
 
+    void open() => openMediaDetail(context, media, item: item);
+
     return PosterCard(
       posterUrl: url,
       title: media.title,
       showMeta: false,
-      onTap: onTap ?? () => openMediaDetail(context, media, item: item),
+      onTap: onTap ?? open,
+      // Clic droit, appui long, « ⋯ », touche menu : l'affiche se retourne
+      // et porte ses actions au dos, comme une carte « Reprendre ».
+      onMenu: MediaPosterMenu.offeredFor(media)
+          ? (source) => MediaPosterMenu.open(
+                context,
+                source: source,
+                media: media,
+                item: item,
+                watched: watched,
+                onDetails: onTap ?? open,
+              )
+          : null,
       onPrefetch: () => DetailPrefetch.warm(context, media),
       compact: compact,
       autofocus: autofocus,
