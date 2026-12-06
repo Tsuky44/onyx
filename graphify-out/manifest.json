@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "app/lib/l10n/en.dart": {
-    "mtime": 1796587238.495036,
-    "seen": 1796588099.6366372,
-    "ast_hash": "13c5ec1d30cc2ad09037987bfaefbe0e",
+    "mtime": 1796592442.0448663,
+    "seen": 1796592570.7100384,
+    "ast_hash": "77309370aa1de877fbaf5c2b565f9426",
     "semantic_hash": ""
   },
   "app/lib/l10n/tr.dart": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/auth/add_user_screen.dart": {
-    "mtime": 1796587238.4998386,
-    "seen": 1796588099.6368358,
-    "ast_hash": "84e001c69f6c944b0bd5ed9045587612",
+    "mtime": 1796592457.0627244,
+    "seen": 1796592570.7102005,
+    "ast_hash": "3ccf5c735260842364ab5b2d78ab6d82",
     "semantic_hash": ""
   },
   "app/lib/screens/auth/avatar_picker_screen.dart": {
@@ -1002,15 +1002,15 @@
     "semantic_hash": ""
   },
   "app/lib/screens/auth/login_screen.dart": {
-    "mtime": 1796587238.4998386,
-    "seen": 1796588099.6368468,
-    "ast_hash": "132f52233c6000b3fa60b8baf5362bb3",
+    "mtime": 1796592469.829615,
+    "seen": 1796592570.7102075,
+    "ast_hash": "14aa171ec0bc7a3ffaa4d0d63ec02319",
     "semantic_hash": ""
   },
   "app/lib/screens/auth/phone_sign_in_panel.dart": {
-    "mtime": 1796587238.4998386,
-    "seen": 1796588099.6368496,
-    "ast_hash": "633843354e3887c6964e757179b4e739",
+    "mtime": 1796592457.0617824,
+    "seen": 1796592570.7102091,
+    "ast_hash": "ace5f7b40982e01372f0b70f0bbcf0a6",
     "semantic_hash": ""
   },
   "app/lib/screens/auth/server_choice_screen.dart": {
@@ -4500,9 +4500,9 @@
     "semantic_hash": ""
   },
   "app/test/profile_avatar_test.dart": {
-    "mtime": 1796587238.5483375,
-    "seen": 1796588099.641139,
-    "ast_hash": "0920a3a4738dca7764b995f35a6fd6d0",
+    "mtime": 1796592492.5286424,
+    "seen": 1796592570.7122278,
+    "ast_hash": "c3666910ed1f2e411f4af7d3ff8e0b8f",
     "semantic_hash": ""
   },
   "app/test/progress_revision_watch_test.dart": {
@@ -18192,9 +18192,21 @@
     "semantic_hash": ""
   },
   "docs/adr/2026-12-06-fytroz-mes-demandes-se-relit-sur-place-et-la-fiche-dit-ce-qui-est-vu.md": {
-    "mtime": 1796590039.2704906,
-    "seen": 1796590066.839809,
-    "ast_hash": "b8268936a642b5e4a0166ac18192dde1",
+    "mtime": 1796590859.8759122,
+    "seen": 1796592570.7148461,
+    "ast_hash": "0f30a4dacb0ec6c606b19cdc8657011f",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/auth/widgets/phone_sign_in_split.dart": {
+    "mtime": 1796592442.0433576,
+    "seen": 1796592570.7102191,
+    "ast_hash": "b5f3f1e890b594e0372730bd5e0db56c",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-06-fytroz-ajouter-un-utilisateur-propose-le-qr.md": {
+    "mtime": 1796592551.7317603,
+    "seen": 1796592570.714844,
+    "ast_hash": "159e94c9b3e7c85122f509b734f2fb1e",
     "semantic_hash": ""
   }
 }

@@ -42,12 +42,18 @@ class PhoneSignInPanel extends StatefulWidget {
   /// Overrides the network listener. Only tests pass this.
   final TvLinkSession Function()? createLinkSession;
 
+  /// Called once the phone's session is the app's. The sign-in screen needs
+  /// nothing: the app leaves it by itself. A screen pushed over an open
+  /// session, such as adding a user, closes on it.
+  final VoidCallback? onSignedIn;
+
   const PhoneSignInPanel({
     super.key,
     required this.serverUrl,
     this.probing = false,
     this.directLink,
     this.createLinkSession,
+    this.onSignedIn,
   });
 
   /// How this device is named on the phone that approves it.
@@ -182,6 +188,7 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
     final auth = context.read<AuthProvider>();
     await apiClient.setConnection(payload.serverUrl);
     await auth.adoptPairedSession(token: payload.token, user: payload.user);
+    if (mounted) widget.onSignedIn?.call();
   }
 
   Future<void> _open() async {
@@ -250,6 +257,7 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
       await apiClient.setConnection(server);
     }
     await auth.adoptPairedSession(token: status.token!, user: status.user!);
+    if (mounted) widget.onSignedIn?.call();
   }
 
   @override

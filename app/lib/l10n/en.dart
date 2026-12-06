@@ -1368,6 +1368,7 @@ const Map<String, String> kEnglish = <String, String>{
       'Enter the address and the username.',
   'Reprendre': 'Resume',
   'Reprendre la lecture': 'Continue watching',
+  'ou': 'or',
   'ou lecture/pause sur la télécommande': 'or press play/pause on the remote',
   'Reprendre la lecture ici': 'Resume playback here',
   'Reprendre le téléchargement': 'Resume the download',
