@@ -264,7 +264,7 @@ type catalogItem struct {
 
 // TmdbRequestDetails handles GET /api/requests/media/:id.
 // It fetches rich media details directly from TMDB via the existing indexer.
-func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, _ int) {
+func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
 	apiKey := tmdbRequestAPIKey()
@@ -308,6 +308,9 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		// AvailableEpisodes : les épisodes que la bibliothèque détient, pour
 		// dire combien il en reste à venir.
 		AvailableEpisodes int `json:"availableEpisodes,omitempty"`
+
+		// WatchedEpisodes : ceux que le compte a finis (watchedRequestEpisodes).
+		WatchedEpisodes int `json:"watchedEpisodes,omitempty"`
 
 		// Requested : MediaHub suit déjà la saison (demandée, en cours, en
 		// partie là). Le statut final peut dire « partielle » sans que rien
@@ -454,6 +457,12 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 				seasons[i].AvailableEpisodes = heldCount
 				seasonStatuses[i] = seasons[i].Status
 			}
+			if len(heldEpisodes) > 0 {
+				watched := watchedRequestEpisodes(tmdbID, userID)
+				for i := range seasons {
+					seasons[i].WatchedEpisodes = len(watched[seasons[i].Number])
+				}
+			}
 			held := len(heldEpisodes) > 0
 			status = showStatusFor(hubStatusBesideLibrary(status, requestState, held), held, seasonStatuses)
 		}
@@ -549,7 +558,7 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 
 // TmdbRequestSeasonEpisodes handles GET /api/requests/media/:id/seasons/:num/episodes.
 // It returns TMDB episode metadata for a given TV season (lazy-loaded by the client).
-func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httprouter.Params, _ int) {
+func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
 	apiKey := tmdbRequestAPIKey()
@@ -616,8 +625,11 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		AirDate     string  `json:"airDate,omitempty"`
 		Runtime     int     `json:"runtime,omitempty"`
 		VoteAverage float64 `json:"rating"`
+		// Watched : le compte a fini cet épisode dans la bibliothèque.
+		Watched bool `json:"watched,omitempty"`
 	}
 
+	watched := watchedRequestEpisodes(tmdbID, userID)[seasonNum]
 	episodes := make([]episodeInfo, 0, len(tmdbResp.Episodes))
 	for _, ep := range tmdbResp.Episodes {
 		still := ""
@@ -641,6 +653,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 			AirDate:     ep.AirDate,
 			Runtime:     runtime,
 			VoteAverage: ep.VoteAverage,
+			Watched:     watched[ep.EpisodeNumber],
 		})
 	}
 

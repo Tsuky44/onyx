@@ -90,6 +90,9 @@ class _RequestSeasonListState extends State<RequestSeasonList> {
       requested: _isRequested(season.status),
       missing: season.status.canRequest,
       missingBadge: true,
+      // Le tour de la bulle se remplit de ce que le compte a vu, comme sur la
+      // fiche de la série.
+      watched: season.watchedFraction,
       // La fiche au survol dit déjà tout ça.
       tooltip: null,
     );
@@ -107,6 +110,9 @@ class _RequestSeasonListState extends State<RequestSeasonList> {
           season.episodeCount > 1
               ? tr('{0} épisodes', [season.episodeCount])
               : tr('1 épisode'),
+        if (season.watchedEpisodes > 0)
+          trPlural(season.watchedEpisodes, '{0} vu sur {1}',
+              '{0} vus sur {1}', [season.episodeCount]),
         if (_isRequested(season.status))
           tr('demandée')
         else if (season.status.canRequest)

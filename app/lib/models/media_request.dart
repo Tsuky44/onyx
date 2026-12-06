@@ -133,6 +133,9 @@ class RequestSeason {
   /// Les épisodes que la bibliothèque détient déjà.
   final int availableEpisodes;
 
+  /// Les épisodes que le compte a finis dans la bibliothèque.
+  final int watchedEpisodes;
+
   /// MediaHub suit déjà la saison : « partielle » ne veut alors pas dire
   /// qu'il reste à la demander (une saison qui sort reçoit ses épisodes
   /// d'elle-même).
@@ -151,6 +154,7 @@ class RequestSeason {
     this.airDate,
     this.overview = '',
     this.availableEpisodes = 0,
+    this.watchedEpisodes = 0,
     this.requested = false,
     this.resendable = false,
   });
@@ -165,6 +169,7 @@ class RequestSeason {
       airDate: json['airDate'] as String?,
       overview: json['overview'] as String? ?? '',
       availableEpisodes: json['availableEpisodes'] as int? ?? 0,
+      watchedEpisodes: json['watchedEpisodes'] as int? ?? 0,
       requested: json['requested'] as bool? ?? false,
       resendable: json['resendable'] as bool? ?? false,
     );
@@ -181,6 +186,11 @@ class RequestSeason {
     final left = episodeCount - availableEpisodes;
     return left > 0 ? left : null;
   }
+
+  /// La part de la saison déjà vue (0 à 1), pour le tour de sa bulle.
+  double get watchedFraction => episodeCount <= 0
+      ? 0
+      : (watchedEpisodes / episodeCount).clamp(0.0, 1.0);
 
   /// L'année de première diffusion, sous le nom de la saison.
   int? get year => airDate == null || airDate!.length < 4
@@ -202,6 +212,9 @@ class RequestEpisode {
   final int runtime;
   final double rating;
 
+  /// Le compte a fini cet épisode dans la bibliothèque.
+  final bool watched;
+
   const RequestEpisode({
     required this.id,
     required this.number,
@@ -211,6 +224,7 @@ class RequestEpisode {
     required this.airDate,
     required this.runtime,
     required this.rating,
+    this.watched = false,
   });
 
   factory RequestEpisode.fromJson(Map<String, dynamic> json) {
@@ -223,6 +237,7 @@ class RequestEpisode {
       airDate: json['airDate'] as String?,
       runtime: json['runtime'] as int? ?? 0,
       rating: (json['rating'] as num? ?? 0).toDouble(),
+      watched: json['watched'] as bool? ?? false,
     );
   }
 
