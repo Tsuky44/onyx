@@ -84,6 +84,12 @@ final _items = [
   _parsed(_item(4, 'Brazil', date: '1985-02-20', mediaId: 72)),
 ];
 
+/// Les mêmes, ajoutés l'un après l'autre : Brazil le premier, Heat le dernier.
+final _dated = [
+  for (final (i, item) in _seed().indexed)
+    _parsed({...item, 'added_at': '2026-10-${19 - i}T20:00:00Z'}),
+];
+
 /// Un serveur à deux listes : la 2 (`items`) et la 1 (« À regarder plus
 /// tard », vide). [requests] garde ce qui lui a été demandé ; [failCopy] fait
 /// refuser l'ajout de ces titres à la liste 1.
@@ -147,7 +153,7 @@ void main() {
 
   group('les onglets et le tri', () {
     test('« À voir » est ce que le serveur a et que le compte n’a pas vu', () {
-      final shown = arrangeListItems(_items, filter: WatchListFilter.toWatch);
+      final shown = arrangeListItems(_dated, filter: WatchListFilter.toWatch);
       expect(shown.map((i) => i.title), ['Alien', 'Brazil']);
     });
 
@@ -171,26 +177,64 @@ void main() {
       expect(counts[WatchListFilter.toRequest], 1);
     });
 
-    test('le tri par défaut garde l’ordre du serveur, « en premier » l’inverse',
-        () {
-      expect(arrangeListItems(_items).map((i) => i.title),
+    List<String> sorted(WatchListSort sort, {required bool ascending}) => [
+          for (final i in arrangeListItems(_dated,
+              order: WatchListOrder(sort, ascending: ascending)))
+            i.title
+        ];
+
+    test('sans tri choisi, les derniers ajouts viennent en tête', () {
+      expect(arrangeListItems(_dated).map((i) => i.title),
           ['Heat', 'Alien', 'Dune', 'Brazil']);
-      expect(
-          arrangeListItems(_items, sort: WatchListSort.oldest)
-              .map((i) => i.title),
-          ['Brazil', 'Dune', 'Alien', 'Heat']);
     });
 
-    test('le tri par titre ignore la casse, celui par année va du plus récent',
-        () {
-      expect(
-          arrangeListItems(_items, sort: WatchListSort.title)
-              .map((i) => i.title),
+    test('chaque critère se lit dans les deux sens', () {
+      expect(sorted(WatchListSort.added, ascending: true),
+          ['Brazil', 'Dune', 'Alien', 'Heat']);
+      expect(sorted(WatchListSort.added, ascending: false),
+          ['Heat', 'Alien', 'Dune', 'Brazil']);
+      expect(sorted(WatchListSort.title, ascending: true),
           ['Alien', 'Brazil', 'Dune', 'Heat']);
-      expect(
-          arrangeListItems(_items, sort: WatchListSort.year)
-              .map((i) => i.title),
+      expect(sorted(WatchListSort.title, ascending: false),
+          ['Heat', 'Dune', 'Brazil', 'Alien']);
+      expect(sorted(WatchListSort.year, ascending: true),
+          ['Alien', 'Brazil', 'Heat', 'Dune']);
+      expect(sorted(WatchListSort.year, ascending: false),
           ['Dune', 'Heat', 'Brazil', 'Alien']);
+    });
+
+    test('un titre sans date reste en fin de tri par année, dans les deux sens',
+        () {
+      final items = [..._dated, _parsed(_item(5, 'Zardoz', date: ''))];
+      for (final ascending in [true, false]) {
+        final order = WatchListOrder(WatchListSort.year, ascending: ascending);
+        expect(arrangeListItems(items, order: order).last.title, 'Zardoz');
+      }
+    });
+
+    test('un critère qu’on choisit part dans son sens habituel', () {
+      const recent = WatchListOrder.initial;
+      expect(recent.withSort(WatchListSort.title).ascending, isTrue);
+      expect(recent.withSort(WatchListSort.year).ascending, isFalse);
+      // Rechoisir le critère en cours ne défait pas le sens qu'on lui a donné.
+      final oldest = recent.withDirection(ascending: true);
+      expect(oldest.withSort(WatchListSort.added), oldest);
+      // L'ordre de la liste ne s'inverse pas.
+      expect(WatchListOrder.manual.withDirection(ascending: false),
+          WatchListOrder.manual);
+    });
+
+    test('le tri se range et se relit tel quel', () {
+      for (final sort in WatchListSort.values) {
+        for (final ascending in [true, false]) {
+          // L'ordre de la liste n'a qu'un sens.
+          if (!sort.hasDirection && !ascending) continue;
+          final order = WatchListOrder(sort, ascending: ascending);
+          expect(WatchListOrder.tryParse(order.encode()), order);
+        }
+      }
+      expect(WatchListOrder.tryParse('nimporte:quoi'), isNull);
+      expect(WatchListOrder.tryParse(null), isNull);
     });
 
     test('un serveur d’avant l’ADR-0159 ne marque rien comme vu', () {

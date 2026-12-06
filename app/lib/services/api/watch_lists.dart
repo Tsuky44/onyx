@@ -43,6 +43,14 @@ mixin _WatchListEndpoints {
         info.supports(ServerCapabilities.watchListMemberRoles);
   }
 
+  /// Le serveur actif range-t-il une liste par catégories ? Un « non » n'est
+  /// pas retenu, comme pour [supportsWatchLists].
+  Future<bool> supportsWatchListSections() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null && info.supports(ServerCapabilities.watchListSections);
+  }
+
   /// Les listes du compte et celles que les autres partagent. Avec
   /// [containing], chacune des listes du compte dit si elle a déjà ce titre.
   Future<WatchListsOverview> getWatchLists({ListableTitle? containing}) async {
@@ -101,6 +109,41 @@ mixin _WatchListEndpoints {
 
   Future<void> removeFromWatchList(int listId, int itemId) async {
     await _dio.delete('/api/lists/$listId/items/$itemId');
+  }
+
+  /// Ajoute une catégorie à la fin de la liste.
+  Future<WatchListSection> createWatchListSection(
+      int listId, String name) async {
+    final response =
+        await _dio.post('/api/lists/$listId/sections', data: {'name': name});
+    return WatchListSection.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
+  Future<void> renameWatchListSection(
+      int listId, int sectionId, String name) async {
+    await _dio
+        .put('/api/lists/$listId/sections/$sectionId', data: {'name': name});
+  }
+
+  /// Supprime une catégorie ; ses titres restent dans la liste, hors
+  /// catégorie.
+  Future<void> deleteWatchListSection(int listId, int sectionId) async {
+    await _dio.delete('/api/lists/$listId/sections/$sectionId');
+  }
+
+  /// Range les catégories dans cet ordre.
+  Future<void> orderWatchListSections(int listId, List<int> sectionIds) async {
+    await _dio
+        .put('/api/lists/$listId/sections', data: {'section_ids': sectionIds});
+  }
+
+  /// Range ces titres dans la catégorie [sectionId] (0 : hors catégorie),
+  /// dans cet ordre, à la suite de ceux qu'elle garde.
+  Future<void> arrangeWatchListItems(
+      int listId, int sectionId, List<int> itemIds) async {
+    await _dio.put('/api/lists/$listId/items',
+        data: {'section_id': sectionId, 'item_ids': itemIds});
   }
 
   /// Les autres comptes du serveur : ceux qu'on peut inviter.

@@ -56,12 +56,15 @@ func writeWatchListError(w http.ResponseWriter, where string, err error) {
 		writeJSONError(w, http.StatusBadRequest,
 			"Nom vide ou trop long ({0} caractères au plus, description {1}), titre ou compte inconnu",
 			watchlists.MaxNameRunes, watchlists.MaxDescRunes)
+	case errors.Is(err, watchlists.ErrDuplicate):
+		writeJSONError(w, http.StatusConflict, "Une catégorie de cette liste porte déjà ce nom")
 	case errors.Is(err, watchlists.ErrFixed):
 		writeJSONError(w, http.StatusConflict, "La liste « À regarder plus tard » ne se supprime pas")
 	case errors.Is(err, watchlists.ErrTooMany):
 		writeJSONError(w, http.StatusConflict,
-			"Limite atteinte ({0} listes, {1} titres et {2} invités par liste)",
-			watchlists.MaxListsPerOwner, watchlists.MaxItemsPerList, watchlists.MaxMembersPerList)
+			"Limite atteinte ({0} listes, {1} titres, {2} invités et {3} catégories par liste)",
+			watchlists.MaxListsPerOwner, watchlists.MaxItemsPerList, watchlists.MaxMembersPerList,
+			watchlists.MaxSectionsPerList)
 	default:
 		log.Printf("%s: %v", where, err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")

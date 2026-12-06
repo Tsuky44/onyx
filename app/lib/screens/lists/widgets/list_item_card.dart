@@ -26,6 +26,7 @@ class ListItemCard extends StatefulWidget {
     required this.onMenu,
     this.selecting = false,
     this.selected = false,
+    this.organizing = false,
     this.autofocus = false,
   });
 
@@ -38,6 +39,10 @@ class ListItemCard extends StatefulWidget {
   /// La liste est en sélection : chaque affiche porte une case.
   final bool selecting;
   final bool selected;
+
+  /// La liste se range : l'affiche se glisse. Elle porte sa poignée, et
+  /// l'appui long, qui la saisit, n'ouvre plus son menu.
+  final bool organizing;
   final bool autofocus;
 
   @override
@@ -85,7 +90,8 @@ class _ListItemCardState extends State<ListItemCard> {
       // fond dans le bouton de l'affiche et lui prend son nom.
       excludeFromSemantics: true,
       onSecondaryTapDown: (_) => widget.onMenu(_anchor),
-      onLongPressStart: (_) => widget.onMenu(_anchor),
+      onLongPressStart:
+          widget.organizing ? null : (_) => widget.onMenu(_anchor),
       child: Semantics(
         label: label,
         child: PosterCard(
@@ -127,7 +133,13 @@ class _ListItemCardState extends State<ListItemCard> {
                 bottom: PosterCard.overlayInset,
                 child: UnavailableBadge(),
               ),
-            if (showInProgress && nextCode != null)
+            if (widget.organizing)
+              const Positioned(
+                top: PosterCard.overlayInset,
+                left: PosterCard.overlayInset,
+                child: _Grip(),
+              )
+            else if (showInProgress && nextCode != null)
               Positioned(
                 top: PosterCard.overlayInset,
                 left: PosterCard.overlayInset,
@@ -141,6 +153,27 @@ class _ListItemCardState extends State<ListItemCard> {
                   : null,
         ),
       ),
+    );
+  }
+}
+
+/// La poignée d'une affiche qu'on peut glisser, quand la liste se range : le
+/// signe qu'elle se saisit, dans la matière des autres pastilles.
+class _Grip extends StatelessWidget {
+  const _Grip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black.withValues(alpha: 0.55),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: const Icon(AppIcons.dragHandle,
+          size: 14, color: AppColors.textPrimary),
     );
   }
 }

@@ -40,8 +40,11 @@ const sqlChunk = 500
 //     emplacements TMDB que le serveur n'a pas, ils laisseraient une série
 //     finie à un épisode près pour toujours (comme loadShowWatchStats).
 //
-// Le prochain titre est le premier non vu dans l'ordre d'ajout, parmi les
-// titres que le serveur a : un titre à demander ne se lance pas.
+// Le prochain titre est le premier non vu dans l'ordre de la liste, parmi les
+// titres que le serveur a : un titre à demander ne se lance pas. L'ordre de la
+// liste est celui de ses catégories, puis des titres hors catégorie, chacun
+// dans l'ordre choisi à la main, qui est celui de l'ajout tant que personne n'y
+// a touché.
 func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, error) {
 	out := map[int]listProgress{}
 	if len(listIDs) == 0 {
@@ -58,8 +61,9 @@ func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, err
 			COALESCE(NULLIF(m.poster_url, ''), r.poster_url),
 			COALESCE(NULLIF(m.release_date, ''), r.release_date)
 		FROM resolved r JOIN medias m ON m.id = r.resolved_id
+		LEFT JOIN watch_list_sections sec ON sec.id = r.section_id
 		WHERE r.resolved_id > 0
-		ORDER BY r.list_id, r.added_at, r.id`, placeholders(len(listIDs))), intArgs(listIDs)...)
+		ORDER BY r.list_id, sec.id IS NULL, sec.position, sec.id, r.position, r.id`, placeholders(len(listIDs))), intArgs(listIDs)...)
 	if err != nil {
 		return nil, fmt.Errorf("load watch list progress items: %w", err)
 	}

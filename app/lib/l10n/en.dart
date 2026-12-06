@@ -2484,7 +2484,6 @@ const Map<String, String> kEnglish = <String, String>{
   'À voir': 'To watch',
   'Vus': 'Watched',
   'À demander': 'To request',
-  'Ajoutés en premier': 'Oldest first',
   'Année': 'Year',
   'Partage…': 'Sharing…',
   'Partager…': 'Share…',
@@ -3644,4 +3643,82 @@ const Map<String, String> kEnglish = <String, String>{
       'Forward 10 seconds',
   'Arrêter la lecture':
       'Stop playback',
+  'Ordre de la liste':
+      'List order',
+  'Date d’ajout':
+      'Date added',
+  'Z → A':
+      'Z → A',
+  'Plus anciens d’abord':
+      'Oldest first',
+  'Plus récents d’abord':
+      'Newest first',
+  'Ordre':
+      'Order',
+  'Sans catégorie':
+      'Uncategorized',
+  '{0} vu':
+      '{0} watched',
+  '{0} vus':
+      '{0} watched',
+  'Déplier {0}':
+      'Expand {0}',
+  'Replier {0}':
+      'Collapse {0}',
+  'Monter {0}':
+      'Move {0} up',
+  'Descendre {0}':
+      'Move {0} down',
+  'Renommer {0}':
+      'Rename {0}',
+  'Glissez un titre ici, ou rangez-le depuis son menu':
+      'Drag a title here, or file it from its menu',
+  'Aucun titre dans cette catégorie':
+      'No titles in this category',
+  'Renommer la catégorie':
+      'Rename category',
+  'Nouvelle catégorie':
+      'New category',
+  'Nouvelle catégorie…':
+      'New category…',
+  'Phase 1':
+      'Phase 1',
+  'Ranger dans':
+      'File in',
+  'Ranger dans…':
+      'File in…',
+  'Ranger':
+      'File',
+  'Son titre reste dans la liste, sans catégorie.':
+      'Its title stays in the list, uncategorized.',
+  'Ses {0} titres restent dans la liste, sans catégorie.':
+      'Its {0} titles stay in the list, uncategorized.',
+  'Appui long sur une affiche pour la glisser où vous voulez.':
+      'Press and hold a poster to drag it where you want.',
+  'Glissez une affiche pour la ranger où vous voulez.':
+      'Drag a poster to put it where you want.',
+  'Organiser la liste':
+      'Organize list',
+  'Catégories et ordre des titres':
+      'Categories and title order',
+  'La catégorie n’a pas pu être créée. Réessayez.':
+      'The category couldn’t be created. Try again.',
+  'La catégorie n’a pas pu être renommée.':
+      'The category couldn’t be renamed.',
+  'La catégorie n’a pas pu être supprimée.':
+      'The category couldn’t be deleted.',
+  'L’ordre des catégories n’a pas pu être enregistré.':
+      'The category order couldn’t be saved.',
+  'Les titres n’ont pas pu être rangés.':
+      'The titles couldn’t be filed.',
+  'Le titre n’a pas pu être rangé.':
+      'The title couldn’t be filed.',
+  '{0} titre sorti de sa catégorie':
+      '{0} title removed from its category',
+  '{0} titres sortis de leur catégorie':
+      '{0} titles removed from their category',
+  '{0} titre rangé dans « {1} »':
+      '{0} title filed in “{1}”',
+  '{0} titres rangés dans « {1} »':
+      '{0} titles filed in “{1}”',
 };

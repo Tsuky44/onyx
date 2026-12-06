@@ -81,6 +81,17 @@ abstract final class AppIcons {
       IconData(0xe136, fontFamily: _regular); // caretDown
   static const IconData sort =
       IconData(0xe140, fontFamily: _regular); // caretUpDown
+  // Ranger : monter, descendre, saisir pour glisser, replier.
+  static const IconData moveUp =
+      IconData(0xe08e, fontFamily: _regular); // arrowUp
+  static const IconData moveDown =
+      IconData(0xe03e, fontFamily: _regular); // arrowDown
+  static const IconData dragHandle =
+      IconData(0xeae2, fontFamily: _regular); // dotsSixVertical
+  static const IconData collapse =
+      IconData(0xe13c, fontFamily: _regular); // caretUp
+  static const IconData newSection =
+      IconData(0xe258, fontFamily: _regular); // folderPlus
   // Les deux extrémités du menu d'affichage des grilles d'affiches.
   static const IconData postersSmall =
       IconData(0xe1fc, fontFamily: _regular); // dotsNine

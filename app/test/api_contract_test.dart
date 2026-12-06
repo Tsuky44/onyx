@@ -359,6 +359,23 @@ void main() {
     expect(item.mediaId, isPositive);
     expect(item.media, isNotNull);
     expect(item.media!.media.id, isPositive);
+    // Les catégories et l'ordre choisi à la main (ADR
+    // 2026-12-06-fytroz-les-listes-se-rangent-par-categories).
+    expect(
+      ServerCapabilities.tryParse(_contract('ping'))!
+          .supports(ServerCapabilities.watchListSections),
+      isTrue,
+    );
+    expect(item.sectionId, isPositive);
+    expect(item.position, isPositive);
+    final section = detail.sections.single;
+    expect(section.id, isPositive);
+    expect(section.name, 'name-value');
+    expect(section.position, isPositive);
+    final created =
+        WatchListSection.fromJson(_contract('watch_list_section'));
+    expect(created.id, isPositive);
+    expect(created.name, 'name-value');
 
     final added = WatchListItem.fromJson(_contract('watch_list_item'));
     expect(added.mediaType, WatchListMediaType.movie);

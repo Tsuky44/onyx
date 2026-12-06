@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +8,7 @@ import '../../navigation/detail_flight.dart';
 import '../../navigation/play_link.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/watch_lists_provider.dart';
+import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../tv/nav/tv_back.dart';
@@ -25,12 +25,17 @@ import '../../widgets/global/watch_list_editor_dialog.dart';
 import '../../widgets/global/watch_list_members_sheet.dart';
 import '../requests/request_availability.dart';
 import '../requests/request_detail_launch.dart';
+import 'hooks/drag_auto_scroll.dart';
 import 'list_detail_view.dart';
+import 'list_order_store.dart';
+import 'list_section_actions.dart';
 import 'widgets/list_detail_actions.dart';
 import 'widgets/list_detail_header.dart';
 import 'widgets/list_detail_toolbar.dart';
 import 'widgets/list_item_card.dart';
+import 'widgets/list_organize_bar.dart';
 import 'widgets/list_progress.dart';
+import 'widgets/list_sections_sliver.dart';
 import 'widgets/list_selection_bar.dart';
 import 'widgets/list_target_picker.dart';
 
@@ -40,7 +45,10 @@ import 'widgets/list_target_picker.dart';
 ///
 /// L'en-tête dit où la liste en est et lance le prochain titre ; les onglets
 /// rangent les titres (À voir, Vus, À demander) et la sélection permet d'en
-/// déplacer, d'en copier ou d'en retirer plusieurs (ADR-0160).
+/// déplacer, d'en copier ou d'en retirer plusieurs (ADR-0160). Les titres se
+/// lisent sous les catégories de la liste, dans le tri que la liste retient
+/// sur cet appareil ; « Organiser » range catégories et titres à la main (ADR
+/// 2026-12-06-fytroz-les-listes-se-rangent-par-categories).
 class ListDetailScreen extends StatefulWidget {
   const ListDetailScreen({super.key, required this.listId, this.initial});
 
@@ -55,29 +63,51 @@ class ListDetailScreen extends StatefulWidget {
 
 class _ListDetailScreenState extends State<ListDetailScreen> {
   WatchListFilter _filter = WatchListFilter.all;
-  WatchListSort _sort = WatchListSort.recent;
+  WatchListOrder _order = WatchListOrder.initial;
 
   /// En sélection : toucher une affiche la coche au lieu de l'ouvrir. Un mode
   /// plutôt qu'un appui long, que la télécommande n'a pas.
   bool _selecting = false;
   final Set<int> _selected = {};
 
+  /// La liste se range : toutes ses affiches, dans l'ordre de la liste, se
+  /// glissent, et les catégories portent leurs commandes.
+  bool _organizing = false;
+
+  /// Les catégories repliées (0 : hors catégorie), le temps de cette
+  /// ouverture de la liste.
+  final Set<int> _collapsed = {};
+
+  final ScrollController _scroll = ScrollController();
+  late final DragAutoScroll _dragScroll = DragAutoScroll(_scroll);
+  late final ListSectionActions _sections =
+      ListSectionActions(this, _provider, widget.listId);
+  late final String _server = context.read<ApiClient>().baseUrl;
+
   WatchListsProvider get _provider => context.read<WatchListsProvider>();
 
   @override
   void initState() {
     super.initState();
+    ListOrderStore.read(_server, widget.listId).then((saved) {
+      if (saved != null && mounted && !_organizing) {
+        setState(() => _order = saved);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _provider.loadDetail(widget.listId, silent: true);
     });
   }
 
-  static String _errorText(Object error, String fallback) {
-    final data = error is DioException ? error.response?.data : null;
-    return data is Map && data['error'] != null
-        ? data['error'].toString()
-        : fallback;
+  @override
+  void dispose() {
+    _dragScroll.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
+
+  static String _errorText(Object error, String fallback) =>
+      listErrorText(error, fallback);
 
   void _showError(String message) =>
       showOnyxToast(context, message, error: true);
@@ -85,7 +115,47 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   void _setSelecting(bool on) => setState(() {
         _selecting = on;
         _selected.clear();
+        if (on) _organizing = false;
       });
+
+  /// Le tri vaut pour cette liste jusqu'à ce qu'on en change : l'appareil le
+  /// retient.
+  void _setOrder(WatchListOrder order) {
+    if (order == _order) return;
+    setState(() => _order = order);
+    ListOrderStore.write(_server, widget.listId, order);
+  }
+
+  /// Ranger se fait sur toute la liste, dans son ordre : l'onglet et le tri
+  /// s'effacent, et l'ordre de la liste reste le tri en sortant, pour qu'on
+  /// voie ce qu'on vient de ranger.
+  void _setOrganizing(bool on) {
+    _dragScroll.stop();
+    setState(() {
+      _organizing = on;
+      if (on) {
+        _selecting = false;
+        _selected.clear();
+        _filter = WatchListFilter.all;
+        _collapsed.clear();
+      }
+    });
+    if (on) _setOrder(WatchListOrder.manual);
+  }
+
+  void _toggleSection(int sectionId) => setState(() {
+        if (!_collapsed.remove(sectionId)) _collapsed.add(sectionId);
+      });
+
+  /// « Ranger dans… » pour ces titres ; la sélection se ferme une fois qu'ils
+  /// le sont.
+  Future<void> _file(List<WatchListItem> items,
+      {required BuildContext anchor}) async {
+    final sections =
+        _provider.detail(widget.listId)?.sections ?? const <WatchListSection>[];
+    final done = await _sections.file(items, anchor: anchor, sections: sections);
+    if (done && mounted && _selecting) _setSelecting(false);
+  }
 
   void _toggle(WatchListItem item) => setState(() {
         if (!_selected.remove(item.id)) _selected.add(item.id);
@@ -288,6 +358,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       case ListAction.share:
         // « À regarder plus tard » n'y a que le choix de qui la voit.
         showWatchListMembersSheet(context, list);
+      case ListAction.organize:
+        _setOrganizing(true);
       case ListAction.select:
         _setSelecting(true);
       case ListAction.removeWatched:
@@ -310,8 +382,10 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     final pick = await showOnyxMenu<ItemAction>(
       context: context,
       anchorKey: anchor,
-      items:
-          itemMenuItems(item, canEdit: list.canEdit, hasOtherLists: hasOthers),
+      items: itemMenuItems(item,
+          canEdit: list.canEdit,
+          hasOtherLists: hasOthers,
+          canFile: provider.supportsSections),
     );
     if (pick == null || !mounted) return;
     switch (pick.value) {
@@ -319,6 +393,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         await _play(item.mediaId, item.mediaType);
       case ItemAction.details:
         await _open(anchor.currentContext ?? context, item);
+      case ItemAction.file:
+        await _file([item], anchor: anchor.currentContext ?? context);
       case ItemAction.move:
         await _transfer([item],
             move: true, anchor: anchor.currentContext ?? context);
@@ -337,10 +413,25 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     final list =
         detail?.list ?? provider.summary(widget.listId) ?? widget.initial;
     final items = detail?.items ?? const <WatchListItem>[];
-    final shown = arrangeListItems(items, filter: _filter, sort: _sort);
+    final sections = detail?.sections ?? const <WatchListSection>[];
     final padding = AppLayout.pagePadding(context);
     final error = provider.detailError(widget.listId);
     final canEdit = list?.canEdit ?? false;
+    final canArrange = canEdit && provider.supportsSections;
+    // Un téléviseur lit les catégories ; on les range avec un doigt ou une
+    // souris.
+    final organizing = _organizing && canArrange && !TvMode.isTv;
+    final shown = arrangeListItems(items,
+        filter: _filter,
+        order: organizing ? WatchListOrder.manual : _order);
+    final groups = groupListItems(
+      sections,
+      shown,
+      all: items,
+      // Qui range la liste voit ses catégories vides, pour y ranger ; un
+      // onglet, lui, ne montre que ce qu'il retient.
+      keepEmpty: organizing || (canArrange && _filter == WatchListFilter.all),
+    );
     final selectedItems = [
       for (final i in items)
         if (_selected.contains(i.id)) i,
@@ -382,36 +473,40 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     } else {
       body = SliverMainAxisGroup(slivers: [
         const SliverPosterGridDisplayBar(),
-        SliverPadding(
+        ListSectionsSliver(
+          groups: groups,
+          showHeaders: sections.isNotEmpty,
+          collapsed: _collapsed,
+          onToggle: TvMode.isTv || organizing ? null : _toggleSection,
           // En sélection, la barre flotte au bas : la dernière rangée
           // d'affiches doit pouvoir remonter au-dessus d'elle.
-          padding:
-              EdgeInsets.fromLTRB(padding, 8, padding, _selecting ? 140 : 48),
-          sliver: SliverLayoutBuilder(
-            builder: (context, constraints) => SliverGrid(
-              gridDelegate: AppLayout.posterGridDelegate(
-                context,
-                constraints.crossAxisExtent,
-                compact: AppLayout.isCompact(context),
-                withMeta: false,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final item = shown[index];
-                  return ListItemCard(
-                    key: ValueKey(item.id),
-                    item: item,
-                    selecting: _selecting,
-                    selected: _selected.contains(item.id),
-                    autofocus: TvMode.isTv && index == 0,
-                    onTap: (cardContext) =>
-                        _selecting ? _toggle(item) : _open(cardContext, item),
-                    onMenu: (anchor) => _onItemMenu(anchor, item, list!),
-                  );
-                },
-                childCount: shown.length,
-              ),
-            ),
+          bottomInset: _selecting ? 140 : 48,
+          organizer: !organizing
+              ? null
+              : ListOrganizer(
+                  onMoveSection: (section, delta) =>
+                      _sections.move(sections, section, delta),
+                  onRenameSection: _sections.rename,
+                  onDeleteSection: _sections.delete,
+                  onDrop: (itemId, sectionId, {targetId}) => _sections
+                      .drop(items, itemId, sectionId, targetId: targetId),
+                  onDragMove: (at) => _dragScroll.update(
+                      at.dy, MediaQuery.sizeOf(context).height),
+                  onDragEnd: _dragScroll.stop,
+                ),
+          cardBuilder: (context, item, {required autofocus}) => ListItemCard(
+            item: item,
+            selecting: _selecting,
+            selected: _selected.contains(item.id),
+            organizing: organizing,
+            autofocus: TvMode.isTv && autofocus,
+            onTap: (cardContext) {
+              // Une affiche qu'on range se glisse : l'ouvrir par mégarde en
+              // la lâchant ferait perdre la page.
+              if (organizing) return;
+              _selecting ? _toggle(item) : _open(cardContext, item);
+            },
+            onMenu: (anchor) => _onItemMenu(anchor, item, list!),
           ),
         ),
       ]);
@@ -441,6 +536,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     canInvite: provider.supportsMembers,
                     hasItems: items.isNotEmpty,
                     watchedCount: items.where((i) => i.watched).length,
+                    canOrganize: canArrange && !TvMode.isTv,
                   ),
                   onMenu: (a) => _onListAction(a, list, items, members),
                   onPlayNext: list.nextItem == null
@@ -458,13 +554,26 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
               const SizedBox(height: 28),
               Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: ListDetailToolbar(
-                  filter: _filter,
-                  counts: countListItems(items),
-                  sort: _sort,
-                  onFilter: (f) => setState(() => _filter = f),
-                  onSort: (s) => setState(() => _sort = s),
-                ),
+                child: organizing
+                    ? ListOrganizeBar(
+                        onNewSection: _sections.create,
+                        onDone: () => _setOrganizing(false),
+                      )
+                    : ListDetailToolbar(
+                        filter: _filter,
+                        counts: countListItems(items),
+                        order: _order,
+                        // Sans catégories côté serveur, l'ordre de la liste
+                        // n'est que celui de l'ajout : le critère se tait.
+                        sorts: [
+                          for (final s in WatchListSort.values)
+                            if (s != WatchListSort.manual ||
+                                provider.supportsSections)
+                              s,
+                        ],
+                        onFilter: (f) => setState(() => _filter = f),
+                        onOrder: _setOrder,
+                      ),
               ),
             ],
           ],
@@ -476,6 +585,10 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       // Retour pendant une sélection : on la quitte au lieu de fermer la liste
       // (ADR-0110 : TvBack est seul à décider du Retour).
       onBack: () {
+        if (_organizing) {
+          _setOrganizing(false);
+          return true;
+        }
         if (!_selecting) return false;
         _setSelecting(false);
         return true;
@@ -486,6 +599,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
           children: [
             PosterGridZoomRegion(
               child: CustomScrollView(
+                controller: _scroll,
                 scrollCacheExtent: AppLayout.imageCacheExtent(context),
                 slivers: [
                   SliverToBoxAdapter(
@@ -524,6 +638,9 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     onCopy: (anchor) =>
                         _transfer(selectedItems, move: false, anchor: anchor),
                     onRemove: () => _remove(selectedItems),
+                    onFile: canArrange
+                        ? (anchor) => _file(selectedItems, anchor: anchor)
+                        : null,
                   ),
                 ),
               ),

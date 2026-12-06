@@ -13,21 +13,30 @@ import '../list_detail_view.dart';
 /// l'en-tête, en capsules (ADR-0161) : l'onglet ouvert est la capsule
 /// blanche, les autres du verre. Un onglet sans titre ne se montre pas, sauf
 /// « Tous » et celui qui est ouvert.
+///
+/// Le tri est un menu à deux groupes : le critère, puis son sens dans les
+/// mots du critère (« A → Z », « Plus récents d'abord »). L'ordre de la liste
+/// n'a pas de sens à inverser, son second groupe ne se montre pas.
 class ListDetailToolbar extends StatelessWidget {
   const ListDetailToolbar({
     super.key,
     required this.filter,
     required this.counts,
-    required this.sort,
+    required this.order,
     required this.onFilter,
-    required this.onSort,
+    required this.onOrder,
+    this.sorts = WatchListSort.values,
   });
 
   final WatchListFilter filter;
   final Map<WatchListFilter, int> counts;
-  final WatchListSort sort;
+  final WatchListOrder order;
   final ValueChanged<WatchListFilter> onFilter;
-  final ValueChanged<WatchListSort> onSort;
+  final ValueChanged<WatchListOrder> onOrder;
+
+  /// Les critères proposés : sans l'ordre de la liste pour un serveur qui ne
+  /// le tient pas.
+  final List<WatchListSort> sorts;
 
   @override
   Widget build(BuildContext context) {
@@ -48,16 +57,36 @@ class ListDetailToolbar extends StatelessWidget {
             ),
           ),
     ];
-    final sorter = OnyxMenuButton<WatchListSort>(
-      tooltip: tr('Trier'),
+    final sort = order.sort;
+    final sorter = OnyxMenuButton<WatchListOrder>(
+      tooltip: tr('Trier : {0}', [order.label]),
       items: [
-        for (final s in WatchListSort.values)
-          OnyxMenuItem(value: s, label: s.label, checked: s == sort),
+        for (final (i, s) in sorts.indexed)
+          OnyxMenuItem(
+            value: order.withSort(s),
+            label: s.label,
+            checked: s == sort,
+            section: i == 0 ? tr('Trier par') : null,
+          ),
+        if (sort.hasDirection)
+          for (final ascending in const [true, false])
+            OnyxMenuItem(
+              value: order.withDirection(ascending: ascending),
+              label: sort.directionLabel(ascending: ascending),
+              icon: ascending ? AppIcons.moveUp : AppIcons.moveDown,
+              checked: ascending == order.ascending,
+              section: ascending ? tr('Ordre') : null,
+            ),
       ],
-      onSelected: onSort,
+      onSelected: onOrder,
       child: _GlassChip(
         icon: AppIcons.sort,
         label: compact ? null : sort.label,
+        direction: !sort.hasDirection
+            ? null
+            : order.ascending
+                ? AppIcons.moveUp
+                : AppIcons.moveDown,
       ),
     );
     return Row(
@@ -78,10 +107,14 @@ class ListDetailToolbar extends StatelessWidget {
 /// L'apparence d'une capsule de verre, sans geste à elle : le déclencheur
 /// d'un [OnyxMenuButton], qui tient le geste et le focus.
 class _GlassChip extends StatelessWidget {
-  const _GlassChip({required this.icon, this.label});
+  const _GlassChip({required this.icon, this.label, this.direction});
 
   final IconData icon;
   final String? label;
+
+  /// La flèche du sens du tri, à la place du chevron : on lit le sens sans
+  /// ouvrir le menu.
+  final IconData? direction;
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +138,11 @@ class _GlassChip extends StatelessWidget {
                     fontSize: AppType.callout,
                     fontWeight: FontWeight.w600)),
             const SizedBox(width: 4),
-            const Icon(AppIcons.expand, size: 16, color: OnyxChromeTheme.meta),
+            Icon(direction ?? AppIcons.expand,
+                size: 16, color: OnyxChromeTheme.meta),
+          ] else if (direction != null) ...[
+            const SizedBox(width: 2),
+            Icon(direction, size: 14, color: OnyxChromeTheme.meta),
           ],
         ],
       ),

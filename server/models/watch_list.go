@@ -81,6 +81,10 @@ type WatchListItem struct {
 	// MediaID est la fiche du serveur à laquelle l'élément se rattache, 0
 	// quand le serveur n'a pas (ou plus) ce titre.
 	MediaID int `json:"media_id"`
+	// SectionID est la catégorie où le titre est rangé, 0 hors catégorie ;
+	// Position, sa place dans l'ordre choisi à la main, la plus petite en tête.
+	SectionID int `json:"section_id"`
+	Position  int `json:"position"`
 	// Watched : le compte qui lit a vu ce titre (un film terminé, une série dont
 	// chaque épisode présent l'est). Toujours faux pour un titre que le serveur
 	// n'a pas. Rempli par le détail d'une liste seulement (ADR-0159).
@@ -117,12 +121,22 @@ type WatchListMember struct {
 	Role string `json:"role,omitempty"`
 }
 
+// WatchListSection est une catégorie d'une liste (« Phase 1 »), dans l'ordre
+// que ses auteurs ont choisi : la plus petite Position en tête.
+type WatchListSection struct {
+	ID       int    `json:"id"`
+	Name     string `json:"name"`
+	Position int    `json:"position"`
+}
+
 // WatchListDetail est une liste et son contenu, du plus récent ajout au plus
-// ancien, avec les comptes invités à la modifier.
+// ancien, avec ses catégories dans leur ordre et les comptes invités à la
+// modifier.
 type WatchListDetail struct {
 	WatchList
-	Items   []WatchListItem   `json:"items"`
-	Members []WatchListMember `json:"members"`
+	Items    []WatchListItem    `json:"items"`
+	Sections []WatchListSection `json:"sections"`
+	Members  []WatchListMember  `json:"members"`
 }
 
 // WatchListsResponse range les listes du compte et celles que les autres

@@ -233,6 +233,7 @@ func TestAPIContract(t *testing.T) {
 		"watch_lists":          watchLists,
 		"watch_list":           watchList,
 		"watch_list_item":      watchListItem,
+		"watch_list_section":   filled[models.WatchListSection](),
 		"requests_mine":        myRequests,
 		"requests_progress":    requestProgress,
 		"requests_feed":        requestFeed,

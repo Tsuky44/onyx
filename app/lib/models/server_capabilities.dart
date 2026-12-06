@@ -48,6 +48,10 @@ class ServerCapabilities {
   /// Un invité peut seulement voir une liste, même privée (ADR-0129).
   static const watchListMemberRoles = 'watch_list_member_roles';
 
+  /// Une liste se range par catégories et dans un ordre choisi à la main (ADR
+  /// 2026-12-06-fytroz-les-listes-se-rangent-par-categories).
+  static const watchListSections = 'watch_list_sections';
+
   /// Le serveur vérifie lui-même qu'il joint OnyxHub (ADR-0072).
   static const mediaHubLinkTest = 'mediahub_link_test';
 

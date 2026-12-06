@@ -278,6 +278,8 @@ class WatchListItem {
     this.episodesTotal = 0,
     this.nextEpisodeSeason = 0,
     this.nextEpisodeNumber = 0,
+    this.sectionId = 0,
+    this.position = 0,
   });
 
   final int id;
@@ -287,6 +289,12 @@ class WatchListItem {
   final String posterUrl;
   final String releaseDate;
   final DateTime? addedAt;
+
+  /// La catégorie où le titre est rangé, 0 hors catégorie, et sa place dans
+  /// l'ordre choisi à la main, la plus petite en tête. Tous deux à 0 pour un
+  /// serveur d'avant les catégories.
+  final int sectionId;
+  final int position;
 
   /// La fiche du serveur, 0 quand il n'a pas (ou plus) ce titre.
   final int mediaId;
@@ -354,11 +362,35 @@ class WatchListItem {
       episodesTotal: (json['episodes_total'] as num?)?.toInt() ?? 0,
       nextEpisodeSeason: (json['next_episode_season'] as num?)?.toInt() ?? 0,
       nextEpisodeNumber: (json['next_episode_number'] as num?)?.toInt() ?? 0,
+      sectionId: (json['section_id'] as num?)?.toInt() ?? 0,
+      position: (json['position'] as num?)?.toInt() ?? 0,
       media: media is Map
           ? HomeMediaItem.fromJson(Map<String, dynamic>.from(media))
           : null,
     );
   }
+
+  /// Le même titre, rangé ailleurs : ce que l'écran montre en attendant que
+  /// le serveur confirme.
+  WatchListItem placed({required int sectionId, required int position}) =>
+      WatchListItem(
+        id: id,
+        mediaType: mediaType,
+        tmdbId: tmdbId,
+        title: title,
+        posterUrl: posterUrl,
+        releaseDate: releaseDate,
+        mediaId: mediaId,
+        addedAt: addedAt,
+        media: media,
+        watched: watched,
+        episodesWatched: episodesWatched,
+        episodesTotal: episodesTotal,
+        nextEpisodeSeason: nextEpisodeSeason,
+        nextEpisodeNumber: nextEpisodeNumber,
+        sectionId: sectionId,
+        position: position,
+      );
 
   /// Le titre tel que le catalogue des demandes l'ouvre, pour ce que le
   /// serveur n'a pas.
@@ -386,18 +418,54 @@ class WatchListItem {
   }
 }
 
-/// Une liste et son contenu, du plus récent ajout au plus ancien, avec les
-/// comptes invités à la remplir.
+/// Une catégorie d'une liste (« Phase 1 »), dans l'ordre que ses auteurs ont
+/// choisi : la plus petite [position] en tête.
+class WatchListSection {
+  const WatchListSection({
+    required this.id,
+    required this.name,
+    this.position = 0,
+  });
+
+  final int id;
+  final String name;
+  final int position;
+
+  factory WatchListSection.fromJson(Map<String, dynamic> json) =>
+      WatchListSection(
+        id: (json['id'] as num).toInt(),
+        name: json['name'] as String? ?? '',
+        position: (json['position'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Une liste et son contenu, du plus récent ajout au plus ancien, avec ses
+/// catégories dans leur ordre et les comptes invités à la remplir.
 class WatchListDetail {
   const WatchListDetail({
     required this.list,
     required this.items,
+    this.sections = const [],
     this.members = const [],
   });
 
   final WatchList list;
   final List<WatchListItem> items;
+  final List<WatchListSection> sections;
   final List<WatchListMember> members;
+
+  WatchListDetail copyWith({
+    WatchList? list,
+    List<WatchListItem>? items,
+    List<WatchListSection>? sections,
+    List<WatchListMember>? members,
+  }) =>
+      WatchListDetail(
+        list: list ?? this.list,
+        items: items ?? this.items,
+        sections: sections ?? this.sections,
+        members: members ?? this.members,
+      );
 
   factory WatchListDetail.fromJson(Map<String, dynamic> json) =>
       WatchListDetail(
@@ -405,6 +473,10 @@ class WatchListDetail {
         items: (json['items'] as List<dynamic>? ?? const [])
             .map((e) =>
                 WatchListItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        sections: (json['sections'] as List<dynamic>? ?? const [])
+            .map((e) =>
+                WatchListSection.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
         members: (json['members'] as List<dynamic>? ?? const [])
             .map((e) =>

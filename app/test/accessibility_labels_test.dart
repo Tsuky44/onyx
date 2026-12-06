@@ -69,6 +69,9 @@ class _Api extends ApiClient {
   Future<bool> supportsWatchListMemberRoles() async => true;
 
   @override
+  Future<bool> supportsWatchListSections() async => true;
+
+  @override
   Future<WatchListsOverview> getWatchLists({ListableTitle? containing}) async =>
       WatchListsOverview.fromJson({
         'mine': [_list(1, 'watch_later'), _list(2, 'custom')],
@@ -139,7 +142,13 @@ class _Api extends ApiClient {
             'poster_url': '',
             'release_date': '1999-03-31',
             'media_id': 0,
+            'section_id': 4,
+            'position': 1,
           },
+        ],
+        // Une catégorie : son en-tête, qui la replie, porte un nom lui aussi.
+        'sections': [
+          {'id': 4, 'name': 'Trilogie', 'position': 1},
         ],
       });
 }

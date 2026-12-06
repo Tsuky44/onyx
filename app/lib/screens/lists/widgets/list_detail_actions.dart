@@ -4,25 +4,35 @@ import '../../../theme/app_icons.dart';
 import '../../../widgets/global/onyx_menu.dart';
 
 /// Ce que le menu « ⋯ » d'une liste propose.
-enum ListAction { edit, share, select, removeWatched, leave, delete }
+enum ListAction {
+  edit,
+  share,
+  organize,
+  select,
+  removeWatched,
+  leave,
+  delete
+}
 
 /// Ce que le menu d'une affiche (clic droit, appui long) propose.
-enum ItemAction { play, details, move, copy, remove }
+enum ItemAction { play, details, file, move, copy, remove }
 
 /// Les lignes du menu « ⋯ » d'[list], selon ce que le compte peut en faire
 /// (ADR-0070, ADR-0127) : un invité qui remplit la liste ne la renomme ni ne
 /// la supprime, un lecteur n'y touche pas. Les lignes qui détruisent vont en
 /// fin de menu, sous le filet que le panneau pose lui-même.
 ///
-/// [canInvite] : le serveur sait inviter des comptes. [hasItems] et
-/// [watchedCount] masquent ce qui n'aurait rien à faire ; le nombre de titres
-/// vus se lit aussi sous « Retirer les titres vus », pour savoir ce qu'on
-/// retire avant de le faire.
+/// [canInvite] : le serveur sait inviter des comptes. [canOrganize] : il range
+/// les listes par catégories, et l'écran a de quoi glisser (pas un
+/// téléviseur). [hasItems] et [watchedCount] masquent ce qui n'aurait rien à
+/// faire ; le nombre de titres vus se lit aussi sous « Retirer les titres
+/// vus », pour savoir ce qu'on retire avant de le faire.
 List<OnyxMenuItem<ListAction>> listMenuItems(
   WatchList list, {
   required bool canInvite,
   required bool hasItems,
   required int watchedCount,
+  bool canOrganize = false,
 }) {
   final canShare = list.isMine && (list.isWatchLater || canInvite);
   final canRename = list.isMine && !list.isWatchLater;
@@ -52,12 +62,20 @@ List<OnyxMenuItem<ListAction>> listMenuItems(
                 : null,
         section: titled && !canRename ? tr('La liste') : null,
       ),
+    if (itemsGroup && canOrganize)
+      OnyxMenuItem(
+        value: ListAction.organize,
+        icon: AppIcons.sortOrder,
+        label: tr('Organiser la liste'),
+        subtitle: tr('Catégories et ordre des titres'),
+        section: titled ? tr('Les titres') : null,
+      ),
     if (itemsGroup)
       OnyxMenuItem(
         value: ListAction.select,
         icon: AppIcons.check,
         label: tr('Sélectionner des titres'),
-        section: titled ? tr('Les titres') : null,
+        section: titled && !canOrganize ? tr('Les titres') : null,
       ),
     if (itemsGroup && watchedCount > 0)
       OnyxMenuItem(
@@ -86,12 +104,14 @@ List<OnyxMenuItem<ListAction>> listMenuItems(
 
 /// Les lignes du menu d'une affiche. « Lire » et « Ouvrir la fiche » ne valent
 /// que pour un titre que le serveur a ; ce qu'il n'a pas s'ouvre dans le
-/// catalogue des demandes. Copier est ouvert à tous, déplacer et retirer
-/// demandent de pouvoir modifier la liste.
+/// catalogue des demandes. Copier est ouvert à tous ; ranger dans une
+/// catégorie ([canFile] : le serveur les tient), déplacer et retirer demandent
+/// de pouvoir modifier la liste.
 List<OnyxMenuItem<ItemAction>> itemMenuItems(
   WatchListItem item, {
   required bool canEdit,
   required bool hasOtherLists,
+  bool canFile = false,
 }) {
   final rows = <OnyxMenuItem<ItemAction>>[
     if (item.isOnServer)
@@ -107,6 +127,12 @@ List<OnyxMenuItem<ItemAction>> itemMenuItems(
           ? tr('Ouvrir la fiche')
           : tr('Voir dans le catalogue'),
     ),
+    if (canEdit && canFile)
+      OnyxMenuItem(
+        value: ItemAction.file,
+        icon: AppIcons.folder,
+        label: tr('Ranger dans…'),
+      ),
     if (hasOtherLists && canEdit)
       OnyxMenuItem(
         value: ItemAction.move,
