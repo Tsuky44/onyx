@@ -416,6 +416,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
               child: MyRequestsScreen(
                 embedded: true,
                 query: _mineSearchController.text,
+                sent: provider.sent,
                 onChanged: _provider.refreshMine,
               ),
             ),

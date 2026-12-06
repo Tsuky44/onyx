@@ -334,15 +334,29 @@ class MediaRequestsProvider extends ChangeNotifier {
   }
 
   /// Envoie [release] au téléchargement.
-  Future<void> grabRelease(RequestReleaseTarget target, RequestRelease release) {
-    return apiClient.grabRequestRelease(target, release);
+  Future<void> grabRelease(
+      RequestReleaseTarget target, RequestRelease release) async {
+    await apiClient.grabRequestRelease(target, release);
+    _noteSent();
+    notifyListeners();
+  }
+
+  /// Le compte des demandes et des releases parties depuis l'app. « Mes
+  /// demandes » reste monté sous les autres onglets : il le lit pour se
+  /// relire quand une demande part d'une fiche ouverte ailleurs.
+  int get sent => _sent;
+  int _sent = 0;
+
+  /// Une demande vient de partir : le bandeau « Vos demandes en cours » la
+  /// gagne tout de suite, sur les écrans qui le montrent.
+  void _noteSent() {
+    _sent++;
+    if (_mineWatched) unawaited(refreshMine());
   }
 
   Future<void> request(RequestMediaItem item, {List<int>? seasons}) async {
     await apiClient.requestMedia(item, seasons: seasons);
-    // Le bandeau « Vos demandes en cours » gagne la demande tout de suite,
-    // sur les écrans qui le montrent.
-    if (_mineWatched) unawaited(refreshMine());
+    _noteSent();
     _items = [
       for (final current in _items)
         if (current.id == item.id && current.mediaType == item.mediaType)

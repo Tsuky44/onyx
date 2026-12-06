@@ -53,4 +53,36 @@ void main() {
     expect(reads, 2);
     expect(tester.takeException(), isNull);
   });
+
+  // Une liste où rien n'est en route a pu changer pendant qu'on regardait un
+  // autre onglet : avec onReturn, le retour la relit quand même.
+  testWidgets('avec onReturn, le retour sur l’écran relit même sans rien à suivre',
+      (tester) async {
+    var reads = 0;
+    Future<void> read() async => reads++;
+    Widget host({required bool shown, required bool onReturn}) => MaterialApp(
+          home: TickerMode(
+            enabled: shown,
+            child: LiveRefresh(
+              active: false,
+              onReturn: onReturn,
+              onRefresh: read,
+              child: const SizedBox(),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(host(shown: true, onReturn: true));
+    expect(reads, 0, reason: 'la première apparition vient de charger');
+    await tester.pumpWidget(host(shown: false, onReturn: true));
+    await tester.pumpWidget(host(shown: true, onReturn: true));
+    await tester.pump();
+    expect(reads, 1);
+
+    // Sans lui, une liste au repos ne se relit pas.
+    await tester.pumpWidget(host(shown: false, onReturn: false));
+    await tester.pumpWidget(host(shown: true, onReturn: false));
+    await tester.pump();
+    expect(reads, 1);
+  });
 }

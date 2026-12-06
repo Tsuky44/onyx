@@ -37,6 +37,7 @@ class MyRequestsScreen extends StatefulWidget {
     this.embedded = false,
     this.query = '',
     this.onChanged,
+    this.sent = 0,
   });
 
   final bool embedded;
@@ -47,6 +48,12 @@ class MyRequestsScreen extends StatefulWidget {
   /// Une décision de modération a changé les demandes : l'onglet relit les
   /// siennes.
   final VoidCallback? onChanged;
+
+  /// Le compte des demandes parties depuis l'app
+  /// (`MediaRequestsProvider.sent`) : quand il change, la liste se relit.
+  /// L'onglet reste monté sous les autres (`ShellTabStack`) : sans lui, une
+  /// demande faite depuis une recherche laissait ici la liste d'avant.
+  final int sent;
 
   /// Les demandes terminées montrées avant « Afficher les N » : au-delà,
   /// elles repoussaient hors de l'écran celles qu'on attend encore.
@@ -118,6 +125,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   }
 
   @override
+  void didUpdateWidget(MyRequestsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sent != widget.sent) _reloadInPlace();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -166,6 +179,22 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       await next;
     } catch (_) {
       // L'échec s'affiche par le FutureBuilder, avec « Réessayer ».
+    }
+  }
+
+  /// Relit après un changement venu de l'app (décision, retrait, demande
+  /// envoyée) en gardant la liste montrée. [_reload] la remplaçait par
+  /// l'attente : la liste était reconstruite, et revenait en haut à chaque
+  /// suppression. Un échec retombe sur [_reload], qui dit l'erreur.
+  Future<void> _reloadInPlace() async {
+    final generation = ++_generation;
+    try {
+      final requests = await _load();
+      if (!mounted || generation != _generation) return;
+      setState(() => _latest = requests);
+    } catch (error) {
+      debugPrint('MyRequestsScreen: relecture sur place ratée ($error)');
+      if (mounted && generation == _generation) await _reload();
     }
   }
 
@@ -226,7 +255,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         RequestModeration.delete => tr('Demande supprimée.'),
       })));
       widget.onChanged?.call();
-      await _reload();
+      await _reloadInPlace();
     } catch (error) {
       debugPrint('MyRequestsScreen: modération refusée ($error)');
       messenger.showSnackBar(SnackBar(
@@ -410,94 +439,102 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           }
         }
         final requests = latest ?? snapshot.data ?? const <MyRequest>[];
-        if (requests.isEmpty) {
-          return EmptyStateView(
-            icon: AppIcons.request,
-            title: tr('Aucune demande'),
-            message: _scope == _Scope.all
-                ? tr('Aucun compte n’a encore rien demandé.')
-                : tr('Ce que vous demandez depuis l’onglet Demander '
-                    'apparaît ici, avec son avancement.'),
-          );
-        }
-        // Une famille vidée par une décision ne garde pas son filtre.
-        if (_bucket != RequestBucket.all && !requests.any(_bucket.holds)) {
-          _bucket = RequestBucket.all;
-        }
-        final rows = _rows(requests);
         // Tant qu'une demande est en route, la liste se relit seule : son
         // parcours suit le téléchargement et l'import sans qu'on la rouvre.
+        // Au retour sur l'onglet elle se relit toujours, même vide : une
+        // demande faite ailleurs entre-temps y apparaît.
         return LiveRefresh(
           active: requests.any((request) => request.isInFlight),
+          onReturn: true,
           onRefresh: _refreshQuietly,
-          child: RefreshIndicator(
-          onRefresh: _reload,
-          child: StaggeredEntranceScope(
-            playKey: _entrance,
-            maxAnimated: 8,
-            child: ListView.builder(
-              scrollCacheExtent: AppLayout.imageCacheExtent(context),
-              padding: EdgeInsets.fromLTRB(
-                  padding, 16, padding, SliverScrollEnd.extentOf(context, 32)),
-              // Les compteurs, les lignes, puis le mot d'une recherche vide.
-              itemCount: rows.isEmpty ? 2 : rows.length + 1,
-              itemBuilder: (context, i) {
-                if (i == 0) {
-                  return RequestCounters(
-                    requests: requests,
-                    selected: _bucket,
-                    pendingLabel:
-                        _decides ? tr('À approuver') : tr('En attente'),
-                    onSelected: (bucket) => setState(() {
-                      _bucket = bucket;
-                      _showAllDone = false;
-                    }),
-                  );
-                }
-                if (rows.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 48),
-                    child: Text(
-                      tr('Aucune demande ne porte ce titre.'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                  );
-                }
-                return switch (rows[i - 1]) {
-                  _GroupRow(:final title) => _GroupTitle(title: title),
-                  _RequestRow(:final request, :final index) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: StaggeredEntrance(
-                        index: index,
-                        child: MyRequestCard(
-                          request: request,
-                          showRequester: _scope == _Scope.all,
-                          actions: _actionsFor(request),
-                          busy: _moderating != null &&
-                              request.requestIds.isNotEmpty &&
-                              request.requestIds.first == _moderating,
-                          onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => RequestDetailScreen(
-                                      item: request.toRequestItem()))),
-                        ),
-                      ),
-                    ),
-                  _ShowAllDoneRow(:final total) => Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => setState(() => _showAllDone = true),
-                        child: Text(tr('Afficher les {0}', [total])),
-                      ),
-                    ),
-                };
-              },
-            ),
-          ),
-          ),
+          child: _content(requests, padding),
         );
       },
+    );
+  }
+
+  /// La liste rangée, ou le mot d'un compte qui n'a encore rien demandé.
+  Widget _content(List<MyRequest> requests, double padding) {
+    if (requests.isEmpty) {
+      return EmptyStateView(
+        icon: AppIcons.request,
+        title: tr('Aucune demande'),
+        message: _scope == _Scope.all
+            ? tr('Aucun compte n’a encore rien demandé.')
+            : tr('Ce que vous demandez depuis l’onglet Demander '
+                'apparaît ici, avec son avancement.'),
+      );
+    }
+    // Une famille vidée par une décision ne garde pas son filtre.
+    if (_bucket != RequestBucket.all && !requests.any(_bucket.holds)) {
+      _bucket = RequestBucket.all;
+    }
+    final rows = _rows(requests);
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: StaggeredEntranceScope(
+        playKey: _entrance,
+        maxAnimated: 8,
+        child: ListView.builder(
+          scrollCacheExtent: AppLayout.imageCacheExtent(context),
+          padding: EdgeInsets.fromLTRB(
+              padding, 16, padding, SliverScrollEnd.extentOf(context, 32)),
+          // Les compteurs, les lignes, puis le mot d'une recherche vide.
+          itemCount: rows.isEmpty ? 2 : rows.length + 1,
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return RequestCounters(
+                requests: requests,
+                selected: _bucket,
+                pendingLabel:
+                    _decides ? tr('À approuver') : tr('En attente'),
+                onSelected: (bucket) => setState(() {
+                  _bucket = bucket;
+                  _showAllDone = false;
+                }),
+              );
+            }
+            if (rows.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 48),
+                child: Text(
+                  tr('Aucune demande ne porte ce titre.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              );
+            }
+            return switch (rows[i - 1]) {
+              _GroupRow(:final title) => _GroupTitle(title: title),
+              _RequestRow(:final request, :final index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: StaggeredEntrance(
+                    index: index,
+                    child: MyRequestCard(
+                      request: request,
+                      showRequester: _scope == _Scope.all,
+                      actions: _actionsFor(request),
+                      busy: _moderating != null &&
+                          request.requestIds.isNotEmpty &&
+                          request.requestIds.first == _moderating,
+                      onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => RequestDetailScreen(
+                                  item: request.toRequestItem()))),
+                    ),
+                  ),
+                ),
+              _ShowAllDoneRow(:final total) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => setState(() => _showAllDone = true),
+                    child: Text(tr('Afficher les {0}', [total])),
+                  ),
+                ),
+            };
+          },
+        ),
+      ),
     );
   }
 }
