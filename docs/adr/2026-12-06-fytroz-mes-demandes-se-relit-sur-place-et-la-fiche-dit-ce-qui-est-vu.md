@@ -67,9 +67,8 @@ Trois gênes sur l'onglet Demandes.
 ## Limites
 
 Une demande manquait dans « Les miennes » pour des raisons qui tenaient à MediaHub, lues dans son
-code le 2026-12-06. Trois sont corrigées chez lui le même jour, sur la branche `fytroz-mes-demandes`
-de `Tsuky44/mediahub` (partie de `FyTrOz`, **à relire et fusionner** : tant qu'elle ne tourne pas,
-rien ne change) :
+code le 2026-12-06. Trois sont corrigées chez lui le même jour, sur la branche `FyTrOz` de
+`Tsuky44/mediahub` (commit `9547d54`) : tant que ce MediaHub ne tourne pas, rien ne change :
 
 - un film déjà demandé par un autre compte : la ligne était reprise et gardait son premier
   demandeur. Chaque demandeur a désormais sa ligne (`lib/services/request-owner.ts`) ;
