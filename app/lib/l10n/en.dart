@@ -3889,8 +3889,8 @@ const Map<String, String> kEnglish = <String, String>{
       'The service offers no usable model with this key.',
   'Le serveur n’arrive pas à joindre le service.':
       'The server can’t reach the service.',
-  'Dans une liste, on décrit ce qu’on veut y mettre et l’assistant propose les titres. Il lui faut la clé d’un service d’IA, gratuite chez ceux proposés ici.':
-      'In a list, you describe what you want in it and the assistant suggests the titles. It needs a key from an AI service, free with the ones offered here.',
+  'Dans une liste, on décrit ce qu’on veut y mettre et l’assistant propose les titres. Sans rien régler, il passe par un service sans clé, limité ; la clé gratuite d’un autre service lève ces limites.':
+      'In a list, you describe what you want in it and the assistant suggests the titles. With nothing set up, it goes through a keyless, limited service; a free key from another service lifts those limits.',
   'Ce serveur est trop ancien pour l’assistant de liste. Mettez-le à jour.':
       'This server is too old for the list assistant. Update it.',
   'Activer l’assistant de liste':
@@ -3933,4 +3933,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Assistant',
   'Ajouter des titres':
       'Add titles',
+  'Sans clé ni compte : rien à régler. Service communautaire, sans garantie : une réponse toutes les 45 secondes et 100 par jour pour tout le serveur, 40 titres au plus par proposition. Un service avec clé n’a pas ces limites.':
+      'No key, no account: nothing to set up. Community service, no guarantee: one answer every 45 seconds and 100 a day for the whole server, 40 titles at most per suggestion. A service with a key has none of these limits.',
+  'Ce service ne répond plus sans clé.':
+      'This service no longer answers without a key.',
 };

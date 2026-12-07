@@ -41,6 +41,9 @@ const (
 	// listAssistantBodyLimit : douze tours, dont les propositions renvoyées en
 	// contexte.
 	listAssistantBodyLimit = 256 << 10
+	// keylessShortWait : en dessous, l'attente demandée par un service sans
+	// clé est son espacement entre deux réponses ; au-delà, sa limite du jour.
+	keylessShortWait = 2 * time.Minute
 )
 
 type listAssistantRequest struct {
@@ -154,7 +157,7 @@ func AskListAssistant(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 		if refundErr := usage.Refund(userID); refundErr != nil {
 			log.Printf("AskListAssistant: %v", refundErr)
 		}
-		writeListAssistantFailure(w, err)
+		writeListAssistantFailure(w, provider, err)
 		return
 	}
 
@@ -243,8 +246,21 @@ func listAssistantAnswer(detail models.WatchListDetail, draft listassistant.Draf
 // writeListAssistantFailure dit pourquoi le fournisseur n'a rien donné. 424 :
 // la panne est chez lui, et la phrase doit arriver jusqu'à l'app
 // (json_errors.go). Le détail part dans le journal, sans la clé.
-func writeListAssistantFailure(w http.ResponseWriter, err error) {
+func writeListAssistantFailure(w http.ResponseWriter, provider listassistant.Provider, err error) {
+	var quota listassistant.QuotaError
 	switch {
+	case errors.Is(err, listassistant.ErrNeedsKey):
+		writeJSONError(w, statusDependencyFailed,
+			"Le service sans clé refuse la demande : un administrateur doit régler un service avec clé.")
+	case provider.Keyless() && errors.As(err, &quota) && quota.RetryAfter <= keylessShortWait:
+		// Le service espace ses réponses pour tout le serveur : dire combien
+		// attendre vaut mieux qu'un « réessayez ».
+		writeJSONError(w, statusDependencyFailed,
+			"Le service sans clé espace ses réponses pour tout le serveur. Réessayez dans {0} secondes.",
+			int(quota.RetryAfter.Round(time.Second)/time.Second))
+	case provider.Keyless() && errors.Is(err, listassistant.ErrQuota):
+		writeJSONError(w, statusDependencyFailed,
+			"Le service sans clé a atteint sa limite pour ce serveur. Réessayez plus tard, ou demandez à un administrateur de régler un service avec clé.")
 	case errors.Is(err, listassistant.ErrInvalidKey), errors.Is(err, listassistant.ErrNoKey):
 		writeJSONError(w, statusDependencyFailed,
 			"Le fournisseur de l'assistant refuse la clé du serveur : un administrateur doit la vérifier.")

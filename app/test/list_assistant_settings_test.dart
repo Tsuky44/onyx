@@ -176,6 +176,38 @@ void main() {
     expect(server.puts, isEmpty);
   });
 
+  testWidgets(
+      'sans rien régler, le service répond sans clé : il suffit d’allumer',
+      (tester) async {
+    final server = _Server()..provider = 'pollinations';
+    await _open(tester, server);
+
+    expect(find.widgetWithText(TextField, 'Clé d’API'), findsNothing,
+        reason: 'un service sans clé ne montre pas de champ à remplir');
+    expect(find.textContaining('Créer une clé'), findsNothing);
+    expect(find.textContaining('Sans clé ni compte'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(server.puts.single, {'list_assistant_enabled': true});
+    expect(find.text('Le bouton « Assistant » apparaît dans les listes.'),
+        findsOneWidget);
+  });
+
+  testWidgets('revenir au service sans clé s’enregistre sans le tester',
+      (tester) async {
+    final server = _Server()..keySet = true;
+    await _open(tester, server);
+    await tester
+        .tap(find.widgetWithText(SettingsSegmentButton, 'Pollinations'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Enregistrer');
+
+    expect(server.tests, isEmpty,
+        reason: 'le service sans clé compte chaque demande');
+    expect(server.puts.single, {'list_assistant_provider': 'pollinations'});
+  });
+
   testWidgets('l’interrupteur, le public et la limite partent tout de suite',
       (tester) async {
     final server = _Server();

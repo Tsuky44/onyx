@@ -15,9 +15,11 @@ import '../widgets/settings_ui.dart';
 /// fois par jour (ADR 2026-12-07-fytroz-un-assistant-compose-une-liste).
 /// Réservé à manage_settings.
 ///
-/// La clé n'est jamais renvoyée par le serveur. « Enregistrer » la teste
-/// d'abord : c'est le service qui dit quels modèles il sert, et le serveur en
-/// retient un. Une clé refusée n'est pas enregistrée.
+/// Sans rien régler, le service est celui qui répond sans clé : il suffit
+/// d'allumer l'assistant. Pour les autres, la clé n'est jamais renvoyée par le
+/// serveur. « Enregistrer » la teste d'abord : c'est le service qui dit quels
+/// modèles il sert, et le serveur en retient un. Une clé refusée n'est pas
+/// enregistrée.
 class ListAssistantPage extends StatefulWidget {
   const ListAssistantPage({super.key});
 
@@ -38,7 +40,7 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
   bool _supported = true;
   String? _error;
 
-  ListAssistantProvider _provider = ListAssistantProvider.groq;
+  ListAssistantProvider _provider = ListAssistantProvider.pollinations;
   String _model = '';
   List<String> _models = const [];
   ListAssistantTest? _result;
@@ -159,6 +161,16 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
   /// Teste puis enregistre le service, la clé et le modèle retenu. Une clé
   /// que le service refuse reste dans le champ, à corriger.
   Future<void> _saveService() async {
+    if (_provider.keyless) {
+      // Ni clé ni modèle à vérifier, et le service compte chaque demande :
+      // le test reste un geste à part.
+      final saved = await _write((api) =>
+          api.updateServerSettings(listAssistantProvider: _provider));
+      if (saved && mounted) {
+        showSettingsSnack(context, tr('Assistant de liste enregistré.'));
+      }
+      return;
+    }
     final result = await _test();
     if (result == null || !result.ok || !mounted) return;
     final key = _key.text.trim();
@@ -193,6 +205,11 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
   }
 
   String _providerNote(ListAssistantProvider provider) => switch (provider) {
+        ListAssistantProvider.pollinations => tr('Sans clé ni compte : rien '
+            'à régler. Service communautaire, sans garantie : une réponse '
+            'toutes les 45 secondes et 100 par jour pour tout le serveur, 40 '
+            'titres au plus par proposition. Un service avec clé n’a pas ces '
+            'limites.'),
         ListAssistantProvider.groq => tr('Gratuit, sans carte bancaire, avec '
             'un quota par jour. Le plus simple à régler.'),
         ListAssistantProvider.gemini => tr('Palier gratuit de Google. Dans '
@@ -215,6 +232,8 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
         tr('Le service ne propose aucun modèle utilisable avec cette clé.'),
       ListAssistantTestReason.unreachable =>
         tr('Le serveur n’arrive pas à joindre le service.'),
+      ListAssistantTestReason.needsKey =>
+        tr('Ce service ne répond plus sans clé.'),
     };
   }
 
@@ -224,8 +243,9 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
     return SettingsPage(
       title: tr('Assistant de liste'),
       description: tr('Dans une liste, on décrit ce qu’on veut y mettre et '
-          'l’assistant propose les titres. Il lui faut la clé d’un service '
-          'd’IA, gratuite chez ceux proposés ici.'),
+          'l’assistant propose les titres. Sans rien régler, il passe par un '
+          'service sans clé, limité ; la clé gratuite d’un autre service '
+          'lève ces limites.'),
       children: [
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
         if (!_supported)
@@ -243,7 +263,7 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
                 subtitle: !settings.enabled
                     ? tr('Le bouton « Assistant » n’apparaît dans aucune '
                         'liste.')
-                    : settings.apiKeySet && settings.model.isNotEmpty
+                    : settings.serviceReady
                         ? tr('Le bouton « Assistant » apparaît dans les '
                             'listes.')
                         : tr('Il manque encore une clé enregistrée : le '
@@ -285,24 +305,26 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  SelectableText(
-                    tr('Créer une clé : {0}', [_provider.keysPage]),
-                    style: const TextStyle(
-                      fontSize: AppType.subhead,
-                      color: AppColors.textSecondary,
+                  if (_provider.keysPage case final keysPage?) ...[
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      tr('Créer une clé : {0}', [keysPage]),
+                      style: const TextStyle(
+                        fontSize: AppType.subhead,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  IntegrationKeyField(
-                    controller: _key,
-                    label: tr('Clé d’API'),
-                    configured:
-                        settings.apiKeySet && settings.provider == _provider,
-                    hint: settings.provider == _provider
-                        ? settings.apiKeyHint
-                        : null,
-                  ),
+                    const SizedBox(height: 14),
+                    IntegrationKeyField(
+                      controller: _key,
+                      label: tr('Clé d’API'),
+                      configured:
+                          settings.apiKeySet && settings.provider == _provider,
+                      hint: settings.provider == _provider
+                          ? settings.apiKeyHint
+                          : null,
+                    ),
+                  ],
                   if (_models.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     DropdownMenu<String>(
@@ -332,7 +354,9 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
                     testing: _testing,
                     onTest: _test,
                     onSave: _saveService,
-                    onClear: settings.apiKeySet ? _clearKey : null,
+                    onClear: settings.apiKeySet && !_provider.keyless
+                        ? _clearKey
+                        : null,
                   ),
                 ],
               ),

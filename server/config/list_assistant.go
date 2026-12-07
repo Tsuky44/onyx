@@ -88,9 +88,17 @@ func ListAssistantSettings() ListAssistant {
 	return a
 }
 
-// Ready dit si l'assistant peut répondre : activé, avec une clé et un modèle.
+// Keyless dit si le service réglé répond sans clé : il n'y a alors ni clé ni
+// modèle à enregistrer.
+func (a ListAssistant) Keyless() bool {
+	provider, _ := listassistant.ParseProvider(a.Provider)
+	return provider.Keyless()
+}
+
+// Ready dit si l'assistant peut répondre : activé, et avec une clé et un
+// modèle quand le service en demande.
 func (a ListAssistant) Ready() bool {
-	return a.Enabled && a.APIKey != "" && a.Model != ""
+	return a.Enabled && (a.Keyless() || (a.APIKey != "" && a.Model != ""))
 }
 
 // Allows dit si ce compte peut lui parler. administers : le compte administre
@@ -173,7 +181,10 @@ func applyListAssistant(req UpdateRequest) error {
 		if err := setStored(KeyListAssistantAPIKey, ""); err != nil {
 			return err
 		}
-	} else if req.ListAssistantAPIKey != nil && strings.TrimSpace(*req.ListAssistantAPIKey) != "" {
+	} else if key := req.ListAssistantAPIKey; key != nil && strings.TrimSpace(*key) != "" &&
+		// Un service sans clé n'en garde pas : un secret qui ne sert à rien
+		// n'a pas à dormir dans la base.
+		!ListAssistantSettings().Keyless() {
 		if err := setStored(KeyListAssistantAPIKey, *req.ListAssistantAPIKey); err != nil {
 			return err
 		}

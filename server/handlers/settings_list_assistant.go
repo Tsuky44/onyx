@@ -32,6 +32,8 @@ const (
 	assistantReasonQuota       = "quota"
 	assistantReasonNoModel     = "no_model"
 	assistantReasonUnreachable = "unreachable"
+	// assistantReasonNeedsKey : un service sans clé refuse l'accès anonyme.
+	assistantReasonNeedsKey = "needs_key"
 )
 
 // assistantTestTimeout : la liste des modèles puis une réponse d'un mot.
@@ -77,13 +79,16 @@ func TestListAssistant(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		return
 	}
 	// La clé enregistrée appartient au fournisseur enregistré : elle ne part
-	// jamais chez un autre.
+	// jamais chez un autre, et aucune ne part chez un service sans clé.
 	key, model := "", ""
 	if providerID == stored.Provider {
 		key, model = stored.APIKey, stored.Model
 	}
 	if req.APIKey != nil && strings.TrimSpace(*req.APIKey) != "" {
 		key = *req.APIKey
+	}
+	if provider.Keyless() {
+		key, model = "", ""
 	}
 	if req.Model != nil && strings.TrimSpace(*req.Model) != "" {
 		model = strings.TrimSpace(*req.Model)
@@ -99,22 +104,26 @@ func checkListAssistant(ctx context.Context, lang string, client listassistant.C
 	defer cancel()
 
 	result := listAssistantTestResult{Models: []string{}}
-	available, err := client.Models(ctx)
-	if err != nil {
-		return failedListAssistantTest(lang, result, err)
+	// Un service sans clé n'a ni clé à vérifier ni modèle à choisir : seule
+	// sa réponse se teste.
+	if !client.Provider.Keyless() {
+		available, err := client.Models(ctx)
+		if err != nil {
+			return failedListAssistantTest(lang, client.Provider, result, err)
+		}
+		result.Models = available
+		result.Model = client.Provider.PickModel(available, wanted)
+		if result.Model == "" {
+			result.Reason = assistantReasonNoModel
+			result.Message = i18n.T(lang, "La clé est acceptée. Choisissez un modèle dans la liste, puis testez de nouveau.")
+			return result
+		}
+		client.Model = result.Model
 	}
-	result.Models = available
-	result.Model = client.Provider.PickModel(available, wanted)
-	if result.Model == "" {
-		result.Reason = assistantReasonNoModel
-		result.Message = i18n.T(lang, "La clé est acceptée. Choisissez un modèle dans la liste, puis testez de nouveau.")
-		return result
-	}
-	client.Model = result.Model
 	// Une vraie réponse, d'un mot : la liste des modèles ne prouve ni la clé
 	// (OpenRouter la rend sans elle) ni que le modèle répond à ce compte.
 	if _, err := client.Complete(ctx, []listassistant.Message{{Role: "user", Content: "Réponds par le seul mot : OK"}}, false); err != nil {
-		return failedListAssistantTest(lang, result, err)
+		return failedListAssistantTest(lang, client.Provider, result, err)
 	}
 	result.OK = true
 	result.Reason = assistantReasonOK
@@ -122,8 +131,14 @@ func checkListAssistant(ctx context.Context, lang string, client listassistant.C
 	return result
 }
 
-func failedListAssistantTest(lang string, result listAssistantTestResult, err error) listAssistantTestResult {
+func failedListAssistantTest(lang string, provider listassistant.Provider, result listAssistantTestResult, err error) listAssistantTestResult {
 	switch {
+	case errors.Is(err, listassistant.ErrNeedsKey):
+		result.Reason = assistantReasonNeedsKey
+		result.Message = i18n.T(lang, "Ce service ne répond plus sans clé. Choisissez un service avec clé.")
+	case provider.Keyless() && errors.Is(err, listassistant.ErrQuota):
+		result.Reason = assistantReasonQuota
+		result.Message = i18n.T(lang, "Le service répond, mais ce serveur a atteint sa limite sans clé pour l'instant. Réessayez dans une minute.")
 	case errors.Is(err, listassistant.ErrNoKey):
 		result.Reason = assistantReasonNoKey
 		result.Message = i18n.T(lang, "Aucune clé n'est enregistrée pour ce fournisseur.")

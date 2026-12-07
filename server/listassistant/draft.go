@@ -80,7 +80,7 @@ func (y *year) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func systemPrompt(b Brief) string {
+func systemPrompt(b Brief, maxTitles int) string {
 	var sb strings.Builder
 	sb.WriteString(`Tu aides à composer une liste de films et de séries. Tu ne fais rien d'autre : à toute autre demande, réponds en une phrase que tu ne sais que composer des listes, avec "sections" vide.
 
@@ -94,7 +94,7 @@ Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 - "title" : le titre original ou anglais de l'œuvre. "year" : l'année de sa première sortie. "type" : "movie" pour un film, "tv" pour une série.
 - Respecte l'ordre demandé (sortie, chronologie de l'histoire, classement).
 - Au plus `)
-	sb.WriteString(strconv.Itoa(MaxTitles))
+	sb.WriteString(strconv.Itoa(maxTitles))
 	sb.WriteString(` titres. Ne propose que des œuvres qui existent : dans le doute, laisse-la de côté.
 - Chaque réponse remplace la précédente : quand on te demande une retouche, redonne la proposition entière, retouchée.
 - Ne repropose pas un titre déjà dans la liste.
@@ -165,12 +165,40 @@ func CleanHistory(history []Message) ([]Message, bool) {
 // Propose demande une proposition au modèle. history est déjà passée par
 // CleanHistory.
 func (c Client) Propose(ctx context.Context, brief Brief, history []Message) (Draft, error) {
-	messages := append([]Message{{Role: "system", Content: systemPrompt(brief)}}, history...)
-	raw, err := c.Complete(ctx, messages, true)
+	raw, err := c.Complete(ctx, c.Provider.messages(brief, history), true)
 	if err != nil {
 		return Draft{}, err
 	}
 	return ParseDraft(raw)
+}
+
+// messages compose la demande dans ce que le service accepte. Quand elle
+// dépasse, les tours les plus anciens tombent d'abord (la proposition en cours
+// est dans le dernier tour de l'assistant), puis les titres déjà dans la liste
+// que la consigne cite : le serveur écarte de toute façon les doublons à
+// l'ajout.
+func (p Provider) messages(brief Brief, history []Message) []Message {
+	build := func() ([]Message, int) {
+		out := append([]Message{{Role: "system", Content: systemPrompt(brief, p.MaxTitles())}}, history...)
+		size := 0
+		for _, m := range out {
+			size += len(m.Content)
+		}
+		return out, size
+	}
+	out, size := build()
+	if p.maxPrompt <= 0 {
+		return out
+	}
+	for size > p.maxPrompt && len(history) > 1 {
+		history = history[1:]
+		out, size = build()
+	}
+	for size > p.maxPrompt && len(brief.Existing) > 0 {
+		brief.Existing = brief.Existing[:len(brief.Existing)/2]
+		out, size = build()
+	}
+	return out
 }
 
 // ParseDraft lit la réponse du modèle. Elle tolère ce que les modèles ajoutent

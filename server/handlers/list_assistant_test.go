@@ -26,6 +26,8 @@ type assistantWorld struct {
 	prompts  []string // corps des requêtes au fournisseur
 	hosts    []string
 	provider func(path, body string) (int, string)
+	// retryAfter : l'en-tête Retry-After des réponses du fournisseur.
+	retryAfter string
 }
 
 func (w *assistantWorld) sent() []string {
@@ -67,7 +69,10 @@ func setupAssistant(t *testing.T) *assistantWorld {
 			data, _ := io.ReadAll(r.Body)
 			body = string(data)
 		}
-		if got := r.Header.Get("Authorization"); !strings.HasPrefix(got, "Bearer ") {
+		got := r.Header.Get("Authorization")
+		if keyless := r.URL.Host == "text.pollinations.ai"; keyless && got != "" {
+			t.Errorf("une clé part chez le service sans clé : %q", got)
+		} else if !keyless && !strings.HasPrefix(got, "Bearer ") {
 			t.Errorf("requête au fournisseur sans clé : %q", got)
 		}
 		world.mu.Lock()
@@ -78,7 +83,11 @@ func setupAssistant(t *testing.T) *assistantWorld {
 		if status == 0 {
 			return nil, errors.New("dial tcp: no route to host")
 		}
-		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(answer))}, nil
+		header := http.Header{}
+		if world.retryAfter != "" {
+			header.Set("Retry-After", world.retryAfter)
+		}
+		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(answer))}, nil
 	})}
 	listAssistantTMDBClient = &http.Client{Transport: tmdbRoundTrip(func(r *http.Request) (*http.Response, error) {
 		answer := `{"results":[]}`
@@ -366,6 +375,74 @@ func TestASavedKeyNeverGoesToAnotherProvider(t *testing.T) {
 	UpdateSettings(rec, httptest.NewRequest(http.MethodPut, "/api/settings", strings.NewReader(`{"list_assistant_api_key":"`+assistantSecretKey+`"}`)), nil, 1)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), assistantSecretKey) || !strings.Contains(rec.Body.String(), `"list_assistant_api_key_set":true`) {
 		t.Fatalf("enregistrement de la clé : HTTP %d %s : jamais rendue en clair", rec.Code, rec.Body.String())
+	}
+}
+
+// Un serveur qui n'a rien réglé n'a qu'à allumer l'assistant : le service par
+// défaut répond sans clé ni modèle, et dit quand réessayer au-delà de ses
+// limites.
+func TestWithNothingSetTheAssistantAnswersThroughTheKeylessService(t *testing.T) {
+	world := setupAssistant(t)
+	alice := createTestUser(t, "alice", false, models.Permissions{})
+	list := createList(t, alice, `{"name":"Marvel"}`)
+
+	on := true
+	snapshot, err := config.ApplyUpdate(config.UpdateRequest{ListAssistantEnabled: &on})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.ListAssistantProvider != "pollinations" || snapshot.ListAssistantAPIKeySet || snapshot.ListAssistantModel != "" {
+		t.Fatalf("réglages par défaut = %+v", snapshot)
+	}
+	if access := assistantAccess(t, alice); !access.Available {
+		t.Fatalf("allumé sans clé : %+v", access)
+	}
+	rec := askAssistant(t, alice, list.ID, askMarvel)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Iron Man") {
+		t.Fatalf("HTTP %d : %s", rec.Code, rec.Body.String())
+	}
+	if sent := world.sent(); len(sent) != 1 || world.hosts[0] != "text.pollinations.ai" ||
+		strings.Contains(sent[0], `"model"`) || !strings.Contains(sent[0], "Au plus 40 titres") {
+		t.Fatalf("requête au service sans clé = %v vers %v", sent, world.hosts)
+	}
+
+	// Une clé donnée à un service qui n'en veut pas n'est pas gardée.
+	key := assistantSecretKey
+	if snapshot, err = config.ApplyUpdate(config.UpdateRequest{ListAssistantAPIKey: &key}); err != nil || snapshot.ListAssistantAPIKeySet {
+		t.Fatalf("clé gardée pour un service sans clé : %+v, %v", snapshot, err)
+	}
+
+	// Le test : une seule requête, la réponse, sans liste de modèles.
+	before := len(world.sent())
+	if result := runAssistantTest(t, `{"provider":"pollinations","api_key":"`+assistantSecretKey+`"}`); !result.OK || len(result.Models) != 0 || result.Model != "" {
+		t.Fatalf("test sans clé = %+v", result)
+	}
+	if got := len(world.sent()) - before; got != 1 {
+		t.Fatalf("le test sans clé a fait %d requêtes, veut 1", got)
+	}
+
+	world.provider = func(string, string) (int, string) { return http.StatusPaymentRequired, `{"error":"x"}` }
+	world.retryAfter = "31"
+	rec = askAssistant(t, alice, list.ID, askMarvel)
+	if rec.Code != statusDependencyFailed || !strings.Contains(rec.Body.String(), "31 secondes") {
+		t.Fatalf("espacement : HTTP %d %s, veut 424 et le délai", rec.Code, rec.Body.String())
+	}
+	if access := assistantAccess(t, alice); access.Remaining != 19 {
+		t.Fatalf("une demande refusée par le service a compté : %+v", access)
+	}
+	world.retryAfter = "30000"
+	if rec = askAssistant(t, alice, list.ID, askMarvel); !strings.Contains(rec.Body.String(), "limite pour ce serveur") {
+		t.Fatalf("limite du jour : %s", rec.Body.String())
+	}
+	if result := runAssistantTest(t, `{"provider":"pollinations"}`); result.OK || result.Reason != assistantReasonQuota {
+		t.Fatalf("test à la limite = %+v", result)
+	}
+	world.provider = func(string, string) (int, string) { return http.StatusUnauthorized, `{}` }
+	if rec = askAssistant(t, alice, list.ID, askMarvel); !strings.Contains(rec.Body.String(), "service avec clé") {
+		t.Fatalf("accès libre fermé : %s", rec.Body.String())
+	}
+	if result := runAssistantTest(t, `{"provider":"pollinations"}`); result.Reason != assistantReasonNeedsKey {
+		t.Fatalf("test, accès libre fermé = %+v", result)
 	}
 }
 

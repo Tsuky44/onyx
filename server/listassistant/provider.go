@@ -21,15 +21,29 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Provider est un service qui héberge des modèles et parle le protocole
-// « chat completions » d'OpenAI. Les trois retenus le parlent tous : un seul
-// client les sert.
+// « chat completions » d'OpenAI. Tous ceux retenus le parlent : un seul client
+// les sert.
 type Provider struct {
 	ID      string
 	baseURL string
+	// chatPath : le chemin des « chat completions » quand ce n'est pas celui
+	// du protocole.
+	chatPath string
+	// keyless : le service répond sans clé ni compte, et ne sert qu'un modèle
+	// qu'il ne laisse pas choisir. Rien ne se règle : c'est ce qui en fait le
+	// service d'un serveur neuf.
+	keyless bool
+	// maxTitles et maxPrompt : ce que le service accepte quand c'est moins que
+	// nos propres bornes (0 : les nôtres). maxPrompt compte les octets de tous
+	// les messages.
+	maxTitles int
+	maxPrompt int
 	// preferred : les modèles à proposer d'office, du meilleur au repli. Un nom
 	// de modèle vit quelques mois (celui que tous les guides citaient pour Groq
 	// a été retiré en août 2026) : la liste réelle se lit chez le fournisseur,
@@ -41,6 +55,23 @@ type Provider struct {
 }
 
 var providers = []Provider{
+	{
+		// L'API « classique » de Pollinations, lue dans sa documentation
+		// (APIDOCS.md du dépôt pollinations/pollinations, décembre 2026) :
+		// sans clé, un seul modèle, une réponse toutes les 45 secondes et cent
+		// par jour par adresse IP, 16 000 caractères par demande et 1 500
+		// jetons par réponse. Au-delà : 402 avec Retry-After.
+		ID:       "pollinations",
+		baseURL:  "https://text.pollinations.ai",
+		chatPath: "/openai",
+		keyless:  true,
+		// Quarante titres tiennent dans 1 500 jetons, quatre-vingts non : une
+		// réponse coupée ne se lit pas.
+		maxTitles: 40,
+		// Sous les 16 000 annoncés : l'enveloppe JSON compte aussi.
+		maxPrompt: 14000,
+		keep:      func(string) bool { return false },
+	},
 	{
 		ID:        "groq",
 		baseURL:   "https://api.groq.com/openai/v1",
@@ -79,8 +110,21 @@ func without(words ...string) func(string) bool {
 	}
 }
 
-// DefaultProvider est le fournisseur proposé à un serveur qui n'a rien choisi.
-const DefaultProvider = "groq"
+// DefaultProvider est le fournisseur d'un serveur qui n'a rien choisi : celui
+// qui marche sans rien régler.
+const DefaultProvider = "pollinations"
+
+// Keyless dit si le service répond sans clé. Il ne laisse alors pas non plus
+// choisir de modèle.
+func (p Provider) Keyless() bool { return p.keyless }
+
+// MaxTitles borne une proposition chez ce service.
+func (p Provider) MaxTitles() int {
+	if p.maxTitles > 0 && p.maxTitles < MaxTitles {
+		return p.maxTitles
+	}
+	return MaxTitles
+}
 
 // ParseProvider reconnaît l'identifiant d'un fournisseur.
 func ParseProvider(id string) (Provider, bool) {
@@ -124,7 +168,43 @@ var (
 	// ErrBadAnswer : le modèle a répondu autre chose que la proposition
 	// attendue.
 	ErrBadAnswer = errors.New("listassistant: unusable answer")
+	// ErrNeedsKey : un service sans clé refuse la demande anonyme. Son accès
+	// libre n'est pas garanti : il a pu fermer.
+	ErrNeedsKey = errors.New("listassistant: anonymous access refused")
 )
+
+// QuotaError est un ErrQuota dont le service a dit quand réessayer.
+type QuotaError struct {
+	RetryAfter time.Duration
+}
+
+func (e QuotaError) Error() string { return ErrQuota.Error() }
+
+// Unwrap fait reconnaître un QuotaError par errors.Is(err, ErrQuota).
+func (e QuotaError) Unwrap() error { return ErrQuota }
+
+// quota lit l'en-tête Retry-After, en secondes ou en date.
+func quota(header http.Header) error {
+	value := strings.TrimSpace(header.Get("Retry-After"))
+	if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
+		return QuotaError{RetryAfter: time.Duration(seconds) * time.Second}
+	}
+	if at, err := http.ParseTime(value); err == nil {
+		if wait := time.Until(at); wait > 0 {
+			return QuotaError{RetryAfter: wait}
+		}
+	}
+	return ErrQuota
+}
+
+// refused nomme un 401 ou un 403 : la clé chez un service qui en veut une,
+// l'accès anonyme chez un service sans clé.
+func (p Provider) refused() error {
+	if p.keyless {
+		return ErrNeedsKey
+	}
+	return ErrInvalidKey
+}
 
 // Message est un tour de la conversation, au format du protocole.
 type Message struct {
@@ -133,7 +213,8 @@ type Message struct {
 }
 
 // Client parle à un fournisseur avec une clé. La clé ne voyage que dans
-// l'en-tête d'autorisation : aucune erreur d'ici ne la cite.
+// l'en-tête d'autorisation : aucune erreur d'ici ne la cite. Un service sans
+// clé ne reçoit pas cet en-tête, même si une clé traîne dans les réglages.
 type Client struct {
 	HTTP     *http.Client
 	Provider Provider
@@ -145,9 +226,9 @@ type Client struct {
 // titres tient en quelques kilo-octets.
 const maxAnswerBytes = 1 << 20
 
-func (c Client) do(ctx context.Context, method, path string, body []byte) (int, []byte, error) {
-	if strings.TrimSpace(c.Key) == "" {
-		return 0, nil, ErrNoKey
+func (c Client) do(ctx context.Context, method, path string, body []byte) (int, http.Header, []byte, error) {
+	if !c.Provider.keyless && strings.TrimSpace(c.Key) == "" {
+		return 0, nil, nil, ErrNoKey
 	}
 	var reader io.Reader
 	if body != nil {
@@ -155,22 +236,24 @@ func (c Client) do(ctx context.Context, method, path string, body []byte) (int, 
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.Provider.baseURL+path, reader)
 	if err != nil {
-		return 0, nil, fmt.Errorf("listassistant: %s %s: invalid request", method, path)
+		return 0, nil, nil, fmt.Errorf("listassistant: %s %s: invalid request", method, path)
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(c.Key))
+	if !c.Provider.keyless {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(c.Key))
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("listassistant: %s %s: %w", method, path, withoutURL(err))
+		return 0, nil, nil, fmt.Errorf("listassistant: %s %s: %w", method, path, withoutURL(err))
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
 	if err != nil {
-		return 0, nil, fmt.Errorf("listassistant: %s %s: read: %w", method, path, err)
+		return 0, nil, nil, fmt.Errorf("listassistant: %s %s: read: %w", method, path, err)
 	}
-	return resp.StatusCode, data, nil
+	return resp.StatusCode, resp.Header, data, nil
 }
 
 // withoutURL rend la cause d'une erreur de net/http sans l'adresse qu'elle
@@ -184,9 +267,13 @@ func withoutURL(err error) error {
 }
 
 // Models lit les modèles que le fournisseur sert à cette clé, triés, sans ceux
-// qui n'écrivent pas de texte.
+// qui n'écrivent pas de texte. Un service sans clé n'en laisse choisir aucun :
+// la liste est vide, sans requête.
 func (c Client) Models(ctx context.Context) ([]string, error) {
-	status, data, err := c.do(ctx, http.MethodGet, "/models", nil)
+	if c.Provider.keyless {
+		return []string{}, nil
+	}
+	status, header, data, err := c.do(ctx, http.MethodGet, "/models", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +284,7 @@ func (c Client) Models(ctx context.Context) ([]string, error) {
 		// (c'est la réponse de Gemini à une clé inconnue).
 		return nil, ErrInvalidKey
 	case status == http.StatusTooManyRequests:
-		return nil, ErrQuota
+		return nil, quota(header)
 	default:
 		return nil, fmt.Errorf("listassistant: GET /models: HTTP %d", status)
 	}
@@ -226,11 +313,14 @@ func (c Client) Models(ctx context.Context) ([]string, error) {
 }
 
 type completionRequest struct {
-	Model          string          `json:"model"`
+	Model          string          `json:"model,omitempty"`
 	Messages       []Message       `json:"messages"`
-	Temperature    float64         `json:"temperature"`
+	Temperature    *float64        `json:"temperature,omitempty"`
 	ResponseFormat *responseFormat `json:"response_format,omitempty"`
 }
+
+// temperature : basse, une liste ne s'invente pas.
+var temperature = 0.2
 
 type responseFormat struct {
 	Type string `json:"type"`
@@ -240,11 +330,24 @@ type responseFormat struct {
 // demande au fournisseur de garantir un objet JSON ; un modèle qui ne connaît
 // pas ce mode refuse la requête (400), elle repart alors sans lui : la
 // consigne suffit à la plupart, et la lecture de la réponse tolère le reste.
+//
+// Un service sans clé ne reçoit que les messages : il n'a qu'un modèle, ignore
+// la température, et chaque requête lui compte, même refusée. Rien de ce qui
+// pourrait la faire refuser ne part donc.
 func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (string, error) {
-	if strings.TrimSpace(c.Model) == "" {
-		return "", ErrModel
+	req := completionRequest{Messages: messages}
+	path := "/chat/completions"
+	if c.Provider.chatPath != "" {
+		path = c.Provider.chatPath
 	}
-	req := completionRequest{Model: c.Model, Messages: messages, Temperature: 0.2}
+	if c.Provider.keyless {
+		asJSON = false
+	} else {
+		if strings.TrimSpace(c.Model) == "" {
+			return "", ErrModel
+		}
+		req.Model, req.Temperature = c.Model, &temperature
+	}
 	if asJSON {
 		req.ResponseFormat = &responseFormat{Type: "json_object"}
 	}
@@ -252,16 +355,17 @@ func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (
 	if err != nil {
 		return "", fmt.Errorf("listassistant: encode request: %w", err)
 	}
-	status, data, err := c.do(ctx, http.MethodPost, "/chat/completions", body)
+	status, header, data, err := c.do(ctx, http.MethodPost, path, body)
 	if err != nil {
 		return "", err
 	}
 	switch {
 	case status == http.StatusOK:
 	case status == http.StatusUnauthorized, status == http.StatusForbidden:
-		return "", ErrInvalidKey
-	case status == http.StatusTooManyRequests:
-		return "", ErrQuota
+		return "", c.Provider.refused()
+	// 402 : la réponse de Pollinations au-delà de ses limites.
+	case status == http.StatusTooManyRequests, status == http.StatusPaymentRequired:
+		return "", quota(header)
 	case status == http.StatusNotFound:
 		return "", ErrModel
 	case status == http.StatusBadRequest && asJSON:
@@ -269,7 +373,7 @@ func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (
 	case status == http.StatusBadRequest && bytes.Contains(bytes.ToLower(data), []byte("model")):
 		return "", ErrModel
 	default:
-		return "", fmt.Errorf("listassistant: POST /chat/completions: HTTP %d", status)
+		return "", fmt.Errorf("listassistant: POST %s: HTTP %d", path, status)
 	}
 	var answer struct {
 		Choices []struct {

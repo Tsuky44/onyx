@@ -581,7 +581,7 @@ fois les titres cochés, qui écrit.
   titres, et ces catégories si elles sont restées vides. Même droit.
 * `GET /api/list-assistant` — `{ "available": true, "daily_limit": 20, "remaining": 17 }` : ce
   que le compte peut attendre de l'assistant. `available` est faux quand il est éteint, pas encore
-  réglé (clé ou modèle absents) ou fermé à ce compte.
+  réglé (clé ou modèle absents chez un service qui en demande) ou fermé à ce compte.
 * `POST /api/lists/:id/assistant` — `{ "messages": [{ "role": "user"|"assistant", "content":
   "…" }] }`, la conversation du plus ancien au plus récent, le dernier tour étant du compte (600
   caractères par demande, 12 tours relus). Réponse : `{ "reply", "sections": [{ "name",
@@ -596,11 +596,14 @@ fois les titres cochés, qui écrit.
 * `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
   "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
   seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":
-  "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable", "message", "models": ["…"],
-  "model" }` : les modèles que le service sert avec cette clé, et celui que le serveur retient.
+  "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable"|"needs_key", "message", "models":
+  ["…"], "model" }` : les modèles que le service sert avec cette clé, et celui que le serveur
+  retient. Pour `pollinations`, ni clé ni modèle : le test est une seule demande, `models` est
+  vide, et `needs_key` dit que le service a fermé son accès sans clé.
 
 Réglages, dans `GET/PUT /api/settings` (`manage_settings`) : `list_assistant_enabled`,
-`list_assistant_provider` (`groq`, `gemini` ou `openrouter`), `list_assistant_api_key` (jamais
+`list_assistant_provider` (`pollinations` par défaut, sans clé ni modèle ; `groq`, `gemini` ou
+`openrouter` avec une clé), `list_assistant_api_key` (jamais
 renvoyée : `list_assistant_api_key_set` et `list_assistant_api_key_hint` à la place ;
 `clear_list_assistant_api_key` l'efface), `list_assistant_model`, `list_assistant_audience`
 (`all`, `admins` ou `picked`), `list_assistant_users` (les comptes choisis) et

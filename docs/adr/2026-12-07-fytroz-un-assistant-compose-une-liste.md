@@ -33,7 +33,9 @@ sur son serveur (un NAS), ni un réglage compliqué.
 
 1. **Le modèle tourne chez un service tiers, avec la clé de l'administrateur.** Trois services au
    choix, tous au format « chat completions » d'OpenAI, donc un seul client
-   (`listassistant.Client`) : Groq (par défaut), Google Gemini, OpenRouter. Pas de modèle local :
+   (`listassistant.Client`) : Groq (par défaut), Google Gemini, OpenRouter. **Amendé le jour
+   même** par l'ADR `2026-12-07-fytroz-l-assistant-repond-sans-cle-par-defaut` : le service par
+   défaut est Pollinations, sans clé. Pas de modèle local :
    l'utilisateur l'a écarté, et un NAS ne le porterait pas. Pas de SDK : une requête HTTP par
    `httpx`, comme les autres appels sortants.
 2. **Le nom du modèle n'est pas une constante.** Les services retirent leurs modèles sans prévenir
@@ -78,7 +80,9 @@ sur son serveur (un NAS), ni un réglage compliqué.
 
 ## Conséquences
 
-- Un serveur sans clé garde tout le reste : « Ajouter » marche, « Assistant » n'apparaît pas.
+- Un serveur où l'assistant est éteint garde tout le reste : « Ajouter » marche, « Assistant »
+  n'apparaît pas. (Depuis l'ADR `…-l-assistant-repond-sans-cle-par-defaut`, l'allumer suffit : il
+  n'y a plus de clé à coller.)
 - Le quota gratuit d'un service peut s'épuiser ou sa clé être révoquée : la demande échoue avec la
   raison (`424`), sans être comptée, et l'administrateur le voit par « Tester ».
 - Les conditions de Google réservent aux offres payantes une app ouverte à d'autres personnes dans

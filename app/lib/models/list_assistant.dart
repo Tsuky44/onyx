@@ -180,17 +180,22 @@ class WatchListAddition {
 
 /// Les services qui peuvent répondre à l'assistant de liste.
 enum ListAssistantProvider {
+  pollinations,
   groq,
   gemini,
   openRouter;
 
+  /// Un nom inconnu ou absent vaut le service d'un serveur qui n'a rien réglé
+  /// (`listassistant.DefaultProvider`).
   static ListAssistantProvider parse(String? wire) => switch (wire) {
+        'groq' => ListAssistantProvider.groq,
         'gemini' => ListAssistantProvider.gemini,
         'openrouter' => ListAssistantProvider.openRouter,
-        _ => ListAssistantProvider.groq,
+        _ => ListAssistantProvider.pollinations,
       };
 
   String get wire => switch (this) {
+        ListAssistantProvider.pollinations => 'pollinations',
         ListAssistantProvider.groq => 'groq',
         ListAssistantProvider.gemini => 'gemini',
         ListAssistantProvider.openRouter => 'openrouter',
@@ -198,13 +203,18 @@ enum ListAssistantProvider {
 
   /// Le nom du service, qui ne se traduit pas.
   String get label => switch (this) {
+        ListAssistantProvider.pollinations => 'Pollinations',
         ListAssistantProvider.groq => 'Groq',
         ListAssistantProvider.gemini => 'Google Gemini',
         ListAssistantProvider.openRouter => 'OpenRouter',
       };
 
-  /// La page où l'on crée sa clé.
-  String get keysPage => switch (this) {
+  /// Vrai pour un service qui répond sans clé ni compte : rien à coller.
+  bool get keyless => this == ListAssistantProvider.pollinations;
+
+  /// La page où l'on crée sa clé ; null pour un service sans clé.
+  String? get keysPage => switch (this) {
+        ListAssistantProvider.pollinations => null,
         ListAssistantProvider.groq => 'console.groq.com/keys',
         ListAssistantProvider.gemini => 'aistudio.google.com/apikey',
         ListAssistantProvider.openRouter => 'openrouter.ai/keys',
@@ -231,7 +241,7 @@ enum ListAssistantAudience {
 class ListAssistantSettings {
   const ListAssistantSettings({
     this.enabled = false,
-    this.provider = ListAssistantProvider.groq,
+    this.provider = ListAssistantProvider.pollinations,
     this.apiKeySet = false,
     this.apiKeyHint,
     this.model = '',
@@ -261,6 +271,12 @@ class ListAssistantSettings {
   final bool enabled;
   final ListAssistantProvider provider;
   final bool apiKeySet;
+
+  /// Vrai quand il ne manque rien pour répondre : rien chez un service sans
+  /// clé, une clé et un modèle chez les autres.
+  bool get serviceReady =>
+      provider.keyless || (apiKeySet && model.isNotEmpty);
+
   final String? apiKeyHint;
   final String model;
   final ListAssistantAudience audience;
@@ -277,7 +293,10 @@ enum ListAssistantTestReason {
   invalidKey,
   quota,
   noModel,
-  unreachable;
+  unreachable,
+
+  /// Un service sans clé qui refuse l'accès anonyme.
+  needsKey;
 
   static ListAssistantTestReason parse(String? wire) => switch (wire) {
         'ok' => ListAssistantTestReason.ok,
@@ -285,6 +304,7 @@ enum ListAssistantTestReason {
         'invalid_key' => ListAssistantTestReason.invalidKey,
         'quota' => ListAssistantTestReason.quota,
         'no_model' => ListAssistantTestReason.noModel,
+        'needs_key' => ListAssistantTestReason.needsKey,
         _ => ListAssistantTestReason.unreachable,
       };
 }
