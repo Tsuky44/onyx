@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "app/lib/l10n/en.dart": {
-    "mtime": 1796599191.8600173,
-    "seen": 1796600051.8377602,
-    "ast_hash": "ecabfed4098d475cfa901b6efaf020e8",
+    "mtime": 1796604784.7169185,
+    "seen": 1796605614.0128865,
+    "ast_hash": "4d7eae2f533cd228c6e1da9210c4db64",
     "semantic_hash": ""
   },
   "app/lib/l10n/tr.dart": {
@@ -1152,9 +1152,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/lists/list_detail_screen.dart": {
-    "mtime": 1796599156.487228,
-    "seen": 1796600051.8380084,
-    "ast_hash": "5b091b85e3ef0ce39189a19295a5aa57",
+    "mtime": 1796605625.386614,
+    "seen": 1796606563.6253488,
+    "ast_hash": "9e8b7b5e36674e2f1e5a2ca64b46b656",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/lists_screen.dart": {
@@ -14604,9 +14604,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/lists/list_detail_view.dart": {
-    "mtime": 1796599113.2265675,
-    "seen": 1796600051.8380103,
-    "ast_hash": "217adb89c695d8991cb9315b07580623",
+    "mtime": 1796603909.9281406,
+    "seen": 1796605614.0131953,
+    "ast_hash": "ea15951373029614fffc54f91566af6c",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_detail_actions.dart": {
@@ -14628,9 +14628,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_item_card.dart": {
-    "mtime": 1796599113.2273436,
-    "seen": 1796600051.8380253,
-    "ast_hash": "8afee29f7933f5c43038344b0bfd31a5",
+    "mtime": 1796605184.6094787,
+    "seen": 1796605614.013213,
+    "ast_hash": "d8d2f20ce85d406b65b5c59e2d465b08",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_target_picker.dart": {
@@ -18258,39 +18258,39 @@
     "semantic_hash": ""
   },
   "app/lib/screens/lists/list_section_actions.dart": {
-    "mtime": 1796599113.2260942,
-    "seen": 1796600051.8380134,
-    "ast_hash": "2ae4d576e896c4155683a9aa8b417ad0",
+    "mtime": 1796605184.6334786,
+    "seen": 1796605614.0132012,
+    "ast_hash": "309a023d552757c8f3cc46edfde05c8b",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_organize_bar.dart": {
-    "mtime": 1796599081.7348855,
-    "seen": 1796600051.8380282,
-    "ast_hash": "590811ac21a725693ae156781a69a47a",
+    "mtime": 1796604597.1028774,
+    "seen": 1796605614.0132177,
+    "ast_hash": "d67e224b377bf07711f819bf0cfc2d96",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_section_dialogs.dart": {
-    "mtime": 1796599081.733013,
-    "seen": 1796600051.8380308,
-    "ast_hash": "9d9fae8f6186a9d1f51fe1846887c559",
+    "mtime": 1796604597.1027424,
+    "seen": 1796605614.0132217,
+    "ast_hash": "ae0377c4dd687d8cc8fefc1061398e00",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_section_header.dart": {
-    "mtime": 1796598975.56843,
-    "seen": 1796600051.8380325,
-    "ast_hash": "f46ba49ad932d597060b7857e9507362",
+    "mtime": 1796606135.2732036,
+    "seen": 1796606563.625376,
+    "ast_hash": "130e7a0df8b34995ff894b84dbdff5d1",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/widgets/list_sections_sliver.dart": {
-    "mtime": 1796599081.752557,
-    "seen": 1796600051.8380334,
-    "ast_hash": "5df99c4ff9af21978075aad923a316ee",
+    "mtime": 1796605184.6134787,
+    "seen": 1796605614.0132267,
+    "ast_hash": "8270ac115e49749dea8c63825dc43489",
     "semantic_hash": ""
   },
   "app/test/list_sections_test.dart": {
-    "mtime": 1796599443.519575,
-    "seen": 1796600051.8393824,
-    "ast_hash": "3ee008993533e60937b7059a5f1a6bde",
+    "mtime": 1796605573.0641868,
+    "seen": 1796605614.0147145,
+    "ast_hash": "8281f760c08b35afc53f37e74d820ea2",
     "semantic_hash": ""
   },
   "contract/watch_list_section.json": {
@@ -18324,9 +18324,45 @@
     "semantic_hash": ""
   },
   "docs/adr/2026-12-06-fytroz-les-listes-se-rangent-par-categories.md": {
-    "mtime": 1796600033.2401774,
-    "seen": 1796600051.8412497,
-    "ast_hash": "aef5e95efc97c28a134da0b325faeed7",
+    "mtime": 1796605547.5765438,
+    "seen": 1796605614.0169194,
+    "ast_hash": "144bd87fef90a4cbad621871cf03dc66",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/lists/hooks/layout_shift.dart": {
+    "mtime": 1796605216.1291444,
+    "seen": 1796605614.013188,
+    "ast_hash": "5f20d4c8ea0d3c5599c00c368a09d9fc",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/lists/hooks/list_drag_board.dart": {
+    "mtime": 1796604318.6988256,
+    "seen": 1796605614.0131893,
+    "ast_hash": "ff5384a26919ef834742a1e6d733b002",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/lists/hooks/list_organize_session.dart": {
+    "mtime": 1796606135.2753816,
+    "seen": 1796606563.6253467,
+    "ast_hash": "5c50d49d322b6a236104f8f58e43214e",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/lists/list_drop_target.dart": {
+    "mtime": 1796604318.6985006,
+    "seen": 1796605614.0131962,
+    "ast_hash": "7e57f9cf9ee3390c64c0b867e8278c87",
+    "semantic_hash": ""
+  },
+  "app/lib/screens/lists/widgets/list_drag_tile.dart": {
+    "mtime": 1796605216.1298194,
+    "seen": 1796605614.0132115,
+    "ast_hash": "862e4db8b0421afacff0c887cf720bc5",
+    "semantic_hash": ""
+  },
+  "docs/adr/2026-12-07-fytroz-ranger-une-liste-vise-la-categorie.md": {
+    "mtime": 1796605342.5571504,
+    "seen": 1796605614.0169218,
+    "ast_hash": "72503d351c44d456547e68d8d76a1129",
     "semantic_hash": ""
   }
 }

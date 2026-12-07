@@ -84,7 +84,13 @@ class _ListItemCardState extends State<ListItemCard> {
         : null;
     return GestureDetector(
       key: _anchor,
-      behavior: HitTestBehavior.deferToChild,
+      // Une affiche qu'on range est un objet qu'on saisit : elle ne se
+      // soulève plus au survol, qui la ferait gonfler sous chaque titre
+      // glissé au-dessus d'elle, et ne s'ouvre pas. Le geste, lui, la touche
+      // toujours.
+      behavior: widget.organizing
+          ? HitTestBehavior.opaque
+          : HitTestBehavior.deferToChild,
       // Le menu de l'affiche n'a pas à s'annoncer : un lecteur d'écran passe
       // par le menu « ⋯ » et la sélection. Sans cela, l'action d'appui long se
       // fond dans le bouton de l'affiche et lui prend son nom.
@@ -94,63 +100,67 @@ class _ListItemCardState extends State<ListItemCard> {
           widget.organizing ? null : (_) => widget.onMenu(_anchor),
       child: Semantics(
         label: label,
-        child: PosterCard(
-          posterUrl: cardPosterUrl(item.posterUrl, serverBaseUrl: baseUrl),
-          title: item.title,
-          showMeta: false,
-          hoverDetails: PosterCardDetails(
+        child: IgnorePointer(
+          ignoring: widget.organizing,
+          child: PosterCard(
+            posterUrl: cardPosterUrl(item.posterUrl, serverBaseUrl: baseUrl),
             title: item.title,
-            typeLabel: isShow ? tr('Série') : tr('Film'),
-            facts: facts.isEmpty ? null : facts,
-          ),
-          dimmed: !item.isOnServer,
-          autofocus: widget.autofocus,
-          placeholderIcon: isShow ? AppIcons.series : AppIcons.movie,
-          onTap: () => widget.onTap(context),
-          overlays: [
-            // Le contour blanc d'une affiche cochée : la sélection se lit de
-            // loin, pas seulement à la pastille du coin.
-            if (widget.selecting && widget.selected)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(PosterCard.radius),
-                      border: Border.all(color: AppColors.focus, width: 3),
+            showMeta: false,
+            hoverDetails: PosterCardDetails(
+              title: item.title,
+              typeLabel: isShow ? tr('Série') : tr('Film'),
+              facts: facts.isEmpty ? null : facts,
+            ),
+            dimmed: !item.isOnServer,
+            autofocus: widget.autofocus,
+            placeholderIcon: isShow ? AppIcons.series : AppIcons.movie,
+            onTap: () => widget.onTap(context),
+            overlays: [
+              // Le contour blanc d'une affiche cochée : la sélection se lit de
+              // loin, pas seulement à la pastille du coin.
+              if (widget.selecting && widget.selected)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(PosterCard.radius),
+                        border: Border.all(color: AppColors.focus, width: 3),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            if (widget.selecting || item.watched)
-              Positioned(
-                top: PosterCard.overlayInset,
-                right: PosterCard.overlayInset,
-                child: _Mark(selecting: widget.selecting, on: widget.selected),
-              ),
-            if (!item.isOnServer)
-              const Positioned(
-                left: PosterCard.overlayInset,
-                bottom: PosterCard.overlayInset,
-                child: UnavailableBadge(),
-              ),
-            if (widget.organizing)
-              const Positioned(
-                top: PosterCard.overlayInset,
-                left: PosterCard.overlayInset,
-                child: _Grip(),
-              )
-            else if (showInProgress && nextCode != null)
-              Positioned(
-                top: PosterCard.overlayInset,
-                left: PosterCard.overlayInset,
-                child: _NextEpisodeChip(code: nextCode),
-              ),
-          ],
-          footerOverlay: inProgress
-              ? ProgressPill(value: progress)
-              : showInProgress
-                  ? ProgressPill(value: item.episodesFraction)
-                  : null,
+              if (widget.selecting || item.watched)
+                Positioned(
+                  top: PosterCard.overlayInset,
+                  right: PosterCard.overlayInset,
+                  child:
+                      _Mark(selecting: widget.selecting, on: widget.selected),
+                ),
+              if (!item.isOnServer)
+                const Positioned(
+                  left: PosterCard.overlayInset,
+                  bottom: PosterCard.overlayInset,
+                  child: UnavailableBadge(),
+                ),
+              if (widget.organizing)
+                const Positioned(
+                  top: PosterCard.overlayInset,
+                  left: PosterCard.overlayInset,
+                  child: _Grip(),
+                )
+              else if (showInProgress && nextCode != null)
+                Positioned(
+                  top: PosterCard.overlayInset,
+                  left: PosterCard.overlayInset,
+                  child: _NextEpisodeChip(code: nextCode),
+                ),
+            ],
+            footerOverlay: inProgress
+                ? ProgressPill(value: progress)
+                : showInProgress
+                    ? ProgressPill(value: item.episodesFraction)
+                    : null,
+          ),
         ),
       ),
     );

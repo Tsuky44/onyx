@@ -2,19 +2,25 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/watch_list.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/lists/hooks/drag_auto_scroll.dart';
+import 'package:onyx/screens/lists/hooks/layout_shift.dart';
 import 'package:onyx/screens/lists/list_detail_screen.dart';
 import 'package:onyx/screens/lists/list_detail_view.dart';
+import 'package:onyx/screens/lists/list_drop_target.dart';
 import 'package:onyx/screens/lists/list_order_store.dart';
 import 'package:onyx/screens/lists/widgets/list_detail_actions.dart';
+import 'package:onyx/screens/lists/widgets/list_drag_tile.dart';
 import 'package:onyx/screens/lists/widgets/list_item_card.dart';
 import 'package:onyx/screens/lists/widgets/list_organize_bar.dart';
 import 'package:onyx/screens/lists/widgets/list_section_header.dart';
+import 'package:onyx/screens/player/widgets/onyx/onyx_capsule_button.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/widgets/global/onyx_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -278,20 +284,13 @@ void main() {
       _parsed(_item(4, 'D', section: 11, position: 1)),
     ];
 
-    test('il prend la place du titre sur lequel on le lâche', () {
-      // Venu de plus haut, il se pose derrière ; de plus bas, devant.
-      expect(dropOrder(items, movedId: 1, sectionId: 10, targetId: 3),
-          [2, 3, 1]);
-      expect(dropOrder(items, movedId: 3, sectionId: 10, targetId: 1),
+    test('il se pose devant le titre visé', () {
+      expect(dropOrder(items, movedId: 1, sectionId: 10, beforeId: 3),
+          [2, 1, 3]);
+      expect(dropOrder(items, movedId: 3, sectionId: 10, beforeId: 1),
           [3, 1, 2]);
-      expect(dropLandsAfter(0, 2), isTrue);
-      expect(dropLandsAfter(2, 0), isFalse);
-    });
-
-    test('venu d’une autre catégorie, il se pose devant', () {
-      expect(dropOrder(items, movedId: 4, sectionId: 10, targetId: 2),
+      expect(dropOrder(items, movedId: 4, sectionId: 10, beforeId: 2),
           [1, 4, 2, 3]);
-      expect(dropLandsAfter(-1, 1), isFalse);
     });
 
     test('sans titre visé, il va à la fin de la catégorie', () {
@@ -304,6 +303,128 @@ void main() {
       expect(DragAutoScroll.speedAt(0, 1000), -1);
       expect(DragAutoScroll.speedAt(1000, 1000), 1);
       expect(DragAutoScroll.speedAt(48, 1000), closeTo(-0.5, 0.01));
+    });
+  });
+
+  group('où tombe un titre glissé', () {
+    // Deux catégories l'une sous l'autre, puis « Sans catégorie ». La
+    // première a deux rangées de deux affiches et une troisième entamée.
+    const tile = Size(100, 150);
+    Rect at(int column, double top) =>
+        Offset(20.0 + column * 110, top) & tile;
+    final zones = [
+      DropZone(sectionId: 10, top: 0, itemIds: const [
+        1,
+        2,
+        3,
+        4,
+        5
+      ], tiles: {
+        1: at(0, 50),
+        2: at(1, 50),
+        3: at(0, 210),
+        4: at(1, 210),
+        5: at(0, 370),
+      }),
+      DropZone(
+          sectionId: 11,
+          top: 540,
+          itemIds: const [6],
+          tiles: {6: at(0, 590)}),
+      const DropZone(sectionId: 0, top: 760, itemIds: []),
+    ];
+    ListDropTarget? drop(Offset at, {int moved = 6, Rect? newSection}) =>
+        resolveDrop(
+            at: at, movedId: moved, zones: zones, newSection: newSection);
+
+    test('n’importe où dans la catégorie, il y tombe à la fin', () {
+      // Sur l'en-tête, à côté de la dernière affiche, sous la grille.
+      for (final point in const [
+        Offset(300, 20),
+        Offset(500, 400),
+        Offset(60, 530),
+      ]) {
+        expect(drop(point),
+            const ListDropTarget(sectionId: 10, beforeId: null, afterId: 5),
+            reason: '$point');
+      }
+    });
+
+    test('posé entre deux affiches, il s’y glisse', () {
+      // À gauche du milieu d'une affiche : devant elle.
+      expect(drop(const Offset(135, 100)),
+          const ListDropTarget(sectionId: 10, beforeId: 2));
+      expect(drop(const Offset(30, 250)),
+          const ListDropTarget(sectionId: 10, beforeId: 3));
+      // Passé le milieu de la dernière de la rangée : derrière elle.
+      expect(drop(const Offset(200, 100)),
+          const ListDropTarget(sectionId: 10, beforeId: 3, afterId: 2));
+    });
+
+    test('lâché là où il est déjà, il ne bouge pas', () {
+      const stays = ListDropTarget(sectionId: 10, moves: false);
+      // Sur lui-même, devant son voisin de droite, derrière celui de gauche.
+      expect(drop(const Offset(60, 250), moved: 3), stays);
+      expect(drop(const Offset(135, 250), moved: 3), stays);
+      expect(drop(const Offset(200, 100), moved: 3), stays);
+      // Le dernier de sa catégorie, lâché dans le vide de celle-ci.
+      expect(drop(const Offset(500, 30), moved: 5), stays);
+    });
+
+    test('sous les catégories, il sort de la sienne', () {
+      expect(drop(const Offset(400, 800)),
+          const ListDropTarget(sectionId: 0));
+      expect(drop(const Offset(400, 5000)),
+          const ListDropTarget(sectionId: 0));
+      // Au-dessus de tout, c'est la première.
+      expect(drop(const Offset(400, -40))?.sectionId, 10);
+    });
+
+    test('la bande « Nouvelle catégorie » passe avant les catégories', () {
+      const strip = Rect.fromLTWH(20, 700, 600, 48);
+      expect(drop(const Offset(300, 720), newSection: strip),
+          const ListDropTarget.newSection());
+      // Dans l'écart sous la bande, c'est déjà « Sans catégorie ».
+      expect(drop(const Offset(300, 757), newSection: strip),
+          const ListDropTarget(sectionId: 0));
+    });
+
+    test('les catégories pas encore à l’écran ne prennent pas le titre', () {
+      // Elles s'empilent au bas de l'écran, à la même hauteur.
+      final piled = [
+        const DropZone(sectionId: 10, top: 0, itemIds: []),
+        const DropZone(sectionId: 11, top: 900, itemIds: []),
+        const DropZone(sectionId: 0, top: 900, itemIds: []),
+      ];
+      expect(
+          resolveDrop(at: const Offset(10, 900), movedId: 1, zones: piled)
+              ?.sectionId,
+          11);
+      expect(
+          resolveDrop(at: const Offset(10, 899), movedId: 1, zones: piled)
+              ?.sectionId,
+          10);
+    });
+  });
+
+  group('le nom proposé à une nouvelle catégorie', () {
+    List<WatchListSection> named(List<String> names) => [
+          for (final (i, name) in names.indexed)
+            WatchListSection(id: i + 1, name: name, position: i + 1)
+        ];
+
+    test('il continue la suite de la dernière', () {
+      expect(nextSectionName(named(['Phase 1', 'Phase 2'])), 'Phase 3');
+      expect(nextSectionName(named(['Saison 9'])), 'Saison 10');
+      // Jamais un nom que la liste porte déjà.
+      expect(nextSectionName(named(['Phase 2', 'Phase 1'])), 'Phase 3');
+    });
+
+    test('sans suite à continuer, il compte les catégories', () {
+      expect(nextSectionName(const []), 'Catégorie 1');
+      expect(nextSectionName(named(['Marvel'])), 'Catégorie 2');
+      expect(nextSectionName(named(['Marvel', 'catégorie 3', 'DC'])),
+          'Catégorie 4');
     });
   });
 
@@ -609,29 +730,82 @@ void main() {
       expect(button('Monter Phase 1').onPressed, isNotNull);
     });
 
-    testWidgets('créer, renommer et supprimer une catégorie', (tester) async {
+    testWidgets('qui range voit chaque catégorie, et toujours « Sans catégorie »',
+        (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+      // Deadpool rangé, plus rien hors catégorie : le bac reste, pour en
+      // ressortir un titre.
+      await drag(tester, card('Deadpool'), tester.getCenter(find.text('Phase 2')));
+
+      expect(headers(tester), ['Phase 1', 'Phase 2', 'Sans catégorie']);
+      expect(
+          find.text('Glissez ici un titre pour le sortir de sa catégorie'),
+          findsOneWidget);
+    });
+
+    testWidgets('une catégorie se crée sans fenêtre et se nomme sur place',
+        (tester) async {
       final server = _Server();
       await pump(tester, server);
       await organize(tester);
 
-      await tester.tap(find.text('Nouvelle catégorie'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Phase 3');
-      await tester.pump();
-      await tester.tap(find.text('Créer'));
+      await tester.tap(find.widgetWithText(OnyxCapsuleButton, 'Nouvelle catégorie'));
       await settle(tester);
+
+      // Elle existe déjà, sous le nom que la liste appelle, ouvert à la
+      // saisie dans son en-tête.
+      expect(find.byType(OnyxDialog), findsNothing);
+      expect(server.requests, ['POST /api/lists/2/sections {"name":"Phase 3"}']);
       expect(headers(tester),
           ['Phase 1', 'Phase 2', 'Phase 3', 'Sans catégorie']);
-      expect(find.text('Glissez un titre ici, ou rangez-le depuis son menu'),
-          findsOneWidget);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'Phase 3');
+      expect(field.controller!.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 7),
+          reason: 'taper remplace le nom proposé');
 
-      await tester.tap(find.byTooltip('Renommer Phase 3'));
+      await tester.enterText(find.byType(TextField), 'Saga');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+
+      expect(find.byType(TextField), findsNothing);
+      expect(headers(tester), contains('Saga'));
+      expect(server.requests.last,
+          'PUT /api/lists/2/sections/12 {"name":"Saga"}');
+    });
+
+    testWidgets('un appui sur le nom d’une catégorie le renomme sur place',
+        (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      await tester.tap(find.text('Phase 2'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Saga');
-      await tester.pump();
-      await tester.tap(find.text('Renommer'));
+      // Toucher ailleurs garde ce qu'on a écrit.
+      await tester.tapAt(const Offset(700, 20));
       await settle(tester);
-      expect(headers(tester), contains('Saga'));
+
+      expect(server.requests, ['PUT /api/lists/2/sections/11 {"name":"Saga"}']);
+      expect(headers(tester), ['Phase 1', 'Saga', 'Sans catégorie']);
+
+      // Échap renonce : le nom reste.
+      await tester.tap(find.byTooltip('Renommer Phase 1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Autre');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(server.requests, hasLength(1));
+      expect(headers(tester), ['Phase 1', 'Saga', 'Sans catégorie']);
+    });
+
+    testWidgets('supprimer une catégorie garde ses titres', (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
 
       // Une catégorie qui a des titres demande avant de partir, et dit qu'ils
       // restent.
@@ -643,48 +817,112 @@ void main() {
       await tester.tap(find.text('Supprimer'));
       await settle(tester);
 
-      expect(headers(tester), ['Phase 2', 'Saga', 'Sans catégorie']);
+      expect(headers(tester), ['Phase 2', 'Sans catégorie']);
       expect(cards(tester), hasLength(5));
-      expect(server.requests, [
-        'POST /api/lists/2/sections {"name":"Phase 3"}',
-        'PUT /api/lists/2/sections/12 {"name":"Saga"}',
-        'DELETE /api/lists/2/sections/10',
-      ]);
+      expect(server.requests, ['DELETE /api/lists/2/sections/10']);
     });
 
-    testWidgets('une affiche glissée sur une autre prend sa place',
+    testWidgets('lâché n’importe où dans une catégorie, un titre y va à la fin',
         (tester) async {
       final server = _Server();
       await pump(tester, server);
       await organize(tester);
 
-      final gesture = await tester.startGesture(
-          tester.getCenter(card('Iron Man')),
-          kind: PointerDeviceKind.mouse);
+      // Loin à droite de la seule affiche de Phase 2 : ni sur une affiche, ni
+      // sur l'en-tête.
+      final inPhase2 = Offset(1200, tester.getCenter(card('Iron Man 3')).dy);
+      await drag(tester, card('Iron Man'), inPhase2);
+
+      expect(server.requests,
+          ['PUT /api/lists/2/items {"section_id":11,"item_ids":[4,1]}']);
+      expect(cards(tester),
+          ['Thor', 'Avengers', 'Iron Man 3', 'Iron Man', 'Deadpool']);
+    });
+
+    testWidgets('posé devant une affiche, un titre prend cette place',
+        (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      // Sur la moitié gauche de Thor : devant lui.
+      final thor = tester.getRect(card('Thor'));
+      final gesture = await hold(tester, card('Deadpool'));
+      await gesture.moveTo(thor.centerLeft + const Offset(10, 0));
       await tester.pump();
-      await gesture.moveBy(const Offset(30, 0));
-      await tester.pump();
-      await gesture.moveTo(tester.getCenter(card('Avengers')));
-      await tester.pump();
+      expect(find.byKey(const ValueKey('drop-mark')), findsOneWidget,
+          reason: 'le filet dit où le titre se posera');
       await gesture.up();
       await settle(tester);
 
       expect(server.requests,
-          ['PUT /api/lists/2/items {"section_id":10,"item_ids":[2,3,1]}']);
-      expect(cards(tester).take(3), ['Thor', 'Avengers', 'Iron Man']);
+          ['PUT /api/lists/2/items {"section_id":10,"item_ids":[1,5,2,3]}']);
+      expect(cards(tester).take(4), ['Iron Man', 'Deadpool', 'Thor', 'Avengers']);
     });
 
-    testWidgets('une affiche glissée sur un en-tête va dans sa catégorie',
+    testWidgets('lâché sous les catégories, un titre sort de la sienne',
         (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      await drag(tester, card('Thor'), const Offset(700, 1380));
+
+      expect(server.requests,
+          ['PUT /api/lists/2/items {"section_id":0,"item_ids":[5,2]}']);
+      expect(cards(tester).skip(3), ['Deadpool', 'Thor']);
+    });
+
+    testWidgets('lâché sur « Nouvelle catégorie », un titre en ouvre une',
+        (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      // La bande, sous la dernière catégorie ; le bouton du haut porte le
+      // même nom.
+      final strip = tester.getCenter(find.text('Nouvelle catégorie').last);
+      final gesture = await hold(tester, card('Deadpool'));
+      await gesture.moveTo(strip);
+      await tester.pump();
+      expect(
+          find.text('Lâchez ici pour créer une catégorie avec ce titre'),
+          findsOneWidget);
+      await gesture.up();
+      await settle(tester);
+
+      expect(server.requests, [
+        'POST /api/lists/2/sections {"name":"Phase 3"}',
+        'PUT /api/lists/2/items {"section_id":12,"item_ids":[5]}',
+      ]);
+      expect(headers(tester),
+          ['Phase 1', 'Phase 2', 'Phase 3', 'Sans catégorie']);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          'Phase 3');
+    });
+
+    testWidgets('lâché là où il était, un titre ne bouge pas', (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      await drag(tester, card('Thor'),
+          tester.getCenter(card('Thor')) + const Offset(20, 10));
+
+      expect(server.requests, isEmpty);
+      expect(cards(tester).take(3), ['Iron Man', 'Thor', 'Avengers']);
+    });
+
+    testWidgets('au doigt, un court appui saisit l’affiche', (tester) async {
       final server = _Server();
       await pump(tester, server);
       await organize(tester);
 
       final gesture = await tester.startGesture(
           tester.getCenter(card('Deadpool')),
-          kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      await gesture.moveBy(const Offset(30, 0));
+          kind: PointerDeviceKind.touch);
+      await tester.pump(ListDragTile.touchDelay + const Duration(milliseconds: 20));
+      await gesture.moveBy(const Offset(0, -20));
       await tester.pump();
       await gesture.moveTo(tester.getCenter(find.text('Phase 2')));
       await tester.pump();
@@ -693,8 +931,49 @@ void main() {
 
       expect(server.requests,
           ['PUT /api/lists/2/items {"section_id":11,"item_ids":[4,5]}']);
-      expect(headers(tester), ['Phase 1', 'Phase 2'],
-          reason: 'plus rien hors catégorie : son en-tête s’efface');
+    });
+
+    testWidgets('une affiche lâchée rejoint sa place en glissant',
+        (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      final gesture = await hold(tester, card('Iron Man'));
+      await gesture.moveTo(
+          Offset(1200, tester.getCenter(card('Iron Man 3')).dy));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+
+      // Thor a pris la place d'Iron Man, mais se peint encore d'où il vient.
+      expect(remaining(tester, 'Thor').dx, greaterThan(50));
+      // Iron Man part du pointeur, pas de son ancienne place.
+      expect(remaining(tester, 'Iron Man').dx, greaterThan(300));
+
+      await settle(tester);
+      expect(remaining(tester, 'Thor'), Offset.zero);
+      expect(remaining(tester, 'Iron Man'), Offset.zero);
+    });
+
+    testWidgets('lâchée là où elle était, une affiche y revient en glissant',
+        (tester) async {
+      final server = _Server();
+      await pump(tester, server);
+      await organize(tester);
+
+      // Seule hors catégorie : plus loin dans sa rangée, c'est encore sa
+      // place.
+      final gesture = await hold(tester, card('Deadpool'));
+      await gesture.moveTo(Offset(900, tester.getCenter(card('Deadpool')).dy));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+
+      expect(remaining(tester, 'Deadpool').dx, greaterThan(300));
+      await settle(tester);
+      expect(remaining(tester, 'Deadpool'), Offset.zero);
+      expect(server.requests, isEmpty);
     });
 
     testWidgets('« Ranger dans… » range un titre depuis son menu',
@@ -774,6 +1053,30 @@ List<String> cards(WidgetTester tester) => [
           in tester.widgetList<ListItemCard>(find.byType(ListItemCard)))
         c.item.title
     ];
+
+/// Ce qui reste à parcourir à l'affiche [title] pour rejoindre sa place.
+Offset remaining(WidgetTester tester, String title) =>
+    ShiftedBox.remainingOf(tester.renderObject(
+        find.ancestor(of: card(title), matching: find.byType(ShiftedBox))));
+
+/// Saisit une affiche à la souris et la décolle : le glissé est lancé.
+Future<TestGesture> hold(WidgetTester tester, Finder what) async {
+  final gesture = await tester.startGesture(tester.getCenter(what),
+      kind: PointerDeviceKind.mouse);
+  await tester.pump();
+  await gesture.moveBy(const Offset(30, 0));
+  await tester.pump();
+  return gesture;
+}
+
+/// Glisse une affiche à la souris jusqu'à [to] et l'y lâche.
+Future<void> drag(WidgetTester tester, Finder what, Offset to) async {
+  final gesture = await hold(tester, what);
+  await gesture.moveTo(to);
+  await tester.pump();
+  await gesture.up();
+  await settle(tester);
+}
 
 Finder card(String title) => find.byWidgetPredicate(
     (w) => w is ListItemCard && w.item.title == title);

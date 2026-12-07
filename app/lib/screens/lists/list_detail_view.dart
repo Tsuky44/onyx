@@ -183,12 +183,14 @@ class WatchListGroup {
 ///
 /// Une catégorie dont l'onglet ne retient rien ne se montre pas, sauf avec
 /// [keepEmpty] : celui qui range la liste doit voir la catégorie qu'il vient
-/// de créer.
+/// de créer. Avec [keepLoose], « Sans catégorie » se montre même vide : c'est
+/// là qu'on lâche un titre pour le sortir de la sienne.
 List<WatchListGroup> groupListItems(
   List<WatchListSection> sections,
   List<WatchListItem> shown, {
   required List<WatchListItem> all,
   bool keepEmpty = false,
+  bool keepLoose = false,
 }) {
   final known = {for (final s in sections) s.id};
   // Un titre rangé dans une catégorie que la liste n'a plus (supprimée par un
@@ -214,41 +216,50 @@ List<WatchListGroup> groupListItems(
   return [
     for (final section in sections)
       if (group(section) case final g when keepEmpty || g.items.isNotEmpty) g,
-    if (loose.items.isNotEmpty) loose,
+    if (keepLoose || loose.items.isNotEmpty) loose,
   ];
 }
 
 /// Les titres de la catégorie [sectionId] (0 : hors catégorie), dans l'ordre
-/// de la liste, une fois [movedId] lâché sur [targetId] : il prend sa place.
-/// Venu de plus haut dans la même catégorie, il se pose donc derrière lui,
-/// sinon devant ; sans [targetId], à la fin.
+/// de la liste, une fois [movedId] lâché devant [beforeId], ou à la fin sans
+/// lui. C'est toute la catégorie qu'on nomme : le serveur la renumérote.
 List<int> dropOrder(
   List<WatchListItem> items, {
   required int movedId,
   required int sectionId,
-  int? targetId,
+  int? beforeId,
 }) {
-  final current = [
-    for (final item in arrangeListItems(items, order: WatchListOrder.manual))
-      if (item.sectionId == sectionId) item.id
-  ];
-  final from = current.indexOf(movedId);
-  // Lâché sur lui-même, il ne bouge pas.
-  if (targetId == movedId && from >= 0) return current;
-  final onto = targetId == null ? -1 : current.indexOf(targetId);
   final order = [
-    for (final id in current)
-      if (id != movedId) id
+    for (final item in arrangeListItems(items, order: WatchListOrder.manual))
+      if (item.sectionId == sectionId && item.id != movedId) item.id
   ];
-  if (onto < 0) return order..add(movedId);
-  final at = order.indexOf(targetId!);
-  return order..insert(dropLandsAfter(from, onto) ? at + 1 : at, movedId);
+  final at = beforeId == null ? -1 : order.indexOf(beforeId);
+  return at < 0 ? (order..add(movedId)) : (order..insert(at, movedId));
 }
 
-/// Dit si un titre glissé depuis la place [from] se pose derrière celui de la
-/// place [onto] de la même catégorie ([from] négatif : il vient d'ailleurs et
-/// se pose devant). La grille en tire le côté du filet d'insertion.
-bool dropLandsAfter(int from, int onto) => from >= 0 && from < onto;
+/// Le nom proposé à une catégorie qu'on crée sans le lui demander : la suite
+/// de la dernière quand elle finit par un nombre (« Phase 2 » appelle
+/// « Phase 3 »), sinon « Catégorie N ». Jamais un nom que la liste porte
+/// déjà : le serveur le refuserait.
+String nextSectionName(List<WatchListSection> sections) {
+  final taken = {for (final s in sections) s.name.trim().toLowerCase()};
+  String free(String Function(int n) name, int from) {
+    var n = from;
+    while (taken.contains(name(n).toLowerCase())) {
+      n++;
+    }
+    return name(n);
+  }
+
+  final last = sections.isEmpty ? null : sections.last.name.trim();
+  final numbered =
+      last == null ? null : RegExp(r'^(.*?)(\d+)$').firstMatch(last);
+  if (numbered != null) {
+    final stem = numbered.group(1)!;
+    return free((n) => '$stem$n', int.parse(numbered.group(2)!) + 1);
+  }
+  return free((n) => tr('Catégorie {0}', [n]), sections.length + 1);
+}
 
 /// Combien de titres chaque onglet montre, pour les afficher à côté de son nom.
 Map<WatchListFilter, int> countListItems(List<WatchListItem> items) => {

@@ -26,9 +26,11 @@ class ListOrganizeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hint = Text(
-      AppPlatform.isMobile
-          ? tr('Appui long sur une affiche pour la glisser où vous voulez.')
-          : tr('Glissez une affiche pour la ranger où vous voulez.'),
+      AppPlatform.isMobile || AppPlatform.isTouchBrowser
+          ? tr('Appui sur une affiche, puis glissez-la dans une catégorie : '
+              'elle va à la fin, ou entre deux affiches si vous l’y posez.')
+          : tr('Glissez une affiche dans une catégorie : elle va à la fin, '
+              'ou entre deux affiches si vous l’y posez.'),
       style: const TextStyle(
           color: AppColors.textSecondary, fontSize: AppType.subhead),
     );

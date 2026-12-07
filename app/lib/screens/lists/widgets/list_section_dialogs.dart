@@ -10,28 +10,26 @@ import '../../../widgets/global/onyx_menu.dart';
 /// La borne du serveur (`MaxSectionNameRunes`) : au-delà, il refuserait.
 const int _maxSectionName = 60;
 
-/// Demande le nom d'une catégorie : une nouvelle, ou [existing] à renommer.
-/// Null quand on annule.
-Future<String?> showSectionNameDialog(BuildContext context,
-    {WatchListSection? existing}) {
+/// Demande le nom d'une catégorie à créer, là où la liste ne se range pas à
+/// l'écran (« Ranger dans… » depuis le menu d'un titre, un téléviseur). Qui
+/// range la liste la nomme dans son en-tête, sans fenêtre. Null quand on
+/// annule.
+Future<String?> showSectionNameDialog(BuildContext context) {
   return showOnyxDialog<String>(
     context: context,
-    builder: (_) => _SectionNameDialog(existing: existing),
+    builder: (_) => const _SectionNameDialog(),
   );
 }
 
 class _SectionNameDialog extends StatefulWidget {
-  const _SectionNameDialog({this.existing});
-
-  final WatchListSection? existing;
+  const _SectionNameDialog();
 
   @override
   State<_SectionNameDialog> createState() => _SectionNameDialogState();
 }
 
 class _SectionNameDialogState extends State<_SectionNameDialog> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.existing?.name ?? '');
+  final TextEditingController _name = TextEditingController();
 
   bool get _canSave => _name.text.trim().isNotEmpty;
 
@@ -47,10 +45,9 @@ class _SectionNameDialogState extends State<_SectionNameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final renaming = widget.existing != null;
     return OnyxDialog(
-      icon: renaming ? AppIcons.edit : AppIcons.newSection,
-      title: renaming ? tr('Renommer la catégorie') : tr('Nouvelle catégorie'),
+      icon: AppIcons.newSection,
+      title: tr('Nouvelle catégorie'),
       content: Padding(
         // L'étiquette du champ monte sur son bord : de l'air sous le titre.
         padding: const EdgeInsets.only(top: 10),
@@ -78,7 +75,7 @@ class _SectionNameDialogState extends State<_SectionNameDialog> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         OnyxDialogAction(
-          label: renaming ? tr('Renommer') : tr('Créer'),
+          label: tr('Créer'),
           primary: true,
           onPressed: _canSave ? _save : null,
         ),

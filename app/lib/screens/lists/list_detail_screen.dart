@@ -25,7 +25,7 @@ import '../../widgets/global/watch_list_editor_dialog.dart';
 import '../../widgets/global/watch_list_members_sheet.dart';
 import '../requests/request_availability.dart';
 import '../requests/request_detail_launch.dart';
-import 'hooks/drag_auto_scroll.dart';
+import 'hooks/list_organize_session.dart';
 import 'list_detail_view.dart';
 import 'list_order_store.dart';
 import 'list_section_actions.dart';
@@ -79,9 +79,16 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   final Set<int> _collapsed = {};
 
   final ScrollController _scroll = ScrollController();
-  late final DragAutoScroll _dragScroll = DragAutoScroll(_scroll);
   late final ListSectionActions _sections =
       ListSectionActions(this, _provider, widget.listId);
+  late final ListOrganizeSession _session = ListOrganizeSession(
+    state: this,
+    scroll: _scroll,
+    provider: _provider,
+    actions: _sections,
+    listId: widget.listId,
+    onChanged: () => setState(() {}),
+  );
   late final String _server = context.read<ApiClient>().baseUrl;
 
   WatchListsProvider get _provider => context.read<WatchListsProvider>();
@@ -89,6 +96,9 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   @override
   void initState() {
     super.initState();
+    // Créée ici et non à la demande : elle lit le provider, qu'on ne peut
+    // plus lire quand l'écran se ferme.
+    _session.reset(active: false);
     ListOrderStore.read(_server, widget.listId).then((saved) {
       if (saved != null && mounted && !_organizing) {
         setState(() => _order = saved);
@@ -101,7 +111,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
 
   @override
   void dispose() {
-    _dragScroll.dispose();
+    _session.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -115,7 +125,10 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   void _setSelecting(bool on) => setState(() {
         _selecting = on;
         _selected.clear();
-        if (on) _organizing = false;
+        if (on && _organizing) {
+          _organizing = false;
+          _session.reset(active: false);
+        }
       });
 
   /// Le tri vaut pour cette liste jusqu'à ce qu'on en change : l'appareil le
@@ -130,7 +143,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   /// s'effacent, et l'ordre de la liste reste le tri en sortant, pour qu'on
   /// voie ce qu'on vient de ranger.
   void _setOrganizing(bool on) {
-    _dragScroll.stop();
+    _session.reset(active: on);
     setState(() {
       _organizing = on;
       if (on) {
@@ -431,6 +444,9 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       // Qui range la liste voit ses catégories vides, pour y ranger ; un
       // onglet, lui, ne montre que ce qu'il retient.
       keepEmpty: organizing || (canArrange && _filter == WatchListFilter.all),
+      // Qui range voit toujours « Sans catégorie », même vide : c'est là
+      // qu'on lâche un titre pour le sortir de la sienne.
+      keepLoose: organizing,
     );
     final selectedItems = [
       for (final i in items)
@@ -477,23 +493,11 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
           groups: groups,
           showHeaders: sections.isNotEmpty,
           collapsed: _collapsed,
-          onToggle: TvMode.isTv || organizing ? null : _toggleSection,
+          onToggle: TvMode.isTv ? null : _toggleSection,
           // En sélection, la barre flotte au bas : la dernière rangée
           // d'affiches doit pouvoir remonter au-dessus d'elle.
           bottomInset: _selecting ? 140 : 48,
-          organizer: !organizing
-              ? null
-              : ListOrganizer(
-                  onMoveSection: (section, delta) =>
-                      _sections.move(sections, section, delta),
-                  onRenameSection: _sections.rename,
-                  onDeleteSection: _sections.delete,
-                  onDrop: (itemId, sectionId, {targetId}) => _sections
-                      .drop(items, itemId, sectionId, targetId: targetId),
-                  onDragMove: (at) => _dragScroll.update(
-                      at.dy, MediaQuery.sizeOf(context).height),
-                  onDragEnd: _dragScroll.stop,
-                ),
+          organizer: organizing ? _session.organizer() : null,
           cardBuilder: (context, item, {required autofocus}) => ListItemCard(
             item: item,
             selecting: _selecting,
@@ -556,7 +560,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                 padding: const EdgeInsets.only(left: 8),
                 child: organizing
                     ? ListOrganizeBar(
-                        onNewSection: _sections.create,
+                        onNewSection: _session.newSection,
                         onDone: () => _setOrganizing(false),
                       )
                     : ListDetailToolbar(

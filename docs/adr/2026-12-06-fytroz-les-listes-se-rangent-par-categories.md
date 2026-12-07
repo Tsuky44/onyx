@@ -13,6 +13,8 @@
   `widgets/list_sections_sliver.dart`, `widgets/list_section_header.dart`,
   `widgets/list_organize_bar.dart`, `widgets/list_section_dialogs.dart`),
   `app/lib/providers/watch_lists_provider.dart`.
+- **Points 8 et 10 remplacés** par l'ADR `2026-12-07-fytroz-ranger-une-liste-vise-la-categorie`
+  (comment on glisse, comment on crée une catégorie).
 - **Complète** l'ADR-0070 (listes de lecture), l'ADR-0127 (qui remplit une liste) et l'ADR-0160
   (onglets et gestion en lot du détail d'une liste).
 

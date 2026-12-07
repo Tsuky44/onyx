@@ -3671,12 +3671,18 @@ const Map<String, String> kEnglish = <String, String>{
       'Move {0} down',
   'Renommer {0}':
       'Rename {0}',
-  'Glissez un titre ici, ou rangez-le depuis son menu':
-      'Drag a title here, or file it from its menu',
+  'Glissez un titre ici':
+      'Drag a title here',
+  'Glissez ici un titre pour le sortir de sa catégorie':
+      'Drag a title here to take it out of its category',
+  'Lâchez ici pour créer une catégorie avec ce titre':
+      'Drop here to create a category with this title',
+  'Nom de la catégorie':
+      'Category name',
+  'Catégorie {0}':
+      'Category {0}',
   'Aucun titre dans cette catégorie':
       'No titles in this category',
-  'Renommer la catégorie':
-      'Rename category',
   'Nouvelle catégorie':
       'New category',
   'Nouvelle catégorie…':
@@ -3693,10 +3699,10 @@ const Map<String, String> kEnglish = <String, String>{
       'Its title stays in the list, uncategorized.',
   'Ses {0} titres restent dans la liste, sans catégorie.':
       'Its {0} titles stay in the list, uncategorized.',
-  'Appui long sur une affiche pour la glisser où vous voulez.':
-      'Press and hold a poster to drag it where you want.',
-  'Glissez une affiche pour la ranger où vous voulez.':
-      'Drag a poster to put it where you want.',
+  'Appui sur une affiche, puis glissez-la dans une catégorie : elle va à la fin, ou entre deux affiches si vous l’y posez.':
+      'Press a poster, then drag it into a category: it goes to the end, or between two posters if you drop it there.',
+  'Glissez une affiche dans une catégorie : elle va à la fin, ou entre deux affiches si vous l’y posez.':
+      'Drag a poster into a category: it goes to the end, or between two posters if you drop it there.',
   'Organiser la liste':
       'Organize list',
   'Catégories et ordre des titres':

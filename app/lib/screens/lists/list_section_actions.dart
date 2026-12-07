@@ -19,8 +19,8 @@ String listErrorText(Object error, String fallback) {
 
 /// Ranger une liste : créer, renommer, supprimer, monter et descendre ses
 /// catégories, y ranger des titres. L'écran appelle, cette classe demande ce
-/// qu'il faut (un nom, une confirmation, une catégorie), écrit par le
-/// provider et dit ce qui a échoué.
+/// qu'il faut (une confirmation, une catégorie), écrit par le provider et dit
+/// ce qui a échoué.
 ///
 /// Le provider peint le résultat tout de suite et relit la liste ensuite :
 /// un refus du serveur se voit au retour à l'état d'avant, et à la phrase.
@@ -34,7 +34,8 @@ class ListSectionActions {
   void _fail(Object error, String what, String fallback) {
     debugPrint('ListSectionActions: $what failed: $error');
     if (_state.mounted) {
-      showOnyxToast(_state.context, listErrorText(error, fallback), error: true);
+      showOnyxToast(_state.context, listErrorText(error, fallback),
+          error: true);
     }
   }
 
@@ -52,9 +53,35 @@ class ListSectionActions {
     }
   }
 
-  Future<void> rename(WatchListSection section) async {
-    final name = await showSectionNameDialog(_state.context, existing: section);
-    if (name == null || name == section.name || !_state.mounted) return;
+  /// Crée une catégorie sans rien demander, sous le nom que la liste appelle
+  /// ([nextSectionName]) : on le corrige ensuite dans son en-tête. Null quand
+  /// le serveur refuse.
+  Future<WatchListSection?> createNamed(List<WatchListSection> sections) async {
+    try {
+      return await _provider.createSection(listId, nextSectionName(sections));
+    } catch (e) {
+      _fail(e, 'create section',
+          tr('La catégorie n’a pas pu être créée. Réessayez.'));
+      return null;
+    }
+  }
+
+  /// Un titre lâché sur « Nouvelle catégorie » : elle s'ouvre et il s'y range.
+  Future<WatchListSection?> createWith(
+      List<WatchListSection> sections, int itemId) async {
+    final created = await createNamed(sections);
+    if (created == null) return null;
+    try {
+      await _provider.arrangeItems(listId, created.id, [itemId]);
+    } catch (e) {
+      _fail(e, 'file into new section', tr('Le titre n’a pas pu être rangé.'));
+    }
+    return created;
+  }
+
+  /// Donne à une catégorie le nom saisi dans son en-tête.
+  Future<void> renameTo(WatchListSection section, String name) async {
+    if (name.isEmpty || name == section.name) return;
     try {
       await _provider.renameSection(listId, section.id, name);
     } catch (e) {
@@ -80,8 +107,8 @@ class ListSectionActions {
   }
 
   /// Monte ([delta] -1) ou descend (+1) une catégorie d'un cran.
-  Future<void> move(
-      List<WatchListSection> sections, WatchListSection section, int delta) async {
+  Future<void> move(List<WatchListSection> sections, WatchListSection section,
+      int delta) async {
     final ids = [for (final s in sections) s.id];
     final from = ids.indexOf(section.id);
     final to = from + delta;
@@ -145,12 +172,12 @@ class ListSectionActions {
     return true;
   }
 
-  /// Un titre glissé est lâché dans la catégorie [sectionId], sur le titre
-  /// [targetId] dont il prend la place, ou à la fin sans lui.
+  /// Un titre glissé est lâché dans la catégorie [sectionId], devant le titre
+  /// [beforeId], ou à la fin sans lui.
   Future<void> drop(List<WatchListItem> all, int itemId, int sectionId,
-      {int? targetId}) async {
+      {int? beforeId}) async {
     final order = dropOrder(all,
-        movedId: itemId, sectionId: sectionId, targetId: targetId);
+        movedId: itemId, sectionId: sectionId, beforeId: beforeId);
     try {
       await _provider.arrangeItems(listId, sectionId, order);
     } catch (e) {
