@@ -1,0 +1,4 @@
+# Adresse du serveur Onyx que la télé ouvrira (ex. : onyx.exemple.fr ou 192.168.1.20:8080).
+# Écris-la sur la ligne ci-dessous avant d'envoyer le dossier : l'installateur la préremplit.
+# Onyx server address the TV will open. Write it on the line below before sharing the folder.
+

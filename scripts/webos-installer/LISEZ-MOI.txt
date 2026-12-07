@@ -1,0 +1,159 @@
+﻿ONYX SUR UNE TÉLÉ LG — MARCHE À SUIVRE
+=====================================
+
+(English below.)
+
+Onyx n'est pas encore sur le LG Content Store. En attendant, il s'installe
+depuis un PC Windows, en « mode développeur ». Compte 10 minutes la première
+fois.
+
+Il te faut :
+- une télé LG récente (webOS 6, c'est-à-dire 2021 ou après) ;
+- un PC Windows 10 ou 11 connecté au même réseau que la télé (la même box) ;
+- l'adresse du serveur Onyx (la personne qui t'a envoyé ce dossier te la donne).
+
+
+ÉTAPE 1 — Passer la télé en mode développeur (une seule fois)
+-------------------------------------------------------------
+
+1. Sur ton PC, va sur https://webostv.developer.lge.com et crée un compte
+   gratuit (« Sign In », puis « Create Account »).
+2. Sur la télé, ouvre le LG Content Store, cherche « Developer Mode » et
+   installe cette app.
+3. Ouvre Developer Mode sur la télé et connecte-toi avec ton compte.
+4. Active « Dev Mode Status ». La télé redémarre.
+5. Rouvre Developer Mode et active « Key Server ».
+6. Laisse cet écran affiché : il montre l'adresse IP de la télé et une
+   « Passphrase » (6 caractères), demandées à l'étape 2.
+
+
+ÉTAPE 2 — Lancer l'installateur sur le PC
+-----------------------------------------
+
+1. Décompresse le dossier reçu (clic droit > « Extraire tout »).
+2. Double-clique sur « Installer Onyx sur la TV LG.bat ».
+   Si Windows affiche « Windows a protégé votre ordinateur », clique sur
+   « Informations complémentaires » puis « Exécuter quand même ».
+3. Suis la fenêtre :
+   - « Préparer la télé » : rappel de l'étape 1, clique sur Suivant ;
+   - « Choisir la télé » : clique sur ta télé dans la liste (ou tape
+     l'adresse IP affichée dans Developer Mode), puis Suivant ;
+   - « Connexion » : recopie la Passphrase affichée sur la télé, puis
+     Suivant ;
+   - « Installation » : vérifie l'adresse du serveur, puis clique sur
+     « Installer Onyx ». Onyx s'ouvre tout seul sur la télé.
+
+
+ÉTAPE 3 — Premier lancement sur la télé
+---------------------------------------
+
+Onyx est dans la liste des apps de la télé. Si l'adresse du serveur est
+demandée, tape-la. Pour te connecter, scanne le QR code avec un téléphone déjà
+connecté à Onyx, ou utilise ton identifiant et ton mot de passe.
+
+
+À SAVOIR : LA LIMITE DES 50 HEURES
+----------------------------------
+
+En mode développeur, LG supprime les apps installées si la session n'est pas
+prolongée dans les 50 heures. Pour la prolonger, au choix :
+- relance l'installateur, clique sur « Ma télé est déjà prête », puis sur
+  « Prolonger la session (50 h) » ;
+- ou ouvre Developer Mode sur la télé et appuie sur « Extend Session Time ».
+
+Si Onyx a disparu de la télé : relance l'installateur et réinstalle-le (si la
+télé n'est plus en mode développeur, refais l'étape 1). Une mise à jour de
+l'app se fait de la même façon, mais c'est rarement utile : Onyx se met à jour
+tout seul avec le serveur.
+
+
+EN CAS DE PROBLÈME
+------------------
+
+- Aucune télé trouvée : vérifie que la télé est allumée et sur le même réseau
+  que le PC, puis tape son adresse IP (affichée en haut de Developer Mode).
+- « Passphrase incorrecte » : recopie-la telle qu'elle s'affiche ; vérifie que
+  « Key Server » est bien activé.
+- « Client OpenSSH absent » : Paramètres > Applications > Fonctionnalités
+  facultatives > Ajouter une fonctionnalité > « Client OpenSSH ».
+- Le détail de ce qui s'est passé est dans
+  %LOCALAPPDATA%\OnyxTV\installer.log : envoie ce fichier à la personne qui
+  t'a donné l'installateur.
+
+
+=============================================================================
+
+ONYX ON AN LG TV — HOW TO
+========================
+
+Onyx is not on the LG Content Store yet. Until then, it installs from a
+Windows PC, in "developer mode". Allow 10 minutes the first time.
+
+You need:
+- a recent LG TV (webOS 6, that is 2021 or later);
+- a Windows 10 or 11 PC on the same network as the TV (the same router);
+- the Onyx server address (the person who sent you this folder has it).
+
+
+STEP 1 — Put the TV in developer mode (once)
+--------------------------------------------
+
+1. On your PC, go to https://webostv.developer.lge.com and create a free
+   account ("Sign In", then "Create Account").
+2. On the TV, open the LG Content Store, search for "Developer Mode" and
+   install that app.
+3. Open Developer Mode on the TV and sign in with your account.
+4. Turn on "Dev Mode Status". The TV restarts.
+5. Open Developer Mode again and turn on "Key Server".
+6. Leave that screen up: it shows the TV's IP address and a "Passphrase"
+   (6 characters), asked for in step 2.
+
+
+STEP 2 — Run the installer on the PC
+------------------------------------
+
+1. Unzip the folder you received (right-click > "Extract All").
+2. Double-click "Installer Onyx sur la TV LG.bat".
+   If Windows shows "Windows protected your PC", click "More info", then
+   "Run anyway".
+3. Follow the window:
+   - "Prepare the TV": a reminder of step 1, click Next;
+   - "Choose the TV": click your TV in the list (or type the IP address shown
+     in Developer Mode), then Next;
+   - "Connect": copy the Passphrase shown on the TV, then Next;
+   - "Install": check the server address, then click "Install Onyx". Onyx
+     opens on the TV by itself.
+
+
+STEP 3 — First launch on the TV
+-------------------------------
+
+Onyx is in the TV's app list. If it asks for the server address, type it. To
+sign in, scan the QR code with a phone already signed in to Onyx, or use your
+username and password.
+
+
+GOOD TO KNOW: THE 50-HOUR LIMIT
+-------------------------------
+
+In developer mode, LG removes installed apps if the session is not extended
+within 50 hours. To extend it, either:
+- run the installer again, click "My TV is already set up", then
+  "Extend session (50 h)";
+- or open Developer Mode on the TV and press "Extend Session Time".
+
+If Onyx is gone from the TV: run the installer again and reinstall it (if the
+TV is no longer in developer mode, redo step 1). Updating the app works the
+same way, but you rarely need to: Onyx updates itself with the server.
+
+
+TROUBLESHOOTING
+---------------
+
+- No TV found: check that the TV is on and on the same network as the PC,
+  then type its IP address (shown at the top of Developer Mode).
+- "Wrong passphrase": copy it exactly as shown; check that "Key Server" is on.
+- "OpenSSH client missing": Settings > Apps > Optional features > Add a
+  feature > "OpenSSH Client".
+- What happened is logged in %LOCALAPPDATA%\OnyxTV\installer.log: send that
+  file to the person who gave you the installer.

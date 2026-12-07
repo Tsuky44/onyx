@@ -14,6 +14,12 @@
 /// de son point d'ancrage pendant [samplesBeforeFrozen] relevés est figée. Un
 /// bond annoncé ([expectJumpTo]) déplace l'ancrage sans remettre le compte à
 /// zéro : une recherche n'est pas une lecture qui défile.
+///
+/// L'image aussi doit avancer. Revu sur le même Galaxy S21 (2026-12-06) :
+/// la position défilait, sans image ni son, et la règle ci-dessus n'y voyait
+/// qu'une lecture saine. Quand le moteur compte les images rendues en direct
+/// (`frames`), une horloge qui avance sans qu'aucune nouvelle image ne
+/// s'affiche reste donc immobile pour ce compte.
 class FrozenClock {
   FrozenClock({
     this.samplesBeforeFrozen = 6,
@@ -40,6 +46,7 @@ class FrozenClock {
   final int jumpWindow;
 
   int? _anchorMs;
+  int? _anchorFrames;
   int _still = 0;
   bool _frozen = false;
   int? _jumpTargetMs;
@@ -49,6 +56,11 @@ class FrozenClock {
   /// ou cesse de devoir avancer.
   bool get frozen => _frozen;
 
+  /// Le gel en cours est celui d'une image arrêtée sous une horloge qui
+  /// avance, et non d'une horloge arrêtée. Pour le journal.
+  bool get clockRunning => _clockRunning;
+  bool _clockRunning = false;
+
   /// Une recherche part vers [targetMs] : le bond qui suivra n'est pas un
   /// défilement.
   void expectJumpTo(int targetMs) {
@@ -57,7 +69,14 @@ class FrozenClock {
   }
 
   /// Un relevé. Vrai au seul relevé où la lecture devient figée.
-  bool observe({required bool shouldAdvance, required int positionMs}) {
+  ///
+  /// [frames] : les images rendues à l'instant, quand le moteur les compte en
+  /// direct ; null sinon, et la position juge seule.
+  bool observe({
+    required bool shouldAdvance,
+    required int positionMs,
+    int? frames,
+  }) {
     if (!shouldAdvance) {
       reset();
       return false;
@@ -65,12 +84,25 @@ class FrozenClock {
     final anchor = _anchorMs;
     if (anchor == null) {
       _anchorMs = positionMs;
+      _anchorFrames = frames;
       return false;
     }
+    // Un compte absent, ou qui repart de zéro (le rendu s'est réinitialisé) :
+    // pas de quoi juger l'image à ce relevé, seulement de quoi ré-ancrer.
+    final anchorFrames = _anchorFrames;
+    final bool pictureMoved;
+    if (frames != null && anchorFrames != null && frames >= anchorFrames) {
+      pictureMoved = frames > anchorFrames;
+    } else {
+      _anchorFrames = frames;
+      pictureMoved = true;
+    }
+    final clockMoved = (positionMs - anchor).abs() >= minAdvanceMs;
     if (_absorbJump(positionMs)) {
       _anchorMs = positionMs;
-    } else if ((positionMs - anchor).abs() >= minAdvanceMs) {
+    } else if (clockMoved && pictureMoved) {
       _anchorMs = positionMs;
+      _anchorFrames = frames;
       _still = 0;
       _frozen = false;
       return false;
@@ -78,6 +110,7 @@ class FrozenClock {
     _still++;
     if (_frozen || _still < samplesBeforeFrozen) return false;
     _frozen = true;
+    _clockRunning = clockMoved;
     return true;
   }
 
@@ -95,6 +128,8 @@ class FrozenClock {
 
   void reset() {
     _anchorMs = null;
+    _anchorFrames = null;
+    _clockRunning = false;
     _still = 0;
     _frozen = false;
     _jumpTargetMs = null;

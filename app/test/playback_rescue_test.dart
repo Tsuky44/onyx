@@ -99,7 +99,8 @@ void main() {
     expect(player.ran, isEmpty);
   });
 
-  test('toujours figée après la réouverture : transcodage, puis l’écran '
+  test(
+      'toujours figée après la réouverture : transcodage, puis l’écran '
       'd’échec', () async {
     final player = _Player()
       ..waiting = true
@@ -136,7 +137,8 @@ void main() {
     expect(player.ran.last, (RescueStep.reopen, 100));
   });
 
-  test('un échelon qui ne s’applique pas ou qui échoue laisse la place au '
+  test(
+      'un échelon qui ne s’applique pas ou qui échoue laisse la place au '
       'suivant', () async {
     final player = _Player()
       ..waiting = true
@@ -239,7 +241,31 @@ void main() {
       expect(frozen.rescue.nextStep, RescueStep.reopen);
     });
 
-    test('en pause, ou en pause imposée par le système, rien ne bouge', () async {
+    test(
+        'une position qui avance sans nouvelle image monte un échelon, et '
+        'chaque relevé est donné au journal', () async {
+      final frozen = _FrozenPlayer()
+        ..moving = true
+        ..countFrames = true;
+      await frozen.seconds(7);
+      expect(frozen.ran.map((r) => r.$1), [RescueStep.reopen]);
+      expect(frozen.rescue.isFrozenUnderRunningClock, isTrue);
+      expect(frozen.sampled, hasLength(7));
+      expect(frozen.sampled.toSet(), {500});
+    });
+
+    test('des images qui s’affichent avec la position : aucun échelon',
+        () async {
+      final frozen = _FrozenPlayer()
+        ..moving = true
+        ..countFrames = true
+        ..framesStep = 24;
+      await frozen.seconds(30);
+      expect(frozen.ran, isEmpty);
+    });
+
+    test('en pause, ou en pause imposée par le système, rien ne bouge',
+        () async {
       final frozen = _FrozenPlayer()..advancing = false;
       await frozen.seconds(30);
       expect(frozen.ran, isEmpty);
@@ -252,6 +278,10 @@ class _FrozenPlayer {
   bool busy = false;
   bool advancing = true;
   bool moving = false;
+  bool countFrames = false;
+  int frames = 500;
+  int framesStep = 0;
+  final List<int?> sampled = [];
   int positionMs = 2159000;
   final List<int> frozenAt = [];
   final List<(RescueStep, int)> ran = [];
@@ -275,6 +305,8 @@ class _FrozenPlayer {
     advancing: () => advancing,
     positionMs: () => positionMs,
     onFrozen: frozenAt.add,
+    frames: countFrames ? () async => frames : null,
+    onSample: sampled.add,
     every: (_, tick) {
       _tick = tick;
       return _ManualTimer(() {});
@@ -287,6 +319,7 @@ class _FrozenPlayer {
     for (var i = 0; i < count; i++) {
       if (moving) positionMs += 1000;
       _tick!(_ManualTimer(() {}));
+      frames += framesStep;
       await pumpEventQueue();
     }
   }

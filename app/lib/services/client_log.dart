@@ -123,15 +123,39 @@ abstract final class ClientLog {
     final previousOnError = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails details) {
       _record(LogLevel.error,
-          'Flutter: ${details.exceptionAsString()}${details.context == null ? '' : ' (${details.context})'}');
+          'Flutter: ${details.exceptionAsString()}${details.context == null ? '' : ' (${details.context})'}${whereIn(details.stack)}');
       previousOnError?.call(details);
     };
 
     final previousDispatch = PlatformDispatcher.instance.onError;
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-      _record(LogLevel.error, 'Erreur non rattrapée : $error');
+      _record(LogLevel.error, 'Erreur non rattrapée : $error${whereIn(stack)}');
       return previousDispatch?.call(error, stack) ?? false;
     };
+  }
+
+  /// Où l'erreur est née dans le code d'Onyx : ses trois premiers appels à
+  /// nous, du plus profond au plus haut. Vide quand la pile n'en a aucun.
+  ///
+  /// Un « Null check operator used on a null value » au démarrage d'une
+  /// lecture (2026-12-06) ne disait pas de quel `!` il venait : sans la pile,
+  /// l'erreur ne pouvait que se constater.
+  @visibleForTesting
+  static String whereIn(StackTrace? stack) {
+    if (stack == null) return '';
+    final frames = <String>[];
+    for (final line in stack.toString().split('\n')) {
+      final at = line.indexOf('package:onyx/');
+      if (at < 0) continue;
+      // `#3      Classe.méthode (package:onyx/x.dart:12:5)` : le nom et le
+      // fichier, sans le rang ni le chemin du paquet.
+      final name = line.replaceFirst(RegExp(r'^#\d+\s+'), '').split(' (').first;
+      final file =
+          line.substring(at + 'package:onyx/'.length).replaceAll(')', '');
+      frames.add('$name ($file)');
+      if (frames.length == 3) break;
+    }
+    return frames.isEmpty ? '' : ' — à ${frames.join(' ← ')}';
   }
 
   /// Écrit une ligne d'erreur.

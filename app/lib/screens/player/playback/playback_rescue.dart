@@ -45,6 +45,8 @@ class PlaybackRescue {
     this.advancing,
     this.positionMs,
     this.onFrozen,
+    this.frames,
+    this.onSample,
     FrozenClock? clock,
     Timer Function(Duration period, void Function(Timer) tick)? every,
   })  : _schedule = schedule ?? Timer.new,
@@ -65,6 +67,17 @@ class PlaybackRescue {
 
   /// La lecture vient de se figer à cette seconde : l'appelant le journalise.
   final void Function(int seconds)? onFrozen;
+
+  /// Les images rendues à l'instant, quand le moteur sait les compter en
+  /// direct (voir [LiveFrameProbe]) ; null sinon. Ce qui voit une image
+  /// arrêtée sous une horloge qui avance.
+  final Future<int?> Function()? frames;
+
+  /// Chaque relevé, avec son compte d'images : de quoi tenir le journal
+  /// d'une lecture qui ne défile pas comme elle devrait (voir [StallTrace]).
+  final void Function(int? frames)? onSample;
+
+  bool _sampling = false;
 
   final FrozenClock _clock;
   Timer? _sampler;
@@ -114,6 +127,9 @@ class PlaybackRescue {
   /// reparte, ou qu'un échelon la rouvre.
   bool get isFrozen => _clock.frozen;
 
+  /// Le gel en cours est une image arrêtée sous une horloge qui avance.
+  bool get isFrozenUnderRunningClock => _clock.frozen && _clock.clockRunning;
+
   /// Une recherche part vers [seconds].
   ///
   /// Le délai court depuis la première recherche restée sans image : une
@@ -152,10 +168,32 @@ class PlaybackRescue {
       dispose();
       return;
     }
+    final read = frames;
+    if (read == null) {
+      _judge(null);
+      return;
+    }
+    // Un relevé encore en route (aller-retour au natif) : on ne les empile pas.
+    if (_sampling) return;
+    _sampling = true;
+    unawaited(read()
+        .then(
+          _judge,
+          // Un compte illisible n'empêche pas de juger l'horloge : la position
+          // reste lue, sans l'image.
+          onError: (Object _) => _judge(null),
+        )
+        .whenComplete(() => _sampling = false));
+  }
+
+  void _judge(int? frameCount) {
+    if (!alive()) return;
     final became = _clock.observe(
       shouldAdvance: !busy() && !waiting() && advancing!(),
       positionMs: positionMs!(),
+      frames: frameCount,
     );
+    onSample?.call(frameCount);
     if (!became) return;
     final seconds = positionSeconds();
     onFrozen?.call(seconds);

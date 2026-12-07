@@ -7,6 +7,7 @@ import '../../../services/api_client.dart';
 import '../../../models/watch_party_invite.dart';
 import '../../../services/watch_party.dart';
 import '../../../services/watch_party_invites.dart';
+import '../playback/stall_trace.dart';
 import 'use_player_controller.dart';
 
 /// Le lecteur dans une séance « Regarder ensemble » : à quelle séance il est
@@ -202,6 +203,14 @@ class _WatchPartyBinding implements WatchPartyPlayer {
       _controller.isBuffering ||
       _controller.isSwitchingQuality ||
       _controller.isPlaybackFrozen;
+
+  @override
+  String get loadingReason => StallTrace.loadingReason(
+        awaitingFirstFrame: !_controller.hasFirstFrame,
+        buffering: _controller.isBuffering,
+        reopening: _controller.isSwitchingQuality,
+        frozen: _controller.isPlaybackFrozen,
+      );
 
   /// Une lecture figée ne se recale pas : chaque recherche la faisait bondir
   /// vers la position des autres sans qu'elle défile davantage, pendant que

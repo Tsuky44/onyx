@@ -10,6 +10,28 @@ Conséquences :
 
 Le paquet n'est pas publié sur le LG Content Store : il s'installe en **mode développeur**.
 
+## Installateur pour les proches (Windows)
+
+`scripts/webos-installer/` se partage tel quel, en zip : la personne double-clique sur
+`Installer Onyx sur la TV LG.bat` et suit la fenêtre, sans Node ni outils webOS. La marche à
+suivre complète (FR / EN) est dans `LISEZ-MOI.txt`, à côté.
+
+- **Recherche des télés** : SSDP, plus les appareils du réseau qui ont le port 9922 ouvert ;
+  ou l'adresse IP tapée à la main.
+- **Clé** : celle du Key Server (port 9991), déchiffrée avec la passphrase par `ssh-keygen`,
+  puis gardée dans `%LOCALAPPDATA%\OnyxTV` pour les fois suivantes.
+- **Installation** : le client OpenSSH de Windows envoie le paquet, puis appelle
+  l'installeur de webOS, comme `ares-install`.
+- **Paquet** : le `.ipk` posé dans le dossier s'il y en a un, sinon celui de la dernière
+  Release GitHub.
+- **Adresse du serveur** : `serveur.txt` la préremplit. Elle passe en paramètre de lancement
+  (`{"server": "…"}`), et le lanceur l'enregistre si le serveur répond.
+- **Session de 50 h** : le bouton **Prolonger la session** fait ce que fait
+  **Extend Session Time**.
+- **Journal** : `%LOCALAPPDATA%\OnyxTV\installer.log`.
+
+La suite de cette page décrit l'installation à la main, avec les outils webOS.
+
 ## 1. Récupérer le paquet
 
 Chaque Release GitHub porte `Onyx-<version>-webos.ipk` (job `build-webos` de
