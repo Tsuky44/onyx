@@ -17,8 +17,6 @@ import (
 // Une saison se range seule dans une liste (ADR
 // 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
 
-const lokiTMDB = 84958
-
 // seedLokiShow range Loki sur le serveur avec sa seule saison 1, et fait
 // répondre TMDB : des épisodes spéciaux, puis deux saisons.
 func seedLokiShow(t *testing.T) {
