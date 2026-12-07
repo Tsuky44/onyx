@@ -1,0 +1,11 @@
+{
+  "seasons": [
+    {
+      "season_number": 1,
+      "name": "name-value",
+      "episode_count": 2,
+      "air_date": "2020-01-02",
+      "on_server": true
+    }
+  ]
+}

@@ -20,17 +20,35 @@ const listColumns = `w.id, w.kind, w.name, w.description, w.is_shared, w.owner_i
 // TMDB se rattache par tmdb_id, à la plus ancienne ligne quand un film a
 // plusieurs versions : c'est ce qui rend lisible un titre ajouté avant
 // d'arriver sur le serveur. Les autres se rattachent par media_id.
+//
+// Une saison (season_number > 0) ne se rattache à la fiche de sa série que si
+// le serveur a au moins un épisode de cette saison sur le disque : sinon elle
+// reste à demander, comme un titre absent, même quand la série est là pour
+// d'autres saisons.
 const resolvedItems = `
-	WITH resolved AS (
+	WITH titles AS (
 		SELECT i.id, i.list_id, i.media_type, i.tmdb_id, i.title, i.poster_url,
 			i.release_date, i.added_at, COALESCE(i.section_id, 0) AS section_id, i.position,
+			i.season_number,
 			CASE WHEN i.tmdb_id > 0
 				THEN COALESCE((SELECT MIN(m.id) FROM medias m
 					WHERE m.tmdb_id = i.tmdb_id AND m.type = i.media_type), 0)
 				ELSE COALESCE(i.media_id, 0)
-			END AS resolved_id
+			END AS title_id
 		FROM watch_list_items i
 		WHERE i.list_id IN (%s)
+	), resolved AS (
+		SELECT t.id, t.list_id, t.media_type, t.tmdb_id, t.title, t.poster_url,
+			t.release_date, t.added_at, t.section_id, t.position, t.season_number,
+			CASE WHEN t.season_number > 0 AND NOT EXISTS (
+				SELECT 1 FROM medias e
+				JOIN medias sn ON e.parent_id = sn.id AND sn.type = 'season'
+				WHERE sn.parent_id = t.title_id AND e.type = 'episode'
+				  AND e.file_path IS NOT NULL AND e.file_path <> ''
+				  AND COALESCE(NULLIF(e.season_number, 0), sn.season_number, 0) = t.season_number)
+				THEN 0 ELSE t.title_id
+			END AS resolved_id
+		FROM titles t
 	)`
 
 func placeholders(n int) string {
@@ -302,7 +320,7 @@ func (s *Store) Get(viewerID, listID int) (models.WatchListDetail, error) {
 func (s *Store) items(q querier, listID, itemID int) ([]models.WatchListItem, error) {
 	query := fmt.Sprintf(resolvedItems, "?") + `
 		SELECT id, media_type, tmdb_id, title, poster_url, release_date, added_at, resolved_id,
-			section_id, position
+			section_id, position, season_number
 		FROM resolved`
 	args := []interface{}{listID}
 	if itemID > 0 {
@@ -320,7 +338,7 @@ func (s *Store) items(q querier, listID, itemID int) ([]models.WatchListItem, er
 		var it models.WatchListItem
 		var added int64
 		if err := rows.Scan(&it.ID, &it.MediaType, &it.TMDBID, &it.Title, &it.PosterURL,
-			&it.ReleaseDate, &added, &it.MediaID, &it.SectionID, &it.Position); err != nil {
+			&it.ReleaseDate, &added, &it.MediaID, &it.SectionID, &it.Position, &it.SeasonNumber); err != nil {
 			return nil, fmt.Errorf("scan watch list item: %w", err)
 		}
 		it.AddedAt = time.UnixMilli(added).UTC()

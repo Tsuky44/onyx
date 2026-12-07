@@ -256,6 +256,7 @@ class WatchListNext {
     required this.title,
     required this.posterUrl,
     required this.releaseDate,
+    this.seasonNumber = 0,
   });
 
   final int id;
@@ -267,6 +268,16 @@ class WatchListNext {
   final String posterUrl;
   final String releaseDate;
 
+  /// L'élément est cette saison de la série : « Lire » lance son prochain
+  /// épisode. 0 pour un titre entier.
+  final int seasonNumber;
+
+  /// « Loki · Saison 2 » pour une saison rangée seule, le titre sinon.
+  String get fullTitle {
+    final season = watchListSeasonLabel(seasonNumber);
+    return season == null ? title : '$title · $season';
+  }
+
   String? get year =>
       releaseDate.length >= 4 ? releaseDate.substring(0, 4) : null;
 
@@ -277,10 +288,17 @@ class WatchListNext {
         title: json['title'] as String? ?? '',
         posterUrl: json['poster_url'] as String? ?? '',
         releaseDate: json['release_date'] as String? ?? '',
+        seasonNumber: (json['season_number'] as num?)?.toInt() ?? 0,
       );
 }
 
-/// Un film ou une série d'une liste, sur le serveur ou pas encore.
+/// « Saison 2 » : ce qui distingue, partout, une saison rangée seule de sa
+/// série. Null pour un titre entier.
+String? watchListSeasonLabel(int seasonNumber) =>
+    seasonNumber > 0 ? tr('Saison {0}', [seasonNumber]) : null;
+
+/// Un film, une série ou une saison d'une série dans une liste, sur le
+/// serveur ou pas encore.
 class WatchListItem {
   const WatchListItem({
     required this.id,
@@ -299,11 +317,25 @@ class WatchListItem {
     this.nextEpisodeNumber = 0,
     this.sectionId = 0,
     this.position = 0,
+    this.seasonNumber = 0,
   });
 
   final int id;
   final WatchListMediaType mediaType;
   final int tmdbId;
+
+  /// L'élément est cette saison de la série, 0 pour un titre entier. Une
+  /// série et chacune de ses saisons sont des éléments distincts, rangés où
+  /// l'on veut ; [title], [posterUrl] et [media] restent ceux de la série, et
+  /// « vu » comme les épisodes ne comptent que cette saison (ADR
+  /// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
+  final int seasonNumber;
+
+  String? get seasonLabel => watchListSeasonLabel(seasonNumber);
+
+  /// Le nom à lire quand le titre seul ne suffit pas : « Loki · Saison 2 ».
+  String get fullTitle =>
+      seasonLabel == null ? title : '$title · $seasonLabel';
   final String title;
   final String posterUrl;
   final String releaseDate;
@@ -383,6 +415,7 @@ class WatchListItem {
       nextEpisodeNumber: (json['next_episode_number'] as num?)?.toInt() ?? 0,
       sectionId: (json['section_id'] as num?)?.toInt() ?? 0,
       position: (json['position'] as num?)?.toInt() ?? 0,
+      seasonNumber: (json['season_number'] as num?)?.toInt() ?? 0,
       media: media is Map
           ? HomeMediaItem.fromJson(Map<String, dynamic>.from(media))
           : null,
@@ -409,6 +442,7 @@ class WatchListItem {
         nextEpisodeNumber: nextEpisodeNumber,
         sectionId: sectionId,
         position: position,
+        seasonNumber: seasonNumber,
       );
 
   /// Le titre tel que le catalogue des demandes l'ouvre, pour ce que le
@@ -533,6 +567,7 @@ class ListableTitle {
     this.mediaType = WatchListMediaType.movie,
     this.posterPath,
     this.releaseDate,
+    this.seasonNumber = 0,
   });
 
   /// Un film ou une série du serveur.
@@ -564,6 +599,7 @@ class ListableTitle {
         mediaType: item.mediaType,
         posterPath: item.tmdbPosterPath,
         releaseDate: item.releaseDate,
+        seasonNumber: item.seasonNumber,
       );
 
   /// Un titre que l'assistant de liste propose : celui du serveur quand il
@@ -575,6 +611,7 @@ class ListableTitle {
     int tmdbId = 0,
     String? posterPath,
     String? releaseDate,
+    int seasonNumber = 0,
   }) =>
       ListableTitle._(
         title: title,
@@ -583,6 +620,20 @@ class ListableTitle {
         mediaType: mediaType,
         posterPath: posterPath,
         releaseDate: releaseDate,
+        seasonNumber: seasonNumber,
+      );
+
+  /// Une seule saison de cette série. Une série du serveur se range par sa
+  /// fiche même pour une saison qu'il n'a pas : le serveur dit lui-même, à la
+  /// lecture de la liste, si cette saison est là.
+  ListableTitle season(int number) => ListableTitle._(
+        title: title,
+        mediaId: mediaId,
+        tmdbId: tmdbId,
+        mediaType: mediaType,
+        posterPath: posterPath,
+        releaseDate: releaseDate,
+        seasonNumber: number,
       );
 
   final String title;
@@ -592,12 +643,16 @@ class ListableTitle {
   final String? posterPath;
   final String? releaseDate;
 
+  /// Une seule saison de la série ; 0, le titre entier.
+  final int seasonNumber;
+
   bool get isOnServer => mediaId > 0;
 
   /// Le corps de `POST /api/lists/:id/items`.
-  Map<String, dynamic> toJson() => isOnServer
-      ? {'media_id': mediaId}
-      : {
+  Map<String, dynamic> toJson() => {
+        if (isOnServer)
+          'media_id': mediaId
+        else ...{
           'tmdb_id': tmdbId,
           'media_type': mediaType.wire,
           'title': title,
@@ -605,10 +660,48 @@ class ListableTitle {
             'poster_path': posterPath,
           if (releaseDate != null && releaseDate!.isNotEmpty)
             'release_date': releaseDate,
-        };
+        },
+        if (seasonNumber > 0) 'season_number': seasonNumber,
+      };
 
   /// La question de `GET /api/lists` : dans quelles listes est ce titre.
   Map<String, dynamic> get probe => isOnServer
       ? {'media_id': mediaId}
       : {'tmdb_id': tmdbId, 'media_type': mediaType.wire};
+}
+
+/// Une saison d'une série qu'on peut ranger seule dans une liste
+/// (`GET /api/list-seasons`).
+class WatchListSeason {
+  const WatchListSeason({
+    required this.number,
+    required this.name,
+    this.episodeCount = 0,
+    this.airDate = '',
+    this.onServer = false,
+  });
+
+  final int number;
+  final String name;
+  final int episodeCount;
+  final String airDate;
+
+  /// Le serveur a au moins un épisode de cette saison.
+  final bool onServer;
+
+  String? get year => airDate.length >= 4 ? airDate.substring(0, 4) : null;
+
+  factory WatchListSeason.fromJson(Map<String, dynamic> json) =>
+      WatchListSeason(
+        number: (json['season_number'] as num?)?.toInt() ?? 0,
+        name: json['name'] as String? ?? '',
+        episodeCount: (json['episode_count'] as num?)?.toInt() ?? 0,
+        airDate: json['air_date'] as String? ?? '',
+        onServer: json['on_server'] as bool? ?? false,
+      );
+
+  static List<WatchListSeason> listFromJson(Map<String, dynamic> json) => [
+        for (final season in json['seasons'] as List<dynamic>? ?? const [])
+          WatchListSeason.fromJson(Map<String, dynamic>.from(season as Map)),
+      ].where((season) => season.number > 0).toList();
 }

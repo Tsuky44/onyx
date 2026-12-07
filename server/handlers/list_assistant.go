@@ -161,8 +161,17 @@ func AskListAssistant(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 		return
 	}
 
+	lang := languageOf(r)
 	resolver := listassistant.Resolver{
-		Locale: languageOf(r).tmdbLocale(),
+		Locale: lang.tmdbLocale(),
+		HasSeason: func(tmdbID, season int) bool {
+			for _, known := range FetchTMDBShowSeasons(tmdbID, lang) {
+				if known.Number == season {
+					return true
+				}
+			}
+			return false
+		},
 		Get: func(ctx context.Context, pathAndQuery string) (*http.Response, error) {
 			return tmdb.GetContext(ctx, listAssistantTMDBClient, pathAndQuery)
 		},
@@ -195,6 +204,9 @@ func listAssistantBrief(r *http.Request, detail models.WatchListDetail) listassi
 		if len(item.ReleaseDate) >= 4 {
 			title = fmt.Sprintf("%s (%s)", title, item.ReleaseDate[:4])
 		}
+		if item.SeasonNumber > 0 {
+			title = fmt.Sprintf("%s, saison %d", title, item.SeasonNumber)
+		}
 		brief.Existing = append(brief.Existing, title)
 	}
 	return brief
@@ -214,12 +226,19 @@ func listAssistantAnswer(detail models.WatchListDetail, draft listassistant.Draf
 	if err != nil {
 		return answer, fmt.Errorf("load library index: %w", err)
 	}
+	// Une série et chacune de ses saisons sont des éléments distincts : la
+	// saison fait partie de la clé.
+	key := func(mediaType string, tmdbID, season int) string {
+		return fmt.Sprintf("%s:%d:%d", mediaType, tmdbID, season)
+	}
 	inList := map[string]bool{}
 	for _, item := range detail.Items {
 		if item.TMDBID > 0 {
-			inList[item.MediaType+":"+strconv.Itoa(item.TMDBID)] = true
+			inList[key(item.MediaType, item.TMDBID, item.SeasonNumber)] = true
 		}
 	}
+	// Les saisons que le serveur a, lues une fois par série proposée.
+	heldSeasons := map[int]map[int]int{}
 	for _, sec := range sections {
 		out := models.ListAssistantSection{Name: sec.Name, Titles: make([]models.ListAssistantTitle, 0, len(sec.Titles))}
 		for _, t := range sec.Titles {
@@ -228,14 +247,30 @@ func listAssistantAnswer(detail models.WatchListDetail, draft listassistant.Draf
 			if t.MediaType == string(models.TypeShow) {
 				held = index.Shows
 			}
+			mediaID := held[id]
+			if t.Season > 0 && mediaID > 0 {
+				seasons, known := heldSeasons[mediaID]
+				if !known {
+					if seasons, err = heldSeasonEpisodes(mediaID); err != nil {
+						return answer, err
+					}
+					heldSeasons[mediaID] = seasons
+				}
+				if seasons[t.Season] == 0 {
+					// La série est là, pas cette saison : elle reste à demander.
+					mediaID = 0
+				}
+			}
 			out.Titles = append(out.Titles, models.ListAssistantTitle{
-				TMDBID:      t.TMDBID,
-				MediaType:   t.MediaType,
-				Title:       t.Title,
-				ReleaseDate: t.ReleaseDate,
-				PosterPath:  t.PosterPath,
-				MediaID:     held[id],
-				InList:      inList[t.MediaType+":"+id],
+				TMDBID:         t.TMDBID,
+				MediaType:      t.MediaType,
+				SeasonNumber:   t.Season,
+				Title:          t.Title,
+				ReleaseDate:    t.ReleaseDate,
+				PosterPath:     t.PosterPath,
+				MediaID:        mediaID,
+				InList:         inList[key(t.MediaType, t.TMDBID, t.Season)],
+				ReplacesSeries: t.Season > 0 && inList[key(t.MediaType, t.TMDBID, 0)],
 			})
 		}
 		answer.Sections = append(answer.Sections, out)

@@ -21,6 +21,8 @@ type Title struct {
 	Title       string
 	ReleaseDate string
 	PosterPath  string
+	// Season : une seule saison de la série ; 0, le titre entier.
+	Season int
 }
 
 // Section est une catégorie de la proposition, une fois ses titres vérifiés.
@@ -35,6 +37,9 @@ type Resolver struct {
 	Get func(ctx context.Context, pathAndQuery string) (*http.Response, error)
 	// Locale : la langue des titres rendus (« fr-FR »).
 	Locale string
+	// HasSeason dit si TMDB connaît cette saison de la série. Une saison
+	// inventée disparaît comme un titre inconnu. nil : aucune vérification.
+	HasSeason func(tmdbID, season int) bool
 }
 
 // resolveWorkers borne les recherches menées de front : assez pour qu'une
@@ -83,7 +88,7 @@ func (r Resolver) Resolve(ctx context.Context, draft Draft) (sections []Section,
 				unresolved++
 				continue
 			}
-			key := fmt.Sprintf("%s:%d", t.MediaType, t.TMDBID)
+			key := fmt.Sprintf("%s:%d:%d", t.MediaType, t.TMDBID, t.Season)
 			if seen[key] {
 				continue
 			}
@@ -113,12 +118,21 @@ type tmdbHit struct {
 // Une erreur de réseau vaut un titre introuvable : la proposition arrive sans
 // lui plutôt que pas du tout.
 func (r Resolver) find(ctx context.Context, t DraftTitle) *Title {
+	var hit *Title
 	if t.Year > 0 {
-		if hit := r.search(ctx, t, true); hit != nil {
-			return hit
-		}
+		hit = r.search(ctx, t, true)
 	}
-	return r.search(ctx, t, false)
+	if hit == nil {
+		hit = r.search(ctx, t, false)
+	}
+	if hit == nil || t.Season == 0 || hit.MediaType != "show" {
+		return hit
+	}
+	if r.HasSeason != nil && !r.HasSeason(hit.TMDBID, int(t.Season)) {
+		return nil
+	}
+	hit.Season = int(t.Season)
+	return hit
 }
 
 func (r Resolver) search(ctx context.Context, t DraftTitle, withYear bool) *Title {

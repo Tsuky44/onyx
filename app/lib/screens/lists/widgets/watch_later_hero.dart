@@ -151,6 +151,7 @@ class _NextUp extends StatelessWidget {
           ? MediaType.show
           : MediaType.movie,
       next.mediaId,
+      season: next.seasonNumber > 0 ? next.seasonNumber : null,
     ));
     onPlayed();
   }
@@ -197,7 +198,7 @@ class _NextUp extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      next.title,
+                      next.fullTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

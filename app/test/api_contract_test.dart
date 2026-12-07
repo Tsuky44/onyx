@@ -378,6 +378,7 @@ void main() {
     expect(created.name, 'name-value');
 
     final added = WatchListItem.fromJson(_contract('watch_list_item'));
+    expect(added.seasonNumber, isPositive);
     expect(added.mediaType, WatchListMediaType.movie);
     expect(added.isOnServer, isTrue);
   });
@@ -405,9 +406,22 @@ void main() {
     expect(title.isOnServer, isTrue);
     expect(title.inList, isTrue);
 
+    expect(title.seasonNumber, isPositive);
+    expect(title.replacesSeries, isTrue);
+
     final added = WatchListAddition.fromJson(_contract('watch_list_batch'));
     expect(added.itemIds.single, isPositive);
     expect(added.sectionIds.single, isPositive);
+    // L'annulation renvoie au serveur ce qu'il a dit avoir remplacé.
+    expect(added.replaced.single['tmdb_id'], isPositive);
+    expect(added.toJson()['replaced'], added.replaced);
+
+    final season =
+        WatchListSeason.listFromJson(_contract('watch_list_seasons')).single;
+    expect(season.number, isPositive);
+    expect(season.name, 'name-value');
+    expect(season.episodeCount, isPositive);
+    expect(season.onServer, isTrue);
 
     final tested =
         ListAssistantTest.fromJson(_contract('list_assistant_test'));

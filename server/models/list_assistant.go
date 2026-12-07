@@ -7,17 +7,24 @@ package models
 type ListAssistantTitle struct {
 	TMDBID int `json:"tmdb_id"`
 	// MediaType : "movie" ou "show", comme un élément de liste.
-	MediaType   string `json:"media_type"`
-	Title       string `json:"title"`
-	ReleaseDate string `json:"release_date"`
+	MediaType string `json:"media_type"`
+	// SeasonNumber : la proposition est cette saison de la série, absent pour
+	// le titre entier. À renvoyer tel quel à l'ajout.
+	SeasonNumber int    `json:"season_number,omitempty"`
+	Title        string `json:"title"`
+	ReleaseDate  string `json:"release_date"`
 	// PosterPath est le chemin TMDB de l'affiche ("/abc.jpg"), vide sans
 	// affiche : c'est ce que l'ajout à une liste attend en retour.
 	PosterPath string `json:"poster_path"`
 	// MediaID est la fiche du serveur qui porte ce titre, 0 quand il ne l'a
-	// pas.
+	// pas. Pour une saison : la fiche de la série, quand le serveur a au
+	// moins un épisode de cette saison.
 	MediaID int `json:"media_id"`
 	// InList : la liste contient déjà ce titre.
 	InList bool `json:"in_list"`
+	// ReplacesSeries : c'est une saison d'une série que la liste contient
+	// entière. L'ajouter avec "replace_series" retire la série.
+	ReplacesSeries bool `json:"replaces_series,omitempty"`
 }
 
 // ListAssistantSection est une catégorie de la proposition ; un nom vide range

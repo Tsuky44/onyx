@@ -63,6 +63,15 @@ class _ListItemCardState extends State<ListItemCard> {
     // terminés, que le serveur donne (ADR-0162).
     final showInProgress = item.isShowInProgress;
     final nextCode = item.nextEpisodeCode;
+    // Une saison rangée seule porte l'affiche de sa série : sa pastille dit
+    // laquelle c'est. Commencée, elle dit plutôt l'épisode où reprendre, qui
+    // nomme déjà la saison.
+    final seasonLabel = item.seasonLabel;
+    final chip = showInProgress && nextCode != null
+        ? _Chip(text: nextCode, label: tr('Prochain : {0}', [nextCode]))
+        : seasonLabel != null
+            ? _Chip(text: seasonLabel, label: seasonLabel)
+            : null;
     final episodesLine = showInProgress
         ? tr('{0}/{1} épisodes vus', [item.episodesWatched, item.episodesTotal])
         : null;
@@ -79,8 +88,8 @@ class _ListItemCardState extends State<ListItemCard> {
           ].join(' · ');
     final label = widget.selecting
         ? (widget.selected
-            ? tr('Désélectionner {0}', [item.title])
-            : tr('Sélectionner {0}', [item.title]))
+            ? tr('Désélectionner {0}', [item.fullTitle])
+            : tr('Sélectionner {0}', [item.fullTitle]))
         : null;
     return GestureDetector(
       key: _anchor,
@@ -104,11 +113,11 @@ class _ListItemCardState extends State<ListItemCard> {
           ignoring: widget.organizing,
           child: PosterCard(
             posterUrl: cardPosterUrl(item.posterUrl, serverBaseUrl: baseUrl),
-            title: item.title,
+            title: item.fullTitle,
             showMeta: false,
             hoverDetails: PosterCardDetails(
               title: item.title,
-              typeLabel: isShow ? tr('Série') : tr('Film'),
+              typeLabel: seasonLabel ?? (isShow ? tr('Série') : tr('Film')),
               facts: facts.isEmpty ? null : facts,
             ),
             dimmed: !item.isOnServer,
@@ -142,17 +151,28 @@ class _ListItemCardState extends State<ListItemCard> {
                   bottom: PosterCard.overlayInset,
                   child: UnavailableBadge(),
                 ),
+              // En rangeant, la saison reste lisible à côté de la poignée :
+              // c'est là qu'on a besoin de savoir laquelle on déplace.
               if (widget.organizing)
-                const Positioned(
-                  top: PosterCard.overlayInset,
-                  left: PosterCard.overlayInset,
-                  child: _Grip(),
-                )
-              else if (showInProgress && nextCode != null)
                 Positioned(
                   top: PosterCard.overlayInset,
                   left: PosterCard.overlayInset,
-                  child: _NextEpisodeChip(code: nextCode),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _Grip(),
+                      if (seasonLabel != null) ...[
+                        const SizedBox(width: 6),
+                        _Chip(text: seasonLabel, label: seasonLabel),
+                      ],
+                    ],
+                  ),
+                )
+              else if (chip != null)
+                Positioned(
+                  top: PosterCard.overlayInset,
+                  left: PosterCard.overlayInset,
+                  child: chip,
                 ),
             ],
             footerOverlay: inProgress
@@ -188,18 +208,22 @@ class _Grip extends StatelessWidget {
   }
 }
 
-/// L'épisode où reprendre une série commencée, en pastille de verre comme
-/// « Indispo » : « S2 E5 ». Elle se lit avec la barre du bas, qui dit combien
-/// d'épisodes sont derrière.
-class _NextEpisodeChip extends StatelessWidget {
-  const _NextEpisodeChip({required this.code});
+/// Une pastille de verre comme « Indispo » : l'épisode où reprendre une série
+/// commencée (« S2 E5 », à lire avec la barre du bas, qui dit combien
+/// d'épisodes sont derrière), ou la saison qu'on a rangée seule
+/// (« Saison 2 »).
+class _Chip extends StatelessWidget {
+  const _Chip({required this.text, required this.label});
 
-  final String code;
+  final String text;
+
+  /// Ce qu'un lecteur d'écran en dit.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: tr('Prochain : {0}', [code]),
+      label: label,
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -209,7 +233,7 @@ class _NextEpisodeChip extends StatelessWidget {
           border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         ),
         child: Text(
-          code,
+          text,
           style: const TextStyle(
             fontSize: AppType.micro,
             fontWeight: FontWeight.w700,

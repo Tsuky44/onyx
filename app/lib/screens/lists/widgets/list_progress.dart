@@ -38,7 +38,7 @@ String toRequestText(int count) => tr('{0} à demander', [count]);
   }
   final seen = watchedOfText(watched, list.itemCount);
   if (next != null) {
-    return (text: tr('{0} · prochain : {1}', [seen, next.title]), warn: false);
+    return (text: tr('{0} · prochain : {1}', [seen, next.fullTitle]), warn: false);
   }
   if (toRequest > 0) {
     return (text: '$seen · ${toRequestText(toRequest)}', warn: true);

@@ -25,6 +25,7 @@ import '../../requests/request_availability.dart';
 import '../../requests/widgets/request_search_field.dart';
 import '../../search/search_shelves.dart';
 import '../list_section_actions.dart' show listErrorText;
+import 'list_add_seasons.dart';
 
 /// Ouvre « Ajouter » pour une liste : on y cherche un film ou une série et on
 /// l'ajoute sans quitter la liste, autant de fois qu'on veut (ADR
@@ -77,8 +78,14 @@ class _Result {
       ? 'media:${title.mediaId}'
       : '${title.mediaType.wire}:$tmdbId';
 
-  /// Ce titre est-il [item], déjà rangé dans la liste ?
-  bool isItem(WatchListItem item) {
+  /// La clé d'une saison de cette série, rangée seule.
+  String seasonKey(int season) => '$key:s$season';
+
+  /// Ce titre est-il [item], déjà rangé dans la liste ? Avec [season], cette
+  /// saison de la série : la série et chacune de ses saisons sont des
+  /// éléments distincts.
+  bool isItem(WatchListItem item, {int season = 0}) {
+    if (item.seasonNumber != season) return false;
     if (title.isOnServer && item.mediaId == title.mediaId) return true;
     return tmdbId > 0 &&
         item.tmdbId == tmdbId &&
@@ -116,6 +123,9 @@ class _ListAddPanelState extends State<ListAddPanel> {
   final Map<String, int> _added = {};
   final Set<String> _pending = {};
 
+  /// Les séries dont les saisons sont dépliées.
+  final Set<String> _unfolded = {};
+
   WatchListsProvider get _lists => context.read<WatchListsProvider>();
 
   @override
@@ -142,15 +152,17 @@ class _ListAddPanelState extends State<ListAddPanel> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _add(_Result result) async {
-    if (_pending.contains(result.key)) return;
-    setState(() => _pending.add(result.key));
+  /// Ajoute [title], que le panneau suit sous [key] : un titre entier, ou une
+  /// saison d'une série.
+  Future<void> _add(String key, ListableTitle title) async {
+    if (_pending.contains(key)) return;
+    setState(() => _pending.add(key));
     try {
-      final item = await _lists.addTitle(widget.listId, result.title);
+      final item = await _lists.addTitle(widget.listId, title);
       if (_sectionId != 0) {
         await _lists.arrangeItems(widget.listId, _sectionId, [item.id]);
       }
-      if (mounted) setState(() => _added[result.key] = item.id);
+      if (mounted) setState(() => _added[key] = item.id);
     } catch (error) {
       debugPrint('ListAddPanel: add refused: $error');
       if (mounted) {
@@ -159,17 +171,17 @@ class _ListAddPanelState extends State<ListAddPanel> {
             error: true);
       }
     } finally {
-      if (mounted) setState(() => _pending.remove(result.key));
+      if (mounted) setState(() => _pending.remove(key));
     }
   }
 
-  Future<void> _takeBack(_Result result) async {
-    final itemId = _added[result.key];
-    if (itemId == null || _pending.contains(result.key)) return;
-    setState(() => _pending.add(result.key));
+  Future<void> _takeBack(String key) async {
+    final itemId = _added[key];
+    if (itemId == null || _pending.contains(key)) return;
+    setState(() => _pending.add(key));
     try {
       await _lists.removeItem(widget.listId, itemId);
-      if (mounted) setState(() => _added.remove(result.key));
+      if (mounted) setState(() => _added.remove(key));
     } catch (error) {
       debugPrint('ListAddPanel: removal refused: $error');
       if (mounted) {
@@ -178,9 +190,19 @@ class _ListAddPanelState extends State<ListAddPanel> {
             error: true);
       }
     } finally {
-      if (mounted) setState(() => _pending.remove(result.key));
+      if (mounted) setState(() => _pending.remove(key));
     }
   }
+
+  /// Ajoutée ici : la coche la retire. Déjà dans la liste avant : elle ne
+  /// fait que le dire.
+  ListAddState _stateOf(String key, bool Function(WatchListItem) isItem,
+          List<WatchListItem> items) =>
+      _added.containsKey(key)
+          ? ListAddState.added
+          : items.any(isItem)
+              ? ListAddState.alreadyThere
+              : ListAddState.addable;
 
   bool _keeps(WatchListMediaType type) => switch (_kind) {
         _Kind.all => true,
@@ -342,6 +364,7 @@ class _ListAddPanelState extends State<ListAddPanel> {
   /// garde aucune.
   List<Widget> _group(
       String label, List<_Result> results, List<WatchListItem> items) {
+    final seasons = _lists.supportsSeasons;
     final kept = [
       for (final result in results)
         if (_keeps(result.title.mediaType)) result,
@@ -359,25 +382,39 @@ class _ListAddPanelState extends State<ListAddPanel> {
           ),
         ),
       ),
-      for (final result in kept)
+      for (final result in kept) ...[
         _ResultRow(
           result: result,
           pending: _pending.contains(result.key),
-          // Ajouté ici : la coche le retire. Déjà dans la liste avant : elle
-          // ne fait que le dire.
-          state: _added.containsKey(result.key)
-              ? _RowState.added
-              : items.any(result.isItem)
-                  ? _RowState.alreadyThere
-                  : _RowState.addable,
-          onAdd: () => _add(result),
-          onTakeBack: () => _takeBack(result),
+          state: _stateOf(result.key, result.isItem, items),
+          onAdd: () => _add(result.key, result.title),
+          onTakeBack: () => _takeBack(result.key),
+          // Une série se range aussi saison par saison, quand le serveur
+          // sait le faire.
+          seasonsUnfolded: _unfolded.contains(result.key),
+          onSeasons: seasons && result.title.mediaType == WatchListMediaType.show
+              ? () => setState(() {
+                    if (!_unfolded.remove(result.key)) {
+                      _unfolded.add(result.key);
+                    }
+                  })
+              : null,
         ),
+        if (seasons && _unfolded.contains(result.key))
+          ListAddSeasons(
+            key: ValueKey('seasons:${result.key}'),
+            mediaId: result.title.mediaId,
+            tmdbId: result.tmdbId,
+            stateOf: (n) => _stateOf(result.seasonKey(n),
+                (item) => result.isItem(item, season: n), items),
+            pendingOf: (n) => _pending.contains(result.seasonKey(n)),
+            onAdd: (n) => _add(result.seasonKey(n), result.title.season(n)),
+            onTakeBack: (n) => _takeBack(result.seasonKey(n)),
+          ),
+      ],
     ];
   }
 }
-
-enum _RowState { addable, added, alreadyThere }
 
 class _ResultRow extends StatelessWidget {
   const _ResultRow({
@@ -386,13 +423,20 @@ class _ResultRow extends StatelessWidget {
     required this.pending,
     required this.onAdd,
     required this.onTakeBack,
+    this.onSeasons,
+    this.seasonsUnfolded = false,
   });
 
   final _Result result;
-  final _RowState state;
+  final ListAddState state;
   final bool pending;
   final VoidCallback onAdd;
   final VoidCallback onTakeBack;
+
+  /// Déplie ou replie les saisons de la série ; null pour un film, ou un
+  /// serveur qui ne range pas une saison seule.
+  final VoidCallback? onSeasons;
+  final bool seasonsUnfolded;
 
   static const double _posterWidth = 34;
 
@@ -406,9 +450,9 @@ class _ResultRow extends StatelessWidget {
     final onTap = pending
         ? null
         : switch (state) {
-            _RowState.addable => onAdd,
-            _RowState.added => onTakeBack,
-            _RowState.alreadyThere => null,
+            ListAddState.addable => onAdd,
+            ListAddState.added => onTakeBack,
+            ListAddState.alreadyThere => null,
           };
     return InkWell(
       onTap: onTap,
@@ -450,7 +494,7 @@ class _ResultRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     switch (state) {
-                      _RowState.alreadyThere => tr('Déjà dans la liste'),
+                      ListAddState.alreadyThere => tr('Déjà dans la liste'),
                       _ => year == null ? kind : '$year · $kind',
                     },
                     style: const TextStyle(
@@ -462,12 +506,24 @@ class _ResultRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (onSeasons != null)
+              IconButton(
+                onPressed: onSeasons,
+                tooltip: seasonsUnfolded
+                    ? tr('Masquer les saisons')
+                    : tr('Choisir des saisons'),
+                iconSize: 18,
+                icon: Icon(
+                  seasonsUnfolded ? AppIcons.collapse : AppIcons.expand,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             IconButton(
               onPressed: onTap,
               tooltip: switch (state) {
-                _RowState.addable => tr('Ajouter à la liste'),
-                _RowState.added => tr('Retirer de la liste'),
-                _RowState.alreadyThere => tr('Déjà dans la liste'),
+                ListAddState.addable => tr('Ajouter à la liste'),
+                ListAddState.added => tr('Retirer de la liste'),
+                ListAddState.alreadyThere => tr('Déjà dans la liste'),
               },
               iconSize: 18,
               icon: pending
@@ -477,13 +533,13 @@ class _ResultRow extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : Icon(
-                      state == _RowState.addable
+                      state == ListAddState.addable
                           ? AppIcons.add
                           : AppIcons.check,
                       color: switch (state) {
-                        _RowState.addable => AppColors.textPrimary,
-                        _RowState.added => AppColors.success,
-                        _RowState.alreadyThere => AppColors.textMuted,
+                        ListAddState.addable => AppColors.textPrimary,
+                        ListAddState.added => AppColors.success,
+                        ListAddState.alreadyThere => AppColors.textMuted,
                       },
                     ),
             ),

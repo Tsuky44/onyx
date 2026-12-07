@@ -7,16 +7,18 @@
         {
           "tmdb_id": 1,
           "media_type": "movie",
+          "season_number": 2,
           "title": "title-value",
           "release_date": "2020-01-02",
           "poster_path": "poster_path-value",
-          "media_id": 2,
-          "in_list": true
+          "media_id": 3,
+          "in_list": true,
+          "replaces_series": true
         }
       ]
     }
   ],
   "context": "context-value",
-  "unresolved": 3,
-  "remaining": 4
+  "unresolved": 4,
+  "remaining": 5
 }

@@ -240,6 +240,7 @@ func main() {
 	// Tout compte en a ; chacun n'écrit que dans les siennes, et ne lit d'un
 	// autre que ce qu'il a choisi de partager — le package watchlists tranche.
 	router.GET("/api/lists", handlers.RequireAuth(handlers.ListWatchLists))
+	router.GET("/api/list-seasons", handlers.RequireAuth(handlers.ListWatchListSeasons))
 	router.POST("/api/lists", handlers.RequireAuth(handlers.CreateWatchList))
 	router.GET("/api/lists/:id", handlers.RequireAuth(handlers.GetWatchList))
 	router.PUT("/api/lists/:id", handlers.RequireAuth(handlers.UpdateWatchList))

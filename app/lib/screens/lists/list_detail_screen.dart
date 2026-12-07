@@ -193,13 +193,15 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   Future<void> _open(BuildContext cardContext, WatchListItem item) async {
     final media = item.media;
     if (media != null) {
-      await openMediaDetail(cardContext, media.media, item: media);
+      await openMediaDetail(cardContext, media.media,
+          item: media, season: item.seasonNumber > 0 ? item.seasonNumber : null);
     } else if (canRequestMedia(context) && item.tmdbId > 0) {
       // Ce que le serveur n'a pas s'ouvre là où on peut le demander.
       await openRequestDetail(cardContext, item.toRequestItem());
     } else {
       showOnyxToast(
-          context, tr('« {0} » n’est pas encore sur le serveur', [item.title]),
+          context,
+          tr('« {0} » n’est pas encore sur le serveur', [item.fullTitle]),
           error: true);
       return;
     }
@@ -208,13 +210,15 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   }
 
   /// La fiche lance la lecture : le film à sa position, la série à l'épisode
-  /// à reprendre (PlayLink, ADR-0091).
-  Future<void> _play(int mediaId, WatchListMediaType type) async {
+  /// à reprendre, une saison rangée seule à son prochain épisode (PlayLink,
+  /// ADR-0091).
+  Future<void> _play(int mediaId, WatchListMediaType type, int season) async {
     final navigator = Navigator.of(context);
     final provider = _provider;
     await navigator.push(PlayLink.routeFor(
       type == WatchListMediaType.show ? MediaType.show : MediaType.movie,
       mediaId,
+      season: season > 0 ? season : null,
     ));
     provider.loadDetail(widget.listId, silent: true);
   }
@@ -448,7 +452,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     if (pick == null || !mounted) return;
     switch (pick.value) {
       case ItemAction.play:
-        await _play(item.mediaId, item.mediaType);
+        await _play(item.mediaId, item.mediaType, item.seasonNumber);
       case ItemAction.details:
         await _open(anchor.currentContext ?? context, item);
       case ItemAction.file:
@@ -593,8 +597,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                   onMenu: (a) => _onListAction(a, list, items, members),
                   onPlayNext: list.nextItem == null
                       ? null
-                      : () => _play(
-                          list.nextItem!.mediaId, list.nextItem!.mediaType),
+                      : () => _play(list.nextItem!.mediaId,
+                          list.nextItem!.mediaType, list.nextItem!.seasonNumber),
                   onShare: list.canManage &&
                           (list.isWatchLater || provider.supportsMembers)
                       ? (anchor) => _share(list, anchor: anchor)

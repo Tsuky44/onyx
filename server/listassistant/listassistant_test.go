@@ -494,3 +494,33 @@ func TestTheDailyLimitIsPerAccountAndStartsAgainTheNextDay(t *testing.T) {
 		t.Fatalf("jours gardés = %d, %v : les jours passés s'effacent", days, err)
 	}
 }
+
+// Une série entre saison par saison (ADR
+// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
+func TestADraftKeepsTheSeasonOfASeriesAndOnlyOfASeries(t *testing.T) {
+	draft, err := ParseDraft(`{"reply":"ok","sections":[{"name":"","titles":[
+		{"title":"Loki","year":2021,"type":"tv","season":1},
+		{"title":"Loki","year":2021,"type":"tv","season":"Saison 2"},
+		{"title":"Loki","year":2021,"type":"tv","season":1},
+		{"title":"Loki","year":2021,"type":"tv"},
+		{"title":"Loki","year":2021,"type":"tv","season":"toutes"},
+		{"title":"Thor","year":2011,"type":"movie","season":3}]}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, title := range draft.Sections[0].Titles {
+		got = append(got, fmt.Sprintf("%s/%d", title.Title, title.Season))
+	}
+	// La saison 1 répétée et « toutes » (la série entière, déjà là) tombent ;
+	// un film perd la saison que le modèle lui prête.
+	if strings.Join(got, " ") != "Loki/1 Loki/2 Loki/0 Thor/0" {
+		t.Fatalf("titres = %v", got)
+	}
+	if context := draft.Context(); !strings.Contains(context, `"season":2`) || strings.Contains(context, `"season":0`) {
+		t.Fatalf("contexte = %s : la saison y figure, et seulement quand il y en a une", context)
+	}
+	if prompt := systemPrompt(Brief{Language: "français"}, 70); !strings.Contains(prompt, `"season"`) {
+		t.Fatalf("la consigne ne dit pas comment proposer une saison : %s", prompt)
+	}
+}

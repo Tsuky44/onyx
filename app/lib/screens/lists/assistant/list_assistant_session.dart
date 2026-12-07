@@ -40,6 +40,17 @@ class AssistantProposal extends AssistantTurn {
   /// Un ajout ou une annulation est en route.
   bool busy = false;
 
+  /// Les saisons cochées remplacent la série entière que la liste contient
+  /// déjà : sans cela, la série resterait en double à côté d'elles.
+  bool replaceSeries = true;
+
+  /// Les séries entières que l'ajout retirerait : celles dont une saison est
+  /// cochée, par leur titre.
+  List<String> get seriesToReplace => {
+        for (final title in chosen)
+          if (title.replacesSeries) title.tmdbId: title.title,
+      }.values.toList();
+
   bool get isApplied => added != null;
 
   /// Les titres qu'on peut encore cocher : ceux que la liste n'a pas.
@@ -175,7 +186,9 @@ class ListAssistantSession extends ChangeNotifier {
     proposal.busy = true;
     _notify();
     try {
-      proposal.added = await provider.addBatch(listId, sections);
+      proposal.added = await provider.addBatch(listId, sections,
+          replaceSeries:
+              proposal.replaceSeries && proposal.seriesToReplace.isNotEmpty);
       proposal.toRequest = absent;
       return null;
     } catch (error) {

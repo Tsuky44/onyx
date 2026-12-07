@@ -23,6 +23,7 @@ class WatchListsProvider extends ChangeNotifier {
   bool _supportsMembers = false;
   bool _supportsMemberRoles = false;
   bool _supportsSections = false;
+  bool _supportsSeasons = false;
   ListAssistantAccess _assistant = ListAssistantAccess.none;
   bool _disposed = false;
   WatchListsOverview? _overview;
@@ -50,6 +51,10 @@ class WatchListsProvider extends ChangeNotifier {
   /// Le serveur annonce `watch_list_sections` : « Organiser » et « Ranger
   /// dans… » ne se montrent qu'à cette condition.
   bool get supportsSections => _supportsSections;
+
+  /// Le serveur annonce `watch_list_seasons` : « Ajouter » ne propose les
+  /// saisons d'une série qu'à cette condition.
+  bool get supportsSeasons => _supportsSeasons;
 
   /// Ce que le compte peut attendre de l'assistant de liste : le bouton
   /// « Assistant » ne se montre que s'il lui est ouvert (ADR
@@ -88,6 +93,13 @@ class WatchListsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pour les tests d'écran : un serveur qui range une saison seule.
+  @visibleForTesting
+  void debugMarkSeasons() {
+    _supportsSeasons = true;
+    notifyListeners();
+  }
+
   /// Pour les tests d'écran : un serveur dont l'assistant est ouvert au
   /// compte.
   @visibleForTesting
@@ -108,6 +120,7 @@ class WatchListsProvider extends ChangeNotifier {
     _supportsMembers = false;
     _supportsMemberRoles = false;
     _supportsSections = false;
+    _supportsSeasons = false;
     _assistant = ListAssistantAccess.none;
     _overview = null;
     _isLoading = false;
@@ -150,6 +163,9 @@ class WatchListsProvider extends ChangeNotifier {
       if (request != _overviewRequest) return;
       _supportsSections =
           supported && await apiClient.supportsWatchListSections();
+      if (request != _overviewRequest) return;
+      _supportsSeasons =
+          supported && await apiClient.supportsWatchListSeasons();
       if (request != _overviewRequest) return;
       // L'assistant ne retient pas les listes : il se demande à côté. Ce
       // qu'il accorde ne change qu'à ses propres demandes, qui le redisent :
@@ -374,8 +390,10 @@ class WatchListsProvider extends ChangeNotifier {
   /// pour aucune, puis ses titres) et attend la liste relue : ce que
   /// l'appelant montre ensuite est ce que le serveur a gardé.
   Future<WatchListAddition> addBatch(
-      int listId, Map<String, List<ListableTitle>> sections) async {
-    final added = await apiClient.addWatchListBatch(listId, sections);
+      int listId, Map<String, List<ListableTitle>> sections,
+      {bool replaceSeries = false}) async {
+    final added = await apiClient.addWatchListBatch(listId, sections,
+        replaceSeries: replaceSeries);
     await _reread(listId);
     return added;
   }

@@ -279,6 +279,8 @@ int _byAdded(WatchListItem a, WatchListItem b) {
   return byDate != 0 ? byDate : a.id.compareTo(b.id);
 }
 
-String _titleKey(WatchListItem item) => item.title.toLowerCase();
+/// Les saisons d'une même série se suivent dans l'ordre, après la série.
+String _titleKey(WatchListItem item) =>
+    '${item.title.toLowerCase()} ${item.seasonNumber.toString().padLeft(4, '0')}';
 
 int? _yearOf(WatchListItem item) => int.tryParse(item.year ?? '');

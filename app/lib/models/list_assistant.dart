@@ -41,6 +41,8 @@ class ListAssistantTitle {
     this.posterPath,
     this.mediaId = 0,
     this.inList = false,
+    this.seasonNumber = 0,
+    this.replacesSeries = false,
   });
 
   factory ListAssistantTitle.fromJson(Map<String, dynamic> json) =>
@@ -52,7 +54,18 @@ class ListAssistantTitle {
         posterPath: json['poster_path'] as String?,
         mediaId: (json['media_id'] as num?)?.toInt() ?? 0,
         inList: json['in_list'] as bool? ?? false,
+        seasonNumber: (json['season_number'] as num?)?.toInt() ?? 0,
+        replacesSeries: json['replaces_series'] as bool? ?? false,
       );
+
+  /// La proposition est cette saison de la série ; 0, le titre entier.
+  final int seasonNumber;
+
+  /// Une saison d'une série que la liste contient entière : l'ajouter peut
+  /// retirer la série, que ses saisons remplacent.
+  final bool replacesSeries;
+
+  String? get seasonLabel => watchListSeasonLabel(seasonNumber);
 
   final int tmdbId;
   final WatchListMediaType mediaType;
@@ -69,7 +82,7 @@ class ListAssistantTitle {
   bool get isOnServer => mediaId > 0;
 
   /// Ce qui distingue ce titre de tous les autres d'une proposition.
-  String get key => '${mediaType.wire}:$tmdbId';
+  String get key => '${mediaType.wire}:$tmdbId:$seasonNumber';
 
   String? get year => releaseDate != null && releaseDate!.length >= 4
       ? releaseDate!.substring(0, 4)
@@ -84,6 +97,7 @@ class ListAssistantTitle {
         tmdbId: tmdbId,
         posterPath: posterPath,
         releaseDate: releaseDate,
+        seasonNumber: seasonNumber,
       );
 
   /// Le même titre, tel que le compagnon de demandes l'attend.
@@ -159,18 +173,37 @@ class ListAssistantAnswer {
 
 /// Ce qu'un ajout groupé a créé : de quoi le défaire d'un geste.
 class WatchListAddition {
-  const WatchListAddition({required this.itemIds, required this.sectionIds});
+  const WatchListAddition({
+    required this.itemIds,
+    required this.sectionIds,
+    this.replaced = const [],
+  });
 
   factory WatchListAddition.fromJson(Map<String, dynamic> json) =>
       WatchListAddition(
         itemIds: _ints(json['item_ids']),
         sectionIds: _ints(json['section_ids']),
+        replaced: [
+          for (final gone in json['replaced'] as List<dynamic>? ?? const [])
+            if (gone is Map) Map<String, dynamic>.from(gone),
+        ],
       );
 
   final List<int> itemIds;
   final List<int> sectionIds;
 
-  bool get isEmpty => itemIds.isEmpty && sectionIds.isEmpty;
+  /// Les séries entières que l'ajout a retirées pour leurs saisons, telles
+  /// que le serveur les décrit : l'annulation les lui renvoie sans y toucher.
+  final List<Map<String, dynamic>> replaced;
+
+  bool get isEmpty => itemIds.isEmpty && sectionIds.isEmpty && replaced.isEmpty;
+
+  /// Le corps de l'annulation : le résultat de l'ajout, rendu tel quel.
+  Map<String, dynamic> toJson() => {
+        'item_ids': itemIds,
+        'section_ids': sectionIds,
+        if (replaced.isNotEmpty) 'replaced': replaced,
+      };
 
   static List<int> _ints(Object? raw) => [
         for (final v in raw as List<dynamic>? ?? const [])

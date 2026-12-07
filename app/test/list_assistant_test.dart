@@ -239,7 +239,8 @@ void main() {
       expect(_bodyOf(requests, '/api/lists/2/assistant')['messages'], [
         {'role': 'user', 'content': 'tous les Marvel'},
       ]);
-      expect(proposal().selected, {'movie:1726', 'movie:1724', 'show:1403'});
+      expect(proposal().selected,
+          {'movie:1726:0', 'movie:1724:0', 'show:1403:0'});
       expect(requests, isNot(contains('POST /api/lists/2/batch')),
           reason: 'l’assistant propose, il n’écrit pas');
       expect(lists.assistant.remaining, 19);

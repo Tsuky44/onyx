@@ -38,6 +38,7 @@ import 'widgets/missing_season_banner.dart';
 import 'widgets/season_tabs.dart';
 import '../../l10n/tr.dart';
 import '../../widgets/global/sliver_scroll_end.dart';
+import 'show_opening.dart';
 
 class ShowDetailScreen extends StatefulWidget {
   final Media show;
@@ -46,8 +47,12 @@ class ShowDetailScreen extends StatefulWidget {
   /// (ADR-0091).
   final bool autoPlay;
 
+  /// La saison pour laquelle on vient (une saison rangée seule dans une
+  /// liste) : la fiche s'ouvre sur elle, et [autoPlay] y reste.
+  final int? season;
+
   const ShowDetailScreen(
-      {super.key, required this.show, this.autoPlay = false});
+      {super.key, required this.show, this.autoPlay = false, this.season});
 
   @override
   State<ShowDetailScreen> createState() => _ShowDetailScreenState();
@@ -94,36 +99,14 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
     final lp = Provider.of<LibraryProvider>(context, listen: false);
     final seasons = lp.cachedSeasons(_show.id);
     final resume = lp.cachedResume(_show.id);
-    final season = seasons == null ? null : _initialSeason(seasons, resume);
+    final season = seasons == null
+        ? null
+        : openingSeason(seasons, resume, wanted: widget.season);
     lp.adoptCachedShow(_show.id, season: season);
     _showDataId = _show.id;
     _selectedSeason = season;
     _resumeEpisode =
         resume != null && resume.hasEpisode ? resume.episode : null;
-  }
-
-  /// The season the page opens on: the one holding the resume episode, else
-  /// the first season with files, else the first season.
-  static Media? _initialSeason(
-      List<Media> seasons, ShowResumeResponse? resume) {
-    if (seasons.isEmpty) return null;
-    final episode = resume != null && resume.hasEpisode ? resume.episode : null;
-    if (episode != null) {
-      if (resume!.seasonId != null) {
-        for (final season in seasons) {
-          if (season.id == resume.seasonId) return season;
-        }
-      }
-      // Virtual seasons have id=0 — match by season number from the episode.
-      final seasonNum = episode.media.effectiveSeasonNumber;
-      if (seasonNum != null) {
-        for (final season in seasons) {
-          if (season.effectiveSeasonNumber == seasonNum) return season;
-        }
-      }
-    }
-    return seasons.firstWhere((s) => s.isAvailable,
-        orElse: () => seasons.first);
   }
 
   /// Folds a details payload into the page state. The server may answer with a
@@ -198,7 +181,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
 
     final season =
         (_seasonPickedByUser ? _resolveSelectedSeason(lp.seasons) : null) ??
-            _initialSeason(lp.seasons, resume);
+            openingSeason(lp.seasons, resume, wanted: widget.season);
     setState(() {
       _resumeEpisode =
           resume != null && resume.hasEpisode ? resume.episode : null;
@@ -218,9 +201,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
     if (!widget.autoPlay || _autoPlayDone || !mounted) return;
     _autoPlayDone = true;
     final lp = Provider.of<LibraryProvider>(context, listen: false);
-    final episode = _resumeEpisode != null && _resumeEpisode!.isAvailable
-        ? _resumeEpisode
-        : _firstPlayable(lp.episodes);
+    final episode = autoPlayEpisode(
+        resume: _resumeEpisode, episodes: lp.episodes, season: widget.season);
     if (episode != null) unawaited(_playEpisode(episode));
   }
 

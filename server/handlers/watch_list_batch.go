@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"project-player/server/models"
 	"project-player/server/watchlists"
 
 	"github.com/julienschmidt/httprouter"
@@ -19,17 +20,15 @@ const watchListBatchBodyLimit = 128 << 10
 
 type watchListBatchRequest struct {
 	Sections []watchListBatchSection `json:"sections"`
+	// ReplaceSeries : une série entière déjà dans la liste en sort quand le
+	// lot range au moins une de ses saisons.
+	ReplaceSeries bool `json:"replace_series"`
 }
 
 type watchListBatchSection struct {
 	// Name vide : hors catégorie.
 	Name  string                 `json:"name"`
 	Items []watchListItemRequest `json:"items"`
-}
-
-type watchListBatchUndoRequest struct {
-	ItemIDs    []int `json:"item_ids"`
-	SectionIDs []int `json:"section_ids"`
 }
 
 // AddWatchListBatch range des titres par catégories dans une liste que le
@@ -51,6 +50,7 @@ func AddWatchListBatch(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 		for _, item := range sec.Items {
 			titles = append(titles, watchlists.BatchTitle{
 				MediaID: item.MediaID,
+				Season:  item.Season,
 				Catalog: watchlists.CatalogTitle{
 					MediaType:   item.MediaType,
 					TMDBID:      item.TMDBID,
@@ -62,7 +62,11 @@ func AddWatchListBatch(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 		}
 		sections = append(sections, watchlists.BatchSection{Name: sec.Name, Titles: titles})
 	}
-	batch, err := watchListStore().AddBatch(userID, listID, sections)
+	add := watchListStore().AddBatch
+	if req.ReplaceSeries {
+		add = watchListStore().AddBatchReplacing
+	}
+	batch, err := add(userID, listID, sections)
 	if err != nil {
 		writeWatchListError(w, "AddWatchListBatch", err)
 		return
@@ -78,12 +82,12 @@ func UndoWatchListBatch(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, watchListBatchBodyLimit)
-	var req watchListBatchUndoRequest
+	var req models.WatchListBatch
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
 		return
 	}
-	if err := watchListStore().RemoveBatch(userID, listID, req.ItemIDs, req.SectionIDs); err != nil {
+	if err := watchListStore().UndoBatch(userID, listID, req); err != nil {
 		writeWatchListError(w, "UndoWatchListBatch", err)
 		return
 	}

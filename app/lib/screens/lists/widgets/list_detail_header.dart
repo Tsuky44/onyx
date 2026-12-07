@@ -338,7 +338,7 @@ class _Actions extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
             child: OnyxCapsuleButton(
-              label: tr('Lire {0}', [next!.title]),
+              label: tr('Lire {0}', [next!.fullTitle]),
               icon: AppIcons.play,
               primary: true,
               large: true,

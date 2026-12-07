@@ -89,13 +89,14 @@ abstract final class PlayLink {
     );
   }
 
-  /// La fiche de [id], qui lance la lecture dès qu'elle sait quoi lire.
-  static Route<void> routeFor(MediaType type, int id) {
+  /// La fiche de [id], qui lance la lecture dès qu'elle sait quoi lire. Avec
+  /// [season], une série lance le prochain épisode de cette saison.
+  static Route<void> routeFor(MediaType type, int id, {int? season}) {
     final media = Media(
         id: id, type: type, title: '', duration: 0, createdAt: DateTime.now());
     return MaterialPageRoute<void>(
       builder: (_) => type == MediaType.show
-          ? ShowDetailScreen(show: media, autoPlay: true)
+          ? ShowDetailScreen(show: media, autoPlay: true, season: season)
           : MovieDetailScreen(movie: media, autoPlay: true),
     );
   }

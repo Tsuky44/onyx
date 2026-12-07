@@ -72,6 +72,9 @@ class _Api extends ApiClient {
   Future<bool> supportsWatchListSections() async => true;
 
   @override
+  Future<bool> supportsWatchListSeasons() async => true;
+
+  @override
   Future<bool> supportsListAssistant() async => false;
 
   @override

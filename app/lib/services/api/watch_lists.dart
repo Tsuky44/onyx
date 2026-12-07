@@ -51,6 +51,25 @@ mixin _WatchListEndpoints {
     return info != null && info.supports(ServerCapabilities.watchListSections);
   }
 
+  /// Le serveur actif range-t-il une saison seule dans une liste ? Un « non »
+  /// n'est pas retenu, comme pour [supportsWatchLists].
+  Future<bool> supportsWatchListSeasons() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null && info.supports(ServerCapabilities.watchListSeasons);
+  }
+
+  /// Les saisons d'une série qu'on peut ranger une à une : par sa fiche du
+  /// serveur ([mediaId]) ou par son identifiant TMDB.
+  Future<List<WatchListSeason>> getWatchListSeasons(
+      {int mediaId = 0, int tmdbId = 0}) async {
+    final response = await _dio.get('/api/list-seasons', queryParameters: {
+      if (mediaId > 0) 'media_id': mediaId else 'tmdb_id': tmdbId,
+    });
+    return WatchListSeason.listFromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
   /// Les listes du compte et celles que les autres partagent. Avec
   /// [containing], chacune des listes du compte dit si elle a déjà ce titre.
   Future<WatchListsOverview> getWatchLists({ListableTitle? containing}) async {
@@ -212,9 +231,14 @@ mixin _WatchListEndpoints {
   /// Ajoute plusieurs titres d'un coup, rangés par catégorie ([sections] :
   /// nom de la catégorie, vide pour aucune, puis ses titres). La réponse dit
   /// ce qui a été créé, pour pouvoir le défaire.
+  ///
+  /// [replaceSeries] : une série entière déjà dans la liste en sort quand
+  /// l'ajout range au moins une de ses saisons.
   Future<WatchListAddition> addWatchListBatch(
-      int listId, Map<String, List<ListableTitle>> sections) async {
+      int listId, Map<String, List<ListableTitle>> sections,
+      {bool replaceSeries = false}) async {
     final response = await _dio.post('/api/lists/$listId/batch', data: {
+      if (replaceSeries) 'replace_series': true,
       'sections': [
         for (final entry in sections.entries)
           {
@@ -227,13 +251,11 @@ mixin _WatchListEndpoints {
         Map<String, dynamic>.from(response.data as Map));
   }
 
-  /// Défait un ajout groupé : ses titres, et ses catégories restées vides.
+  /// Défait un ajout groupé : ses titres et ses catégories restées vides
+  /// sortent, les séries qu'il avait remplacées reviennent.
   Future<void> undoWatchListBatch(
       int listId, WatchListAddition batch) async {
-    await _dio.post('/api/lists/$listId/batch/undo', data: {
-      'item_ids': batch.itemIds,
-      'section_ids': batch.sectionIds,
-    });
+    await _dio.post('/api/lists/$listId/batch/undo', data: batch.toJson());
   }
 
   static List<WatchListMember> _readMembers(Object? data) => (data

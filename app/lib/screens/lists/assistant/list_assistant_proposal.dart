@@ -104,6 +104,10 @@ class _ListAssistantProposalCardState extends State<ListAssistantProposalCard> {
             folded: folded,
             editable: _editable,
             onSelectAll: widget.onSelectAll,
+            // Le choix vit dans la proposition, que l'ajout lit : la carte
+            // n'a qu'à se redessiner.
+            onReplaceSeries: (replace) =>
+                setState(() => _proposal.replaceSeries = replace),
             onApply: widget.onApply,
             onUndo: widget.onUndo,
             onRequest: widget.onRequest,
@@ -189,8 +193,9 @@ class _TitleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kind =
-        title.mediaType == WatchListMediaType.show ? tr('Série') : tr('Film');
+    // Une saison proposée seule se dit à la place de « Série ».
+    final kind = title.seasonLabel ??
+        (title.mediaType == WatchListMediaType.show ? tr('Série') : tr('Film'));
     final year = title.year;
     return Semantics(
       checked: title.inList ? null : checked,
@@ -344,6 +349,7 @@ class _Footer extends StatelessWidget {
     required this.folded,
     required this.editable,
     required this.onSelectAll,
+    required this.onReplaceSeries,
     required this.onApply,
     required this.onUndo,
     required this.onRequest,
@@ -354,6 +360,7 @@ class _Footer extends StatelessWidget {
   final bool folded;
   final bool editable;
   final ValueChanged<bool> onSelectAll;
+  final ValueChanged<bool> onReplaceSeries;
   final VoidCallback onApply;
   final VoidCallback onUndo;
   final VoidCallback? onRequest;
@@ -445,6 +452,12 @@ class _Footer extends StatelessWidget {
               ),
             ],
           ] else if (editable) ...[
+            if (proposal.seriesToReplace.isNotEmpty)
+              _ReplaceSeries(
+                series: proposal.seriesToReplace,
+                on: proposal.replaceSeries,
+                onChanged: proposal.busy ? null : onReplaceSeries,
+              ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -472,6 +485,60 @@ class _Footer extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// « Retirer la série entière » : la liste contient une série dont des saisons
+/// sont cochées. Cochée, l'ajout la remplace par ses saisons, et son
+/// annulation la remet (ADR
+/// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
+class _ReplaceSeries extends StatelessWidget {
+  const _ReplaceSeries({
+    required this.series,
+    required this.on,
+    required this.onChanged,
+  });
+
+  final List<String> series;
+  final bool on;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = series.length == 1
+        ? tr('Retirer « {0} » entière : ses saisons la remplacent',
+            [series.single])
+        : tr('Retirer les {0} séries entières : leurs saisons les remplacent',
+            [series.length]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Semantics(
+        checked: on,
+        enabled: onChanged != null,
+        child: InkWell(
+          onTap: onChanged == null ? null : () => onChanged!(!on),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                _Tick(checked: on, dimmed: false),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: AppType.footnote,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

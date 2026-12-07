@@ -1028,6 +1028,22 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   40,
+		name: "watch list seasons",
+		// Voir l'ADR 2026-12-07-fytroz-une-saison-se-range-dans-une-liste. Un
+		// élément peut être une saison d'une série : season_number vaut son
+		// numéro, 0 pour le titre entier. La série et chacune de ses saisons
+		// sont des éléments distincts, donc les deux index uniques comptent
+		// désormais la saison.
+		stmts: []string{
+			`ALTER TABLE watch_list_items ADD COLUMN season_number INTEGER NOT NULL DEFAULT 0;`,
+			`DROP INDEX IF EXISTS ux_watch_list_items_tmdb;`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS ux_watch_list_items_tmdb ON watch_list_items(list_id, media_type, tmdb_id, season_number) WHERE tmdb_id > 0;`,
+			`DROP INDEX IF EXISTS ux_watch_list_items_media;`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS ux_watch_list_items_media ON watch_list_items(list_id, media_id, season_number) WHERE tmdb_id = 0 AND media_id IS NOT NULL;`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

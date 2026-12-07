@@ -34,7 +34,8 @@ type watchListRequest struct {
 
 // watchListItemRequest ajoute une fiche du serveur (media_id) ou un titre du
 // catalogue TMDB (tmdb_id + media_type, et ce qu'il faut pour l'afficher tant
-// que le serveur ne l'a pas).
+// que le serveur ne l'a pas). season_number range une seule saison d'une
+// série ; 0 ou absent, le titre entier.
 type watchListItemRequest struct {
 	MediaID     int    `json:"media_id"`
 	TMDBID      int    `json:"tmdb_id"`
@@ -42,6 +43,7 @@ type watchListItemRequest struct {
 	Title       string `json:"title"`
 	PosterPath  string `json:"poster_path"`
 	ReleaseDate string `json:"release_date"`
+	Season      int    `json:"season_number"`
 }
 
 // writeWatchListError traduit une erreur du package en code d'état. Le
@@ -258,7 +260,7 @@ func AddWatchListItem(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 	var item models.WatchListItem
 	var err error
 	if req.MediaID > 0 {
-		item, err = store.AddServerMedia(userID, listID, req.MediaID)
+		item, err = store.AddServerSeason(userID, listID, req.MediaID, req.Season)
 	} else {
 		item, err = store.AddCatalogTitle(userID, listID, watchlists.CatalogTitle{
 			MediaType:   req.MediaType,
@@ -266,6 +268,7 @@ func AddWatchListItem(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 			Title:       req.Title,
 			PosterPath:  req.PosterPath,
 			ReleaseDate: req.ReleaseDate,
+			Season:      req.Season,
 		})
 	}
 	if err != nil {

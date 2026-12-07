@@ -244,6 +244,7 @@ func TestAPIContract(t *testing.T) {
 		"watch_list_item":       watchListItem,
 		"watch_list_section":    filled[models.WatchListSection](),
 		"watch_list_batch":      filled[models.WatchListBatch](),
+		"watch_list_seasons":    filled[models.WatchListSeasons](),
 		"list_assistant":        assistantAnswer,
 		"list_assistant_access": filled[models.ListAssistantAccess](),
 		"list_assistant_test":   assistantTest,

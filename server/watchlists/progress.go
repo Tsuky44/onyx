@@ -38,7 +38,9 @@ const sqlChunk = 500
 //   - une série est vue quand chacun de ses épisodes présents sur le disque
 //     l'est. Les épisodes sans fichier ne comptent pas : ce sont des
 //     emplacements TMDB que le serveur n'a pas, ils laisseraient une série
-//     finie à un épisode près pour toujours (comme loadShowWatchStats).
+//     finie à un épisode près pour toujours (comme loadShowWatchStats) ;
+//   - une saison rangée seule ne compte que ses propres épisodes : on peut
+//     avoir vu la saison 1 sans avoir fini la série.
 //
 // Le prochain titre est le premier non vu dans l'ordre de la liste, parmi les
 // titres que le serveur a : un titre à demander ne se lance pas. L'ordre de la
@@ -56,7 +58,7 @@ func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, err
 		isShow bool
 	}
 	rows, err := s.db.Query(fmt.Sprintf(resolvedItems+`
-		SELECT r.list_id, r.id, r.resolved_id, m.type,
+		SELECT r.list_id, r.id, r.resolved_id, m.type, r.season_number,
 			COALESCE(NULLIF(m.title, ''), r.title),
 			COALESCE(NULLIF(m.poster_url, ''), r.poster_url),
 			COALESCE(NULLIF(m.release_date, ''), r.release_date)
@@ -72,7 +74,7 @@ func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, err
 	for rows.Next() {
 		var e entry
 		var mediaType string
-		if err := rows.Scan(&e.listID, &e.next.ID, &e.next.MediaID, &mediaType,
+		if err := rows.Scan(&e.listID, &e.next.ID, &e.next.MediaID, &mediaType, &e.next.SeasonNumber,
 			&e.next.Title, &e.next.PosterURL, &e.next.ReleaseDate); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan watch list progress item: %w", err)
@@ -115,42 +117,48 @@ func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, err
 		}
 	}
 
-	finishedShows := map[int]bool{}
-	showStatsByMedia := map[int]showStats{}
+	// L'avancement se lit par saison : une série entière additionne les
+	// siennes, une saison rangée seule ne lit que la sienne. La clé est
+	// {fiche de la série, saison}, la saison 0 portant le total de la série.
+	type seasonKey struct{ show, season int }
+	statsBySeason := map[seasonKey]showStats{}
 	for _, chunk := range chunks(showIDs) {
-		// Le premier épisode à voir est le plus petit (saison, épisode) non
-		// terminé : la saison de l'épisode, à défaut celle de son dossier.
-		// 10000 écarte tout risque de chevauchement entre saisons.
+		// Le premier épisode à voir est le plus petit numéro non terminé. La
+		// saison est celle de l'épisode, à défaut celle de son dossier.
 		rows, err := s.db.Query(fmt.Sprintf(`
-			SELECT season.parent_id, COUNT(*),
+			SELECT season.parent_id,
+				COALESCE(NULLIF(e.season_number, 0), season.season_number, 0) AS season_no,
+				COUNT(*),
 				SUM(CASE WHEN COALESCE(p.is_finished, 0) <> 0 THEN 1 ELSE 0 END),
-				MIN(CASE WHEN COALESCE(p.is_finished, 0) = 0
-					THEN COALESCE(NULLIF(e.season_number, 0), season.season_number, 0) * 10000
-						+ COALESCE(e.episode_number, 0) END)
+				MIN(CASE WHEN COALESCE(p.is_finished, 0) = 0 THEN COALESCE(e.episode_number, 0) END)
 			FROM medias e
 			JOIN medias season ON e.parent_id = season.id AND season.type = 'season'
 			LEFT JOIN progressions p ON p.media_id = e.id AND p.user_id = ?
 			WHERE e.type = 'episode' AND e.file_path IS NOT NULL AND e.file_path <> ''
 			  AND season.parent_id IN (%s)
-			GROUP BY season.parent_id`, placeholders(len(chunk))),
+			GROUP BY season.parent_id, season_no
+			ORDER BY season.parent_id, season_no`, placeholders(len(chunk))),
 			append([]interface{}{viewerID}, intArgs(chunk)...)...)
 		if err != nil {
 			return nil, fmt.Errorf("load show progress: %w", err)
 		}
 		for rows.Next() {
-			var id, available, finished int
-			var nextKey sql.NullInt64
-			if err := rows.Scan(&id, &available, &finished, &nextKey); err != nil {
+			var id, season, available, finished int
+			var nextEpisode sql.NullInt64
+			if err := rows.Scan(&id, &season, &available, &finished, &nextEpisode); err != nil {
 				rows.Close()
 				return nil, fmt.Errorf("scan show progress: %w", err)
 			}
-			finishedShows[id] = available > 0 && finished >= available
-			st := showStats{total: available, finished: finished}
-			if nextKey.Valid {
-				st.nextSeason = int(nextKey.Int64) / 10000
-				st.nextEpisode = int(nextKey.Int64) % 10000
+			own := showStats{total: available, finished: finished}
+			if nextEpisode.Valid {
+				own.nextSeason, own.nextEpisode = season, int(nextEpisode.Int64)
 			}
-			showStatsByMedia[id] = st
+			// Deux dossiers peuvent porter la même saison : leurs épisodes
+			// s'additionnent, le plus petit numéro à voir l'emporte.
+			statsBySeason[seasonKey{id, season}] = statsBySeason[seasonKey{id, season}].plus(own, false)
+			// Les saisons arrivent dans l'ordre : la première qui a un
+			// épisode à voir donne celui de la série.
+			statsBySeason[seasonKey{id, 0}] = statsBySeason[seasonKey{id, 0}].plus(own, season != 0)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -163,8 +171,9 @@ func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, err
 		p.onServer++
 		watched := finishedMovies[e.next.MediaID]
 		if e.isShow {
-			watched = finishedShows[e.next.MediaID]
-			if st, ok := showStatsByMedia[e.next.MediaID]; ok {
+			st := statsBySeason[seasonKey{e.next.MediaID, e.next.SeasonNumber}]
+			watched = st.total > 0 && st.finished >= st.total
+			if st.total > 0 {
 				if p.shows == nil {
 					p.shows = map[int]showStats{}
 				}
@@ -184,6 +193,23 @@ func (s *Store) progress(viewerID int, listIDs []int) (map[int]listProgress, err
 		out[e.listID] = p
 	}
 	return out, nil
+}
+
+// plus additionne l'avancement d'un lot d'épisodes à celui déjà compté.
+// keepFirst garde le premier épisode à voir déjà trouvé (les saisons d'une
+// série, lues dans l'ordre) ; sinon le plus petit numéro l'emporte (deux
+// dossiers de la même saison).
+func (st showStats) plus(more showStats, keepFirst bool) showStats {
+	st.total += more.total
+	st.finished += more.finished
+	switch {
+	case more.nextSeason == 0 && more.nextEpisode == 0:
+	case st.nextSeason == 0 && st.nextEpisode == 0:
+		st.nextSeason, st.nextEpisode = more.nextSeason, more.nextEpisode
+	case !keepFirst && more.nextEpisode < st.nextEpisode:
+		st.nextSeason, st.nextEpisode = more.nextSeason, more.nextEpisode
+	}
+	return st
 }
 
 // chunks découpe ids, sans doublon, en lots que SQLite accepte.

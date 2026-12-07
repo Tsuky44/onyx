@@ -29,13 +29,14 @@
         "media_type": "show",
         "title": "title-value",
         "poster_url": "poster_url-value",
-        "release_date": "2020-01-02"
+        "release_date": "2020-01-02",
+        "season_number": 10
       }
     }
   ],
   "shared": [
     {
-      "id": 10,
+      "id": 11,
       "kind": "custom",
       "name": "name-value",
       "description": "description-value",
@@ -44,26 +45,27 @@
       "can_edit": true,
       "can_manage": true,
       "is_member": true,
-      "member_count": 11,
+      "member_count": 12,
       "owner": {
-        "id": 12,
+        "id": 13,
         "username": "username-value"
       },
-      "item_count": 13,
+      "item_count": 14,
       "posters": [
         "posters-value"
       ],
       "updated_at": "2026-01-02T03:04:05Z",
-      "contains_item_id": 14,
-      "watched_count": 15,
-      "on_server_count": 16,
+      "contains_item_id": 15,
+      "watched_count": 16,
+      "on_server_count": 17,
       "next_item": {
-        "id": 17,
-        "media_id": 18,
+        "id": 18,
+        "media_id": 19,
         "media_type": "movie",
         "title": "title-value",
         "poster_url": "poster_url-value",
-        "release_date": "2020-01-02"
+        "release_date": "2020-01-02",
+        "season_number": 20
       }
     }
   ]

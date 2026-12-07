@@ -4,5 +4,17 @@
   ],
   "section_ids": [
     2
+  ],
+  "replaced": [
+    {
+      "media_type": "episode",
+      "tmdb_id": 3,
+      "media_id": 4,
+      "title": "title-value",
+      "poster_path": "poster_path-value",
+      "release_date": "2020-01-02",
+      "section_id": 5,
+      "position": 6
+    }
   ]
 }

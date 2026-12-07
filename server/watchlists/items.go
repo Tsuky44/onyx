@@ -12,11 +12,30 @@ import (
 // identity est ce qui fait qu'un élément est « ce titre-là » : son identité
 // TMDB quand on la connaît, la fiche du serveur sinon. Deux ajouts du même
 // titre, l'un depuis le catalogue et l'autre depuis la fiche, se reconnaissent
-// par leur tmdb_id.
+// par leur tmdb_id. season distingue une saison de sa série (0 : le titre
+// entier) : la série et chacune de ses saisons sont des éléments à part, qu'on
+// range où l'on veut (ADR 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
 type identity struct {
 	mediaType string
 	tmdbID    int
 	mediaID   int
+	season    int
+}
+
+// MaxSeasonNumber borne le numéro d'une saison (certaines séries numérotent
+// par année).
+const MaxSeasonNumber = 5000
+
+// ofSeason vise une saison du titre. Seule une série en a ; la saison 0 de
+// TMDB (les épisodes spéciaux) ne se range pas seule : 0 veut dire « la série
+// entière ».
+func (id identity) ofSeason(season int) (identity, error) {
+	if season < 0 || season > MaxSeasonNumber ||
+		(season > 0 && id.mediaType != string(models.TypeShow)) {
+		return identity{}, ErrInvalid
+	}
+	id.season = season
+	return id, nil
 }
 
 // snapshot est ce qu'un élément montre quand il ne se rattache à aucune fiche.
@@ -29,14 +48,15 @@ type snapshot struct {
 // matchClause trouve les éléments d'une identité, à compléter par matchArgs.
 // Un élément du catalogue (tmdb_id) se reconnaît aussi par une fiche du
 // serveur qui porte ce tmdb_id, et inversement.
-const matchClause = `(
+const matchClause = `(season_number = ? AND (
 	(? > 0 AND tmdb_id = ? AND media_type = ?)
 	OR (? > 0 AND media_id = ?)
 	OR (? > 0 AND media_id IN (SELECT id FROM medias WHERE tmdb_id = ? AND type = ?))
-)`
+))`
 
 func (id identity) matchArgs() []interface{} {
 	return []interface{}{
+		id.season,
 		id.tmdbID, id.tmdbID, id.mediaType,
 		id.mediaID, id.mediaID,
 		id.tmdbID, id.tmdbID, id.mediaType,
@@ -128,6 +148,12 @@ func (s *Store) markContains(lists []models.WatchList, p Probe) error {
 // AddServerMedia ajoute une fiche du serveur à une liste que le compte peut
 // remplir.
 func (s *Store) AddServerMedia(viewerID, listID, mediaID int) (models.WatchListItem, error) {
+	return s.AddServerSeason(viewerID, listID, mediaID, 0)
+}
+
+// AddServerSeason ajoute une saison d'une série du serveur (season > 0), ou la
+// fiche entière (0).
+func (s *Store) AddServerSeason(viewerID, listID, mediaID, season int) (models.WatchListItem, error) {
 	if mediaID <= 0 {
 		return models.WatchListItem{}, ErrInvalid
 	}
@@ -137,6 +163,10 @@ func (s *Store) AddServerMedia(viewerID, listID, mediaID int) (models.WatchListI
 			// La liste existe ; c'est la fiche qui manque.
 			return identity{}, snapshot{}, ErrInvalid
 		}
+		if err != nil {
+			return identity{}, snapshot{}, err
+		}
+		id, err = id.ofSeason(season)
 		return id, snap, err
 	})
 }
@@ -153,8 +183,8 @@ func (s *Store) AddCatalogTitle(viewerID, listID int, t CatalogTitle) (models.Wa
 		poster = tmdbPosterBase + t.PosterPath
 	}
 	return s.add(viewerID, listID, func(querier) (identity, snapshot, error) {
-		return identity{mediaType: t.MediaType, tmdbID: t.TMDBID},
-			snapshot{title: t.Title, posterURL: poster, releaseDate: t.ReleaseDate}, nil
+		id, err := identity{mediaType: t.MediaType, tmdbID: t.TMDBID}.ofSeason(t.Season)
+		return id, snapshot{title: t.Title, posterURL: poster, releaseDate: t.ReleaseDate}, err
 	})
 }
 
@@ -215,10 +245,10 @@ func (s *Store) insert(tx *sql.Tx, listID int, id identity, snap snapshot) (int,
 	now := s.nowMillis()
 	created := true
 	res, err := tx.Exec(`
-		INSERT INTO watch_list_items (list_id, media_type, media_id, tmdb_id, title, poster_url, release_date, added_at, position)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?,
+		INSERT INTO watch_list_items (list_id, media_type, media_id, tmdb_id, season_number, title, poster_url, release_date, added_at, position)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
 			(SELECT COALESCE(MAX(position), 0) + 1 FROM watch_list_items WHERE list_id = ?))`,
-		listID, id.mediaType, mediaID, id.tmdbID, snap.title, snap.posterURL, snap.releaseDate, now, listID)
+		listID, id.mediaType, mediaID, id.tmdbID, id.season, snap.title, snap.posterURL, snap.releaseDate, now, listID)
 	switch {
 	case isUniqueViolation(err):
 		// Un autre appareil vient d'ajouter le même titre : SQLite n'a

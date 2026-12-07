@@ -72,17 +72,28 @@ type WatchListNext struct {
 	Title       string `json:"title"`
 	PosterURL   string `json:"poster_url"`
 	ReleaseDate string `json:"release_date"`
+	// SeasonNumber : l'élément est cette saison de la série ; absent pour un
+	// titre entier. L'app lance alors le prochain épisode de cette saison.
+	SeasonNumber int `json:"season_number,omitempty"`
 }
 
-// WatchListItem est un film ou une série d'une liste, sur le serveur ou pas.
+// WatchListItem est un film, une série ou une saison d'une série dans une
+// liste, sur le serveur ou pas.
 type WatchListItem struct {
-	ID          int       `json:"id"`
-	MediaType   string    `json:"media_type"`
-	TMDBID      int       `json:"tmdb_id"`
-	Title       string    `json:"title"`
-	PosterURL   string    `json:"poster_url"`
-	ReleaseDate string    `json:"release_date"`
-	AddedAt     time.Time `json:"added_at"`
+	ID        int    `json:"id"`
+	MediaType string `json:"media_type"`
+	TMDBID    int    `json:"tmdb_id"`
+	// SeasonNumber : l'élément est cette saison de la série (MediaType « show »),
+	// absent pour un titre entier. La série et chacune de ses saisons sont des
+	// éléments distincts, rangés où l'on veut (ADR
+	// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste). Title, PosterURL et
+	// MediaID restent ceux de la série ; « vu » et les épisodes ne comptent que
+	// cette saison, et MediaID vaut 0 tant que le serveur n'en a aucun épisode.
+	SeasonNumber int       `json:"season_number,omitempty"`
+	Title        string    `json:"title"`
+	PosterURL    string    `json:"poster_url"`
+	ReleaseDate  string    `json:"release_date"`
+	AddedAt      time.Time `json:"added_at"`
 	// MediaID est la fiche du serveur à laquelle l'élément se rattache, 0
 	// quand le serveur n'a pas (ou plus) ce titre.
 	MediaID int `json:"media_id"`
@@ -157,4 +168,40 @@ type WatchListsResponse struct {
 type WatchListBatch struct {
 	ItemIDs    []int `json:"item_ids"`
 	SectionIDs []int `json:"section_ids"`
+	// Replaced : les séries entières que l'ajout a retirées parce qu'il en
+	// rangeait des saisons ("replace_series"). L'annulation les remet.
+	Replaced []WatchListReplaced `json:"replaced,omitempty"`
+}
+
+// WatchListReplaced est une série retirée d'une liste par l'ajout de ses
+// saisons : ce qu'il faut pour la remettre à sa place.
+type WatchListReplaced struct {
+	MediaType string `json:"media_type"`
+	TMDBID    int    `json:"tmdb_id"`
+	// MediaID est la fiche du serveur sous laquelle elle était rangée, 0 pour
+	// un titre du catalogue.
+	MediaID     int    `json:"media_id"`
+	Title       string `json:"title"`
+	PosterPath  string `json:"poster_path"`
+	ReleaseDate string `json:"release_date"`
+	SectionID   int    `json:"section_id"`
+	Position    int    `json:"position"`
+}
+
+// WatchListSeason est une saison d'une série qu'on peut ranger dans une liste
+// (GET /api/list-seasons).
+type WatchListSeason struct {
+	SeasonNumber int    `json:"season_number"`
+	Name         string `json:"name"`
+	EpisodeCount int    `json:"episode_count"`
+	// AirDate est la date de première diffusion ("2023-10-05"), vide quand
+	// TMDB ne la donne pas.
+	AirDate string `json:"air_date"`
+	// OnServer : le serveur a au moins un épisode de cette saison.
+	OnServer bool `json:"on_server"`
+}
+
+// WatchListSeasons est la réponse de GET /api/list-seasons.
+type WatchListSeasons struct {
+	Seasons []WatchListSeason `json:"seasons"`
 }

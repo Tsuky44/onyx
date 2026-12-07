@@ -103,6 +103,8 @@ type CatalogTitle struct {
 	Title       string
 	PosterPath  string
 	ReleaseDate string
+	// Season : une saison de la série (0 : le titre entier).
+	Season int
 }
 
 // Probe est le titre dont on demande dans quelles listes il est : une fiche du

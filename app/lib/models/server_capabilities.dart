@@ -56,6 +56,10 @@ class ServerCapabilities {
   /// par lots (ADR 2026-12-07-fytroz-un-assistant-compose-une-liste).
   static const listAssistant = 'list_assistant';
 
+  /// Une saison d'une série se range seule dans une liste (ADR
+  /// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
+  static const watchListSeasons = 'watch_list_seasons';
+
   /// Le serveur vérifie lui-même qu'il joint OnyxHub (ADR-0072).
   static const mediaHubLinkTest = 'mediahub_link_test';
 

@@ -61,6 +61,35 @@ type DraftTitle struct {
 	Year  year   `json:"year"`
 	// Kind : « movie » ou « tv ».
 	Kind string `json:"type"`
+	// Season : une seule saison de la série ; 0, le titre entier.
+	Season season `json:"season,omitempty"`
+}
+
+// maxSeason suit ce qu'une liste accepte (watchlists.MaxSeasonNumber) ; le
+// paquet ne dépend pas des listes.
+const maxSeason = 5000
+
+// season lit un numéro de saison écrit en nombre ou en texte (« 2 »,
+// « Season 2 ») : les modèles hésitent là aussi. Ce qui n'en est pas un vaut
+// 0, le titre entier.
+type season int
+
+func (s *season) UnmarshalJSON(data []byte) error {
+	digits := strings.Builder{}
+	for _, r := range string(data) {
+		if r >= '0' && r <= '9' {
+			digits.WriteRune(r)
+		} else if digits.Len() > 0 {
+			break
+		}
+	}
+	n, err := strconv.Atoi(digits.String())
+	if err != nil || n < 1 || n > maxSeason {
+		*s = 0
+		return nil
+	}
+	*s = season(n)
+	return nil
 }
 
 // year lit une année écrite en nombre ou en texte : les modèles hésitent.
@@ -97,6 +126,7 @@ Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 	sb.WriteString(`, qui disent ce que tu proposes, sans énumérer les titres.
 - "sections" : les catégories demandées, dans l'ordre demandé. Si personne ne demande de catégories, une seule section au "name" vide.
 - "title" : le titre original ou anglais de l'œuvre. "year" : l'année de sa première sortie. "type" : "movie" pour un film, "tv" pour une série.
+- Une série peut entrer saison par saison : ajoute "season" (un nombre) au titre pour ne proposer que cette saison, par exemple {"title": "Loki", "year": 2021, "type": "tv", "season": 1}. Fais-le quand on te le demande, ou quand l'ordre demandé place une saison entre d'autres titres (une saga où films et saisons s'enchaînent). Sans "season", c'est la série entière.
 - Respecte l'ordre demandé (sortie, chronologie de l'histoire, classement).
 - Au plus `)
 	sb.WriteString(strconv.Itoa(maxTitles))
@@ -239,7 +269,11 @@ func ParseDraft(raw string) (Draft, error) {
 			}
 			t.Title = oneLine(t.Title, 200)
 			t.Kind = draftKind(t.Kind)
-			key := t.Kind + "|" + strings.ToLower(t.Title) + "|" + strconv.Itoa(int(t.Year))
+			if t.Kind != "tv" {
+				// Un film n'a pas de saison, quoi qu'en dise le modèle.
+				t.Season = 0
+			}
+			key := t.Kind + "|" + strings.ToLower(t.Title) + "|" + strconv.Itoa(int(t.Year)) + "|" + strconv.Itoa(int(t.Season))
 			if t.Title == "" || seen[key] {
 				continue
 			}

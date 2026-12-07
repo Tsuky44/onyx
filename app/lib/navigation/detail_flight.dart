@@ -98,13 +98,15 @@ bool _opening = false;
 ///
 /// [item] porte la progression d'un film. [origin], le cadre d'une carte qui
 /// l'a mesuré elle-même (« Reprendre ») ; [measureCard] faux si [cardContext]
-/// n'est pas une carte et qu'il ne faut pas le mesurer.
+/// n'est pas une carte et qu'il ne faut pas le mesurer. [season] : la saison
+/// sur laquelle la fiche d'une série s'ouvre.
 Future<void> openMediaDetail(
   BuildContext cardContext,
   Media media, {
   HomeMediaItem? item,
   LaunchOrigin? origin,
   bool measureCard = true,
+  int? season,
 }) async {
   if (_opening) return;
   final Media target;
@@ -148,7 +150,7 @@ Future<void> openMediaDetail(
     from: origin?.rect,
     measureCard: measureCard,
     builder: (_) => target.type == MediaType.show
-        ? ShowDetailScreen(show: target)
+        ? ShowDetailScreen(show: target, season: season)
         : MovieDetailScreen(movie: target, movieItem: item),
   );
 }

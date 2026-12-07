@@ -144,7 +144,7 @@ class ListSectionsSliver extends StatelessWidget {
                   return ListDragTile(
                     key: ValueKey(item.id),
                     itemId: item.id,
-                    title: item.title,
+                    title: item.fullTitle,
                     posterUrl: cardPosterUrl(item.posterUrl,
                         serverBaseUrl: context.read<ApiClient>().baseUrl),
                     board: organizer.board,

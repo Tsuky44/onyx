@@ -531,7 +531,16 @@ capacité `watch_lists` sur `/api/ping`.
 * `POST /api/lists/:id/items` — `{ "media_id": 12 }` pour une fiche du serveur, ou
   `{ "tmdb_id": 603, "media_type": "movie"|"show", "title": "…", "poster_path": "/abc.jpg",
   "release_date": "1999-03-31" }` pour un titre du catalogue. Un titre déjà présent revient tel
-  quel. 1 000 titres par liste.
+  quel. 1 000 titres par liste. Avec `"season_number": 2`, l'élément est cette seule saison de
+  la série (ADR `2026-12-07-fytroz-une-saison-se-range-dans-une-liste`, capacité
+  `watch_list_seasons`) : la série et chacune de ses saisons sont des éléments distincts, `400`
+  pour un film. L'élément porte alors `season_number`, garde le titre et l'affiche de la série,
+  et ne compte « vu » et ses épisodes que sur cette saison ; `media_id` vaut 0 tant que le
+  serveur n'a aucun épisode de la saison.
+* `GET /api/list-seasons?media_id=12` (ou `?tmdb_id=84958`) — les saisons d'une série qu'on peut
+  ranger une à une : `{ "seasons": [{ "season_number", "name", "episode_count", "air_date",
+  "on_server" }] }`, celles de TMDB sans les épisodes spéciaux, ou celles du serveur quand TMDB
+  ne répond pas. `404` si `media_id` n'est pas une série.
 * `DELETE /api/lists/:id/items/:item` — retire un titre.
 * `PUT /api/lists/:id/items` — `{ "section_id": 3, "item_ids": [8, 5] }` range ces titres dans
   la catégorie (`0` : hors catégorie), dans cet ordre, à la suite de ceux qu'elle garde : nommer
@@ -576,9 +585,13 @@ fois les titres cochés, qui écrit.
   titres au plus ; `name` vide : hors catégorie). Une catégorie du même nom est réutilisée, sinon
   créée ; un titre déjà dans la liste n'est ni déplacé ni compté. Réponse
   `{ "item_ids": [41, 42], "section_ids": [7] }` : ce qui a été créé, et rien d'autre. Réservé à
-  qui peut remplir la liste.
-* `POST /api/lists/:id/batch/undo` — `{ "item_ids": [41, 42], "section_ids": [7] }` retire ces
-  titres, et ces catégories si elles sont restées vides. Même droit.
+  qui peut remplir la liste. Un titre accepte `season_number` ; avec `"replace_series": true`,
+  une série entière déjà dans la liste en sort quand le lot range au moins une de ses saisons, et
+  la réponse la nomme dans `replaced` (`[{ "media_type", "tmdb_id", "media_id", "title",
+  "poster_path", "release_date", "section_id", "position" }]`).
+* `POST /api/lists/:id/batch/undo` — le résultat de l'ajout, renvoyé tel quel : ses titres
+  sortent, ses catégories aussi si elles sont restées vides, et les séries de `replaced`
+  reviennent à leur place. Même droit.
 * `GET /api/list-assistant` — `{ "available": true, "daily_limit": 20, "remaining": 17 }` : ce
   que le compte peut attendre de l'assistant. `available` est faux quand il est éteint, pas encore
   réglé (clé ou modèle absents chez un service qui en demande) ou fermé à ce compte.
@@ -586,7 +599,10 @@ fois les titres cochés, qui écrit.
   "…" }] }`, la conversation du plus ancien au plus récent, le dernier tour étant du compte (600
   caractères par demande, 12 tours relus). Réponse : `{ "reply", "sections": [{ "name",
   "titles": [{ "tmdb_id", "media_type": "movie"|"show", "title", "release_date", "poster_path",
-  "media_id", "in_list" }] }], "context", "unresolved", "remaining" }`. Chaque titre a été
+  "media_id", "in_list" }] }], "context", "unresolved", "remaining" }`. Un titre peut porter
+  `season_number` (une seule saison, vérifiée dans TMDB ; `media_id` ne vaut alors la fiche de la
+  série que si le serveur a de ses épisodes) et `replaces_series` (la liste contient la série
+  entière). Chaque titre a été
   retrouvé dans TMDB : `media_id` vaut 0 quand le serveur ne l'a pas, `in_list` dit qu'il est déjà
   dans la liste, `unresolved` compte les titres cités que TMDB ne connaît pas. `context` se
   renvoie tel quel comme tour `assistant` de la demande suivante. `403` si l'assistant n'est pas

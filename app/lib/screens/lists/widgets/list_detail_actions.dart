@@ -161,7 +161,7 @@ List<OnyxMenuItem<ItemAction>> itemMenuItems(
     value: first.value,
     icon: first.icon,
     label: first.label,
-    section: item.title,
+    section: item.fullTitle,
   );
   return rows;
 }

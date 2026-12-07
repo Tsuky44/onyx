@@ -3937,4 +3937,13 @@ const Map<String, String> kEnglish = <String, String>{
       'No key, no account: nothing to set up. Community service, no guarantee: one answer every 45 seconds and 100 a day for the whole server, 70 titles at most per suggestion. A service with a key has none of these limits.',
   'Ce service ne répond plus sans clé.':
       'This service no longer answers without a key.',
+  'Impossible de charger les saisons.': 'Could not load the seasons.',
+  'Aucune saison connue pour cette série.': 'No known season for this series.',
+  'Ajouter {0} à la liste': 'Add {0} to the list',
+  'Choisir des saisons': 'Choose seasons',
+  'Masquer les saisons': 'Hide the seasons',
+  'Retirer « {0} » entière : ses saisons la remplacent':
+      'Remove the whole of “{0}”: its seasons replace it',
+  'Retirer les {0} séries entières : leurs saisons les remplacent':
+      'Remove the {0} whole series: their seasons replace them',
 };
