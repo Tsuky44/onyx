@@ -1,6 +1,9 @@
 # ADR-0129 — Un invité peut remplir une liste, ou seulement la voir
 
 - **Statut :** accepté
+- **« Gérer reste au seul propriétaire » amendé** par l'ADR
+  `2026-12-07-fytroz-un-administrateur-gere-les-listes-qu-il-voit` : qui administre les comptes
+  gère aussi les listes qu'il voit.
 - **Date :** 2026-11-14
 - **Portée :** le serveur (`server/watchlists/members.go`, `server/watchlists/watchlists.go`,
   `server/watchlists/read.go`, `server/handlers/watch_list_members.go`, migration 31, capacité

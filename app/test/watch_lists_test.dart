@@ -215,6 +215,48 @@ void main() {
     expect(later.displayName, 'À regarder plus tard');
   });
 
+  group('qui gère une liste (ADR 2026-12-07 un administrateur gère)', () {
+    Map<String, Object?> others(Map<String, Object?> rights) => {
+          ..._list(3, 'custom', 'Marvel'),
+          'is_mine': false,
+          'is_shared': true,
+          'owner': {'id': 2, 'username': 'bob'},
+          ...rights,
+        };
+
+    test('le serveur le dit ; un serveur plus ancien laisse le propriétaire',
+        () {
+      final managed = WatchList.fromJson(
+          others({'can_edit': true, 'can_manage': true, 'is_member': false}));
+      expect(managed.canManage, isTrue);
+      expect(managed.isMine, isFalse);
+
+      final legacyMine = WatchList.fromJson(_list(1, 'custom', 'Recos'));
+      expect(legacyMine.canManage, isTrue);
+      final legacyOthers = WatchList.fromJson(others({'can_edit': true}));
+      expect(legacyOthers.canManage, isFalse);
+    });
+
+    test('une liste gérée sans invitation ne se propose pas pour ranger', () {
+      final managed = WatchList.fromJson(
+          others({'can_edit': true, 'can_manage': true, 'is_member': false}));
+      expect(managed.isGuestEditor, isFalse,
+          reason: 'sinon la feuille « Ajouter » d’un administrateur '
+              'montrerait toutes les listes du serveur');
+      final invited = WatchList.fromJson(
+          others({'can_edit': true, 'can_manage': false, 'is_member': true}));
+      expect(invited.isGuestEditor, isTrue);
+    });
+
+    test('rendue privée par un administrateur, elle n’existe plus pour lui',
+        () {
+      final hidden = WatchList.fromJson(others(
+          {'is_shared': false, 'can_manage': false, 'is_member': false}));
+      expect(hidden.isReadable, isFalse);
+      expect(WatchList.fromJson(others({})).isReadable, isTrue);
+    });
+  });
+
   group('WatchListsProvider', () {
     test('un serveur sans listes n’en reçoit aucune question', () async {
       final requests = <String>[];

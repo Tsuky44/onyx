@@ -186,7 +186,7 @@ class WatchListsProvider extends ChangeNotifier {
   /// feuille « Ajouter à une liste ».
   Future<List<WatchList>> membership(ListableTitle title) async {
     final overview = await apiClient.getWatchLists(containing: title);
-    return [...overview.mine, ...overview.shared.where((l) => l.canEdit)];
+    return [...overview.mine, ...overview.shared.where((l) => l.isGuestEditor)];
   }
 
   Future<WatchList> createList({

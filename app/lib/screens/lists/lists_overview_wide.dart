@@ -43,7 +43,7 @@ const double _gridGap = 20;
 
 /// La vue d'ensemble des listes pour la grande fenêtre (ADR-0159) : l'encart
 /// « À regarder plus tard », « Mes listes » en cartes à bandeau d'affiches,
-/// puis « Partagées par les autres » au second plan.
+/// puis « Partagées par les autres », au second plan par leur fond.
 ///
 /// Rend des slivers, à poser dans le défilement de l'écran des listes.
 List<Widget> wideListsSlivers(
@@ -111,10 +111,8 @@ List<Widget> wideListsSlivers(
       sliver: overview.shared.isEmpty
           ? const SliverToBoxAdapter(child: NoSharedListsFrame())
           : SliverGrid(
-              gridDelegate: delegate((_) {
-                final scaler = MediaQuery.textScalerOf(context);
-                return scaler.scale(96);
-              }),
+              gridDelegate:
+                  delegate((_) => SharedWatchListCard.heightFor(context)),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => SharedWatchListCard(
                   list: overview.shared[index],

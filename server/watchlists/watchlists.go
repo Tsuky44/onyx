@@ -12,7 +12,9 @@
 // (ADR-0127) ou seulement à la voir (ADR-0129) ; un invité qui remplit ajoute
 // et retire des titres, rien d'autre. Une liste privée n'existe pas pour les
 // autres : elle répond ErrNotFound, comme une liste qui n'existe pas, sauf à
-// ses invités.
+// ses invités. Qui administre les comptes du serveur gère comme son
+// propriétaire chaque liste qu'il voit (ADR
+// 2026-12-07-fytroz-un-administrateur-gere-les-listes-qu-il-voit).
 //
 // Le package ne connaît pas HTTP, ni les fiches telles que l'app les lit : le
 // handler traduit les erreurs en codes d'état et joint les fiches aux
@@ -36,8 +38,8 @@ var (
 	// ErrNotFound : la liste ou l'élément n'existe pas, ou la liste est
 	// privée et ce n'est pas celle du compte.
 	ErrNotFound = errors.New("watch list not found")
-	// ErrNotOwner : la liste est partagée, donc visible, mais seul son
-	// propriétaire la modifie.
+	// ErrNotOwner : le compte voit la liste, mais n'a pas le droit de ce
+	// qu'il y demande.
 	ErrNotOwner = errors.New("watch list belongs to another account")
 	// ErrInvalid : un nom, une description ou un titre refusés.
 	ErrInvalid = errors.New("invalid watch list parameters")
@@ -218,13 +220,13 @@ func (s *Store) Create(ownerID int, p ListParams) (models.WatchList, error) {
 // Update renomme une liste, change sa description ou son partage. La liste
 // « à regarder plus tard » ne garde que son partage : son nom est celui de
 // l'app.
-func (s *Store) Update(ownerID, listID int, p ListParams) (models.WatchList, error) {
-	kind, err := s.ownedKind(s.db, ownerID, listID)
+func (s *Store) Update(actorID, listID int, p ListParams) (models.WatchList, error) {
+	a, err := s.managedKind(s.db, actorID, listID)
 	if err != nil {
 		return models.WatchList{}, err
 	}
 	now := s.nowMillis()
-	if kind == models.WatchListKindWatchLater {
+	if a.kind == models.WatchListKindWatchLater {
 		_, err = s.db.Exec(`UPDATE watch_lists SET is_shared = ?, updated_at = ? WHERE id = ?`,
 			p.IsShared, now, listID)
 	} else {
@@ -238,16 +240,16 @@ func (s *Store) Update(ownerID, listID int, p ListParams) (models.WatchList, err
 	if err != nil {
 		return models.WatchList{}, fmt.Errorf("update watch list: %w", err)
 	}
-	return s.summary(ownerID, listID)
+	return s.summary(actorID, listID)
 }
 
 // Delete supprime une liste et ses éléments.
-func (s *Store) Delete(ownerID, listID int) error {
-	kind, err := s.ownedKind(s.db, ownerID, listID)
+func (s *Store) Delete(actorID, listID int) error {
+	a, err := s.managedKind(s.db, actorID, listID)
 	if err != nil {
 		return err
 	}
-	if kind == models.WatchListKindWatchLater {
+	if a.kind == models.WatchListKindWatchLater {
 		return ErrFixed
 	}
 	if _, err := s.db.Exec(`DELETE FROM watch_lists WHERE id = ?`, listID); err != nil {
@@ -256,33 +258,36 @@ func (s *Store) Delete(ownerID, listID int) error {
 	return nil
 }
 
-// ownedKind renvoie la sorte d'une liste du compte. Celle d'un autre est
-// ErrNotOwner si le compte la voit, ErrNotFound sinon : une liste privée ne
-// se devine pas.
-func (s *Store) ownedKind(q querier, ownerID, listID int) (string, error) {
-	a, err := s.access(q, ownerID, listID)
+// managedKind renvoie la sorte d'une liste que le compte gère : la sienne, ou
+// celle d'un autre qu'un administrateur voit (ADR
+// 2026-12-07-fytroz-un-administrateur-gere-les-listes-qu-il-voit). Celle
+// qu'il ne gère pas est ErrNotOwner si le compte la voit, ErrNotFound sinon :
+// une liste privée ne se devine pas.
+func (s *Store) managedKind(q querier, actorID, listID int) (listAccess, error) {
+	a, err := s.access(q, actorID, listID)
 	if err != nil {
-		return "", err
+		return listAccess{}, err
 	}
-	if !a.owner {
+	if !a.manages() {
 		if a.visible() {
-			return "", ErrNotOwner
+			return listAccess{}, ErrNotOwner
 		}
-		return "", ErrNotFound
+		return listAccess{}, ErrNotFound
 	}
-	return a.kind, nil
+	return a, nil
 }
 
 // editableKind renvoie la sorte d'une liste que le compte peut remplir : la
-// sienne, ou une liste où son propriétaire l'a invité à la remplir (ADR-0127).
-// Une autre, ou celle où il n'est invité qu'à voir (ADR-0129), est
-// ErrNotOwner si le compte la voit, ErrNotFound sinon.
+// sienne, une liste où son propriétaire l'a invité à la remplir (ADR-0127),
+// ou une liste qu'il gère en administrateur. Une autre, ou celle où il n'est
+// invité qu'à voir (ADR-0129), est ErrNotOwner si le compte la voit,
+// ErrNotFound sinon.
 func (s *Store) editableKind(q querier, viewerID, listID int) (string, error) {
 	a, err := s.access(q, viewerID, listID)
 	if err != nil {
 		return "", err
 	}
-	if !a.owner && a.role != models.WatchListRoleEditor {
+	if !a.manages() && a.role != models.WatchListRoleEditor {
 		if a.visible() {
 			return "", ErrNotOwner
 		}
@@ -293,11 +298,17 @@ func (s *Store) editableKind(q querier, viewerID, listID int) (string, error) {
 
 // listAccess dit ce qu'un compte est pour une liste.
 type listAccess struct {
-	kind  string
-	owner bool
+	kind string
+	// ownerID est le compte à qui la liste appartient ; owner, que c'est
+	// celui qui demande.
+	ownerID int
+	owner   bool
 	// role est celui de l'invité, vide quand le compte n'est pas invité.
 	role   string
 	shared bool
+	// moderator : le compte administre les comptes du serveur (voir
+	// moderatorSQL).
+	moderator bool
 }
 
 // member : le compte est invité, à remplir la liste ou à la voir.
@@ -306,21 +317,41 @@ func (a listAccess) member() bool { return a.role != "" }
 // visible : le compte peut lire la liste. Un invité la lit même privée.
 func (a listAccess) visible() bool { return a.owner || a.member() || a.shared }
 
-// access lit la liste et le rôle du compte, en une requête.
+// manages : le compte renomme la liste, la partage, y invite et la supprime.
+// Un administrateur gère ce qu'il voit, rien de plus : une liste privée où il
+// n'est pas invité n'existe pas davantage pour lui que pour un autre.
+func (a listAccess) manages() bool { return a.owner || (a.moderator && a.visible()) }
+
+// moderatorSQL dit si le compte `?` administre les comptes du serveur : son
+// propriétaire, ou qui tient le droit `manage_users`. C'est ce droit, et pas
+// « tous les droits », qui garde les listes : gérer les comptes, c'est aussi
+// gérer ce qu'ils publient pour tout le serveur.
+const moderatorSQL = `COALESCE((SELECT u.is_owner OR u.perm_manage_users FROM users u WHERE u.id = ?), 0)`
+
+// isModerator lit moderatorSQL pour un compte.
+func (s *Store) isModerator(q querier, userID int) (bool, error) {
+	var moderator bool
+	if err := q.QueryRow(`SELECT `+moderatorSQL, userID).Scan(&moderator); err != nil {
+		return false, fmt.Errorf("load user %d rights: %w", userID, err)
+	}
+	return moderator, nil
+}
+
+// access lit la liste, le rôle du compte et s'il administre, en une requête.
 func (s *Store) access(q querier, viewerID, listID int) (listAccess, error) {
 	var a listAccess
-	var owner int
 	err := q.QueryRow(`
 		SELECT w.owner_id, w.kind, w.is_shared,
-			COALESCE((SELECT m.role FROM watch_list_members m WHERE m.list_id = w.id AND m.user_id = ?), '')
-		FROM watch_lists w WHERE w.id = ?`, viewerID, listID).
-		Scan(&owner, &a.kind, &a.shared, &a.role)
+			COALESCE((SELECT m.role FROM watch_list_members m WHERE m.list_id = w.id AND m.user_id = ?), ''),
+			`+moderatorSQL+`
+		FROM watch_lists w WHERE w.id = ?`, viewerID, viewerID, listID).
+		Scan(&a.ownerID, &a.kind, &a.shared, &a.role, &a.moderator)
 	if errors.Is(err, sql.ErrNoRows) {
 		return listAccess{}, ErrNotFound
 	}
 	if err != nil {
 		return listAccess{}, fmt.Errorf("load watch list: %w", err)
 	}
-	a.owner = owner == viewerID
+	a.owner = a.ownerID == viewerID
 	return a, nil
 }

@@ -172,8 +172,9 @@ class WatchListCard extends StatelessWidget {
   }
 }
 
-/// Une carte de « Partagées par les autres » : plus discrète, trois
-/// mini-affiches, le nom, son propriétaire et où en est le compte.
+/// Une carte de « Partagées par les autres » : au second plan par son fond,
+/// pas par sa taille. Trois affiches, le nom, son propriétaire et où en est
+/// le compte.
 class SharedWatchListCard extends StatelessWidget {
   const SharedWatchListCard({
     super.key,
@@ -185,8 +186,31 @@ class SharedWatchListCard extends StatelessWidget {
   final VoidCallback onTap;
 
   static const posterSlots = 3;
-  static const _posterWidth = 40.0;
-  static const _overlap = 14.0;
+  static const _posterWidth = 52.0;
+  static const _overlap = 22.0;
+  static const _pad = 14.0;
+  static const _badge = 20.0;
+
+  /// La hauteur d'une carte, pour une grille à hauteur fixe : celle des
+  /// affiches, ou celle du texte quand l'échelle du texte le fait dépasser.
+  static double heightFor(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final owner = scaler.scale(AppType.subhead * _line);
+    // Nom, ligne du propriétaire, barre, avec leurs espaces.
+    final text = scaler.scale(AppType.callout * _line) +
+        6 +
+        (owner > _badge ? owner : _badge) +
+        8 +
+        4;
+    const posters = _posterWidth * 1.5;
+    // Le contour est pris sur la carte, et s'épaissit au focus.
+    return 2 * _pad + 2 * _focusBorder + (text > posters ? text : posters);
+  }
+
+  /// L'interligne des deux lignes de texte : fixé ici pour que [heightFor]
+  /// compte la hauteur que le texte prend vraiment, quel que soit le thème.
+  static const _line = 1.4;
+  static const _focusBorder = 2.0;
 
   /// La teinte de la pastille d'un propriétaire : stable d'un lancement à
   /// l'autre (comme celle des profils de « Qui regarde ? »).
@@ -205,11 +229,11 @@ class SharedWatchListCard extends StatelessWidget {
       onTap: onTap,
       subdued: true,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(_pad),
         child: Row(
           children: [
             _MiniPosters(urls: urls),
-            const SizedBox(width: 12),
+            const SizedBox(width: _pad),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -221,16 +245,17 @@ class SharedWatchListCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: AppType.body,
+                      fontSize: AppType.callout,
                       fontWeight: FontWeight.w600,
+                      height: _line,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       Container(
-                        width: 18,
-                        height: 18,
+                        width: _badge,
+                        height: _badge,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: tintFor(list.owner.id),
@@ -256,15 +281,15 @@ class SharedWatchListCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               color: AppColors.textMuted,
-                              fontSize: AppType.footnote),
+                              fontSize: AppType.subhead,
+                              height: _line),
                         ),
                       ),
                     ],
                   ),
                   if (list.hasProgress) ...[
                     const SizedBox(height: 8),
-                    WatchListProgressBar(
-                        value: list.watchedFraction, height: 3),
+                    WatchListProgressBar(value: list.watchedFraction),
                   ],
                 ],
               ),
@@ -276,7 +301,7 @@ class SharedWatchListCard extends StatelessWidget {
   }
 }
 
-/// Trois affiches qui se chevauchent à peine.
+/// Trois affiches qui se chevauchent.
 class _MiniPosters extends StatelessWidget {
   const _MiniPosters({required this.urls});
 
@@ -301,13 +326,13 @@ class _MiniPosters extends StatelessWidget {
                 width: w,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: AppColors.surface, width: 1.5),
                   ),
                   child: WatchListPoster(
                     url: i < urls.length ? urls[i] : null,
                     width: w,
-                    radius: 4,
+                    radius: 5,
                   ),
                 ),
               ),

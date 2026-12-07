@@ -138,8 +138,8 @@ func (s *Store) summary(viewerID, listID int) (models.WatchList, error) {
 	return lists[0], nil
 }
 
-// decorate remplit le nombre d'éléments, les invités, le rôle du compte qui
-// lit et les affiches des listes, en trois requêtes pour toutes plutôt que
+// decorate remplit le nombre d'éléments, les invités, ce que le compte qui
+// lit peut y faire et les affiches des listes, en trois requêtes pour toutes plutôt que
 // trois par liste.
 func (s *Store) decorate(viewerID int, groups ...[]models.WatchList) error {
 	var ids []int
@@ -226,6 +226,10 @@ func (s *Store) decorate(viewerID int, groups ...[]models.WatchList) error {
 	if err != nil {
 		return err
 	}
+	moderator, err := s.isModerator(s.db, viewerID)
+	if err != nil {
+		return err
+	}
 
 	for _, group := range groups {
 		for i := range group {
@@ -241,6 +245,10 @@ func (s *Store) decorate(viewerID int, groups ...[]models.WatchList) error {
 			case models.WatchListRoleViewer:
 				group[i].IsMember = true
 			}
+			// La même règle que listAccess.manages, sur le résumé.
+			l := group[i]
+			group[i].CanManage = l.IsMine || (moderator && (l.IsShared || l.IsMember))
+			group[i].CanEdit = l.CanEdit || group[i].CanManage
 			if p := posters[group[i].ID]; p != nil {
 				group[i].Posters = p
 			}

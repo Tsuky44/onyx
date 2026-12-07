@@ -84,7 +84,13 @@ class _WatchListMembersSheetState extends State<WatchListMembersSheet> {
       // feuille ne coche pas d'après un cache périmé.
       final people = await _provider.people();
       await _provider.loadDetail(widget.list.id, silent: true);
-      if (mounted) setState(() => _people = people);
+      // Le propriétaire n'est pas l'invité de sa liste : il n'apparaît parmi
+      // les comptes que lorsqu'un administrateur ouvre la liste d'un autre.
+      final ownerId = widget.list.owner.id;
+      if (mounted) {
+        setState(
+            () => _people = [...people.where((p) => p.id != ownerId)]);
+      }
     } catch (e) {
       debugPrint('WatchListMembersSheet: people unavailable: $e');
       if (mounted) {
@@ -125,8 +131,13 @@ class _WatchListMembersSheetState extends State<WatchListMembersSheet> {
     if (_savingShared || list.isShared == shared) return;
     setState(() => _savingShared = true);
     try {
-      await _provider.updateList(list,
+      final updated = await _provider.updateList(list,
           name: list.name, description: list.description, isShared: shared);
+      // La liste d'un autre, rendue privée par un administrateur qui n'y est
+      // pas invité : il ne la voit plus, la feuille n'a plus rien à régler.
+      if (!updated.isReadable && mounted) {
+        await Navigator.of(context).maybePop();
+      }
     } catch (e) {
       debugPrint('WatchListMembersSheet: share with everyone failed: $e');
       if (mounted) _showError(e, tr('La liste n’a pas pu être modifiée.'));
@@ -173,6 +184,7 @@ class _WatchListMembersSheetState extends State<WatchListMembersSheet> {
                 shared: list.isShared,
                 busy: _savingShared,
                 autofocus: !_withPeople,
+                ownerName: list.isMine ? null : list.owner.username,
                 onChanged: (v) => _setShared(list, v),
               ),
             ),
@@ -194,8 +206,13 @@ class _WatchListMembersSheetState extends State<WatchListMembersSheet> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
                 child: Text(
-                  tr('Les personnes qui ajoutent peuvent aussi retirer des '
-                      'titres. Vous seul renommez ou supprimez la liste.'),
+                  list.isMine
+                      ? tr('Les personnes qui ajoutent peuvent aussi retirer '
+                          'des titres. Vous seul renommez ou supprimez la '
+                          'liste.')
+                      : tr('Les personnes qui ajoutent peuvent aussi retirer '
+                          'des titres. {0} et les administrateurs renomment '
+                          'ou suppriment la liste.', [list.owner.username]),
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: AppType.footnote,

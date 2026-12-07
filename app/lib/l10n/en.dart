@@ -2051,6 +2051,10 @@ const Map<String, String> kEnglish = <String, String>{
       'The list will also disappear for the accounts you share it with. The movies and shows stay on the server.',
   'Les films et séries restent sur le serveur.':
       'The movies and shows stay on the server.',
+  'Cette liste est à {0} : elle disparaîtra de son compte et pour tous ceux qui la voient. Les films et séries restent sur le serveur.':
+      'This list belongs to {0}: it will disappear from their account and for everyone who can see it. The movies and shows stay on the server.',
+  '« {0} » est maintenant privée : vous ne la voyez plus.':
+      '“{0}” is now private: you can no longer see it.',
   'La liste n’a pas pu être supprimée.': 'The list could not be deleted.',
   'Cette liste est vide': 'This list is empty',
   'Ajoutez un film ou une série depuis sa fiche, avec le signet. Les titres du catalogue des demandes aussi.':
@@ -2516,6 +2520,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Nouvelle liste…': 'New list…',
   'Qui peut la voir': 'Who can see it',
   'Vous et les personnes invitées.': 'You and the people you invite.',
+  '{0} et les personnes invitées.': '{0} and the people invited.',
   'Tout le serveur': 'Whole server',
   'Tous les comptes la voient, sans la modifier.':
       'Every account can see it, but not edit it.',
@@ -2531,6 +2536,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Chaque changement s’applique tout de suite.': 'Changes apply right away.',
   'Les personnes qui ajoutent peuvent aussi retirer des titres. Vous seul renommez ou supprimez la liste.':
       'People who can add titles can also remove them. Only you can rename or delete the list.',
+  'Les personnes qui ajoutent peuvent aussi retirer des titres. {0} et les administrateurs renomment ou suppriment la liste.':
+      'People who can add titles can also remove them. {0} and administrators can rename or delete the list.',
   'Rechercher un compte': 'Search accounts',
   'Aucun compte ne correspond.': 'No matching account.',
   '{0} perdra l’accès': '{0} will lose access',

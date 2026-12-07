@@ -41,7 +41,9 @@ import 'widgets/list_target_picker.dart';
 
 /// Une liste et ses titres (ADR-0070). Son propriétaire la modifie et peut y
 /// inviter d'autres comptes ; un invité y ajoute et en retire des titres
-/// (ADR-0127) ; une liste partagée par un autre compte se lit seulement.
+/// (ADR-0127) ; une liste partagée par un autre compte se lit seulement, sauf
+/// pour qui administre les comptes du serveur, qui la gère comme la sienne
+/// ([WatchList.canManage]).
 ///
 /// L'en-tête dit où la liste en est et lance le prochain titre ; les onglets
 /// rangent les titres (À voir, Vus, À demander) et la sélection permet d'en
@@ -211,12 +213,32 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
           name: draft.name,
           description: draft.description,
           isShared: draft.isShared);
+      _closeIfGone();
     } catch (e) {
       debugPrint('ListDetailScreen: update failed: $e');
       if (mounted) {
         _showError(_errorText(e, tr('La liste n’a pas pu être modifiée.')));
       }
     }
+  }
+
+  Future<void> _share(WatchList list, {BuildContext? anchor}) async {
+    await showWatchListMembersSheet(context, list, anchor: anchor);
+    _closeIfGone();
+  }
+
+  /// Un administrateur qui rend privée la liste d'un autre ne la voit plus
+  /// (elle répondrait 404) : l'écran se ferme en le disant.
+  void _closeIfGone() {
+    final list = _provider.detail(widget.listId)?.list;
+    if (!mounted || list == null || list.isReadable) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    showOnyxToastOn(
+      messenger,
+      tr('« {0} » est maintenant privée : vous ne la voyez plus.',
+          [list.displayName]),
+    );
   }
 
   Future<void> _leave(WatchList list) async {
@@ -241,10 +263,17 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         icon: AppIcons.delete,
         destructive: true,
         title: tr('Supprimer « {0} » ?', [list.displayName]),
-        message: list.isShared || members.isNotEmpty
-            ? tr('La liste disparaîtra aussi pour les comptes avec qui vous '
-                'la partagez. Les films et séries restent sur le serveur.')
-            : tr('Les films et séries restent sur le serveur.'),
+        // La liste d'un autre, supprimée par un administrateur : on dit à
+        // qui elle est avant de la lui retirer.
+        message: !list.isMine
+            ? tr('Cette liste est à {0} : elle disparaîtra de son compte et '
+                'pour tous ceux qui la voient. Les films et séries restent '
+                'sur le serveur.', [list.owner.username])
+            : list.isShared || members.isNotEmpty
+                ? tr('La liste disparaîtra aussi pour les comptes avec qui '
+                    'vous la partagez. Les films et séries restent sur le '
+                    'serveur.')
+                : tr('Les films et séries restent sur le serveur.'),
         content: ListDeleteSummary(
           posters: watchListPosterUrls(context, list, max: 3),
           list: list,
@@ -370,7 +399,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         _edit(list);
       case ListAction.share:
         // « À regarder plus tard » n'y a que le choix de qui la voit.
-        showWatchListMembersSheet(context, list);
+        _share(list);
       case ListAction.organize:
         _setOrganizing(true);
       case ListAction.select:
@@ -547,10 +576,9 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       ? null
                       : () => _play(
                           list.nextItem!.mediaId, list.nextItem!.mediaType),
-                  onShare: list.isMine &&
+                  onShare: list.canManage &&
                           (list.isWatchLater || provider.supportsMembers)
-                      ? (anchor) => showWatchListMembersSheet(context, list,
-                          anchor: anchor)
+                      ? (anchor) => _share(list, anchor: anchor)
                       : null,
                 ),
               ),

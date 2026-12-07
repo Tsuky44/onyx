@@ -350,6 +350,32 @@ void main() {
           reason: 'on sait ce qu’on retire avant de le retirer');
     });
 
+    test('un administrateur a le menu du propriétaire sur la liste d’un autre',
+        () {
+      const managed = WatchList(
+        id: 3,
+        kind: WatchListKind.custom,
+        name: 'Marvel',
+        description: '',
+        isShared: true,
+        isMine: false,
+        canEdit: true,
+        canManage: true,
+        owner: WatchListOwner(id: 2, username: 'bob'),
+        itemCount: 4,
+        posters: [],
+      );
+      final items = listMenuItems(managed,
+          canInvite: true, hasItems: true, watchedCount: 0, canOrganize: true);
+      expect(items.map((i) => i.value), [
+        ListAction.edit,
+        ListAction.share,
+        ListAction.organize,
+        ListAction.select,
+        ListAction.delete,
+      ], reason: 'il n’y est pas invité : rien à quitter');
+    });
+
     test('un groupe seul ne se titre pas', () {
       final items = listMenuItems(list(mine: false),
           canInvite: true, hasItems: true, watchedCount: 0);
