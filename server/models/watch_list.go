@@ -29,9 +29,14 @@ type WatchList struct {
 	IsShared    bool   `json:"is_shared"`
 	IsMine      bool   `json:"is_mine"`
 	// CanEdit : le compte qui lit peut y ajouter et en retirer des titres,
-	// parce qu'elle est à lui ou que son propriétaire l'y a invité à la
-	// remplir (ADR-0127, ADR-0129).
+	// parce qu'elle est à lui, que son propriétaire l'y a invité à la
+	// remplir (ADR-0127, ADR-0129) ou qu'il la gère (CanManage).
 	CanEdit bool `json:"can_edit"`
+	// CanManage : le compte qui lit peut la renommer, la partager, y inviter
+	// et la supprimer, parce qu'elle est à lui ou qu'il administre les
+	// comptes du serveur et la voit (ADR
+	// 2026-12-07-fytroz-un-administrateur-gere-les-listes-qu-il-voit).
+	CanManage bool `json:"can_manage"`
 	// IsMember : le compte qui lit y est invité, pour la remplir ou seulement
 	// pour la voir ; il peut la quitter (ADR-0129).
 	IsMember bool `json:"is_member"`
@@ -144,4 +149,12 @@ type WatchListDetail struct {
 type WatchListsResponse struct {
 	Mine   []WatchList `json:"mine"`
 	Shared []WatchList `json:"shared"`
+}
+
+// WatchListBatch est ce qu'un ajout groupé a créé : les titres entrés dans la
+// liste et les catégories nouvelles. C'est ce qu'une annulation renvoie tel
+// quel pour le défaire.
+type WatchListBatch struct {
+	ItemIDs    []int `json:"item_ids"`
+	SectionIDs []int `json:"section_ids"`
 }

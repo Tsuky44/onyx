@@ -19,7 +19,8 @@ enum ItemAction { play, details, file, move, copy, remove }
 
 /// Les lignes du menu « ⋯ » d'[list], selon ce que le compte peut en faire
 /// (ADR-0070, ADR-0127) : un invité qui remplit la liste ne la renomme ni ne
-/// la supprime, un lecteur n'y touche pas. Les lignes qui détruisent vont en
+/// la supprime, un lecteur n'y touche pas ; qui la gère
+/// ([WatchList.canManage]) a le menu de son propriétaire. Les lignes qui détruisent vont en
 /// fin de menu, sous le filet que le panneau pose lui-même.
 ///
 /// [canInvite] : le serveur sait inviter des comptes. [canOrganize] : il range
@@ -34,8 +35,8 @@ List<OnyxMenuItem<ListAction>> listMenuItems(
   required int watchedCount,
   bool canOrganize = false,
 }) {
-  final canShare = list.isMine && (list.isWatchLater || canInvite);
-  final canRename = list.isMine && !list.isWatchLater;
+  final canShare = list.canManage && (list.isWatchLater || canInvite);
+  final canRename = list.canManage && !list.isWatchLater;
   // Les deux groupes ne se titrent que s'ils sont tous deux là : un titre
   // au-dessus d'une ligne seule ne range rien.
   final listGroup = canRename || canShare;

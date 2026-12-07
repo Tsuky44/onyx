@@ -8,6 +8,7 @@
       "is_shared": true,
       "is_mine": true,
       "can_edit": true,
+      "can_manage": true,
       "is_member": true,
       "member_count": 2,
       "owner": {
@@ -41,6 +42,7 @@
       "is_shared": true,
       "is_mine": true,
       "can_edit": true,
+      "can_manage": true,
       "is_member": true,
       "member_count": 11,
       "owner": {

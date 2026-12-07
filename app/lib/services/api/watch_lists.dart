@@ -168,6 +168,74 @@ mixin _WatchListEndpoints {
     await _dio.delete('/api/lists/$listId/members/$userId');
   }
 
+  // ==================== AJOUTS GROUPÉS ET ASSISTANT ====================
+  // L'assistant d'une liste propose des titres à la demande, et l'app les
+  // ajoute par lots une fois validés (ADR
+  // 2026-12-07-fytroz-un-assistant-compose-une-liste).
+
+  /// Le serveur actif sait-il ajouter des titres par lots et répondre à
+  /// l'assistant ? Un « non » n'est pas retenu : il peut être mis à jour
+  /// pendant que l'app est ouverte.
+  Future<bool> supportsListAssistant() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null && info.supports(ServerCapabilities.listAssistant);
+  }
+
+  /// Ce que le compte peut attendre de l'assistant : ouvert ou non, et ce
+  /// qu'il lui reste pour aujourd'hui.
+  Future<ListAssistantAccess> getListAssistantAccess() async {
+    final response = await _dio.get('/api/list-assistant');
+    return ListAssistantAccess.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
+  /// Pose à l'assistant la conversation en cours ([messages], du plus ancien
+  /// au plus récent, le dernier étant du compte). Il répond par une
+  /// proposition : rien n'est écrit dans la liste.
+  ///
+  /// La réponse peut prendre du temps, le service étant gratuit : le délai
+  /// est celui du serveur, pas celui des appels ordinaires.
+  Future<ListAssistantAnswer> askListAssistant(
+      int listId, List<Map<String, String>> messages) async {
+    final response = await _dio.post(
+      '/api/lists/$listId/assistant',
+      data: {'messages': messages},
+      options: Options(extra: const {
+        ApiClient.receiveTimeoutKey: Duration(seconds: 90),
+      }),
+    );
+    return ListAssistantAnswer.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
+  /// Ajoute plusieurs titres d'un coup, rangés par catégorie ([sections] :
+  /// nom de la catégorie, vide pour aucune, puis ses titres). La réponse dit
+  /// ce qui a été créé, pour pouvoir le défaire.
+  Future<WatchListAddition> addWatchListBatch(
+      int listId, Map<String, List<ListableTitle>> sections) async {
+    final response = await _dio.post('/api/lists/$listId/batch', data: {
+      'sections': [
+        for (final entry in sections.entries)
+          {
+            'name': entry.key,
+            'items': [for (final title in entry.value) title.toJson()],
+          },
+      ],
+    });
+    return WatchListAddition.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
+  /// Défait un ajout groupé : ses titres, et ses catégories restées vides.
+  Future<void> undoWatchListBatch(
+      int listId, WatchListAddition batch) async {
+    await _dio.post('/api/lists/$listId/batch/undo', data: {
+      'item_ids': batch.itemIds,
+      'section_ids': batch.sectionIds,
+    });
+  }
+
   static List<WatchListMember> _readMembers(Object? data) => (data
               as List<dynamic>? ??
           const [])

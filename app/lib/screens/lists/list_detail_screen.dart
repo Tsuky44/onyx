@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -25,6 +27,8 @@ import '../../widgets/global/watch_list_editor_dialog.dart';
 import '../../widgets/global/watch_list_members_sheet.dart';
 import '../requests/request_availability.dart';
 import '../requests/request_detail_launch.dart';
+import 'add/list_add_panel.dart';
+import 'assistant/list_assistant_host.dart';
 import 'hooks/list_organize_session.dart';
 import 'list_detail_view.dart';
 import 'list_order_store.dart';
@@ -41,7 +45,9 @@ import 'widgets/list_target_picker.dart';
 
 /// Une liste et ses titres (ADR-0070). Son propriétaire la modifie et peut y
 /// inviter d'autres comptes ; un invité y ajoute et en retire des titres
-/// (ADR-0127) ; une liste partagée par un autre compte se lit seulement.
+/// (ADR-0127) ; une liste partagée par un autre compte se lit seulement, sauf
+/// pour qui administre les comptes du serveur, qui la gère comme la sienne
+/// ([WatchList.canManage]).
 ///
 /// L'en-tête dit où la liste en est et lance le prochain titre ; les onglets
 /// rangent les titres (À voir, Vus, À demander) et la sélection permet d'en
@@ -90,6 +96,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     onChanged: () => setState(() {}),
   );
   late final String _server = context.read<ApiClient>().baseUrl;
+  final _assistant = GlobalKey<ListAssistantHostState>();
 
   WatchListsProvider get _provider => context.read<WatchListsProvider>();
 
@@ -105,7 +112,15 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _provider.loadDetail(widget.listId, silent: true);
+      if (!mounted) return;
+      _provider.loadDetail(widget.listId, silent: true);
+      // L'accès à l'assistant ne se lisait qu'avec les listes, au lancement :
+      // allumé depuis, il manquait dans toutes les listes déjà là, jusqu'à ce
+      // qu'on en crée une. Tant qu'il n'est pas ouvert, chaque liste ouverte
+      // le redemande.
+      if (!TvMode.isTv && !_provider.assistant.available) {
+        unawaited(_provider.refreshAssistant());
+      }
     });
   }
 
@@ -166,7 +181,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       {required BuildContext anchor}) async {
     final sections =
         _provider.detail(widget.listId)?.sections ?? const <WatchListSection>[];
-    final done = await _sections.file(items, anchor: anchor, sections: sections);
+    final done =
+        await _sections.file(items, anchor: anchor, sections: sections);
     if (done && mounted && _selecting) _setSelecting(false);
   }
 
@@ -211,12 +227,32 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
           name: draft.name,
           description: draft.description,
           isShared: draft.isShared);
+      _closeIfGone();
     } catch (e) {
       debugPrint('ListDetailScreen: update failed: $e');
       if (mounted) {
         _showError(_errorText(e, tr('La liste n’a pas pu être modifiée.')));
       }
     }
+  }
+
+  Future<void> _share(WatchList list, {BuildContext? anchor}) async {
+    await showWatchListMembersSheet(context, list, anchor: anchor);
+    _closeIfGone();
+  }
+
+  /// Un administrateur qui rend privée la liste d'un autre ne la voit plus
+  /// (elle répondrait 404) : l'écran se ferme en le disant.
+  void _closeIfGone() {
+    final list = _provider.detail(widget.listId)?.list;
+    if (!mounted || list == null || list.isReadable) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    showOnyxToastOn(
+      messenger,
+      tr('« {0} » est maintenant privée : vous ne la voyez plus.',
+          [list.displayName]),
+    );
   }
 
   Future<void> _leave(WatchList list) async {
@@ -241,10 +277,19 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         icon: AppIcons.delete,
         destructive: true,
         title: tr('Supprimer « {0} » ?', [list.displayName]),
-        message: list.isShared || members.isNotEmpty
-            ? tr('La liste disparaîtra aussi pour les comptes avec qui vous '
-                'la partagez. Les films et séries restent sur le serveur.')
-            : tr('Les films et séries restent sur le serveur.'),
+        // La liste d'un autre, supprimée par un administrateur : on dit à
+        // qui elle est avant de la lui retirer.
+        message: !list.isMine
+            ? tr(
+                'Cette liste est à {0} : elle disparaîtra de son compte et '
+                'pour tous ceux qui la voient. Les films et séries restent '
+                'sur le serveur.',
+                [list.owner.username])
+            : list.isShared || members.isNotEmpty
+                ? tr('La liste disparaîtra aussi pour les comptes avec qui '
+                    'vous la partagez. Les films et séries restent sur le '
+                    'serveur.')
+                : tr('Les films et séries restent sur le serveur.'),
         content: ListDeleteSummary(
           posters: watchListPosterUrls(context, list, max: 3),
           list: list,
@@ -329,8 +374,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       } catch (e) {
         debugPrint('ListDetailScreen: create target failed: $e');
         if (mounted) {
-          _showError(_errorText(
-              e, tr('La liste n’a pas pu être créée. Réessayez.')));
+          _showError(
+              _errorText(e, tr('La liste n’a pas pu être créée. Réessayez.')));
         }
         return;
       }
@@ -370,7 +415,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         _edit(list);
       case ListAction.share:
         // « À regarder plus tard » n'y a que le choix de qui la voit.
-        showWatchListMembersSheet(context, list);
+        _share(list);
       case ListAction.organize:
         _setOrganizing(true);
       case ListAction.select:
@@ -435,8 +480,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     // souris.
     final organizing = _organizing && canArrange && !TvMode.isTv;
     final shown = arrangeListItems(items,
-        filter: _filter,
-        order: organizing ? WatchListOrder.manual : _order);
+        filter: _filter, order: organizing ? WatchListOrder.manual : _order);
     final groups = groupListItems(
       sections,
       shown,
@@ -475,6 +519,10 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
               ? tr('Ajoutez un film ou une série depuis sa fiche, avec le '
                   'signet. Les titres du catalogue des demandes aussi.')
               : tr('Son propriétaire n’y a encore rien mis.'),
+          actionLabel:
+              canEdit && !TvMode.isTv ? tr('Ajouter des titres') : null,
+          onAction:
+              list == null ? null : () => showListAddPanel(context, list: list),
         ),
       );
     } else if (shown.isEmpty) {
@@ -547,11 +595,20 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       ? null
                       : () => _play(
                           list.nextItem!.mediaId, list.nextItem!.mediaType),
-                  onShare: list.isMine &&
+                  onShare: list.canManage &&
                           (list.isWatchLater || provider.supportsMembers)
-                      ? (anchor) => showWatchListMembersSheet(context, list,
-                          anchor: anchor)
+                      ? (anchor) => _share(list, anchor: anchor)
                       : null,
+                  // Chercher et décrire demandent un clavier : un téléviseur
+                  // lit ses listes, on les remplit ailleurs.
+                  onAdd: canEdit && !TvMode.isTv
+                      ? (anchor) =>
+                          showListAddPanel(context, list: list, anchor: anchor)
+                      : null,
+                  onAssistant:
+                      canEdit && !TvMode.isTv && provider.assistant.available
+                          ? () => _assistant.currentState?.toggle()
+                          : null,
                 ),
               ),
             if (items.isNotEmpty) ...[
@@ -599,56 +656,61 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
-        body: Stack(
-          children: [
-            PosterGridZoomRegion(
-              child: CustomScrollView(
-                controller: _scroll,
-                scrollCacheExtent: AppLayout.imageCacheExtent(context),
-                slivers: [
-                  SliverToBoxAdapter(
-                    // La lueur couvre l'en-tête et les onglets, pas plus : elle
-                    // finit de se fondre au bas du bloc, sans laisser de bord
-                    // au-dessus de la grille.
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: ListHeaderGlow(
-                              url: posters.isEmpty ? null : posters.first),
-                        ),
-                        header,
-                      ],
+        body: ListAssistantHost(
+          key: _assistant,
+          listId: widget.listId,
+          listName: list?.displayName ?? '',
+          child: Stack(
+            children: [
+              PosterGridZoomRegion(
+                child: CustomScrollView(
+                  controller: _scroll,
+                  scrollCacheExtent: AppLayout.imageCacheExtent(context),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      // La lueur couvre l'en-tête et les onglets, pas plus : elle
+                      // finit de se fondre au bas du bloc, sans laisser de bord
+                      // au-dessus de la grille.
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: ListHeaderGlow(
+                                url: posters.isEmpty ? null : posters.first),
+                          ),
+                          header,
+                        ],
+                      ),
                     ),
-                  ),
-                  body,
-                ],
-              ),
-            ),
-            if (_selecting)
-              Positioned(
-                left: padding,
-                right: padding,
-                bottom: 20 + MediaQuery.paddingOf(context).bottom,
-                child: Center(
-                  child: ListSelectionBar(
-                    count: selectedItems.length,
-                    total: shown.length,
-                    canMoveOrCopy: hasOthers,
-                    onClose: () => _setSelecting(false),
-                    onSelectAll: () => setState(
-                        () => _selected.addAll(shown.map((i) => i.id))),
-                    onMove: (anchor) =>
-                        _transfer(selectedItems, move: true, anchor: anchor),
-                    onCopy: (anchor) =>
-                        _transfer(selectedItems, move: false, anchor: anchor),
-                    onRemove: () => _remove(selectedItems),
-                    onFile: canArrange
-                        ? (anchor) => _file(selectedItems, anchor: anchor)
-                        : null,
-                  ),
+                    body,
+                  ],
                 ),
               ),
-          ],
+              if (_selecting)
+                Positioned(
+                  left: padding,
+                  right: padding,
+                  bottom: 20 + MediaQuery.paddingOf(context).bottom,
+                  child: Center(
+                    child: ListSelectionBar(
+                      count: selectedItems.length,
+                      total: shown.length,
+                      canMoveOrCopy: hasOthers,
+                      onClose: () => _setSelecting(false),
+                      onSelectAll: () => setState(
+                          () => _selected.addAll(shown.map((i) => i.id))),
+                      onMove: (anchor) =>
+                          _transfer(selectedItems, move: true, anchor: anchor),
+                      onCopy: (anchor) =>
+                          _transfer(selectedItems, move: false, anchor: anchor),
+                      onRemove: () => _remove(selectedItems),
+                      onFile: canArrange
+                          ? (anchor) => _file(selectedItems, anchor: anchor)
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

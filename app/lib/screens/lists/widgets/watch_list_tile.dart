@@ -18,7 +18,7 @@ String watchListCaption(WatchList list) {
   final count =
       list.itemCount == 1 ? tr('1 titre') : tr('{0} titres', [list.itemCount]);
   if (!list.isMine) {
-    return list.canEdit
+    return list.isGuestEditor
         ? tr('{0} · par {1} · vous pouvez l’enrichir',
             [count, list.owner.username])
         : tr('{0} · par {1}', [count, list.owner.username]);

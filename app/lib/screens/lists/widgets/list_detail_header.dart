@@ -34,6 +34,8 @@ class ListDetailHeader extends StatelessWidget {
     required this.onMenu,
     this.onPlayNext,
     this.onShare,
+    this.onAdd,
+    this.onAssistant,
   });
 
   final WatchList list;
@@ -51,6 +53,14 @@ class ListDetailHeader extends StatelessWidget {
   /// quand le compte ne peut pas partager.
   final ValueChanged<BuildContext>? onShare;
 
+  /// Ouvre « Ajouter », collé au bouton dont il reçoit le contexte ; null
+  /// quand le compte ne peut pas remplir la liste.
+  final ValueChanged<BuildContext>? onAdd;
+
+  /// Ouvre l'assistant de la liste ; null quand il n'est pas ouvert au
+  /// compte.
+  final VoidCallback? onAssistant;
+
   @override
   Widget build(BuildContext context) {
     final compact = AppLayout.isCompact(context);
@@ -60,6 +70,8 @@ class ListDetailHeader extends StatelessWidget {
       members: members,
       onPlayNext: onPlayNext,
       onShare: onShare,
+      onAdd: onAdd,
+      onAssistant: onAssistant,
       menuItems: menuItems,
       onMenu: onMenu,
     );
@@ -298,6 +310,8 @@ class _Actions extends StatelessWidget {
     required this.members,
     required this.onPlayNext,
     required this.onShare,
+    required this.onAdd,
+    required this.onAssistant,
     required this.menuItems,
     required this.onMenu,
   });
@@ -306,12 +320,15 @@ class _Actions extends StatelessWidget {
   final List<WatchListMember> members;
   final VoidCallback? onPlayNext;
   final ValueChanged<BuildContext>? onShare;
+  final ValueChanged<BuildContext>? onAdd;
+  final VoidCallback? onAssistant;
   final List<OnyxMenuItem<ListAction>> menuItems;
   final ValueChanged<ListAction> onMenu;
 
   @override
   Widget build(BuildContext context) {
     final share = onShare;
+    final add = onAdd;
     return Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -327,6 +344,22 @@ class _Actions extends StatelessWidget {
               large: true,
               onPressed: onPlayNext,
             ),
+          ),
+        if (add != null)
+          Builder(
+            builder: (buttonContext) => OnyxCapsuleButton(
+              label: tr('Ajouter'),
+              icon: AppIcons.add,
+              large: true,
+              onPressed: () => add(buttonContext),
+            ),
+          ),
+        if (onAssistant != null)
+          OnyxCapsuleButton(
+            label: tr('Assistant'),
+            icon: AppIcons.isNew,
+            large: true,
+            onPressed: onAssistant,
           ),
         if (share != null)
           Builder(
@@ -352,8 +385,8 @@ class _Actions extends StatelessWidget {
             child: const IgnorePointer(
               child: GlassIconButton(
                 size: 44,
-                child: Icon(AppIcons.more,
-                    size: 20, color: AppColors.textPrimary),
+                child:
+                    Icon(AppIcons.more, size: 20, color: AppColors.textPrimary),
               ),
             ),
           ),

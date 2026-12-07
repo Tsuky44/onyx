@@ -20,9 +20,15 @@ class ListVisibilityChoice extends StatelessWidget {
     required this.onChanged,
     this.busy = false,
     this.autofocus = false,
+    this.ownerName,
   });
 
   final bool shared;
+
+  /// Le propriétaire, quand ce n'est pas le compte qui choisit : un
+  /// administrateur règle la liste d'un autre, et « Privée » ne dit plus
+  /// « vous ».
+  final String? ownerName;
 
   /// Null : le choix se lit sans se changer.
   final ValueChanged<bool>? onChanged;
@@ -44,7 +50,9 @@ class ListVisibilityChoice extends StatelessWidget {
             child: _Card(
               icon: AppIcons.privateList,
               title: tr('Privée'),
-              detail: tr('Vous et les personnes invitées.'),
+              detail: ownerName == null
+                  ? tr('Vous et les personnes invitées.')
+                  : tr('{0} et les personnes invitées.', [ownerName!]),
               selected: !shared,
               autofocus: autofocus && !shared,
               onTap: onChanged == null ? null : () => onChanged(false),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../l10n/tr.dart';
+import '../models/list_assistant.dart';
 import '../models/watch_list.dart';
 import '../services/api_client.dart';
 
@@ -22,6 +23,8 @@ class WatchListsProvider extends ChangeNotifier {
   bool _supportsMembers = false;
   bool _supportsMemberRoles = false;
   bool _supportsSections = false;
+  ListAssistantAccess _assistant = ListAssistantAccess.none;
+  bool _disposed = false;
   WatchListsOverview? _overview;
   bool _isLoading = false;
   String? _errorMessage;
@@ -47,6 +50,11 @@ class WatchListsProvider extends ChangeNotifier {
   /// Le serveur annonce `watch_list_sections` : « Organiser » et « Ranger
   /// dans… » ne se montrent qu'à cette condition.
   bool get supportsSections => _supportsSections;
+
+  /// Ce que le compte peut attendre de l'assistant de liste : le bouton
+  /// « Assistant » ne se montre que s'il lui est ouvert (ADR
+  /// 2026-12-07-fytroz-un-assistant-compose-une-liste).
+  ListAssistantAccess get assistant => _assistant;
   bool get hasLoaded => _overview != null;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -80,6 +88,15 @@ class WatchListsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pour les tests d'écran : un serveur dont l'assistant est ouvert au
+  /// compte.
+  @visibleForTesting
+  void debugMarkAssistant({int remaining = 20}) {
+    _assistant = ListAssistantAccess(
+        available: true, dailyLimit: 20, remaining: remaining);
+    notifyListeners();
+  }
+
   /// Vide les listes du serveur précédent, chargements en cours compris, puis
   /// relit celles du nouveau. Voir [HomeProvider.reset].
   void reset() {
@@ -91,6 +108,7 @@ class WatchListsProvider extends ChangeNotifier {
     _supportsMembers = false;
     _supportsMemberRoles = false;
     _supportsSections = false;
+    _assistant = ListAssistantAccess.none;
     _overview = null;
     _isLoading = false;
     _errorMessage = null;
@@ -103,6 +121,7 @@ class WatchListsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _overviewRequest++;
     for (final id in _detailRequests.keys.toList()) {
       _detailRequests[id] = _detailRequests[id]! + 1;
@@ -132,6 +151,12 @@ class WatchListsProvider extends ChangeNotifier {
       _supportsSections =
           supported && await apiClient.supportsWatchListSections();
       if (request != _overviewRequest) return;
+      // L'assistant ne retient pas les listes : il se demande à côté. Ce
+      // qu'il accorde ne change qu'à ses propres demandes, qui le redisent :
+      // une relecture silencieuse ne le redemande pas.
+      if (supported && (!silent || !_assistant.available)) {
+        unawaited(refreshAssistant());
+      }
       _overview = supported
           ? await apiClient.getWatchLists()
           : WatchListsOverview.empty;
@@ -186,7 +211,7 @@ class WatchListsProvider extends ChangeNotifier {
   /// feuille « Ajouter à une liste ».
   Future<List<WatchList>> membership(ListableTitle title) async {
     final overview = await apiClient.getWatchLists(containing: title);
-    return [...overview.mine, ...overview.shared.where((l) => l.canEdit)];
+    return [...overview.mine, ...overview.shared.where((l) => l.isGuestEditor)];
   }
 
   Future<WatchList> createList({
@@ -308,6 +333,65 @@ class WatchListsProvider extends ChangeNotifier {
     final removed = await removeItems(fromListId, copied.done);
     return WatchListBatch(
         done: removed.done, failed: copied.failed + removed.failed);
+  }
+
+  /// Redemande au serveur s'il a un assistant, s'il est ouvert au compte et
+  /// ce qu'il lui reste pour aujourd'hui. Sans réponse, ce qu'on savait reste.
+  Future<void> refreshAssistant() async {
+    final server = apiClient.baseUrl;
+    try {
+      final access = await apiClient.supportsListAssistant()
+          ? await apiClient.getListAssistantAccess()
+          : ListAssistantAccess.none;
+      // Une réponse arrivée après un changement de serveur n'est pas la
+      // sienne.
+      if (_disposed || server != apiClient.baseUrl) return;
+      if (access.available == _assistant.available &&
+          access.remaining == _assistant.remaining &&
+          access.dailyLimit == _assistant.dailyLimit) {
+        return;
+      }
+      _assistant = access;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('WatchListsProvider: list assistant unavailable: $e');
+    }
+  }
+
+  /// Note ce qu'il reste au compte après une demande à l'assistant, que sa
+  /// réponse vient de dire.
+  void noteAssistantRemaining(int remaining) {
+    if (!_assistant.available || _assistant.remaining == remaining) return;
+    _assistant = ListAssistantAccess(
+      available: true,
+      dailyLimit: _assistant.dailyLimit,
+      remaining: remaining,
+    );
+    notifyListeners();
+  }
+
+  /// Ajoute d'un coup les titres de [sections] (nom de la catégorie, vide
+  /// pour aucune, puis ses titres) et attend la liste relue : ce que
+  /// l'appelant montre ensuite est ce que le serveur a gardé.
+  Future<WatchListAddition> addBatch(
+      int listId, Map<String, List<ListableTitle>> sections) async {
+    final added = await apiClient.addWatchListBatch(listId, sections);
+    await _reread(listId);
+    return added;
+  }
+
+  /// Défait un ajout groupé : ses titres, et ses catégories restées vides.
+  Future<void> undoBatch(int listId, WatchListAddition added) async {
+    try {
+      await apiClient.undoWatchListBatch(listId, added);
+    } finally {
+      await _reread(listId);
+    }
+  }
+
+  Future<void> _reread(int listId) async {
+    unawaited(load(silent: true));
+    if (_details.containsKey(listId)) await loadDetail(listId, silent: true);
   }
 
   /// Relit la liste ouverte et les résumés après une écriture.

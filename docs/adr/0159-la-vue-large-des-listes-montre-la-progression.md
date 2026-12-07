@@ -1,6 +1,8 @@
 # ADR-0159 — La vue large des listes montre la progression, que le serveur calcule
 
 - **Statut :** accepté
+- **Cartes des listes des autres agrandies** par l'ADR
+  `2026-12-07-fytroz-un-administrateur-gere-les-listes-qu-il-voit` (point 8).
 - **Date :** 2026-11-19
 - **Portée :** le serveur (`server/watchlists/progress.go`, `server/watchlists/read.go`,
   `server/models/watch_list.go`, `contract/watch_list.json`, `contract/watch_lists.json`) et

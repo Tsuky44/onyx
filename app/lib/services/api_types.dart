@@ -2,6 +2,7 @@
 /// sorties de api_client.dart, qui les exporte toujours.
 library;
 
+import '../models/list_assistant.dart';
 import '../models/otp.dart';
 import '../models/request_service.dart';
 
@@ -84,6 +85,10 @@ class ServerSettings {
   /// La validation en deux étapes exigée sur ce serveur (ADR-0041).
   final OtpPolicy otpPolicy;
 
+  /// L'assistant de liste : son service, qui l'ouvre, combien de fois par
+  /// jour. Ses valeurs par défaut pour un serveur qui ne le connaît pas.
+  final ListAssistantSettings listAssistant;
+
   ServerSettings({
     required this.mediaHubUrl,
     required this.mediaHubApiKeySet,
@@ -97,6 +102,7 @@ class ServerSettings {
     required this.playbackLogsEnabled,
     required this.playbackStatsEnabled,
     this.otpPolicy = OtpPolicy.optional,
+    this.listAssistant = const ListAssistantSettings(),
   });
 
   factory ServerSettings.fromJson(Map<String, dynamic> json) {
@@ -113,6 +119,7 @@ class ServerSettings {
       playbackLogsEnabled: json['playback_logs_enabled'] as bool? ?? true,
       playbackStatsEnabled: json['playback_stats_enabled'] as bool? ?? true,
       otpPolicy: OtpPolicy.parse(json['otp_policy'] as String?),
+      listAssistant: ListAssistantSettings.fromJson(json),
     );
   }
 }

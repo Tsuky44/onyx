@@ -95,6 +95,7 @@ class WatchList {
     required this.itemCount,
     required this.posters,
     this.canEdit = false,
+    bool? canManage,
     this.isMember = false,
     this.memberCount = 0,
     this.updatedAt,
@@ -102,7 +103,7 @@ class WatchList {
     this.watchedCount,
     this.onServerCount,
     this.nextItem,
-  });
+  }) : canManage = canManage ?? isMine;
 
   final int id;
   final WatchListKind kind;
@@ -112,8 +113,14 @@ class WatchList {
   final bool isMine;
 
   /// Le compte peut y ajouter et en retirer des titres : la liste est à lui,
-  /// ou son propriétaire l'a invité à la remplir.
+  /// son propriétaire l'a invité à la remplir, ou il la gère ([canManage]).
   final bool canEdit;
+
+  /// Le compte peut la renommer, la partager, y inviter et la supprimer : la
+  /// liste est à lui, ou il administre les comptes du serveur et la voit (ADR
+  /// 2026-12-07-fytroz-un-administrateur-gere-les-listes-qu-il-voit). Un
+  /// serveur d'avant cette règle ne le dit pas : seul le propriétaire gère.
+  final bool canManage;
 
   /// Le compte y est invité, à la remplir ou à la voir : il peut la quitter.
   final bool isMember;
@@ -144,6 +151,16 @@ class WatchList {
   final WatchListNext? nextItem;
 
   bool get isWatchLater => kind == WatchListKind.watchLater;
+
+  /// Le compte y est invité à la remplir. Un administrateur peut écrire dans
+  /// toute liste qu'il voit sans y être invité : celles-là ne se proposent pas
+  /// quand il range un titre, et ne s'annoncent pas « à enrichir ».
+  bool get isGuestEditor => !isMine && isMember && canEdit;
+
+  /// Le compte peut encore lire la liste. Faux après qu'un administrateur a
+  /// rendu privée la liste d'un autre où il n'est pas invité : elle n'existe
+  /// plus pour lui.
+  bool get isReadable => isMine || isShared || isMember;
 
   /// Le serveur a donné la progression : la vue large peut la montrer.
   bool get hasProgress => watchedCount != null && onServerCount != null;
@@ -177,6 +194,7 @@ class WatchList {
         isShared: json['is_shared'] as bool? ?? false,
         isMine: json['is_mine'] as bool? ?? false,
         canEdit: json['can_edit'] as bool? ?? false,
+        canManage: json['can_manage'] as bool?,
         // Un serveur d'avant les rôles (ADR-0127) ne dit pas `is_member` :
         // chez lui, un invité est celui qui remplit la liste d'un autre.
         isMember: json['is_member'] as bool? ??
@@ -209,6 +227,7 @@ class WatchList {
         isShared: isShared,
         isMine: isMine,
         canEdit: canEdit,
+        canManage: canManage,
         isMember: isMember,
         memberCount: memberCount,
         owner: owner,
@@ -545,6 +564,25 @@ class ListableTitle {
         mediaType: item.mediaType,
         posterPath: item.tmdbPosterPath,
         releaseDate: item.releaseDate,
+      );
+
+  /// Un titre que l'assistant de liste propose : celui du serveur quand il
+  /// l'a ([mediaId]), sinon celui du catalogue.
+  factory ListableTitle.proposed({
+    required String title,
+    required WatchListMediaType mediaType,
+    int mediaId = 0,
+    int tmdbId = 0,
+    String? posterPath,
+    String? releaseDate,
+  }) =>
+      ListableTitle._(
+        title: title,
+        mediaId: mediaId,
+        tmdbId: tmdbId,
+        mediaType: mediaType,
+        posterPath: posterPath,
+        releaseDate: releaseDate,
       );
 
   final String title;

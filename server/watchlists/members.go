@@ -10,7 +10,8 @@ import (
 // le propriétaire donne le droit d'y ajouter et d'y retirer des titres
 // (« editor »), ou seulement de la voir, même privée (« viewer »). Ils ne la
 // renomment pas, ne la partagent pas, ne la suppriment pas, et n'invitent
-// personne : ces droits restent au propriétaire.
+// personne : ces droits restent au propriétaire, et à qui administre les
+// comptes du serveur.
 
 // memberColumns projette un compte tel qu'une liste le montre ; il faut
 // joindre users sous `u`.
@@ -73,17 +74,19 @@ func validRole(role string) bool {
 	return role == models.WatchListRoleEditor || role == models.WatchListRoleViewer
 }
 
-// AddMember invite un compte à une liste du propriétaire, à la remplir
+// AddMember invite un compte à une liste que l'acteur gère, à la remplir
 // (models.WatchListRoleEditor) ou à la voir (models.WatchListRoleViewer).
 // Inviter un invité change son rôle ; l'inviter deux fois au même rôle ne
 // change rien. La liste « à regarder plus tard » reste à son propriétaire
 // seul, et on ne s'invite pas soi-même.
-func (s *Store) AddMember(ownerID, listID, userID int, role string) ([]models.WatchListMember, error) {
-	kind, err := s.ownedKind(s.db, ownerID, listID)
+func (s *Store) AddMember(actorID, listID, userID int, role string) ([]models.WatchListMember, error) {
+	a, err := s.managedKind(s.db, actorID, listID)
 	if err != nil {
 		return nil, err
 	}
-	if kind != models.WatchListKindCustom || userID <= 0 || userID == ownerID || !validRole(role) {
+	// Le propriétaire n'est pas son propre invité, même quand c'est un
+	// administrateur qui invite pour lui.
+	if a.kind != models.WatchListKindCustom || userID <= 0 || userID == a.ownerID || !validRole(role) {
 		return nil, ErrInvalid
 	}
 	var exists bool
@@ -124,7 +127,7 @@ func (s *Store) AddMember(ownerID, listID, userID int, role string) ([]models.Wa
 	return s.members(listID)
 }
 
-// RemoveMember retire un invité. Le propriétaire retire qui il veut ; un
+// RemoveMember retire un invité. Qui gère la liste retire qui il veut ; un
 // invité ne retire que lui-même, c'est-à-dire qu'il quitte la liste.
 func (s *Store) RemoveMember(actorID, listID, userID int) error {
 	a, err := s.access(s.db, actorID, listID)
@@ -132,7 +135,7 @@ func (s *Store) RemoveMember(actorID, listID, userID int) error {
 		return err
 	}
 	switch {
-	case a.owner:
+	case a.manages():
 	case a.member() && actorID == userID:
 	case a.visible():
 		return ErrNotOwner

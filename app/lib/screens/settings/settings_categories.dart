@@ -285,6 +285,7 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
           SettingsSections.security: tr('Sécurité'),
           SettingsSections.serverLogs: tr('Journaux'),
           SettingsSections.announcement: tr('Message à tous'),
+          SettingsSections.listAssistant: tr('Assistant de liste'),
           SettingsSections.linkedServers: tr('Serveurs liés'),
         },
         sections: [

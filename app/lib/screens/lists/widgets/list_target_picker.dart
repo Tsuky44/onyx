@@ -15,7 +15,7 @@ import 'watch_list_tile.dart' show watchListCaption;
 List<WatchList> listTargets(WatchListsOverview overview, {int? except}) => [
       for (final list in [
         ...overview.mine,
-        ...overview.shared.where((l) => l.canEdit),
+        ...overview.shared.where((l) => l.isGuestEditor),
       ])
         if (list.id != except) list,
     ];

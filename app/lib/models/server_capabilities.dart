@@ -52,6 +52,10 @@ class ServerCapabilities {
   /// 2026-12-06-fytroz-les-listes-se-rangent-par-categories).
   static const watchListSections = 'watch_list_sections';
 
+  /// Un assistant compose une liste à la demande, et les titres s'ajoutent
+  /// par lots (ADR 2026-12-07-fytroz-un-assistant-compose-une-liste).
+  static const listAssistant = 'list_assistant';
+
   /// Le serveur vérifie lui-même qu'il joint OnyxHub (ADR-0072).
   static const mediaHubLinkTest = 'mediahub_link_test';
 

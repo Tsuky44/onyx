@@ -154,6 +154,9 @@ class _WatchListEditorState extends State<_WatchListEditor> {
             ListVisibilityChoice(
               shared: _isShared,
               autofocus: _fixedName,
+              ownerName: widget.existing == null || widget.existing!.isMine
+                  ? null
+                  : widget.existing!.owner.username,
               onChanged: (v) => setState(() => _isShared = v),
             ),
           ],

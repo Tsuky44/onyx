@@ -7,6 +7,7 @@ import 'package:onyx/models/watch_list.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/lists/lists_screen.dart';
 import 'package:onyx/screens/lists/widgets/list_progress.dart';
+import 'package:onyx/screens/lists/widgets/watch_list_cards.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/theme/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -243,6 +244,38 @@ void main() {
       expect(find.text('Partagées par les autres · 1'), findsOneWidget);
       expect(find.text('Les classiques'), findsOneWidget);
       expect(find.text('bob · 3 titres'), findsOneWidget);
+    });
+
+    testWidgets(
+        'la carte d’une liste partagée montre ses affiches en entier, même '
+        'en grand texte', (tester) async {
+      await _pumpScreen(tester, size: const Size(1400, 1100));
+      expect(tester.getSize(find.byType(SharedWatchListCard)).height,
+          greaterThanOrEqualTo(52 * 1.5 + 28));
+
+      // Seule, à l'échelle double : sa hauteur suit le texte.
+      final shared = _fromJson(_list(9, 'custom', 'Les classiques',
+          count: 3, watched: 1, onServer: 3, mine: false, shared: true));
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        value: _server(),
+        child: MaterialApp(
+          home: Material(
+            child: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: Builder(
+                builder: (context) => Center(
+                  child: SizedBox(
+                    width: 400,
+                    height: SharedWatchListCard.heightFor(context),
+                    child: SharedWatchListCard(list: shared, onTap: () {}),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('sans liste partagée, un cadre dit où elles apparaîtront',

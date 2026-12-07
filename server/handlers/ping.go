@@ -47,6 +47,13 @@ const (
 	// se range par catégories et dans un ordre choisi à la main (ADR
 	// 2026-12-06-fytroz-les-listes-se-rangent-par-categories).
 	CapabilityWatchListSections = "watch_list_sections"
+	// GET /api/list-assistant, POST /api/lists/:id/assistant et
+	// POST /api/lists/:id/batch (avec /undo) existent : un assistant propose
+	// des titres pour une liste, et une proposition y entre d'un seul geste (ADR
+	// 2026-12-07-fytroz-un-assistant-compose-une-liste). La capacité dit que
+	// le serveur sait le faire ; GET /api/list-assistant dit s'il est réglé et
+	// ouvert à ce compte.
+	CapabilityListAssistant = "list_assistant"
 	// POST /api/settings/mediahub/test existe : le serveur vérifie lui-même
 	// qu'il joint OnyxHub (ADR-0072).
 	CapabilityMediaHubLinkTest = "mediahub_link_test"
@@ -156,6 +163,7 @@ func pingPayload() pingResponse {
 			CapabilityWatchListMembers,
 			CapabilityWatchListMemberRoles,
 			CapabilityWatchListSections,
+			CapabilityListAssistant,
 			CapabilityMediaHubLinkTest,
 			CapabilityLibraryTMDBIndex,
 			CapabilityLibraryShowEpisodes,
