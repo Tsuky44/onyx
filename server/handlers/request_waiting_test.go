@@ -184,4 +184,10 @@ func TestMyRequestsSayWhyAMovieHasNoReleaseYet(t *testing.T) {
 	if got := body.Requests[2].ReleaseDate; got != day(20) {
 		t.Errorf("date d'une demande en attente d'approbation = %q, attendu %q", got, day(20))
 	}
+	// La raison du film en salle nomme déjà ce jour : l'étiquette ne le
+	// répète pas. Sans raison, l'étiquette est seule à le dire.
+	if !body.Requests[0].ReleaseInReason || body.Requests[2].ReleaseInReason {
+		t.Errorf("date dans la raison = %v / %v, attendu true / false",
+			body.Requests[0].ReleaseInReason, body.Requests[2].ReleaseInReason)
+	}
 }

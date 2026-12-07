@@ -260,8 +260,9 @@ abstract final class RequestTimeline {
       };
     }
     if (percent != null) return tr('{0} %', [percent]);
+    // La date seulement quand la phrase dessous ne la dit pas déjà.
     final release = upcomingRelease(request);
-    if (release != null) {
+    if (release != null && !request.releaseInReason) {
       return tr('Sortie le {0}', [LocaleFormats.shortDate(release)]);
     }
     return switch (request.status) {

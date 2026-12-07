@@ -433,6 +433,7 @@ void main() {
     expect(lot.status, MyRequestStatus.partial);
     expect(lot.seasonStatuses.single.status, MyRequestStatus.available);
     expect(lot.waitingMessage, isNotNull);
+    expect(lot.releaseInReason, isTrue);
     expect(lot.note, isNotNull);
     expect(lot.requester, isNotNull);
     expect(lot.progress, isNotNull);

@@ -39,6 +39,9 @@ type Lot struct {
 	// encore en route (Posters). Le compagnon ne la donne pas toujours :
 	// MediaHub avec sorraa n'en a aucune. Vide tant qu'elle n'est pas lue.
 	ReleaseDate string `json:"releaseDate,omitempty"`
+	// ReleaseInReason : la raison d'attente dit déjà ce jour (« sortie
+	// numérique le 20 janvier ») ; l'app ne le répète pas dans l'étiquette.
+	ReleaseInReason bool `json:"releaseInReason,omitempty"`
 	// AwaitingRelease : la raison d'attente est une sortie à venir, pas une
 	// recherche sans résultat. Pour le serveur, qui précise la raison ; l'app
 	// lit Waiting.

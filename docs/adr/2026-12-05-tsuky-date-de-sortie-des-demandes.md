@@ -58,9 +58,12 @@ raison précise. Ce qui change :
   compagnon (`waiting.releaseDate`, recopiée sur le lot) ou, à défaut, celle des affiches.
 - **Le serveur décide** : l'app lit `releaseDate` du lot d'abord, `waiting.releaseDate` ne sert
   plus qu'avec un serveur plus ancien (remplace le point 3).
-- **La date reste dans l'étiquette, la raison précise reste dans la phrase** : « Sortie le
-  20 janv. » à droite, « Au cinéma depuis le 18 novembre, sortie numérique le 20 janvier : aucune
-  release avant. » dessous. « Le téléchargement partira à sa sortie. » ne sert plus que sans
-  raison d'attente (remplace le point 4).
+- **La date ne se dit qu'une fois** : quand la raison précise la nomme déjà (« Au cinéma
+  depuis le 18 novembre, sortie numérique le 20 janvier : aucune release avant. »), le serveur
+  pose `releaseInReason` sur le lot et l'étiquette reste « En attente ». Quand la raison n'en
+  parle pas (« pas encore partie au téléchargement ») ou qu'il n'y en a pas, l'étiquette dit
+  « Sortie le 20 janv. ». « Le téléchargement partira à sa sortie. » ne sert plus que sans
+  raison d'attente (remplace le point 4). Seul le serveur sait ce que dit sa phrase : l'app ne
+  cherche pas la date dans le texte.
 - Les conséquences sur la nouvelle saison et sur le film déjà en salle ne tiennent plus quand
   le calendrier connaît le titre.

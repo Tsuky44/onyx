@@ -69,6 +69,8 @@ func explainLotsWaiting(r *http.Request, lots []mediahub.Lot) {
 		cause, day := waitingCause(lang, lot.MediaType, lot.TMDBID, lot.Seasons, expected, shows, movies, now)
 		if day != "" && lot.InFlight() {
 			lot.ReleaseDate = day
+			// Une cause qui rend un jour le nomme toujours dans sa phrase.
+			lot.ReleaseInReason = explains
 		}
 		if explains {
 			lot.Waiting = explainedWaiting(lang, lot.Waiting, cause, now)

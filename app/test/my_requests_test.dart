@@ -312,20 +312,28 @@ void main() {
         'Le téléchargement partira à sa sortie.');
   });
 
-  test('un film encore en salle garde sa date et dit pourquoi il attend', () {
-    final inTheaters = MyRequest.fromJson({
-      'tmdbId': 3,
-      'mediaType': 'movie',
-      'status': 'approved',
-      'releaseDate': '2099-01-20',
-      'waiting': {
-        'message': 'Au cinéma depuis le 18 novembre, sortie numérique le '
-            '20 janvier 2099 : aucune release avant.',
-      },
-    });
-    expect(RequestTimeline.shortLabel(inTheaters), startsWith('Sortie le 20'));
-    expect(RequestTimeline.sentence(inTheaters),
+  test('la date ne se répète pas quand la raison la dit déjà', () {
+    MyRequest inTheaters({required bool said}) => MyRequest.fromJson({
+          'tmdbId': 3,
+          'mediaType': 'movie',
+          'status': 'approved',
+          'releaseDate': '2099-01-20',
+          'releaseInReason': said,
+          'waiting': {
+            'message': said
+                ? 'Au cinéma depuis le 18 novembre, sortie numérique le '
+                    '20 janvier 2099 : aucune release avant.'
+                : 'Cette demande n’est pas encore partie au téléchargement.',
+          },
+        });
+    final said = inTheaters(said: true);
+    expect(RequestTimeline.shortLabel(said), 'En attente');
+    expect(RequestTimeline.sentence(said),
         startsWith('Au cinéma depuis le 18 novembre'));
+    // Une raison qui ne parle pas de la sortie laisse la date à l'étiquette.
+    final unsaid = inTheaters(said: false);
+    expect(RequestTimeline.shortLabel(unsaid), startsWith('Sortie le 20'));
+    expect(RequestTimeline.sentence(unsaid), startsWith('Cette demande'));
   });
 
   test('une demande lit son parcours dans « transfer », absent sans sorraa',

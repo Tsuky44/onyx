@@ -44,6 +44,7 @@
         "nextAttemptAt": "nextAttemptAt-value"
       },
       "releaseDate": "releaseDate-value",
+      "releaseInReason": true,
       "note": "note-value",
       "requester": "requester-value"
     }
