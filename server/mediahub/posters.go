@@ -108,7 +108,7 @@ func NewPosters(lookup PosterLookup) *Posters {
 func (p *Posters) Complete(lots []Lot) {
 	for i := range lots {
 		lot := &lots[i]
-		wantsDate := lot.ReleaseDate == "" && lot.Status != "available" && lot.Status != "declined"
+		wantsDate := lot.ReleaseDate == "" && lot.InFlight()
 		facts := p.of(lot.PosterPath == nil || wantsDate, lot.MediaType, lot.TMDBID)
 		if lot.PosterPath == nil && facts.Poster != "" {
 			poster := facts.Poster

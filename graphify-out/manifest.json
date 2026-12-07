@@ -774,9 +774,9 @@
     "semantic_hash": ""
   },
   "app/lib/models/my_request.dart": {
-    "mtime": 1796633346.2151158,
-    "seen": 1796633961.8769941,
-    "ast_hash": "62541c7b71131303b59e2ec771de6a1c",
+    "mtime": 1796634771.8565195,
+    "seen": 1796635371.9566221,
+    "ast_hash": "0708603a0230e918fc498d69c6ee6d82",
     "semantic_hash": ""
   },
   "app/lib/models/offline_download.dart": {
@@ -4242,9 +4242,9 @@
     "semantic_hash": ""
   },
   "app/test/my_requests_test.dart": {
-    "mtime": 1796633346.289187,
-    "seen": 1796633961.8784938,
-    "ast_hash": "d381671eab41e5ff3cf452677621277a",
+    "mtime": 1796634874.162308,
+    "seen": 1796635371.9586222,
+    "ast_hash": "f963530512bd8dd23460895c44150dfa",
     "semantic_hash": ""
   },
   "app/test/new_episode_alerts_wiring_test.dart": {
@@ -8286,9 +8286,9 @@
     "semantic_hash": ""
   },
   "server/mediahub/lots.go": {
-    "mtime": 1796633346.5153687,
-    "seen": 1796633961.8794935,
-    "ast_hash": "0ca7a8c0891df68c125c9b71cfb8d749",
+    "mtime": 1796634670.3179944,
+    "seen": 1796635371.9596224,
+    "ast_hash": "d3aeaac01e2059f91c21b5dc5677a8ce",
     "semantic_hash": ""
   },
   "server/mediahub/mediahub_test.go": {
@@ -9888,9 +9888,9 @@
     "semantic_hash": ""
   },
   "app/webos/index.html": {
-    "mtime": 1792672841.8982737,
-    "seen": 1796633961.8799934,
-    "ast_hash": "98c49fcfc564d10581a4373f3dca6c40",
+    "mtime": 1796635146.85638,
+    "seen": 1796635371.960622,
+    "ast_hash": "d3959bedf945a81ee77c8daf2e21ffc1",
     "semantic_hash": ""
   },
   "app/windows/CMakeLists.txt": {
@@ -16632,9 +16632,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/requests/request_stage.dart": {
-    "mtime": 1796489118.3063295,
-    "seen": 1796633961.8774936,
-    "ast_hash": "277fe1c3c10bb25b250a625ccfd7380e",
+    "mtime": 1796634819.0945044,
+    "seen": 1796635371.957122,
+    "ast_hash": "55c23de0d9fc627d85f1bb756b21d8aa",
     "semantic_hash": ""
   },
   "app/lib/screens/requests/widgets/request_counters.dart": {
@@ -17694,9 +17694,9 @@
     "semantic_hash": ""
   },
   "server/mediahub/posters.go": {
-    "mtime": 1796489002.6651256,
-    "seen": 1796633961.8794935,
-    "ast_hash": "b9612e6b11c34e12c6498f1c19133328",
+    "mtime": 1796634670.672338,
+    "seen": 1796635371.9596224,
+    "ast_hash": "ab35c93275284b3de47452aa2bf41b8c",
     "semantic_hash": ""
   },
   "server/mediahub/posters_test.go": {
@@ -18174,9 +18174,9 @@
     "semantic_hash": ""
   },
   "docs/adr/2026-12-05-tsuky-date-de-sortie-des-demandes.md": {
-    "mtime": 1796489291.3393426,
-    "seen": 1796633961.8804934,
-    "ast_hash": "efa0df1948ad6bcdd2c35ff43019648d",
+    "mtime": 1796634913.4134865,
+    "seen": 1796635371.960622,
+    "ast_hash": "fa129f17ec61220918bb477e6838f308",
     "semantic_hash": ""
   },
   "app/lib/widgets/global/remote_playback_dock_button.dart": {
@@ -18330,15 +18330,15 @@
     "semantic_hash": ""
   },
   "server/handlers/request_waiting.go": {
-    "mtime": 1796633346.4943695,
-    "seen": 1796633961.8794935,
-    "ast_hash": "c50efe7e5a42d0d095a0a54d109ba062",
+    "mtime": 1796634705.796278,
+    "seen": 1796635371.9596224,
+    "ast_hash": "d634a2605544447ceb6760c8086c317c",
     "semantic_hash": ""
   },
   "server/handlers/request_waiting_test.go": {
-    "mtime": 1796633346.4953687,
-    "seen": 1796633961.8794935,
-    "ast_hash": "1e56b7f0afbf556dee64a46ba6824d89",
+    "mtime": 1796634742.7027242,
+    "seen": 1796635371.9596224,
+    "ast_hash": "bc07c6d9ad132a60abdb53f5a9660420",
     "semantic_hash": ""
   },
   "server/handlers/request_watch.go": {
@@ -18447,6 +18447,30 @@
     "mtime": 1796633855.2699134,
     "seen": 1796633961.8804934,
     "ast_hash": "f2f8532e122045defba4f17c9520de48",
+    "semantic_hash": ""
+  },
+  "scripts/webos-installer/installer.ps1": {
+    "mtime": 1796635359.1466672,
+    "seen": 1796635371.9591222,
+    "ast_hash": "b99f2f562cf8ecad6511fe72bf589ad3",
+    "semantic_hash": ""
+  },
+  "scripts/webos-installer/LISEZ-MOI.txt": {
+    "mtime": 1796635199.1839955,
+    "seen": 1796635371.961122,
+    "ast_hash": "2fed9290276f7cb9606295cf6489bf83",
+    "semantic_hash": ""
+  },
+  "scripts/webos-installer/serveur.txt": {
+    "mtime": 1796635199.184497,
+    "seen": 1796635371.961122,
+    "ast_hash": "60029313c6a00e9e942da90511b306b4",
+    "semantic_hash": ""
+  },
+  "scripts/webos-installer/icon.png": {
+    "mtime": 1792517559.540264,
+    "seen": 1796635371.961122,
+    "ast_hash": "f770b5d2b8d98c4af677351c10ff25b4",
     "semantic_hash": ""
   }
 }

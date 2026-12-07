@@ -277,16 +277,17 @@ abstract final class RequestTimeline {
     };
   }
 
-  /// Ce qui se passe, en une phrase : la raison d'attente du compagnon quand
-  /// il en donne une, sinon l'étape en cours, sinon celle du statut.
+  /// Ce qui se passe, en une phrase : la raison d'attente quand il y en a
+  /// une, sinon l'étape en cours, sinon celle du statut.
   static String sentence(MyRequest request) {
-    // La date est déjà dans l'étiquette : la phrase dit ce qui suivra, dans
-    // la langue de l'appli, et non la raison brute de MediaHub.
+    // La raison passe devant : le serveur l'a précisée (« Au cinéma depuis le
+    // …, sortie numérique le … ») et l'étiquette garde la date à côté. Sans
+    // raison, une date à venir dit ce qui suivra.
+    final waiting = request.waitingMessage;
+    if (waiting != null) return waiting;
     if (upcomingRelease(request) != null) {
       return tr('Le téléchargement partira à sa sortie.');
     }
-    final waiting = request.waitingMessage;
-    if (waiting != null) return waiting;
     final transfer = request.transfer;
     if (transfer != null && request.isInFlight) {
       return _transferSentence(transfer);

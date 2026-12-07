@@ -275,7 +275,8 @@ void main() {
         isNull);
 
     // MediaHub avec sorraa ne donne pas de date : celle de TMDB, posée par
-    // Onyx, la remplace. Celle du compagnon passe devant quand il en a une.
+    // Onyx, la remplace. Celle du serveur passe devant celle du compagnon :
+    // c'est le jour dont parle la raison d'attente.
     final fromTmdb = MyRequest.fromJson({
       'tmdbId': 1,
       'mediaType': 'tv',
@@ -294,12 +295,37 @@ void main() {
             'releaseDate': '2027-01-05T00:00:00Z'
           },
         }).releaseDate,
-        DateTime.utc(2027, 1, 5));
+        DateTime(2026, 12, 20));
 
+    // La date reste dans l'étiquette même quand la raison est précise.
     final future = awaiting('2099-12-18');
     expect(RequestTimeline.shortLabel(future), startsWith('Sortie le 18'));
-    expect(RequestTimeline.sentence(future),
+    expect(RequestTimeline.sentence(future), startsWith('Pas encore sorti'));
+    final silent = MyRequest.fromJson({
+      'tmdbId': 2,
+      'mediaType': 'movie',
+      'status': 'pending',
+      'releaseDate': '2099-12-18',
+    });
+    expect(RequestTimeline.shortLabel(silent), startsWith('Sortie le 18'));
+    expect(RequestTimeline.sentence(silent),
         'Le téléchargement partira à sa sortie.');
+  });
+
+  test('un film encore en salle garde sa date et dit pourquoi il attend', () {
+    final inTheaters = MyRequest.fromJson({
+      'tmdbId': 3,
+      'mediaType': 'movie',
+      'status': 'approved',
+      'releaseDate': '2099-01-20',
+      'waiting': {
+        'message': 'Au cinéma depuis le 18 novembre, sortie numérique le '
+            '20 janvier 2099 : aucune release avant.',
+      },
+    });
+    expect(RequestTimeline.shortLabel(inTheaters), startsWith('Sortie le 20'));
+    expect(RequestTimeline.sentence(inTheaters),
+        startsWith('Au cinéma depuis le 18 novembre'));
   });
 
   test('une demande lit son parcours dans « transfer », absent sans sorraa',

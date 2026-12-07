@@ -42,3 +42,25 @@ sorraa ne connaît pas de date, et quand sorraa donne lui-même la raison d'atte
   n'en donne pas.
 - Il faut déployer le serveur pour que l'app reçoive la date ; un serveur plus ancien n'envoie
   pas le champ, et l'app garde son affichage d'avant.
+
+## Révision du 2026-12-07 : la date vient du calendrier de la raison d'attente
+
+La fusion avec la raison d'attente précise de FyTrOz (`handlers/request_waiting.go`) laissait
+deux lectures de TMDB qui pouvaient donner deux dates pour le même film (la sortie en salle dans
+l'étiquette, la sortie numérique dans la phrase), et la phrase générique de l'app écrasait la
+raison précise. Ce qui change :
+
+- **`explainLotsWaiting` pose `releaseDate` sur chaque lot en route**, avec le jour dont parle la
+  raison, lu dans le même calendrier (`movieWaitCause`, `showWaitCause`) : la sortie en vidéo à
+  venir d'un film, sinon sa sortie en salle à venir ; pour une série, le début de la saison
+  demandée, sinon son prochain épisode. Une demande sans raison d'attente (pas encore approuvée)
+  reçoit aussi ce jour. Le calendrier est borné à 1,5 s : sans lui, le lot garde la date du
+  compagnon (`waiting.releaseDate`, recopiée sur le lot) ou, à défaut, celle des affiches.
+- **Le serveur décide** : l'app lit `releaseDate` du lot d'abord, `waiting.releaseDate` ne sert
+  plus qu'avec un serveur plus ancien (remplace le point 3).
+- **La date reste dans l'étiquette, la raison précise reste dans la phrase** : « Sortie le
+  20 janv. » à droite, « Au cinéma depuis le 18 novembre, sortie numérique le 20 janvier : aucune
+  release avant. » dessous. « Le téléchargement partira à sa sortie. » ne sert plus que sans
+  raison d'attente (remplace le point 4).
+- Les conséquences sur la nouvelle saison et sur le film déjà en salle ne tiennent plus quand
+  le calendrier connaît le titre.

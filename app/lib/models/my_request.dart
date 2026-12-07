@@ -126,11 +126,12 @@ class MyRequest {
           .toList(),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       waitingMessage: _nonEmpty(waiting?['message']),
-      // Celle du compagnon d'abord (MediaHub donne la sortie en vidéo), sinon
-      // celle de TMDB, qu'Onyx pose sur les demandes en route.
-      releaseDate:
-          DateTime.tryParse(waiting?['releaseDate'] as String? ?? '') ??
-              DateTime.tryParse(json['releaseDate'] as String? ?? ''),
+      // Celle que pose le serveur d'abord : le jour dont parle la raison
+      // d'attente (la sortie numérique d'un film encore en salle), lu dans le
+      // calendrier TMDB, sinon celle du compagnon. waiting.releaseDate ne
+      // sert plus qu'avec un serveur d'avant ce champ.
+      releaseDate: DateTime.tryParse(json['releaseDate'] as String? ?? '') ??
+          DateTime.tryParse(waiting?['releaseDate'] as String? ?? ''),
       note: _nonEmpty(json['note']),
       requester: _nonEmpty(json['requester']),
     );

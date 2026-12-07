@@ -48,6 +48,10 @@ type Lot struct {
 	Requester string  `json:"requester,omitempty"`
 }
 
+// InFlight dit si le lot attend encore quelque chose : ni arrivé, ni refusé.
+// Seul un lot en route a une date de sortie à dire.
+func (l Lot) InFlight() bool { return l.Status != "available" && l.Status != "declined" }
+
 // SeasonStatus est l'état de la demande d'une saison.
 type SeasonStatus struct {
 	SeasonNumber int    `json:"seasonNumber"`
@@ -156,6 +160,11 @@ func GroupLots(rows []Request) []Lot {
 		if lot.Waiting == nil {
 			lot.Waiting = row.Waiting
 			lot.AwaitingRelease = row.Waiting != nil && row.AwaitingRelease
+		}
+		// La sortie que le compagnon attend devient celle du lot : les
+		// affiches ne la remplacent pas, le calendrier de TMDB la précise.
+		if lot.ReleaseDate == "" && row.Waiting != nil && len(row.Waiting.ReleaseDate) >= len("2006-01-02") {
+			lot.ReleaseDate = row.Waiting.ReleaseDate[:len("2006-01-02")]
 		}
 		if lot.Note == nil && row.Status == "declined" {
 			lot.Note = row.Note
