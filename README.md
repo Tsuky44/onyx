@@ -1,215 +1,153 @@
 <div align="center">
 
-<img src="brand/onyx-lockup.svg" alt="Onyx" width="360" />
+<picture>
+  <img src=".github/assets/hero-banner.svg" alt="Onyx — Your private cinema" width="100%" />
+</picture>
 
-### Votre cinéma privé. Léger, rapide, sans compromis.
+<br/>
 
-Un serveur multimédia auto-hébergé et son application, pour regarder vos films et vos séries<br/>
-sur tous vos écrans, depuis votre propre machine.
+[![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/27e498duuy)
+[![Latest Release](https://img.shields.io/github/v/release/Tsuky44/onyx?style=flat-square&label=Release&color=adc6ff)](https://github.com/Tsuky44/onyx/releases)
+[![Server: Go](https://img.shields.io/badge/Server-Go%20%2B%20SQLite-00ADD8?style=flat-square&logo=go&logoColor=white)](#how-it-works)
+[![Client: Flutter](https://img.shields.io/badge/Client-Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#platforms)
+[![Docker](https://img.shields.io/badge/Deploy-Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](#quick-start)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial-3a3f45?style=flat-square)](LICENSE)
 
-![Serveur Go](https://img.shields.io/badge/Serveur-Go-00ADD8?logo=go&logoColor=white)
-![App Flutter](https://img.shields.io/badge/App-Flutter-02569B?logo=flutter&logoColor=white)
-![SQLite](https://img.shields.io/badge/Base-SQLite-003B57?logo=sqlite&logoColor=white)
-![Docker](https://img.shields.io/badge/D%C3%A9ploiement-Docker-2496ED?logo=docker&logoColor=white)
-![Statut](https://img.shields.io/badge/Statut-B%C3%AAta-orange)
-![Licence](https://img.shields.io/badge/Licence-PolyForm%20Noncommercial-blue)
+<p>
+  <strong>English</strong> · <a href="README.fr.md">Français</a>
+</p>
 
-[Présentation](#présentation) · [Fonctionnement](#comment-ça-fonctionne) · [Fonctionnalités](#fonctionnalités) · [Plateformes](#plateformes) · [Installation](#installation) · [Documentation](#documentation)
+<p>
+  <a href="#why-onyx">Why Onyx</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#media-requests">Requests</a> ·
+  <a href="#platforms">Platforms</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#community--feedback">Discord &amp; Feedback</a> ·
+  <a href="#license">License</a>
+</p>
 
 </div>
 
 ---
 
-## Présentation
+**Onyx** is a self-hosted media server and its native client app, built to watch your personal movie and TV library across your screens with minimal overhead.
 
-Onyx se compose de deux pièces :
+<div align="center">
+  <img src=".github/assets/ui-showcase.png" alt="Onyx desktop and video player interface" width="100%" />
+</div>
 
-- **Le serveur**, un binaire Go et une base SQLite, que vous installez là où sont vos fichiers : un NAS, un mini-PC, un serveur domestique. Il indexe vos dossiers, récupère les fiches et les affiches, gère les comptes et sert les vidéos.
-- **L'application**, une seule base de code Flutter qui tourne sur ordinateur, téléphone, tablette, Android TV, Apple TV, navigateur et téléviseurs LG. Elle parcourt la bibliothèque et lit les vidéos.
+## Why Onyx
 
-Trois principes guident le projet :
-
-| | |
-|---|---|
-| **Direct Play d'abord** | Le fichier est envoyé tel quel et décodé par l'appareil. Le serveur ne transcode que lorsque l'appareil ne sait pas lire le format. |
-| **Léger** | Pas de runtime à installer, pas de base externe : le serveur vise moins de 20 Mo de RAM au repos et tourne aussi bien sur un petit NAS que sur une grosse machine. |
-| **Vos données restent chez vous** | Aucun compte cloud, aucun service tiers obligatoire. Vos fichiers, votre serveur, vos comptes. |
+- **Lighter on your server than Plex and Jellyfin** — The server is a single Go binary backed by SQLite, with no heavy runtime and no external database to maintain. It stays quiet on a home server, mini-PC, or NAS.
+- **Direct Play first** — Files are streamed untouched over HTTP Range and decoded natively by each device (`mpv` on Windows, `ExoPlayer` on Android, `AetherEngine` on Apple platforms). Remuxing or hardware transcoding only kicks in when a device cannot decode the file.
+- **One cohesive app across screens** — Desktop, mobile, TV, and web share the same design language, synchronized resume state, and native input (mouse/keyboard, touch, or TV remote).
+- **Private by default** — No cloud account, no telemetry, no mandatory third-party service. Your files, your server, your accounts.
 
 ---
 
-## Comment ça fonctionne
+## How It Works
 
-```mermaid
-flowchart LR
-    subgraph Appareils
-        A["App Onyx<br/>Windows · macOS · Android · iOS<br/>Android TV · Apple TV · Web · LG"]
-    end
+<div align="center">
+  <img src=".github/assets/architecture.svg" alt="Onyx architecture and playback pipeline" width="100%" />
+</div>
 
-    subgraph Serveur["Serveur Onyx (Docker)"]
-        S["API · indexeur · streaming<br/>Go · SQLite · FFmpeg"]
-    end
-
-    A -- "API REST (JSON)" --> S
-    A -- "Vidéo (HTTP Range ou HLS)" --> S
-    S --> D[("Vos dossiers<br/>films et séries")]
-    S --> T["TMDB<br/>fiches et affiches"]
-    S -. "optionnel" .-> R["Service de demandes<br/>MediaHub · Overseerr · Jellyseerr"]
-    S -. "optionnel" .-> P["Autres serveurs Onyx"]
-```
-
-### 1. Indexation
-
-Vous déclarez vos bibliothèques depuis l'assistant du premier lancement. Le serveur parcourt les dossiers, reconnaît films, séries, saisons et épisodes, analyse chaque fichier avec `ffprobe` (conteneur, codecs, pistes, HDR) et récupère fiches, affiches et distribution depuis TMDB. Les dossiers sont ensuite surveillés : un fichier ajouté apparaît sans relancer de scan.
-
-### 2. Connexion
-
-L'application se connecte au serveur avec un compte. Le premier compte créé devient propriétaire ; les autres arrivent par invitation, avec des permissions fines. Une télévision s'appaire en scannant un QR code avec son téléphone, sans taper de mot de passe.
-
-### 3. Lecture
-
-Au lancement d'une vidéo, l'application annonce ce qu'elle sait décoder. Le serveur compare avec le fichier et choisit le chemin le moins coûteux :
-
-```mermaid
-flowchart LR
-    F["Fichier"] --> Q{"L'appareil lit<br/>le format ?"}
-    Q -- "Oui" --> DP["Direct Play<br/>fichier servi tel quel"]
-    Q -- "Vidéo oui,<br/>conteneur ou audio non" --> RM["Reconditionnement<br/>vidéo copiée, sans réencodage"]
-    Q -- "Non" --> TC["Transcodage HLS<br/>matériel si disponible"]
-```
-
-- **Direct Play** : le fichier est servi en HTTP Range (`206 Partial Content`). Le saut dans la vidéo est immédiat et le processeur du serveur reste au repos.
-- **Reconditionnement** : seule l'enveloppe ou la piste audio change, l'image n'est pas réencodée.
-- **Transcodage** : FFmpeg produit un flux HLS selon une échelle de débits, par la carte graphique quand elle est disponible (NVENC, Quick Sync, VA-API, VideoToolbox), avec conversion HDR vers SDR si l'écran l'exige.
-
-Pendant la lecture, l'application envoie régulièrement sa position. La reprise suit ainsi d'un appareil à l'autre, et la qualité automatique ne quitte le Direct Play que si la connexion mesurée ne suit plus.
+1. **Index your folders** — Point Onyx to your movie and TV directories during the first-run wizard. It probes streams with `ffprobe`, fetches posters and metadata from TMDB, and watches folders for new files automatically.
+2. **Connect your devices** — The first account becomes the owner; family and friends join by invitation. TVs pair by scanning a QR code from your phone.
+3. **Play cleanly** — The client reports its native codec support and the server picks the cheapest path: **Direct Play**, **Remux** (copying video untouched), or **Hardware HLS Transcoding** (NVENC, Quick Sync, VA-API, VideoToolbox).
 
 ---
 
-## Fonctionnalités
+## Core Capabilities
 
-### Lecture
-
-- Direct Play prioritaire, transcodage de secours avec accélération matérielle.
-- Un moteur de lecture adapté à chaque plateforme : mpv sous Windows, ExoPlayer sur Android, AetherEngine sur iPhone, iPad, Mac et Apple TV.
-- Pistes audio et sous-titres (texte et image), retenues par film et par série.
-- Saut d'intro, de récapitulatif et de générique ; enchaînement automatique des épisodes.
-- Aperçus d'image sur la barre de lecture, image dans l'image, touches média du clavier.
-- Downmix stéréo avec dialogues mis en avant, HDR et Dolby Vision.
-
-### Bibliothèque
-
-- Films et séries reconnus automatiquement, fiches et affiches TMDB, choix de l'affiche.
-- Bibliothèques nommées, collections, plusieurs versions d'un même titre.
-- Recherche globale, listes personnelles et listes partagées.
-- Calendrier des prochaines sorties et notification des nouveaux épisodes.
-
-### Partage et multi-utilisateurs
-
-- Comptes sur invitation avec permissions, plusieurs profils sur un même appareil, profils protégés par code.
-- **Regarder ensemble** : lecture, pause et déplacement synchronisés entre participants.
-- Envoi d'une lecture vers un autre appareil du compte.
-- Liens de partage publics pour faire voir un titre sans créer de compte.
-- Demandes de médias, reliées à MediaHub, Overseerr ou Jellyseerr.
-
-### Sur tous vos appareils
-
-- Reprise de lecture synchronisée entre appareils, et entre serveurs Onyx liés.
-- Téléchargements pour regarder hors ligne, avec réserve d'espace et respect du réseau mobile facturé.
-- Interface pensée pour chaque format : souris et clavier, tactile, télécommande.
-- Application en français et en anglais ; fiches dans la langue de l'interface.
-
-### Administration
-
-- Assistant de premier lancement : bibliothèques, clé TMDB et service de demandes, chacun testé sur place.
-- Activité en direct : qui regarde quoi, en Direct Play ou en transcodage.
-- Validation en deux étapes, HTTPS, durcissement de l'authentification.
-- Les applications à installer sont proposées par le serveur lui-même, dans la version qui lui correspond.
+- **Playback**: Direct Play priority, hardware-accelerated fallback transcoding, HDR/Dolby Vision handling, remembered audio & subtitle tracks, intro/credits skip, and auto-next episode.
+- **Library**: Automatic movie/series recognition, TMDB metadata, collections, multiple versions per title, and global search.
+- **Sharing & Multi-device**: Invite-only accounts with permissions, synced playback progress across devices, Watch Together, and offline downloads.
+- **Admin**: Guided first-run setup wizard, live playback activity, optional 2FA/HTTPS, and built-in client app distribution from the server itself.
 
 ---
 
-## Plateformes
+## Media Requests
 
-| Plateforme | Statut |
-|---|---|
-| Windows | ✅ Disponible, avec mise à jour automatique |
-| macOS | ✅ Disponible |
-| Android et Android TV | ✅ Disponible |
-| iPhone et iPad | ✅ Disponible |
-| Apple TV | ✅ Disponible |
-| Navigateur web | ✅ Disponible, servi par le serveur |
-| Téléviseurs LG (webOS 6 et après) | 🧪 Expérimental, installation en mode développeur ([guide](docs/webos.md)) |
+Onyx includes an optional **Requests** tab directly inside the app (desktop, mobile, and TV) so invited users can browse trending titles, search for missing movies or shows, and track when they become available — without leaving Onyx. The tab stays hidden unless you connect a request service.
+
+- **Jellyseerr & Overseerr** — Connect your existing **Jellyseerr** (Jellyfin/Emby ecosystem) or **Overseerr** instance with its URL and API key right from the setup wizard or server settings. Onyx automatically maps requests to matching user accounts.
+- **MediaHub *(testing phase)*** — **MediaHub** is a companion media-management and request service built specifically to pair tightly with Onyx, adding live progress tracking and instant import notifications inside the app. MediaHub is currently in **private testing** — if you'd like to try it, [ask for access on the Onyx Discord](https://discord.gg/27e498duuy).
 
 ---
 
-## Installation
+## Platforms
 
-### Serveur
+| Platform | Engine | Availability |
+|---|---|---|
+| **Windows** | mpv | ✅ Installer & portable ZIP (with auto-update) |
+| **macOS** | AetherEngine | ✅ Available as `.dmg` |
+| **Android & Android TV** | ExoPlayer | ✅ Direct APK · 🧪 Closed Google Play beta |
+| **iOS & iPadOS** | AetherEngine | ✅ Available on the App Store |
+| **Apple TV (tvOS)** | AetherEngine | ✅ Available on the App Store |
+| **Web** | Browser | ✅ Available (served directly by the server) |
+| **LG TV (webOS 6+)** | Web launcher | 🧪 Experimental ([setup guide](docs/webos.md)) |
 
-Prérequis : Docker et Docker Compose.
+> **Looking for Android testers:** Onyx is currently in closed testing ahead of its Google Play Store release. If you'd like to help test it through Google Play, [join the Discord](https://discord.gg/27e498duuy) and ask to join the closed beta — otherwise the APK is available directly from your server or [GitHub Releases](https://github.com/Tsuky44/onyx/releases).
 
-1. Récupérez [`docker-compose.yml`](docker-compose.yml).
-2. Indiquez le dossier de vos médias à la place de `./media` (par défaut, Docker crée un dossier vide à côté du fichier).
-3. Lancez le serveur :
+---
+
+## Quick Start
+
+### 1. Start the server (Docker Compose)
+
+Prerequisites: Docker and Docker Compose.
+
+1. Download [`docker-compose.yml`](docker-compose.yml).
+2. Replace `./media` with the path to your media folder.
+3. Start the container:
 
 ```bash
 docker compose up -d
 ```
 
-4. Ouvrez `http://<adresse-du-serveur>:8080` et créez le premier compte, qui devient propriétaire. L'assistant guide la suite.
+4. Open `http://<your-server>:8080` and create the first account (owner). The setup wizard walks you through libraries and your TMDB API key.
 
-> **Installation depuis Internet.** Si le premier compte est créé depuis une autre machine que le réseau local, l'assistant demande un code d'installation, affiché dans le journal du serveur : `docker logs onyx-server`.
+> **Installing remotely?** When creating the owner account from outside your local network, the wizard asks for a one-time setup code printed in the server logs: `docker logs onyx-server`.
 
-Le transcodage par carte NVIDIA, le HTTPS, `PUID`/`PGID` et les autres réglages sont décrits dans [`server/README.md`](server/README.md).
+For NVIDIA GPU transcoding, Intel/AMD `/dev/dri`, `PUID`/`PGID`, HTTPS, and reverse proxy settings, see [`server/README.md`](server/README.md).
 
-### Application
+### 2. Install the client app
 
-Une fois le serveur lancé, ses utilisateurs récupèrent l'application depuis **Paramètres → Applications**, ou depuis la page des [Releases GitHub](https://github.com/Tsuky44/player/releases). Sur Android et iOS, l'application installée depuis le serveur s'ouvre avec son adresse déjà remplie.
+Once your server is running, download the matching app directly from **Settings → Applications**, or grab the latest installers from [GitHub Releases](https://github.com/Tsuky44/onyx/releases).
 
-### Développement
-
-```bash
-cd app
-```
-
-```bash
-flutter pub get
-```
-
-```bash
-flutter run
-```
+> **Beta installers note:** Desktop builds are not yet signed with paid Apple/Windows store certificates. On macOS, if Gatekeeper blocks the app, run `xattr -cr /Applications/Onyx.app`. On Windows, click **More info → Run anyway** in SmartScreen.
 
 ---
 
-## Structure du dépôt
+## Community & Feedback
 
-| Dossier | Contenu |
+Onyx is currently in **beta**, and real-world testing feedback is the best way to shape it.
+
+- **Discord**: [Join the Onyx Discord server](https://discord.gg/27e498duuy) for help, testing feedback, and release updates.
+- **Bug reports & playback issues**: Open an issue on [GitHub Issues](https://github.com/Tsuky44/onyx/issues) using the templates.
+- **Ideas & Q&A**: Start a thread in [GitHub Discussions](https://github.com/Tsuky44/onyx/discussions).
+
+---
+
+## Contributing
+
+Bug reports, ideas, and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR (contributions require accepting the [CLA](CLA.md)).
+
+### Repository Layout
+
+| Directory | Purpose |
 |---|---|
-| [`server/`](server/) | Serveur Go : API, indexeur, streaming, transcodage |
-| [`app/`](app/) | Application Flutter multiplateforme |
-| [`contract/`](contract/) | Contrat d'API vérifié des deux côtés, serveur et application |
-| [`brand/`](brand/) | Logo, icônes, identité visuelle |
-| [`docs/`](docs/) | Guides et décisions d'architecture |
+| [`server/`](server/) | Go backend: REST API, indexer, streaming, transcoding |
+| [`app/`](app/) | Cross-platform Flutter client |
+| [`contract/`](contract/) | Shared API contract verified by both server and client |
+| [`brand/`](brand/) | Logos, icons, and visual identity |
+| [`docs/`](docs/) | Guides and Architecture Decision Records ([`docs/adr/`](docs/adr/)) |
 
 ---
 
-## Documentation
+## License
 
-- [`server/README.md`](server/README.md) : réglages du serveur et référence de l'API.
-- [`docs/adr/`](docs/adr/) : les décisions d'architecture, une par fichier.
-- [`docs/webos.md`](docs/webos.md) : installation sur téléviseur LG.
-- [`docs/release-ci.md`](docs/release-ci.md) : construction et publication des versions.
+**© 2026 Tsuky.** Onyx is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 
----
-
-## Contribuer
-
-Rapports de bugs, idées et pull requests sont bienvenus. Avant d'ouvrir une pull request, lisez [CONTRIBUTING.md](CONTRIBUTING.md) : toute contribution suppose d'accepter l'[accord de contribution](CLA.md).
-
----
-
-## Licence
-
-**© 2026 Tsuky.** Onyx est distribué en **source disponible** sous licence [PolyForm Noncommercial 1.0.0](LICENSE).
-
-L'usage non commercial est libre : lire le code, installer Onyx, le modifier et le partager, pour vous, votre famille et vos proches. Tout usage commercial (revente, hébergement payant, intégration dans un produit vendu) demande une licence écrite. Le nom « Onyx » et le logo ne sont pas couverts par la licence : une version modifiée doit être distribuée sous un autre nom.
+Personal and non-commercial use is completely free: you can read the code, self-host Onyx for yourself, your family, and your friends, modify it, and share it. Commercial use (reselling, paid hosting, or bundling in a commercial product) requires a written license. The **Onyx** name and logo are not covered by the license; modified distributions must use a different name and branding.

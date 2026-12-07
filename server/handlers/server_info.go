@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/hoststats"
 	"project-player/server/indexer"
+	"project-player/server/libraries"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -35,13 +37,60 @@ type ServerInfo struct {
 	Users         int       `json:"users"`
 	ActiveDevices int       `json:"active_devices"`
 	Scanning      bool      `json:"scanning"`
-	Library       struct {
+	// CPUUsage : l'occupation de la machine entière, entre 0 et 1. Absente
+	// quand la plateforme ne la donne pas.
+	CPUUsage *float64 `json:"cpu_usage,omitempty"`
+	// Disks : un par disque qui porte une bibliothèque ou les données
+	// d'Onyx, le plus plein d'abord.
+	Disks   []serverDisk `json:"disks"`
+	Library struct {
 		Movies          int   `json:"movies"`
 		Shows           int   `json:"shows"`
 		Episodes        int   `json:"episodes"`
 		TotalBytes      int64 `json:"total_bytes"`
 		DurationSeconds int64 `json:"duration_seconds"`
 	} `json:"library"`
+}
+
+// serverDisk : la place d'un disque, et ce qu'Onyx y range — les noms des
+// bibliothèques, et Data si la base et les fichiers produits y sont.
+type serverDisk struct {
+	Libraries  []string `json:"libraries"`
+	Data       bool     `json:"data"`
+	TotalBytes uint64   `json:"total_bytes"`
+	FreeBytes  uint64   `json:"free_bytes"`
+}
+
+// serverDisks mesure les disques des bibliothèques et du dossier de données.
+// Une bibliothèque dont le disque ne répond pas est absente : sa carte dans
+// Bibliothèques le dit déjà.
+func serverDisks() []serverDisk {
+	dataDir := database.DataDir()
+	paths := []string{dataDir}
+	names := map[string][]string{}
+	libs, err := libraries.List()
+	if err != nil {
+		log.Printf("GetServerInfo: %v", err)
+	}
+	for _, lib := range libs {
+		if lib.Path == "" {
+			continue
+		}
+		if _, seen := names[lib.Path]; !seen && lib.Path != dataDir {
+			paths = append(paths, lib.Path)
+		}
+		names[lib.Path] = append(names[lib.Path], lib.Name)
+	}
+	disks := []serverDisk{}
+	for _, vol := range hoststats.Volumes(paths) {
+		d := serverDisk{Libraries: []string{}, TotalBytes: vol.TotalBytes, FreeBytes: vol.FreeBytes}
+		for _, path := range vol.Paths {
+			d.Data = d.Data || path == dataDir
+			d.Libraries = append(d.Libraries, names[path]...)
+		}
+		disks = append(disks, d)
+	}
+	return disks
 }
 
 func fileSize(path string) int64 {
@@ -70,6 +119,10 @@ func GetServerInfo(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, 
 	info.Transcodes = ActiveTranscodes()
 	info.NowPlaying = playbackActivity.count()
 	info.Scanning = indexer.IsScanning()
+	if cpu, ok := hoststats.CPUUsage(); ok {
+		info.CPUUsage = &cpu
+	}
+	info.Disks = serverDisks()
 
 	_ = database.DB.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&info.Users)
 	_ = database.DB.QueryRow(

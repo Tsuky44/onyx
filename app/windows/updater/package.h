@@ -24,7 +24,14 @@ enum UpdateResult : DWORD {
   kUpdateServiceFailed = 8,
 };
 
-// Chemin de cet executable, et son dossier : celui d'app.exe.
+// L'exe d'Onyx, et son ancien nom. Les paquets gardent un app.exe (lanceur de
+// legacy_launcher/) : le programme de mise a jour d'une version anterieure au
+// renommage l'exige dans le paquet et le relance apres l'echange. Ne pas le
+// retirer des paquets tant qu'une telle version peut encore etre installee.
+constexpr wchar_t kAppExe[] = L"Onyx.exe";
+constexpr wchar_t kLegacyAppExe[] = L"app.exe";
+
+// Chemin de cet executable, et son dossier : celui d'Onyx.exe.
 std::wstring ModulePath();
 std::wstring ModuleDirectory();
 

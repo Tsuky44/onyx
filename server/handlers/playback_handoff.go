@@ -23,6 +23,16 @@ import (
 // personnes sur un compte partagé qui regardent des choses différentes ne se
 // coupent pas l'une l'autre.
 
+// remotePauseForgottenAfter est la durée de pause au-delà de laquelle une
+// lecture n'est plus proposée aux autres appareils du compte.
+//
+// La panne : une Fire TV mise en pause, puis la télé éteinte. L'app reste
+// ouverte sur le lecteur et bat toutes les quinze secondes ; le téléphone
+// proposait « Reprendre depuis Fire TV » des heures plus tard. Le lecteur
+// ferme désormais sa séance au bout du même temps (`PlayerDozeGuard`) ; ce
+// filtre couvre les apps d'avant. Le tableau de bord, lui, la montre toujours.
+const remotePauseForgottenAfter = 15 * time.Minute
+
 // handOffLocked marks the account's other plays of the same title as moved to
 // the device behind key. t.mu must be held.
 func (t *playbackTracker) handOffLocked(key [32]byte, entry *activePlayback) {
@@ -100,6 +110,9 @@ func (t *playbackTracker) othersFor(key [32]byte, userID int) []NowPlaying {
 			continue
 		}
 		if now.Sub(entry.UpdatedAt) > playbackStaleAfter {
+			continue
+		}
+		if !entry.pausedSince.IsZero() && now.Sub(entry.pausedSince) >= remotePauseForgottenAfter {
 			continue
 		}
 		item := livePlayback(entry, now)

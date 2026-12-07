@@ -584,6 +584,40 @@ func TestRemotePlaybackFollowsTheAnnouncedPace(t *testing.T) {
 	}
 }
 
+// Une pause laissée quinze minutes n'est plus proposée aux autres appareils :
+// la télé éteinte sur une Fire TV en pause ne doit pas faire « Reprendre depuis
+// Fire TV » des heures plus tard. Relancer la lecture la propose de nouveau.
+func TestRemotePlaybackForgetsALongPause(t *testing.T) {
+	fx := setupActivityTestDB(t)
+	tv := newLivePlayer(t, "tv")
+	offered := func() bool {
+		return len(playbackActivity.othersFor(sessionKey("phone"), 3)) == 1
+	}
+	tv.send(liveReport(fx.movieID, 100*time.Second, 1))
+	fx.advance(5 * time.Second)
+	paused := liveReport(fx.movieID, 105*time.Second, 0)
+	// La pause bat toutes les quinze secondes, comme un lecteur oublié.
+	beatFor := func(span time.Duration) {
+		for elapsed := time.Duration(0); elapsed < span; elapsed += 15 * time.Second {
+			tv.send(paused)
+			fx.advance(15 * time.Second)
+		}
+		tv.send(paused)
+	}
+	beatFor(remotePauseForgottenAfter - time.Minute)
+	if !offered() {
+		t.Fatal("une pause de quatorze minutes n'est plus proposée")
+	}
+	beatFor(time.Minute)
+	if offered() {
+		t.Fatal("une pause de quinze minutes est encore proposée")
+	}
+	tv.send(liveReport(fx.movieID, 105*time.Second, 1))
+	if !offered() {
+		t.Fatal("la lecture relancée n'est pas proposée")
+	}
+}
+
 // pollActivityLive ouvre l'attente d'un tableau de bord et rend le canal où
 // tombera sa réponse.
 func pollActivityLive(ctx context.Context, since string) <-chan ActivityLive {

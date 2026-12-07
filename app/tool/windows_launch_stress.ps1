@@ -3,8 +3,8 @@
 # machine avec GPU : la 3.50.1 sans protection plantait 2 à 6 fois sur 20 sur
 # une RX 6800 XT (flutter/flutter#196618), la 3.44.4 jamais.
 #
-#   powershell -File tool\windows_launch_stress.ps1 -Exe build\windows\x64\runner\Profile\app.exe
-#   powershell -File tool\windows_launch_stress.ps1 -Exe <app.exe> -Skia
+#   powershell -File tool\windows_launch_stress.ps1 -Exe build\windows\x64\runner\Profile\Onyx.exe
+#   powershell -File tool\windows_launch_stress.ps1 -Exe <Onyx.exe> -Skia
 #
 # Une build profile ou debug : en release, la sortie standard est muette et
 # -Skia n'a pas d'effet. Rend 1 si un lancement s'arrête, ou si la ligne
@@ -52,7 +52,7 @@ try {
 
 "$label : $crashes arrêts sur $Count, $unprotected lancements sans protection"
 if (Test-Path $dumps) {
-  Get-ChildItem $dumps -Filter 'app.exe.*.dmp' |
+  Get-ChildItem $dumps -Filter 'Onyx.exe.*.dmp' |
     Where-Object { $_.LastWriteTime -ge $before } |
     ForEach-Object { "vidage : $($_.FullName)" }
 }

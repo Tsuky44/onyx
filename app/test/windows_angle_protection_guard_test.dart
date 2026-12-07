@@ -75,7 +75,7 @@ void main() {
       _stressedFlutter,
       reason: 'Flutter est passé à ${match.group(1)}. Sur une machine Windows '
           'avec un vrai GPU, lance '
-          '`powershell -File tool\\windows_launch_stress.ps1 -Exe <app.exe>` '
+          '`powershell -File tool\\windows_launch_stress.ps1 -Exe <Onyx.exe>` '
           'puis la même chose avec `-Skia` (build profile) : 40 lancements '
           'chacun, aucun arrêt attendu. Regarde aussi si le moteur active '
           'lui-même la protection (flutter/flutter#196897, prévu en 3.50.2) '

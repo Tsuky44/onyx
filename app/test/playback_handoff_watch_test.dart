@@ -74,7 +74,7 @@ void main() {
       isLeaving: () => false,
       pause: () => pauses++,
       resume: () {},
-      leave: () {},
+      leave: () async {},
     );
   });
 

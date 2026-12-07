@@ -372,7 +372,7 @@ open $t
 // Windows
 // -----------------------------------------------------------------------------
 
-/// `onyx-updater.exe`, next to `app.exe`: `flutter build windows` puts it
+/// `onyx-updater.exe`, next to `Onyx.exe`: `flutter build windows` puts it
 /// there (windows/CMakeLists.txt), so both the installer and the ZIP carry it.
 String _windowsUpdaterPath() =>
     '${File(Platform.resolvedExecutable).parent.path}\\onyx-updater.exe';

@@ -3768,4 +3768,20 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} title filed in “{1}”',
   '{0} titres rangés dans « {1} »':
       '{0} titles filed in “{1}”',
+  'Processeur': 'CPU',
+  'Disque': 'Disk',
+  'Disque · {0}': 'Disk · {0}',
+  'données d’Onyx': 'Onyx data',
+  '{0} libres sur {1}': '{0} free of {1}',
+  'Copier le diagnostic': 'Copy diagnostics',
+  'Version et plateforme à coller dans un rapport de bug':
+      'Version and platform to paste into a bug report',
+  'Diagnostic copié (aucune adresse ni identifiant inclus).':
+      'Diagnostics copied (no server address or credentials included).',
+  'Rejoindre le Discord': 'Join Discord',
+  'Aide, retours bêta et accès testeurs':
+      'Help, beta feedback and tester access',
+  'Signaler un bug': 'Report a bug',
+  'Ouvrir une issue sur GitHub': 'Open an issue on GitHub',
+  'Lien copié : {0}': 'Link copied: {0}',
 };

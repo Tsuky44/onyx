@@ -1,23 +1,23 @@
-# Contribuer à Onyx
+# Contributing to Onyx
 
-Merci de ton intérêt pour Onyx. Le projet est en beta : les retours de test comptent autant que le code.
+Thank you for your interest in Onyx. The project is in beta: real-world testing feedback matters just as much as code.
 
-## Remonter un bug ou proposer une idée
+## Reporting a Bug or Suggesting an Idea
 
-Ouvre une [issue](https://github.com/Tsuky44/player/issues). Pour un bug, indique :
+- For quick help or general feedback, join the [Onyx Discord](https://discord.gg/27e498duuy) or [GitHub Discussions](https://github.com/Tsuky44/onyx/discussions).
+- For reproducible bugs or playback issues, open a [GitHub Issue](https://github.com/Tsuky44/onyx/issues/new/choose) and include:
+  - the platform and app version (**Settings → About**);
+  - the server version and deployment method (Docker, NAS, reverse proxy, etc.);
+  - clear steps to reproduce and what you expected;
+  - for playback issues: file container, video/audio codecs, and whether Direct Play or transcoding was active.
 
-- la plateforme et la version de l'app (Réglages → À propos) ;
-- la version du serveur et la façon dont il est installé (Docker, NAS, autre) ;
-- les étapes pour reproduire, et ce que tu attendais ;
-- pour un problème de lecture : le conteneur et les codecs du fichier.
+## Opening a Pull Request
 
-## Proposer une pull request
+1. For anything beyond a small fix, open an issue first to align on the approach.
+2. Keep PRs focused: one topic per pull request.
+3. Follow the existing codebase conventions and ensure CI passes.
+4. Accept the [Contributor License Agreement](CLA.md) by checking the box in the PR description.
 
-1. Pour autre chose qu'une petite correction, ouvre d'abord une issue pour en discuter : ça évite de travailler sur quelque chose qui ne sera pas intégré.
-2. Garde la PR ciblée : un sujet par PR.
-3. Suis les conventions du code existant, et assure-toi que la CI passe.
-4. Accepte l'[accord de contribution](CLA.md) en cochant la case dans la description de la PR.
+## Why a CLA?
 
-## Pourquoi un accord de contribution ?
-
-Onyx est en source disponible, sous licence [PolyForm Noncommercial](LICENSE), et une offre payante financera son développement. L'accord permet à l'auteur de publier l'application sur les stores et de la commercialiser avec le code des contributeurs. Tu restes propriétaire de ce que tu écris.
+Onyx is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE), with plans for a paid offering to sustain long-term development and app store distribution. The CLA allows the author to distribute the app on official stores and offer commercial licensing while you retain copyright over your contributions.

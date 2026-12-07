@@ -136,6 +136,9 @@ type activePlayback struct {
 	// play to (see playback_handoff.go); handedOffBy is that device's session.
 	handedOffTo string
 	handedOffBy [32]byte
+	// pausedSince date le début de la pause en cours, zéro en lecture. Voir
+	// remotePauseForgottenAfter (playback_handoff.go).
+	pausedSince time.Time
 }
 
 type playbackTracker struct {
@@ -304,6 +307,12 @@ func (t *playbackTracker) report(key [32]byte, userID int, username string, clie
 	entry.Position = req.Position
 	if req.Duration > 0 {
 		entry.Duration = req.Duration
+	}
+	switch {
+	case !req.Paused:
+		entry.pausedSince = time.Time{}
+	case entry.pausedSince.IsZero():
+		entry.pausedSince = now
 	}
 	entry.Paused = req.Paused
 	entry.PlayMethod = normalizePlayMethod(req.PlayMethod)

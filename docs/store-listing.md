@@ -78,7 +78,7 @@ Fait dans le code (ADR-0046) :
 
 Reste à faire :
 
-- [x] Politique de confidentialité en ligne : https://tsuky44.github.io/player/confidentialite.html,
+- [x] Politique de confidentialité en ligne : https://tsuky44.github.io/onyx/confidentialite.html,
       générée depuis `app/assets/legal/` par le workflow Pages
 - [ ] Textes légaux relus par un juriste
 - [ ] Interface en anglais : traduite (ADR-0047), à relire écran par écran ; restent les messages

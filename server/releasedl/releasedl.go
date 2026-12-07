@@ -33,7 +33,7 @@ import (
 )
 
 // DefaultRepo est le dépôt dont les Releases portent les installeurs.
-const DefaultRepo = "Tsuky44/player"
+const DefaultRepo = "Tsuky44/onyx"
 
 const (
 	defaultAPI = "https://api.github.com"

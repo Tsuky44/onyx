@@ -162,6 +162,41 @@ void main() {
     expect(api.calls, contains('progress@120'));
   });
 
+  // Le Mac refermé en pleine lecture : au réveil, le battement partait avant
+  // que le lecteur ne se recale, et sa position d'avant la veille écrasait
+  // l'épisode regardé entre-temps sur un autre appareil.
+  testWidgets('au réveil d\'une veille, le battement n\'écrit plus la position',
+      (tester) async {
+    var wall = DateTime(2026, 12, 7, 20);
+    final sleepy = PlaybackReporter(
+      moment: () => (
+        position: Duration(seconds: position),
+        durationSeconds: 1000,
+        playing: true,
+        paused: false,
+        waiting: false,
+        speed: 1,
+        method: PlayMethod.direct,
+        quality: '',
+      ),
+      stats: PlaybackStatsCollector(),
+      wallClock: () => wall,
+    );
+    int written() => api.calls.where((c) => c.startsWith('progress@')).length;
+    sleepy.startHeartbeat(mediaId: 1, apiClient: api, announce: false);
+    wall = wall.add(PlaybackReporter.progressInterval);
+    await tester.pump(PlaybackReporter.progressInterval);
+    expect(written(), 1);
+
+    wall = wall.add(const Duration(hours: 3));
+    await tester.pump(PlaybackReporter.progressInterval);
+    wall = wall.add(PlaybackReporter.progressInterval);
+    await tester.pump(PlaybackReporter.progressInterval);
+    expect(written(), 1, reason: 'la position d\'avant la veille est partie');
+    expect(sleepy.ownsProgress, isFalse);
+    sleepy.cancelHeartbeat();
+  });
+
   test('la séance rouverte au retour à l\'écran ne coupe pas les autres',
       () async {
     reporter.startHeartbeat(mediaId: 1, apiClient: api, announce: false);

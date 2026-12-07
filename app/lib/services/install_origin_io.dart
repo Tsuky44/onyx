@@ -35,7 +35,7 @@ Future<String?> readInstallOriginMarker() async {
 /// Windows : le `Zone.Identifier` que l'installeur Inno a recopié
 /// (`app/installer.iss`, `SaveInstallOrigin`).
 ///
-/// Dans `ProgramData` et non à côté d'`app.exe` : une mise à jour déplace tout
+/// Dans `ProgramData` et non à côté d'`Onyx.exe` : une mise à jour déplace tout
 /// le dossier de l'app dans `.update-old-*` (ADR-0030) et l'emporterait.
 Future<String?> _readWindows() async {
   final programData = Platform.environment['ProgramData'];

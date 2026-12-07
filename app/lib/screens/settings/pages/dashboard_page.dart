@@ -14,6 +14,7 @@ import '../playback_logs_screen.dart';
 import '../settings_sections.dart';
 import '../widgets/admin/admin_pending.dart';
 import '../widgets/admin/dashboard_widgets.dart';
+import '../widgets/admin/server_meter_row.dart';
 import '../widgets/history_tile.dart';
 import '../widgets/live_activity_section.dart';
 import '../widgets/settings_ui.dart';
@@ -154,7 +155,6 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     if (mounted) setState(() => _todo = pending);
   }
 
-
   String _uptime(int seconds) {
     final days = seconds ~/ 86400;
     final hours = (seconds % 86400) ~/ 3600;
@@ -268,7 +268,9 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
         AdminInfoRow(tr('Démarré'), relativeTime(server.startedAt)),
         AdminInfoRow(tr('Système'),
             tr('{0} · {1} · {2} cœurs', [server.os, server.arch, server.cpus])),
+        if (server.cpuUsage case final cpu?) ServerMeterRow.cpu(cpu),
         AdminInfoRow(tr('Mémoire'), formatBytes(server.memoryBytes)),
+        for (final disk in server.disks) ServerMeterRow.disk(disk),
         AdminInfoRow(tr('Base de données'), formatBytes(server.databaseBytes)),
         AdminInfoRow(
           tr('Bibliothèque'),

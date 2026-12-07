@@ -2,9 +2,10 @@
 # Créez votre compte : l'assistant guide le reste (bibliothèques, TMDB, demandes).
 services:
   onyx:
+    # Canal stable (master) : :latest (ou :latest-nvidia pour GPU NVIDIA)
+    # Canal bêta   (beta)   : :beta   (ou :beta-nvidia)
     image: ghcr.io/tsuky44/onyx-server:latest
     container_name: onyx-server
-    platform: linux/amd64
     restart: unless-stopped
     ports:
       - "8080:8080"

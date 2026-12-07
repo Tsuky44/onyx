@@ -102,6 +102,8 @@ jobs:
       version_tag: ${{ steps.resolve.outputs.version_tag }}
       minor_tag: ${{ steps.resolve.outputs.minor_tag }}
       image: ${{ steps.resolve.outputs.image }}
+      # Canal de sortie : release (master), beta (beta), other (branche perso).
+      channel: ${{ steps.resolve.outputs.channel }}
       # Tableau JSON des plateformes a reconstruire, ex. ["android","webos"].
       builds: ${{ steps.resolve.outputs.builds }}
     steps:
@@ -188,16 +190,34 @@ jobs:
           done
           BUILDS_JSON="[$(IFS=,; printf '%s' "${BUILDS[*]:-}")]"
 
+          # Canal de diffusion (Docker + Discord) :
+          #   master (ou tag v* sans -beta/-rc) -> release (:latest + #versions)
+          #   beta   (ou tag *-beta*/*-rc*)     -> beta    (:beta   + #versions-bêta)
+          #   autre branche                     -> other   (:vX.Y.Z uniquement, sans notif)
+          if [ "$EVENT_NAME" = "push" ]; then
+            case "$REF_NAME" in
+              *-beta*|*-rc*) CHANNEL="beta" ;;
+              *)             CHANNEL="release" ;;
+            esac
+          elif [ "$REF_NAME" = "master" ]; then
+            CHANNEL="release"
+          elif [ "$REF_NAME" = "beta" ]; then
+            CHANNEL="beta"
+          else
+            CHANNEL="other"
+          fi
+
           {
             echo "version=$VERSION"
             echo "version_tag=v$VERSION"
             echo "minor_tag=v$(printf '%s' "$VERSION" | cut -d. -f1,2)"
             echo "image=ghcr.io/$OWNER_LC/$IMAGE_NAME"
+            echo "channel=$CHANNEL"
             echo "builds=$BUILDS_JSON"
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo "### Onyx $VERSION (precedente : ${LATEST:-aucune})"
+            echo "### Onyx $VERSION (canal : \`$CHANNEL\`, precedente : ${LATEST:-aucune})"
             echo ""
             echo "Plateformes reconstruites : \`$BUILDS_JSON\`"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -897,20 +917,68 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Tags Docker selon le canal :
+      #   release (master) -> latest, vX.Y.Z, vX.Y (+ -nvidia)
+      #   beta    (beta)   -> beta,   vX.Y.Z       (+ -nvidia) — ne touche pas :latest
+      #   other            -> vX.Y.Z uniquement    (+ -nvidia)
+      - name: Calculer les tags Docker
+        id: docker-tags
+        env:
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          IMAGE: ${{ needs.prepare.outputs.image }}
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+          MINOR_TAG: ${{ needs.prepare.outputs.minor_tag }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = "release" ]; then
+            PRIMARY="latest"
+            ALPINE="$IMAGE:latest"$'\n'"$IMAGE:$VERSION_TAG"$'\n'"$IMAGE:$MINOR_TAG"
+            NVIDIA="$IMAGE:latest-nvidia"$'\n'"$IMAGE:$VERSION_TAG-nvidia"$'\n'"$IMAGE:$MINOR_TAG-nvidia"
+            EXTRA="$VERSION_TAG,$MINOR_TAG,latest-nvidia,$VERSION_TAG-nvidia,$MINOR_TAG-nvidia"
+            SUMMARY="\`latest\`, \`$VERSION_TAG\`, \`$MINOR_TAG\` (et \`-nvidia\`)"
+          elif [ "$CHANNEL" = "beta" ]; then
+            PRIMARY="beta"
+            ALPINE="$IMAGE:beta"$'\n'"$IMAGE:$VERSION_TAG"
+            NVIDIA="$IMAGE:beta-nvidia"$'\n'"$IMAGE:$VERSION_TAG-nvidia"
+            EXTRA="$VERSION_TAG,beta-nvidia,$VERSION_TAG-nvidia"
+            SUMMARY="\`beta\`, \`$VERSION_TAG\` (et \`-nvidia\`)"
+          else
+            PRIMARY="$VERSION_TAG"
+            ALPINE="$IMAGE:$VERSION_TAG"
+            NVIDIA="$IMAGE:$VERSION_TAG-nvidia"
+            EXTRA="$VERSION_TAG-nvidia"
+            SUMMARY="\`$VERSION_TAG\` (et \`-nvidia\`)"
+          fi
+          {
+            echo "primary=$PRIMARY"
+            echo "extra=$EXTRA"
+            echo "summary=$SUMMARY"
+            echo "alpine<<EOF"
+            printf '%s\n' "$ALPINE"
+            echo "EOF"
+            echo "nvidia<<EOF"
+            printf '%s\n' "$NVIDIA"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # L'image arm64 (NAS ARM, Raspberry Pi, Apple Silicon) installe FFmpeg
+      # sous emulation ; le binaire Go, lui, est compile en croise sans elle.
+      - name: QEMU (arm64)
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
       - name: Build & push de l'image
         uses: docker/build-push-action@v7
         with:
           context: ./server
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: true
           # La version que le serveur annonce sur /api/ping, et d'apres laquelle
           # il choisit la Release dont il propose les installateurs.
           build-args: |
             VERSION=${{ needs.prepare.outputs.version }}
-          tags: |
-            ${{ needs.prepare.outputs.image }}:latest
-            ${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version_tag }}
-            ${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.minor_tag }}
+          tags: ${{ steps.docker-tags.outputs.alpine }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -925,10 +993,7 @@ jobs:
           push: true
           build-args: |
             VERSION=${{ needs.prepare.outputs.version }}
-          tags: |
-            ${{ needs.prepare.outputs.image }}:latest-nvidia
-            ${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version_tag }}-nvidia
-            ${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.minor_tag }}-nvidia
+          tags: ${{ steps.docker-tags.outputs.nvidia }}
           cache-from: type=gha,scope=nvidia
           cache-to: type=gha,mode=max,scope=nvidia
 
@@ -942,6 +1007,7 @@ jobs:
           # le commit exact qui a ete construit, pas sur la tete de master.
           target_commitish: ${{ github.sha }}
           name: Onyx ${{ needs.prepare.outputs.version }}
+          prerelease: ${{ needs.prepare.outputs.channel != 'release' }}
           generate_release_notes: true
           files: |
             release-assets/*.exe
@@ -954,14 +1020,33 @@ jobs:
             ## Image Docker
 
             ```
-            docker pull ${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version_tag }}
+            docker pull ${{ needs.prepare.outputs.image }}:${{ steps.docker-tags.outputs.primary }}
             ```
 
-            Tags publies : `latest`, `${{ needs.prepare.outputs.version_tag }}`, `${{ needs.prepare.outputs.minor_tag }}`,
-            et les memes suffixes `-nvidia` pour les serveurs a carte NVIDIA.
+            Tags publies : ${{ steps.docker-tags.outputs.summary }}.
 
             Un serveur en version ${{ needs.prepare.outputs.version }} propose ces
             installateurs sur `/api/downloads` (Parametres -> Applications) : il
             les telecharge ici a la premiere demande.
 
             ${{ steps.carry.outputs.notes }}
+
+      # Notification Discord automatique :
+      #   master -> #versions (ping @Notif versions)
+      #   beta   -> #versions-bêta (ping @Notif bêta)
+      #   autres branches -> aucune notification.
+      - name: Notifier Discord
+        if: needs.prepare.outputs.channel == 'release' || needs.prepare.outputs.channel == 'beta'
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ needs.prepare.outputs.channel == 'release' && secrets.DISCORD_WEBHOOK_RELEASES || secrets.DISCORD_WEBHOOK_BETA }}
+          DISCORD_ROLE_ID: ${{ needs.prepare.outputs.channel == 'release' && vars.DISCORD_RELEASE_ROLE_ID || vars.DISCORD_BETA_ROLE_ID }}
+          RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+          RELEASE_KIND: full
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.version_tag }}
+          DOCKER_IMAGE: ${{ needs.prepare.outputs.image }}
+          DOCKER_TAG: ${{ steps.docker-tags.outputs.primary }}
+          DOCKER_EXTRA_TAGS: ${{ steps.docker-tags.outputs.extra }}
+          PLATFORMS: ${{ needs.prepare.outputs.builds }}
+        run: node scripts/ci/notify-discord.mjs

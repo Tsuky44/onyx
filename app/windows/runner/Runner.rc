@@ -92,12 +92,14 @@ BEGIN
             // Ne pas renommer CompanyName ni ProductName : ils forment le dossier
             // %APPDATA%\com.example\app ou vivent la session et les reglages. Les
             // changer deconnecterait chaque poste a la mise a jour suivante.
+            // FileDescription, lui, est le nom que montrent le Gestionnaire des
+            // taches et le menu de la barre des taches.
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "app" "\0"
+            VALUE "FileDescription", "Onyx" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "app" "\0"
+            VALUE "InternalName", "Onyx" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Tsuky. All rights reserved." "\0"
-            VALUE "OriginalFilename", "app.exe" "\0"
+            VALUE "OriginalFilename", "Onyx.exe" "\0"
             VALUE "ProductName", "app" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

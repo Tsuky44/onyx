@@ -468,6 +468,13 @@ class ServerInfo {
   final int libraryBytes;
   final int libraryDurationSeconds;
 
+  /// L'occupation de la machine entière, entre 0 et 1 ; null quand le serveur
+  /// ne sait pas la mesurer (ou est plus ancien).
+  final double? cpuUsage;
+
+  /// Les disques des bibliothèques et des données, le plus plein d'abord.
+  final List<ServerDisk> disks;
+
   const ServerInfo({
     required this.startedAt,
     required this.uptimeSeconds,
@@ -487,6 +494,8 @@ class ServerInfo {
     required this.episodes,
     required this.libraryBytes,
     required this.libraryDurationSeconds,
+    this.cpuUsage,
+    this.disks = const [],
   });
 
   factory ServerInfo.fromJson(Map<String, dynamic> json) {
@@ -510,8 +519,47 @@ class ServerInfo {
       episodes: _int(library['episodes']),
       libraryBytes: _int(library['total_bytes']),
       libraryDurationSeconds: _int(library['duration_seconds']),
+      cpuUsage: _double(json['cpu_usage'])?.clamp(0.0, 1.0),
+      disks: [
+        for (final disk in json['disks'] as List? ?? const [])
+          ServerDisk.fromJson(disk as Map<String, dynamic>),
+      ],
     );
   }
+}
+
+/// Un disque du serveur et ce qu'Onyx y range. Miroir de `serverDisk` dans
+/// `server/handlers/server_info.go`.
+class ServerDisk {
+  /// Les bibliothèques posées sur ce disque.
+  final List<String> libraries;
+
+  /// La base et les fichiers produits par Onyx sont sur ce disque.
+  final bool holdsData;
+  final int totalBytes;
+  final int freeBytes;
+
+  const ServerDisk({
+    required this.libraries,
+    required this.holdsData,
+    required this.totalBytes,
+    required this.freeBytes,
+  });
+
+  /// La part occupée, entre 0 et 1.
+  double get usedFraction => totalBytes <= 0
+      ? 0
+      : ((totalBytes - freeBytes) / totalBytes).clamp(0.0, 1.0);
+
+  factory ServerDisk.fromJson(Map<String, dynamic> json) => ServerDisk(
+        libraries: [
+          for (final name in json['libraries'] as List? ?? const [])
+            name as String,
+        ],
+        holdsData: json['data'] as bool? ?? false,
+        totalBytes: _int(json['total_bytes']),
+        freeBytes: _int(json['free_bytes']),
+      );
 }
 
 /// Une ligne du journal qu'un client a laissée derrière une lecture.

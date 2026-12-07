@@ -4,7 +4,9 @@ project(app LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "app")
+# Onyx.exe depuis le renommage : app.exe n'est plus qu'un lanceur, garde pour
+# les installations d'avant (legacy_launcher/).
+set(BINARY_NAME "Onyx")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -55,6 +57,9 @@ add_subdirectory("runner")
 # Programme de mise a jour (ADR-0030), installe a cote de l'exe plus bas.
 add_subdirectory("updater")
 
+# app.exe, l'ancien nom d'Onyx, qui lance Onyx.exe.
+add_subdirectory("legacy_launcher")
+
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
@@ -68,7 +73,11 @@ include(flutter/generated_plugins.cmake)
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 # Make the "install" step default, as it's required to run.
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+# Le cache garde le chemin calcule au premier configure, nom de l'exe compris :
+# sans la seconde condition, un dossier build d'avant le renommage en app.exe
+# -> Onyx.exe echoue sur « No target "app" » jusqu'a un flutter clean.
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR
+   CMAKE_INSTALL_PREFIX MATCHES "^\\$<TARGET_FILE_DIR:")
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 
@@ -79,6 +88,9 @@ install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
 install(TARGETS onyx-updater RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
+  COMPONENT Runtime)
+
+install(TARGETS onyx-legacy-launcher RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"

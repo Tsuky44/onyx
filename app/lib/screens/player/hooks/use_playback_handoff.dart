@@ -3,18 +3,21 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../models/remote_playback.dart';
+import '../../../navigation/home_return.dart';
 import '../../../services/api_client.dart';
 import '../../../tv/tv_mode.dart';
 import '../playback/away_from_screen.dart';
+import '../playback/player_doze_guard.dart';
 import 'use_player_controller.dart';
 
 /// Reprise sur un autre appareil : le serveur est interrogé toutes les
 /// quelques secondes pour savoir si ce titre a démarré ailleurs sur le même
 /// compte. [handedOffTo] nomme cet appareil tant que la lecture y est.
 ///
-/// Porte aussi la TV éteinte puis rallumée sur le lecteur ([PlayerAwayGuard]) :
-/// les deux répondent à la même question, « où en est la lecture, si ce n'est
-/// pas ici ».
+/// Porte aussi la TV éteinte puis rallumée sur le lecteur ([PlayerAwayGuard]),
+/// la longue pause et le réveil d'une veille ([PlayerDozeGuard]) : tous
+/// répondent à la même question, « où en est la lecture, si ce n'est pas
+/// ici ».
 class PlaybackHandoffWatch extends ChangeNotifier {
   PlaybackHandoffWatch({
     required this.api,
@@ -41,7 +44,9 @@ class PlaybackHandoffWatch extends ChangeNotifier {
 
   /// Relance la lecture, voulue comme telle.
   final VoidCallback resume;
-  final VoidCallback leave;
+
+  /// Quitte le lecteur ; se termine une fois l'écran dépilé.
+  final Future<void> Function() leave;
 
   static const Duration _pollInterval = Duration(seconds: 4);
 
@@ -58,6 +63,35 @@ class PlaybackHandoffWatch extends ChangeNotifier {
     _timer?.cancel();
     _timer = Timer.periodic(_pollInterval, (_) => _poll());
     _awayGuard.attach();
+    _dozeGuard.attach();
+  }
+
+  /// Le Mac refermé, la Fire TV en pause télé éteinte. Voir [PlayerDozeGuard].
+  late final PlayerDozeGuard _dozeGuard = PlayerDozeGuard(
+    enabled: () => !inParty() && !isLeaving() && api() != null,
+    isPaused: () => !controller.wantsPlay,
+    pause: pause,
+    leave: ({required keepPosition}) async {
+      if (isLeaving()) return;
+      // Au réveil d'une veille, la position d'ici date d'avant.
+      if (!keepPosition) controller.reporter.yieldProgress();
+      await leave();
+      HomeReturn.request();
+    },
+    reconcile: () => _awayGuard.reconcile(),
+    apply: _applyVerdict,
+  );
+
+  Future<void> _applyVerdict(AwayVerdict verdict) async {
+    if (isLeaving()) return;
+    switch (verdict) {
+      case StayHere():
+        break;
+      case SeekTo(:final seconds):
+        await controller.seekToAbsoluteSeconds(seconds);
+      case LeavePlayer():
+        unawaited(leave());
+    }
   }
 
   /// La TV éteinte puis rallumée sur le lecteur. Voir [PlayerAwayGuard].
@@ -86,17 +120,7 @@ class PlaybackHandoffWatch extends ChangeNotifier {
       if (client == null || mediaId == null) return null;
       return parseServerProgress(await client.getProgress(mediaId));
     },
-    apply: (verdict) {
-      if (isLeaving()) return;
-      switch (verdict) {
-        case StayHere():
-          break;
-        case SeekTo(:final seconds):
-          unawaited(controller.seekToAbsoluteSeconds(seconds));
-        case LeavePlayer():
-          leave();
-      }
-    },
+    apply: (verdict) => unawaited(_applyVerdict(verdict)),
   );
 
   Future<void> _poll() async {
@@ -150,7 +174,7 @@ class PlaybackHandoffWatch extends ChangeNotifier {
       if (verdict is LeavePlayer) {
         resumingHere = false;
         _notify();
-        if (!isLeaving()) leave();
+        if (!isLeaving()) unawaited(leave());
       } else {
         controller.announcePlaybackHere();
         resume();
@@ -166,6 +190,7 @@ class PlaybackHandoffWatch extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _awayGuard.dispose();
+    _dozeGuard.dispose();
     super.dispose();
   }
 }

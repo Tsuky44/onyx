@@ -68,13 +68,13 @@ void main() {
           size: 1,
           directUrl: url);
 
-      const release = 'https://github.com/Tsuky44/player/releases/download/'
+      const release = 'https://github.com/Tsuky44/onyx/releases/download/'
           'v1.0.0/Onyx-1.0.0-macos.dmg';
       expect(direct(release).safeDirectUrl, Uri.parse(release));
       expect(download().safeDirectUrl, isNull);
       for (final url in [
-        'http://github.com/Tsuky44/player/releases/download/v1.0.0/x.dmg',
-        'https://evil.example/Tsuky44/player/releases/download/v1.0.0/x.dmg',
+        'http://github.com/Tsuky44/onyx/releases/download/v1.0.0/x.dmg',
+        'https://evil.example/Tsuky44/onyx/releases/download/v1.0.0/x.dmg',
         'https://github.com.evil.example/a/b/releases/download/v1/x.dmg',
         'https://user@github.com/a/b/releases/download/v1/x.dmg',
         'https://github.com:8443/a/b/releases/download/v1/x.dmg',

@@ -472,7 +472,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       isLeaving: () => _isLeaving || !mounted,
       pause: _pauseByChoice,
       resume: _playerController.play,
-      leave: () => unawaited(_leavePlayer()),
+      leave: _leavePlayer,
     )..addListener(_rebuild);
     _remoteControl = _createRemoteControl();
     _episodesPanel = EpisodesPanelController(

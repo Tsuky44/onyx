@@ -23,6 +23,7 @@ import '../../widgets/global/app_update_dialog.dart';
 import '../../widgets/global/interface_tour/interface_tour.dart';
 import '../../widgets/global/interface_tour/tour_anchor.dart';
 import '../../desktop_window.dart';
+import '../../navigation/home_return.dart';
 import '../../navigation/media_link.dart';
 import '../../navigation/play_link.dart';
 import '../../navigation/shell_navigator.dart';
@@ -157,6 +158,13 @@ class _MainShellState extends State<MainShell> {
     if (mounted) await _playTour(onlyOnBareHome: true);
   }
 
+  /// Un lecteur laissé en pause s'est fermé : la fiche d'où il partait cède
+  /// la place à l'accueil. Voir [HomeReturn].
+  void _onHomeReturnRequested() {
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    _selectTab(ShellTabs.home);
+  }
+
   /// « Revoir la présentation », depuis les réglages : eux se sont déjà
   /// refermés, il reste à revenir sur l'accueil.
   void _onTourReplayRequested() {
@@ -255,6 +263,7 @@ class _MainShellState extends State<MainShell> {
     PlayLink.pending.removeListener(_openPlayLink);
     _auth.removeListener(_onAuthChanged);
     InterfaceTourReplay.requests.removeListener(_onTourReplayRequested);
+    HomeReturn.requests.removeListener(_onHomeReturnRequested);
     _warmTimer?.cancel();
     _autoUpdate?.dispose();
     for (final node in _tabNodes.values) {
@@ -307,6 +316,7 @@ class _MainShellState extends State<MainShell> {
       _calendar!.addListener(_onCalendarChanged);
     }
     InterfaceTourReplay.requests.addListener(_onTourReplayRequested);
+    HomeReturn.requests.addListener(_onHomeReturnRequested);
     final api = context.read<ApiClient>();
     _autoUpdate = AutoUpdateService(
       findUpdate: () => UpdateChecker.findAvailableUpdate(api),
