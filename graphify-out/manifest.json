@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "app/lib/l10n/en.dart": {
-    "mtime": 1796649717.812669,
-    "seen": 1796650327.7021136,
-    "ast_hash": "645d1def7d3bc868c515475318853a2f",
+    "mtime": 1796661514.9232247,
+    "seen": 1796661883.279746,
+    "ast_hash": "ba77f2e27402ff788ea743b5b62f55b9",
     "semantic_hash": ""
   },
   "app/lib/l10n/tr.dart": {
@@ -18504,9 +18504,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/settings/pages/list_assistant_page.dart": {
-    "mtime": 1796649710.8012435,
-    "seen": 1796650327.7030094,
-    "ast_hash": "0fcce638b7ef65bd396bb404d949530d",
+    "mtime": 1796661514.9203064,
+    "seen": 1796661883.28109,
+    "ast_hash": "d207472d10e86856cb67d92121ee4762",
     "semantic_hash": ""
   },
   "app/test/list_assistant_settings_test.dart": {
@@ -18558,9 +18558,9 @@
     "semantic_hash": ""
   },
   "server/handlers/list_assistant_test.go": {
-    "mtime": 1796649638.3863926,
-    "seen": 1796650327.7050972,
-    "ast_hash": "2c75f502dd46dba07b9d8804bdf7a7d8",
+    "mtime": 1796661514.9194002,
+    "seen": 1796661883.283995,
+    "ast_hash": "74bc952f93a6d2afad8dd57f562392a1",
     "semantic_hash": ""
   },
   "server/handlers/settings_list_assistant.go": {
@@ -18576,21 +18576,21 @@
     "semantic_hash": ""
   },
   "server/listassistant/draft.go": {
-    "mtime": 1796649546.3293269,
-    "seen": 1796650327.705517,
-    "ast_hash": "3ae2c59cf1f87b212fdd4361ed6972f6",
+    "mtime": 1796661297.028602,
+    "seen": 1796661883.2846375,
+    "ast_hash": "90fc325dbca81fdbc9fe93a13e44ca99",
     "semantic_hash": ""
   },
   "server/listassistant/listassistant_test.go": {
-    "mtime": 1796649618.900665,
-    "seen": 1796650327.705519,
-    "ast_hash": "175268c6a47102a8d5075e2fd86fdbb9",
+    "mtime": 1796661514.938057,
+    "seen": 1796661883.2846396,
+    "ast_hash": "b6e5d7de532b934dfa58d99b48ca41b7",
     "semantic_hash": ""
   },
   "server/listassistant/provider.go": {
-    "mtime": 1796649546.329068,
-    "seen": 1796650327.7055206,
-    "ast_hash": "66109c1eafe7a5df3c0e4dafde07d9a2",
+    "mtime": 1796661297.0298412,
+    "seen": 1796661883.2846413,
+    "ast_hash": "cb9bb7c7de10e38b44967d505b47c06c",
     "semantic_hash": ""
   },
   "server/listassistant/resolve.go": {
@@ -18630,9 +18630,9 @@
     "semantic_hash": ""
   },
   "docs/adr/2026-12-07-fytroz-l-assistant-repond-sans-cle-par-defaut.md": {
-    "mtime": 1796649787.43642,
-    "seen": 1796650327.7063146,
-    "ast_hash": "2976a9ed1de690c197794b71ec2ef1e6",
+    "mtime": 1796661537.7890594,
+    "seen": 1796661883.285916,
+    "ast_hash": "a8c93b49540dd1d0457bb3a1b093c979",
     "semantic_hash": ""
   }
 }

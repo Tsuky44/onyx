@@ -65,9 +65,9 @@ var providers = []Provider{
 		baseURL:  "https://text.pollinations.ai",
 		chatPath: "/openai",
 		keyless:  true,
-		// Quarante titres tiennent dans 1 500 jetons, quatre-vingts non : une
-		// réponse coupée ne se lit pas.
-		maxTitles: 40,
+		// Mesuré le 2026-12-07 : 72 titres font 1 209 jetons, et la réponse
+		// est coupée net à 1 500 (ParseDraft garde alors les titres entiers).
+		maxTitles: 70,
 		// Sous les 16 000 annoncés : l'enveloppe JSON compte aussi.
 		maxPrompt: 14000,
 		keep:      func(string) bool { return false },

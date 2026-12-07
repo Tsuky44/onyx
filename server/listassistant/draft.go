@@ -82,7 +82,12 @@ func (y *year) UnmarshalJSON(data []byte) error {
 
 func systemPrompt(b Brief, maxTitles int) string {
 	var sb strings.Builder
-	sb.WriteString(`Tu aides à composer une liste de films et de séries. Tu ne fais rien d'autre : à toute autre demande, réponds en une phrase que tu ne sais que composer des listes, avec "sections" vide.
+	// La consigne commence par ce qu'il faut faire. Elle commençait par le
+	// refus (« tu ne fais rien d'autre : à toute autre demande… ») : le modèle
+	// de Pollinations l'appliquait à tout, « Tous les films Marvel dans
+	// l'ordre de sortie » compris. Le refus est maintenant la dernière règle,
+	// bornée aux demandes sans rapport.
+	sb.WriteString(`Tu composes des listes de films et de séries. La personne décrit ce qu'elle veut dans sa liste (une saga, un réalisateur, un genre, une époque, un classement) et tu proposes les titres qui y répondent.
 
 Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 {"reply": "...", "sections": [{"name": "...", "titles": [{"title": "...", "year": 2008, "type": "movie"}]}]}
@@ -95,9 +100,11 @@ Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 - Respecte l'ordre demandé (sortie, chronologie de l'histoire, classement).
 - Au plus `)
 	sb.WriteString(strconv.Itoa(maxTitles))
-	sb.WriteString(` titres. Ne propose que des œuvres qui existent : dans le doute, laisse-la de côté.
+	sb.WriteString(` titres. Si la demande en compte davantage, donne les premiers dans l'ordre demandé et dis dans "reply" où tu t'arrêtes, pour qu'on puisse te demander la suite.
+- Ne propose que des œuvres qui existent : dans le doute, laisse-la de côté.
 - Chaque réponse remplace la précédente : quand on te demande une retouche, redonne la proposition entière, retouchée.
 - Ne repropose pas un titre déjà dans la liste.
+- Seulement si la demande n'a aucun rapport avec des films ou des séries : "reply" dit en une phrase que tu ne sais que composer des listes, et "sections" est vide.
 
 `)
 	fmt.Fprintf(&sb, "La liste s'appelle « %s ».", oneLine(b.ListName, maxNameRunes*2))
@@ -211,7 +218,10 @@ func ParseDraft(raw string) (Draft, error) {
 	}
 	var draft Draft
 	if err := json.Unmarshal([]byte(raw[start:end+1]), &draft); err != nil {
-		return Draft{}, ErrBadAnswer
+		var ok bool
+		if draft, ok = cutShort(raw[start : end+1]); !ok {
+			return Draft{}, ErrBadAnswer
+		}
 	}
 	draft.Reply = oneLine(draft.Reply, maxReply)
 
@@ -246,6 +256,22 @@ func ParseDraft(raw string) (Draft, error) {
 		return Draft{}, ErrBadAnswer
 	}
 	return draft, nil
+}
+
+// cutShort lit une réponse que le service a coupée à sa limite de taille (vu
+// chez Pollinations : 200, « finish_reason: length », l'objet s'arrête au
+// milieu d'un titre). object finit par la dernière accolade fermante reçue,
+// donc par le dernier titre entier, ou par une catégorie entière : il ne
+// manque que ce qui referme la liste. Les titres complets valent mieux qu'un
+// « reformulez ».
+func cutShort(object string) (Draft, bool) {
+	for _, closing := range []string{"]}]}", "]}"} {
+		var draft Draft
+		if json.Unmarshal([]byte(object+closing), &draft) == nil {
+			return draft, true
+		}
+	}
+	return Draft{}, false
 }
 
 func draftKind(kind string) string {

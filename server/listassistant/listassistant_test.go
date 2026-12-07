@@ -295,6 +295,48 @@ func TestAKeylessRefusalSaysWhenToRetryOrThatAKeyIsNeeded(t *testing.T) {
 	}
 }
 
+// La consigne dit d'abord quoi faire, et ne refuse que le hors-sujet. Quand
+// elle ouvrait sur le refus, le modèle de Pollinations répondait « Je ne sais
+// que composer des listes » à « Tous les films Marvel dans l'ordre de sortie »
+// (vu sur l'appareil et reproduit le 2026-12-07).
+func TestThePromptAsksForAListBeforeItSaysWhatToRefuse(t *testing.T) {
+	prompt := systemPrompt(Brief{ListName: "test", Language: "français"}, MaxTitles)
+	task, refusal := strings.Index(prompt, "tu proposes les titres"), strings.Index(prompt, "que tu ne sais que composer des listes")
+	if task < 0 || refusal < 0 || refusal < task || refusal < strings.Index(prompt, `"sections" :`) {
+		t.Fatalf("le refus doit venir après la tâche et la forme de la réponse :\n%s", prompt)
+	}
+	if !strings.Contains(prompt, "Seulement si la demande n'a aucun rapport avec des films ou des séries") {
+		t.Fatalf("le refus n'est pas borné au hors-sujet :\n%s", prompt)
+	}
+	if strings.Contains(prompt, "Tu ne fais rien d'autre") || strings.Contains(prompt, "toute autre demande") {
+		t.Fatalf("la consigne refuse de nouveau en premier :\n%s", prompt)
+	}
+}
+
+// Une réponse coupée à la limite de taille du service garde ses titres
+// entiers : Pollinations rend 200 et un objet arrêté au milieu d'un titre.
+func TestAnAnswerCutShortKeepsItsWholeTitles(t *testing.T) {
+	whole := `{"reply":"Les meilleurs films.","sections":[{"name":"Années 90","titles":[{"title":"Toy Story","year":1995,"type":"movie"}]},{"name":"","titles":[{"title":"Spirited Away","year":2001,"type":"movie"},{"title":"My Neighbor Totoro","year":1988,"type":"movie"}`
+	for cut, want := range map[string]int{
+		whole + `,{"title":"`:                   3, // au milieu d'un titre
+		whole + `,{"title":"Up","year":20`:      3,
+		whole + `]},{"name":"Suite","titles":[`: 3, // juste après une catégorie
+		whole:                                   3,
+	} {
+		draft, err := ParseDraft(cut)
+		total := 0
+		for _, sec := range draft.Sections {
+			total += len(sec.Titles)
+		}
+		if err != nil || total != want || draft.Reply != "Les meilleurs films." || draft.Sections[0].Name != "Années 90" {
+			t.Errorf("coupée après %q : %d titres, %v", cut[len(cut)-25:], total, err)
+		}
+	}
+	if _, err := ParseDraft(`{"reply":"Les meill`); !errors.Is(err, ErrBadAnswer) {
+		t.Errorf("coupée avant tout titre : %v, veut ErrBadAnswer", err)
+	}
+}
+
 // Le service sans clé refuse une demande de plus de 16 000 caractères et coupe
 // une réponse à 1 500 jetons : la demande y entre, et vise moins de titres.
 func TestAProposalFitsWhatTheKeylessServiceAccepts(t *testing.T) {
@@ -323,8 +365,8 @@ func TestAProposalFitsWhatTheKeylessServiceAccepts(t *testing.T) {
 	if size(fitted) > 14000 || fitted[0].Role != "system" || last.Content != "la dernière demande" {
 		t.Fatalf("demande sans clé : %d octets, dernier tour %q", size(fitted), last.Content)
 	}
-	if !strings.Contains(fitted[0].Content, "Au plus 40 titres") {
-		t.Fatalf("la consigne sans clé ne borne pas à 40 titres :\n%.300s", fitted[0].Content)
+	if !strings.Contains(fitted[0].Content, "Au plus 70 titres") {
+		t.Fatalf("la consigne sans clé ne borne pas à 70 titres :\n%.300s", fitted[0].Content)
 	}
 	// La liste d'origine n'est pas touchée : la coupe ne vaut que pour l'envoi.
 	if len(brief.Existing) != 300 || len(history) != 11 {

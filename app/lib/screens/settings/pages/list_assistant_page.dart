@@ -207,7 +207,7 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
   String _providerNote(ListAssistantProvider provider) => switch (provider) {
         ListAssistantProvider.pollinations => tr('Sans clé ni compte : rien '
             'à régler. Service communautaire, sans garantie : une réponse '
-            'toutes les 45 secondes et 100 par jour pour tout le serveur, 40 '
+            'toutes les 45 secondes et 100 par jour pour tout le serveur, 70 '
             'titres au plus par proposition. Un service avec clé n’a pas ces '
             'limites.'),
         ListAssistantProvider.groq => tr('Gratuit, sans carte bancaire, avec '

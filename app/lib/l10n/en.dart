@@ -3933,8 +3933,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Assistant',
   'Ajouter des titres':
       'Add titles',
-  'Sans clé ni compte : rien à régler. Service communautaire, sans garantie : une réponse toutes les 45 secondes et 100 par jour pour tout le serveur, 40 titres au plus par proposition. Un service avec clé n’a pas ces limites.':
-      'No key, no account: nothing to set up. Community service, no guarantee: one answer every 45 seconds and 100 a day for the whole server, 40 titles at most per suggestion. A service with a key has none of these limits.',
+  'Sans clé ni compte : rien à régler. Service communautaire, sans garantie : une réponse toutes les 45 secondes et 100 par jour pour tout le serveur, 70 titres au plus par proposition. Un service avec clé n’a pas ces limites.':
+      'No key, no account: nothing to set up. Community service, no guarantee: one answer every 45 seconds and 100 a day for the whole server, 70 titles at most per suggestion. A service with a key has none of these limits.',
   'Ce service ne répond plus sans clé.':
       'This service no longer answers without a key.',
 };

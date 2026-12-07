@@ -402,7 +402,7 @@ func TestWithNothingSetTheAssistantAnswersThroughTheKeylessService(t *testing.T)
 		t.Fatalf("HTTP %d : %s", rec.Code, rec.Body.String())
 	}
 	if sent := world.sent(); len(sent) != 1 || world.hosts[0] != "text.pollinations.ai" ||
-		strings.Contains(sent[0], `"model"`) || !strings.Contains(sent[0], "Au plus 40 titres") {
+		strings.Contains(sent[0], `"model"`) || !strings.Contains(sent[0], "Au plus 70 titres") {
 		t.Fatalf("requête au service sans clé = %v vers %v", sent, world.hosts)
 	}
 
