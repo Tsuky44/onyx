@@ -12,6 +12,11 @@ abstract final class AppColors {
   static const primary = Color(0xFF0A84FF);
   static const accent = Color(0xFF0A84FF);
   static const accentMuted = Color(0xFF64B5FF);
+
+  /// Le bleu qui remplit la pilule de mise à jour (`AppUpdatePill`). Plus
+  /// profond que l'accent : le texte clair posé dessus doit rester lisible
+  /// (5,3:1, contre 3,6:1 sur l'accent).
+  static const updateTide = Color(0xFF0A63C9);
   static const onAccent = Color(0xFFFFFFFF);
 
   /// L'anneau de focus (télécommande, clavier) : blanc, pas bleu. Le bleu se

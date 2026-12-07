@@ -6,9 +6,17 @@ import 'package:provider/provider.dart';
 
 import '../../models/app_download.dart';
 import '../../services/api_client.dart';
+import '../../screens/shell/mobile_bottom_nav.dart';
 import '../../services/app_updater.dart';
+import '../../services/player_presence.dart';
+import '../../theme/app_motion.dart';
+import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
+import '../../utils/download_speed.dart';
+import '../../utils/format.dart';
+import '../../utils/responsive.dart';
 import '../../l10n/tr.dart';
+import 'app_update_pill.dart';
 import 'onyx_dialog.dart';
 import '../../theme/app_icons.dart';
 
@@ -19,25 +27,86 @@ import '../../theme/app_icons.dart';
 /// restart follows a short countdown once it is ready, instead of waiting on
 /// a click at every step. The countdown can still be called off: postponing
 /// keeps the running version.
+///
+/// Hors téléviseur, rien ne bloque l'écran : la mise à jour est une pilule
+/// posée dans un coin ([AppUpdatePill]), par-dessus toutes les pages, et l'on
+/// continue de se servir d'Onyx pendant qu'elle travaille (ADR
+/// 2026-12-07-fytroz-la-mise-a-jour-est-une-pilule). Elle s'efface tant
+/// qu'un lecteur est ouvert et ne redémarre jamais l'app pendant un film.
+/// Un téléviseur garde le dialogue : une télécommande n'atteint pas une forme
+/// posée hors de toute page.
+///
+/// Le futur se termine quand la pilule ou le dialogue s'en va. Un second
+/// appel pendant qu'elle est là rend le même futur : une seule mise à jour à
+/// la fois.
 Future<void> showAppUpdateDialog(
   BuildContext context, {
   required AppDownload download,
   bool autoStart = false,
 }) {
-  return showOnyxDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _AppUpdateDialog(download: download, autoStart: autoStart),
+  final showing = _showing;
+  if (showing != null) return showing;
+  final api = context.read<ApiClient>();
+
+  if (TvMode.isTv) {
+    return _showing = showOnyxDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => _AppUpdateDialog(
+        api: api,
+        download: download,
+        autoStart: autoStart,
+        modal: true,
+        onDismiss: () => Navigator.of(dialogContext).pop(),
+      ),
+    ).whenComplete(() => _showing = null);
+  }
+
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final done = Completer<void>();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _AppUpdateDialog(
+      api: api,
+      download: download,
+      autoStart: autoStart,
+      modal: false,
+      onDismiss: () {
+        if (done.isCompleted) return;
+        entry.remove();
+        entry.dispose();
+        done.complete();
+      },
+    ),
   );
+  overlay.insert(entry);
+  return _showing = done.future.whenComplete(() => _showing = null);
 }
 
-enum _Step { idle, downloading, installing, ready, failed }
+/// La mise à jour à l'écran, s'il y en a une.
+Future<void>? _showing;
+
+enum _Step { idle, downloading, installing, ready, restarting, failed }
 
 class _AppUpdateDialog extends StatefulWidget {
+  final ApiClient api;
   final AppDownload download;
   final bool autoStart;
 
-  const _AppUpdateDialog({required this.download, this.autoStart = false});
+  /// Vrai sur un téléviseur : un dialogue qui tient le focus. Faux : la
+  /// pilule, qui laisse l'app utilisable.
+  final bool modal;
+
+  /// Retire le dialogue ou la pilule de l'écran.
+  final VoidCallback onDismiss;
+
+  const _AppUpdateDialog({
+    required this.api,
+    required this.download,
+    required this.modal,
+    required this.onDismiss,
+    this.autoStart = false,
+  });
 
   @override
   State<_AppUpdateDialog> createState() => _AppUpdateDialogState();
@@ -50,6 +119,21 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   PreparedUpdate? _prepared;
   CancelToken? _cancel;
   String? _workDir;
+
+  /// Les octets reçus et attendus, et leur débit : la ligne sous
+  /// « Téléchargement… ».
+  int _received = 0;
+  int _total = 0;
+  final DownloadSpeedMeter _speed = DownloadSpeedMeter();
+
+  /// La pilule s'efface avant d'être retirée : plus rien ne doit démarrer.
+  bool _leaving = false;
+
+  /// Un lecteur est ouvert : la pilule se cache et le décompte attend.
+  bool _playerOpen = false;
+
+  /// Le décompte a été annulé à la main : il ne repart pas tout seul.
+  bool _countdownDeclined = false;
 
   /// Seconds left before an auto-detected update restarts on its own once
   /// ready, or null when no countdown is running (a manually opened dialog
@@ -64,15 +148,39 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   @override
   void initState() {
     super.initState();
+    if (!widget.modal) {
+      _playerOpen = PlayerPresence.isOpen();
+      PlayerPresence.open.addListener(_onPlayerPresence);
+    }
     if (widget.autoStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _start());
     }
+  }
+
+  /// Le lecteur s'annonce depuis son `initState` et son `dispose` : la
+  /// pilule attend la fin de l'image pour se redessiner.
+  void _onPlayerPresence() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final open = PlayerPresence.isOpen();
+      if (open == _playerOpen) return;
+      setState(() => _playerOpen = open);
+      if (open) {
+        // Un film commence pendant le décompte : il s'arrête, et reprendra
+        // du début quand le lecteur se fermera.
+        _autoRestartTimer?.cancel();
+        if (_autoRestartIn != null) setState(() => _autoRestartIn = null);
+      } else {
+        _maybeStartCountdown();
+      }
+    });
   }
 
   @override
   void dispose() {
     // Closing mid-download stops it; a half-written installer is worthless, so
     // the whole scratch directory goes with it.
+    if (!widget.modal) PlayerPresence.open.removeListener(_onPlayerPresence);
     _cancel?.cancel();
     _autoRestartTimer?.cancel();
     if (_prepared == null) _discardWorkDir();
@@ -86,12 +194,17 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   }
 
   Future<void> _start() async {
-    final api = context.read<ApiClient>();
+    if (_leaving) return;
+    final api = widget.api;
     setState(() {
       _step = _Step.downloading;
       _progress = null;
       _error = null;
+      _received = 0;
+      _total = 0;
+      _countdownDeclined = false;
     });
+    _speed.reset();
 
     try {
       _discardWorkDir();
@@ -114,7 +227,12 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
             cancelToken: cancel,
             onReceiveProgress: (received, total) {
               if (!mounted || total <= 0) return;
-              setState(() => _progress = received / total);
+              _speed.add(received);
+              setState(() {
+                _received = received;
+                _total = total;
+                _progress = received / total;
+              });
             },
           );
           break;
@@ -122,6 +240,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           if (CancelToken.isCancel(e) || attempt >= _downloadAttempts) rethrow;
           await Future<void>.delayed(Duration(seconds: 5 * attempt));
           if (!mounted || cancel.isCancelled) return;
+          _speed.reset();
           setState(() => _progress = null);
         }
       }
@@ -137,7 +256,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         workDir: workDir,
         version: widget.download.version,
       );
-      if (!mounted) {
+      if (!mounted || _leaving) {
         await prepared.discard();
         return;
       }
@@ -145,7 +264,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         _prepared = prepared;
         _step = _Step.ready;
       });
-      if (widget.autoStart) _startAutoRestartCountdown();
+      _maybeStartCountdown();
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) return;
       _fail(tr('Téléchargement interrompu. Vérifiez la connexion au serveur.'));
@@ -167,8 +286,13 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
   Future<void> _restart() async {
     final prepared = _prepared;
-    if (prepared == null) return;
+    if (prepared == null || _step == _Step.restarting) return;
     _autoRestartTimer?.cancel();
+    // La pilule se referme en rond le temps que l'app s'en aille.
+    setState(() {
+      _autoRestartIn = null;
+      _step = _Step.restarting;
+    });
     try {
       await AppUpdater.applyAndRestart(prepared);
     } on UpdateException catch (e) {
@@ -187,7 +311,28 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
     // this process to exit. Android does: its installer takes over the
     // screen on its own, so the dialog underneath is just clutter once that
     // handoff has happened.
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) _dismiss();
+  }
+
+  /// Retire la mise à jour de l'écran : le dialogue d'un coup, la pilule
+  /// après son fondu.
+  void _dismiss() {
+    // Cachée sous un lecteur, la pilule n'a pas de fondu à finir.
+    if (widget.modal || _playerOpen) {
+      widget.onDismiss();
+      return;
+    }
+    if (_leaving) return;
+    setState(() => _leaving = true);
+  }
+
+  /// Lance le décompte d'une mise à jour trouvée toute seule, sauf pendant
+  /// un film et sauf si on l'a déjà annulé.
+  void _maybeStartCountdown() {
+    if (!widget.autoStart || _step != _Step.ready) return;
+    if (_playerOpen || _countdownDeclined || _leaving) return;
+    if (_autoRestartTimer?.isActive ?? false) return;
+    _startAutoRestartCountdown();
   }
 
   /// Counts down to an unattended restart once an auto-detected update is
@@ -212,7 +357,10 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
   void _cancelAutoRestart() {
     _autoRestartTimer?.cancel();
-    setState(() => _autoRestartIn = null);
+    setState(() {
+      _autoRestartIn = null;
+      _countdownDeclined = true;
+    });
   }
 
   /// Leaving with an update already unpacked would strand a few hundred MB in
@@ -220,12 +368,16 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   Future<void> _close() async {
     final prepared = _prepared;
     _autoRestartTimer?.cancel();
-    Navigator.of(context).pop();
+    // La pilule met un instant à s'effacer : le téléchargement s'arrête tout
+    // de suite, pas à son démontage.
+    _cancel?.cancel();
+    _dismiss();
     await prepared?.discard();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.modal) return _buildPill(context);
     return OnyxDialog(
       title: _title(),
       icon: _step == _Step.failed ? AppIcons.info : AppIcons.download,
@@ -252,6 +404,8 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         return tr('Installation…');
       case _Step.ready:
         return tr('Mise à jour prête');
+      case _Step.restarting:
+        return tr('Redémarrage…');
       case _Step.failed:
         return tr('Mise à jour impossible');
       case _Step.idle:
@@ -270,6 +424,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
       case _Step.installing:
         return tr('Préparation des fichiers. Onyx reste utilisable.');
       case _Step.ready:
+      case _Step.restarting:
         final countdown = _autoRestartIn;
         final base = AppPlatform.isAndroid
             ? tr(
@@ -315,6 +470,8 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
       case _Step.downloading:
       case _Step.installing:
         return [OnyxDialogAction(label: tr('Annuler'), onPressed: _close)];
+      case _Step.restarting:
+        return const [];
       case _Step.ready:
         return [
           OnyxDialogAction(
@@ -339,5 +496,152 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           ),
         ];
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // La pilule (hors téléviseur)
+
+  Widget _buildPill(BuildContext context) {
+    final countdown = _autoRestartIn;
+    final (secondary, primary) = _pillActions();
+    return _PillHost(
+      hidden: _playerOpen,
+      leaving: _leaving,
+      onGone: widget.onDismiss,
+      child: AppUpdatePill(
+        stage: switch (_step) {
+          _Step.idle => AppUpdatePillStage.offer,
+          _Step.downloading || _Step.installing => AppUpdatePillStage.working,
+          _Step.ready => AppUpdatePillStage.ready,
+          _Step.restarting => AppUpdatePillStage.restarting,
+          _Step.failed => AppUpdatePillStage.failed,
+        },
+        title: _step == _Step.idle
+            ? tr('Onyx {0} est disponible', [widget.download.version])
+            : _title(),
+        message: _pillMessage(),
+        progress: _step == _Step.installing ? 1 : _progress,
+        countdown: countdown,
+        countdownTotal: _autoRestartDelay,
+        secondary: secondary,
+        primary: primary,
+        onCancel: _close,
+      ),
+    );
+  }
+
+  /// La ligne sous le titre. Plus courte que le message du dialogue : la
+  /// pilule n'a qu'une ligne, la carte deux.
+  String _pillMessage() {
+    switch (_step) {
+      case _Step.idle:
+        final size = widget.download.formattedSize;
+        final action = AppPlatform.isAndroid
+            ? tr('Android demandera de confirmer l’installation.')
+            : tr('Installation et redémarrage automatiques.');
+        return size.isEmpty ? action : tr('{0} · {1}', [size, action]);
+      case _Step.downloading:
+        return _downloadLine();
+      case _Step.installing:
+        return tr('Préparation des fichiers…');
+      case _Step.ready:
+        final countdown = _autoRestartIn;
+        if (AppPlatform.isAndroid) {
+          return countdown == null
+              ? tr('Android demandera de confirmer l’installation.')
+              : tr('Installation dans {0} s', [countdown]);
+        }
+        return countdown == null
+            ? tr('Onyx se ferme, s’installe, puis se rouvre.')
+            : tr('Redémarrage dans {0} s', [countdown]);
+      case _Step.restarting:
+        return '';
+      case _Step.failed:
+        return _error ?? tr('La mise à jour a échoué.');
+    }
+  }
+
+  /// « 4 Mo/s · 30 Mo sur 61 Mo · 8 s » : le débit d'abord, c'est lui qu'on
+  /// regarde ; le temps restant en dernier, c'est lui qu'une pilule étroite
+  /// coupe.
+  String _downloadLine() {
+    if (_total <= 0) return tr('Version {0}', [widget.download.version]);
+    final done =
+        tr('{0} sur {1}', [formatBytes(_received), formatBytes(_total)]);
+    final speed = _speed.bytesPerSecond;
+    if (speed == null) return done;
+    final line =
+        tr('{0} · {1}', [tr('{0}/s', [formatBytes(speed.round())]), done]);
+    final left = _speed.remaining(_received, _total);
+    if (left == null) return line;
+    final time = left.inSeconds < 60
+        ? tr('{0} s', [left.inSeconds])
+        : tr('{0} min', [(left.inSeconds / 60).ceil()]);
+    return tr('{0} · {1}', [line, time]);
+  }
+
+  (AppUpdatePillAction?, AppUpdatePillAction?) _pillActions() {
+    final actions = _actions();
+    AppUpdatePillAction of(OnyxDialogAction action) => AppUpdatePillAction(
+          label: action.label,
+          onPressed: () => action.onPressed?.call(),
+        );
+    if (actions.length < 2) return (null, null);
+    return (of(actions[0]), of(actions[1]));
+  }
+}
+
+/// Pose la pilule dans son coin, par-dessus toutes les pages : en bas à
+/// droite d'un grand écran, au-dessus de la barre d'onglets d'un téléphone.
+///
+/// Elle ne prend que sa place : le reste de l'écran reçoit les gestes.
+class _PillHost extends StatelessWidget {
+  const _PillHost({
+    required this.hidden,
+    required this.leaving,
+    required this.onGone,
+    required this.child,
+  });
+
+  /// Un lecteur est ouvert : rien ne se pose sur un film.
+  final bool hidden;
+
+  /// La pilule s'efface, puis [onGone] la retire.
+  final bool leaving;
+  final VoidCallback onGone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final compact = AppLayout.isCompact(context);
+    final bottom = compact
+        ? MobileBottomNav.bottomFor(media.padding) +
+            MobileBottomNav.height +
+            12 +
+            media.viewInsets.bottom
+        : 24 + media.padding.bottom;
+    return Align(
+      alignment: compact ? Alignment.bottomCenter : Alignment.bottomRight,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, compact ? 16 : 24, bottom),
+        child: Visibility(
+          visible: !hidden,
+          maintainState: true,
+          child: IgnorePointer(
+            ignoring: leaving,
+            child: AnimatedOpacity(
+              opacity: leaving ? 0 : 1,
+              duration: AppMotion.fade(context),
+              curve: AppMotion.curve,
+              onEnd: () {
+                if (leaving) onGone();
+              },
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

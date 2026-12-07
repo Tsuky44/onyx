@@ -3983,4 +3983,14 @@ const Map<String, String> kEnglish = <String, String>{
   'Rien de ce que j’ai trouvé n’est sur le serveur. Demande sans te limiter au serveur pour voir ces idées.':
       'Nothing I found is on the server. Ask without limiting yourself to the server to see these ideas.',
   'Assistant : que regarder ?': 'Assistant: what to watch?',
+  'Mise à jour d’Onyx': 'Onyx update',
+  'Annuler la mise à jour': 'Cancel the update',
+  'Redémarrage…': 'Restarting…',
+  'Onyx {0} est disponible': 'Onyx {0} is available',
+  'Android demandera de confirmer l’installation.': 'Android will ask you to confirm the install.',
+  'Installation et redémarrage automatiques.': 'Installs and restarts on its own.',
+  'Préparation des fichiers…': 'Preparing files…',
+  'Installation dans {0} s': 'Installing in {0} s',
+  'Onyx se ferme, s’installe, puis se rouvre.': 'Onyx closes, installs, then reopens.',
+  'Redémarrage dans {0} s': 'Restarting in {0} s',
 };
