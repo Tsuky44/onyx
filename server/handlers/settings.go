@@ -46,6 +46,10 @@ func UpdateSettings(w http.ResponseWriter, r *http.Request, _ httprouter.Params,
 		writeJSONError(w, http.StatusBadRequest, "Politique de validation en deux étapes inconnue")
 		return
 	}
+	if errors.Is(err, config.ErrInvalidListAssistant) {
+		writeJSONError(w, http.StatusBadRequest, "Réglage de l'assistant de liste invalide")
+		return
+	}
 	if err != nil {
 		log.Printf("UpdateSettings error: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Impossible d’enregistrer les réglages")

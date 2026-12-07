@@ -19,10 +19,15 @@ class OnyxFilterDock extends StatelessWidget {
     required this.panel,
     required this.top,
     required this.onDismiss,
+    this.width = OnyxFilterPanel.width,
   });
 
   final Widget page;
   final Widget? panel;
+
+  /// La largeur du panneau : celle des filtres, ou celle d'un volet plus
+  /// large qui se pose de la même façon (l'assistant d'une liste).
+  final double width;
 
   /// Le haut du panneau : sous la barre du shell (`shellTabTopInset`).
   final double top;
@@ -45,8 +50,7 @@ class OnyxFilterDock extends StatelessWidget {
         AnimatedPadding(
           duration: AppMotion.move(context),
           curve: AppMotion.curve,
-          padding: EdgeInsets.only(
-              right: open && docked ? OnyxFilterPanel.width + margin : 0),
+          padding: EdgeInsets.only(right: open && docked ? width + margin : 0),
           child: page,
         ),
         if (open && !docked)
@@ -60,7 +64,7 @@ class OnyxFilterDock extends StatelessWidget {
           top: top,
           right: margin,
           bottom: margin,
-          width: OnyxFilterPanel.width,
+          width: width,
           child: AnimatedSwitcher(
             duration: AppMotion.fade(context),
             switchInCurve: AppMotion.curve,

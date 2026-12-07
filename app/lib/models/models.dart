@@ -12,6 +12,7 @@ export 'device_video.dart';
 export 'episode_navigation.dart';
 export 'first_run_setup.dart';
 export 'home_response.dart';
+export 'list_assistant.dart';
 export 'media.dart';
 export 'media_details.dart';
 export 'media_library.dart';

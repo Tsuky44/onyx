@@ -72,6 +72,9 @@ class _Api extends ApiClient {
   Future<bool> supportsWatchListSections() async => true;
 
   @override
+  Future<bool> supportsListAssistant() async => false;
+
+  @override
   Future<WatchListsOverview> getWatchLists({ListableTitle? containing}) async =>
       WatchListsOverview.fromJson({
         'mine': [_list(1, 'watch_later'), _list(2, 'custom')],

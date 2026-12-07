@@ -564,6 +564,51 @@ capacité `watch_list_sections`) : `GET /api/lists/:id` renvoie `sections` dans 
 touché). Qui peut remplir la liste la range. Le prochain titre (`next_item`) suit cet ordre :
 les catégories, puis les titres hors catégorie.
 
+#### Ajouts groupés et assistant de liste
+
+ADR `2026-12-07-fytroz-un-assistant-compose-une-liste`, capacité `list_assistant`. L'assistant
+propose des titres, il n'écrit jamais dans une liste : c'est l'ajout groupé, appelé par l'app une
+fois les titres cochés, qui écrit.
+
+* `POST /api/lists/:id/batch` — ajoute plusieurs titres d'un coup, rangés par catégorie :
+  `{ "sections": [{ "name": "Phase 1", "items": [{ "media_id": 12 }, { "tmdb_id": 1724,
+  "media_type": "movie", "title": "…", "poster_path": "…", "release_date": "…" }] }] }` (200
+  titres au plus ; `name` vide : hors catégorie). Une catégorie du même nom est réutilisée, sinon
+  créée ; un titre déjà dans la liste n'est ni déplacé ni compté. Réponse
+  `{ "item_ids": [41, 42], "section_ids": [7] }` : ce qui a été créé, et rien d'autre. Réservé à
+  qui peut remplir la liste.
+* `POST /api/lists/:id/batch/undo` — `{ "item_ids": [41, 42], "section_ids": [7] }` retire ces
+  titres, et ces catégories si elles sont restées vides. Même droit.
+* `GET /api/list-assistant` — `{ "available": true, "daily_limit": 20, "remaining": 17 }` : ce
+  que le compte peut attendre de l'assistant. `available` est faux quand il est éteint, pas encore
+  réglé (clé ou modèle absents) ou fermé à ce compte.
+* `POST /api/lists/:id/assistant` — `{ "messages": [{ "role": "user"|"assistant", "content":
+  "…" }] }`, la conversation du plus ancien au plus récent, le dernier tour étant du compte (600
+  caractères par demande, 12 tours relus). Réponse : `{ "reply", "sections": [{ "name",
+  "titles": [{ "tmdb_id", "media_type": "movie"|"show", "title", "release_date", "poster_path",
+  "media_id", "in_list" }] }], "context", "unresolved", "remaining" }`. Chaque titre a été
+  retrouvé dans TMDB : `media_id` vaut 0 quand le serveur ne l'a pas, `in_list` dit qu'il est déjà
+  dans la liste, `unresolved` compte les titres cités que TMDB ne connaît pas. `context` se
+  renvoie tel quel comme tour `assistant` de la demande suivante. `403` si l'assistant n'est pas
+  ouvert au compte ou si la liste ne se remplit pas par lui, `429` une fois la limite du jour
+  atteinte, `503` sans clé TMDB, `424` quand le service d'IA refuse (clé, quota, panne) : la
+  demande n'est alors pas comptée.
+* `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
+  "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
+  seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":
+  "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable", "message", "models": ["…"],
+  "model" }` : les modèles que le service sert avec cette clé, et celui que le serveur retient.
+
+Réglages, dans `GET/PUT /api/settings` (`manage_settings`) : `list_assistant_enabled`,
+`list_assistant_provider` (`groq`, `gemini` ou `openrouter`), `list_assistant_api_key` (jamais
+renvoyée : `list_assistant_api_key_set` et `list_assistant_api_key_hint` à la place ;
+`clear_list_assistant_api_key` l'efface), `list_assistant_model`, `list_assistant_audience`
+(`all`, `admins` ou `picked`), `list_assistant_users` (les comptes choisis) et
+`list_assistant_daily_limit` (1 à 500 demandes par personne et par jour, 20 par défaut).
+Changer de `list_assistant_provider` efface la clé et le modèle du précédent. Seuls sortent du
+serveur, vers le service choisi : la conversation, le nom de la liste, ses catégories et ses
+titres.
+
 ---
 
 ### 📲 Envoyer sur un autre appareil

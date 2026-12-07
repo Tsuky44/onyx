@@ -382,6 +382,42 @@ void main() {
     expect(added.isOnServer, isTrue);
   });
 
+  test('assistant de liste : accès, proposition, ajout groupé et test', () {
+    final access =
+        ListAssistantAccess.fromJson(_contract('list_assistant_access'));
+    expect(access.available, isTrue);
+    expect(access.dailyLimit, isPositive);
+    expect(access.remaining, isPositive);
+
+    final answer = ListAssistantAnswer.fromJson(_contract('list_assistant'));
+    expect(answer.reply, 'reply-value');
+    expect(answer.context, 'context-value');
+    expect(answer.unresolved, isPositive);
+    expect(answer.remaining, isPositive);
+    final section = answer.sections.single;
+    expect(section.name, 'name-value');
+    final title = section.titles.single;
+    expect(title.tmdbId, isPositive);
+    expect(title.mediaType, WatchListMediaType.movie);
+    expect(title.title, 'title-value');
+    expect(title.year, '2020');
+    expect(title.posterPath, 'poster_path-value');
+    expect(title.isOnServer, isTrue);
+    expect(title.inList, isTrue);
+
+    final added = WatchListAddition.fromJson(_contract('watch_list_batch'));
+    expect(added.itemIds.single, isPositive);
+    expect(added.sectionIds.single, isPositive);
+
+    final tested =
+        ListAssistantTest.fromJson(_contract('list_assistant_test'));
+    expect(tested.ok, isTrue);
+    expect(tested.reason, ListAssistantTestReason.ok);
+    expect(tested.message, 'message-value');
+    expect(tested.models, ['models-value']);
+    expect(tested.model, 'model-value');
+  });
+
   // Ces deux réponses sont lues à la main, sans modèle : la clé est tout le
   // contrat.
   test('progression et jeton de révision', () {

@@ -1,0 +1,324 @@
+import 'media_request.dart';
+import 'tmdb_image_url.dart';
+import 'watch_list.dart';
+
+/// Ce que le compte peut attendre de l'assistant de liste sur ce serveur
+/// (`GET /api/list-assistant`, ADR
+/// 2026-12-07-fytroz-un-assistant-compose-une-liste).
+class ListAssistantAccess {
+  const ListAssistantAccess({
+    required this.available,
+    this.dailyLimit = 0,
+    this.remaining = 0,
+  });
+
+  /// Rien à proposer : serveur trop ancien, assistant éteint ou fermé à ce
+  /// compte.
+  static const none = ListAssistantAccess(available: false);
+
+  factory ListAssistantAccess.fromJson(Map<String, dynamic> json) =>
+      ListAssistantAccess(
+        available: json['available'] as bool? ?? false,
+        dailyLimit: (json['daily_limit'] as num?)?.toInt() ?? 0,
+        remaining: (json['remaining'] as num?)?.toInt() ?? 0,
+      );
+
+  final bool available;
+  final int dailyLimit;
+
+  /// Les demandes qu'il reste au compte aujourd'hui.
+  final int remaining;
+}
+
+/// Un titre proposé par l'assistant, déjà retrouvé dans le catalogue par le
+/// serveur : il n'en propose aucun qu'il n'a pas vérifié.
+class ListAssistantTitle {
+  const ListAssistantTitle({
+    required this.tmdbId,
+    required this.mediaType,
+    required this.title,
+    this.releaseDate,
+    this.posterPath,
+    this.mediaId = 0,
+    this.inList = false,
+  });
+
+  factory ListAssistantTitle.fromJson(Map<String, dynamic> json) =>
+      ListAssistantTitle(
+        tmdbId: (json['tmdb_id'] as num?)?.toInt() ?? 0,
+        mediaType: WatchListMediaType.parse(json['media_type'] as String?),
+        title: json['title'] as String? ?? '',
+        releaseDate: json['release_date'] as String?,
+        posterPath: json['poster_path'] as String?,
+        mediaId: (json['media_id'] as num?)?.toInt() ?? 0,
+        inList: json['in_list'] as bool? ?? false,
+      );
+
+  final int tmdbId;
+  final WatchListMediaType mediaType;
+  final String title;
+  final String? releaseDate;
+  final String? posterPath;
+
+  /// Le film ou la série du serveur ; 0 quand il ne l'a pas.
+  final int mediaId;
+
+  /// Déjà dans la liste : l'ajouter ne changerait rien.
+  final bool inList;
+
+  bool get isOnServer => mediaId > 0;
+
+  /// Ce qui distingue ce titre de tous les autres d'une proposition.
+  String get key => '${mediaType.wire}:$tmdbId';
+
+  String? get year => releaseDate != null && releaseDate!.length >= 4
+      ? releaseDate!.substring(0, 4)
+      : null;
+
+  String? get posterUrl => tmdbImageUrl(posterPath, 'w185');
+
+  ListableTitle toListable() => ListableTitle.proposed(
+        title: title,
+        mediaType: mediaType,
+        mediaId: mediaId,
+        tmdbId: tmdbId,
+        posterPath: posterPath,
+        releaseDate: releaseDate,
+      );
+
+  /// Le même titre, tel que le compagnon de demandes l'attend.
+  RequestMediaItem toRequestItem() => RequestMediaItem(
+        id: tmdbId,
+        mediaType: mediaType == WatchListMediaType.show
+            ? RequestMediaType.tv
+            : RequestMediaType.movie,
+        title: title,
+        overview: '',
+        posterPath: posterPath,
+        backdropPath: null,
+        releaseDate: releaseDate,
+        rating: 0,
+        status: RequestMediaStatus.unknown,
+      );
+}
+
+class ListAssistantSection {
+  const ListAssistantSection({required this.name, required this.titles});
+
+  factory ListAssistantSection.fromJson(Map<String, dynamic> json) =>
+      ListAssistantSection(
+        name: json['name'] as String? ?? '',
+        titles: [
+          for (final t in json['titles'] as List<dynamic>? ?? const [])
+            ListAssistantTitle.fromJson(Map<String, dynamic>.from(t as Map)),
+        ],
+      );
+
+  /// Vide pour les titres proposés hors catégorie.
+  final String name;
+  final List<ListAssistantTitle> titles;
+}
+
+/// La réponse de l'assistant à une demande : quelques mots, et une proposition
+/// que rien n'a encore écrit dans la liste.
+class ListAssistantAnswer {
+  const ListAssistantAnswer({
+    required this.reply,
+    required this.sections,
+    required this.context,
+    this.unresolved = 0,
+    this.remaining = 0,
+  });
+
+  factory ListAssistantAnswer.fromJson(Map<String, dynamic> json) =>
+      ListAssistantAnswer(
+        reply: json['reply'] as String? ?? '',
+        sections: [
+          for (final s in json['sections'] as List<dynamic>? ?? const [])
+            ListAssistantSection.fromJson(Map<String, dynamic>.from(s as Map)),
+        ],
+        context: json['context'] as String? ?? '',
+        unresolved: (json['unresolved'] as num?)?.toInt() ?? 0,
+        remaining: (json['remaining'] as num?)?.toInt() ?? 0,
+      );
+
+  final String reply;
+  final List<ListAssistantSection> sections;
+
+  /// Ce que l'app renvoie comme tour de l'assistant à la demande suivante,
+  /// pour qu'il sache ce qu'il avait proposé.
+  final String context;
+
+  /// Les titres qu'il a cités et que le catalogue ne connaît pas.
+  final int unresolved;
+  final int remaining;
+
+  Iterable<ListAssistantTitle> get titles =>
+      sections.expand((section) => section.titles);
+}
+
+/// Ce qu'un ajout groupé a créé : de quoi le défaire d'un geste.
+class WatchListAddition {
+  const WatchListAddition({required this.itemIds, required this.sectionIds});
+
+  factory WatchListAddition.fromJson(Map<String, dynamic> json) =>
+      WatchListAddition(
+        itemIds: _ints(json['item_ids']),
+        sectionIds: _ints(json['section_ids']),
+      );
+
+  final List<int> itemIds;
+  final List<int> sectionIds;
+
+  bool get isEmpty => itemIds.isEmpty && sectionIds.isEmpty;
+
+  static List<int> _ints(Object? raw) => [
+        for (final v in raw as List<dynamic>? ?? const [])
+          if (v is num) v.toInt(),
+      ];
+}
+
+/// Les services qui peuvent répondre à l'assistant de liste.
+enum ListAssistantProvider {
+  groq,
+  gemini,
+  openRouter;
+
+  static ListAssistantProvider parse(String? wire) => switch (wire) {
+        'gemini' => ListAssistantProvider.gemini,
+        'openrouter' => ListAssistantProvider.openRouter,
+        _ => ListAssistantProvider.groq,
+      };
+
+  String get wire => switch (this) {
+        ListAssistantProvider.groq => 'groq',
+        ListAssistantProvider.gemini => 'gemini',
+        ListAssistantProvider.openRouter => 'openrouter',
+      };
+
+  /// Le nom du service, qui ne se traduit pas.
+  String get label => switch (this) {
+        ListAssistantProvider.groq => 'Groq',
+        ListAssistantProvider.gemini => 'Google Gemini',
+        ListAssistantProvider.openRouter => 'OpenRouter',
+      };
+
+  /// La page où l'on crée sa clé.
+  String get keysPage => switch (this) {
+        ListAssistantProvider.groq => 'console.groq.com/keys',
+        ListAssistantProvider.gemini => 'aistudio.google.com/apikey',
+        ListAssistantProvider.openRouter => 'openrouter.ai/keys',
+      };
+}
+
+/// Qui peut ouvrir l'assistant de liste.
+enum ListAssistantAudience {
+  all,
+  admins,
+  picked;
+
+  static ListAssistantAudience parse(String? wire) => switch (wire) {
+        'admins' => ListAssistantAudience.admins,
+        'picked' => ListAssistantAudience.picked,
+        _ => ListAssistantAudience.all,
+      };
+
+  String get wire => name;
+}
+
+/// Les réglages de l'assistant de liste, lus dans ceux du serveur. La clé
+/// n'en fait jamais partie : seulement le fait qu'elle est là.
+class ListAssistantSettings {
+  const ListAssistantSettings({
+    this.enabled = false,
+    this.provider = ListAssistantProvider.groq,
+    this.apiKeySet = false,
+    this.apiKeyHint,
+    this.model = '',
+    this.audience = ListAssistantAudience.all,
+    this.users = const [],
+    this.dailyLimit = 20,
+  });
+
+  factory ListAssistantSettings.fromJson(Map<String, dynamic> json) =>
+      ListAssistantSettings(
+        enabled: json['list_assistant_enabled'] as bool? ?? false,
+        provider: ListAssistantProvider.parse(
+            json['list_assistant_provider'] as String?),
+        apiKeySet: json['list_assistant_api_key_set'] as bool? ?? false,
+        apiKeyHint: json['list_assistant_api_key_hint'] as String?,
+        model: json['list_assistant_model'] as String? ?? '',
+        audience: ListAssistantAudience.parse(
+            json['list_assistant_audience'] as String?),
+        users: [
+          for (final v
+              in json['list_assistant_users'] as List<dynamic>? ?? const [])
+            if (v is num) v.toInt(),
+        ],
+        dailyLimit: (json['list_assistant_daily_limit'] as num?)?.toInt() ?? 20,
+      );
+
+  final bool enabled;
+  final ListAssistantProvider provider;
+  final bool apiKeySet;
+  final String? apiKeyHint;
+  final String model;
+  final ListAssistantAudience audience;
+
+  /// Les comptes choisis, quand [audience] vaut [ListAssistantAudience.picked].
+  final List<int> users;
+  final int dailyLimit;
+}
+
+/// Pourquoi le test de l'assistant a réussi ou échoué.
+enum ListAssistantTestReason {
+  ok,
+  noKey,
+  invalidKey,
+  quota,
+  noModel,
+  unreachable;
+
+  static ListAssistantTestReason parse(String? wire) => switch (wire) {
+        'ok' => ListAssistantTestReason.ok,
+        'no_key' => ListAssistantTestReason.noKey,
+        'invalid_key' => ListAssistantTestReason.invalidKey,
+        'quota' => ListAssistantTestReason.quota,
+        'no_model' => ListAssistantTestReason.noModel,
+        _ => ListAssistantTestReason.unreachable,
+      };
+}
+
+/// Le résultat de `POST /api/settings/list-assistant/test` : le service
+/// répond-il avec cette clé, et quels modèles sert-il.
+class ListAssistantTest {
+  const ListAssistantTest({
+    required this.ok,
+    required this.reason,
+    this.message = '',
+    this.models = const [],
+    this.model = '',
+  });
+
+  factory ListAssistantTest.fromJson(Map<String, dynamic> json) =>
+      ListAssistantTest(
+        ok: json['ok'] as bool? ?? false,
+        reason: ListAssistantTestReason.parse(json['reason'] as String?),
+        message: json['message'] as String? ?? '',
+        models: [
+          for (final m in json['models'] as List<dynamic>? ?? const [])
+            if (m is String) m,
+        ],
+        model: json['model'] as String? ?? '',
+      );
+
+  final bool ok;
+  final ListAssistantTestReason reason;
+
+  /// La phrase du serveur, déjà dans la langue de l'app.
+  final String message;
+  final List<String> models;
+
+  /// Le modèle que le serveur retiendrait pour ce service.
+  final String model;
+}

@@ -249,6 +249,16 @@ type PublicSettings struct {
 	PlaybackLogsEnabled  bool   `json:"playback_logs_enabled"`
 	PlaybackStatsEnabled bool   `json:"playback_stats_enabled"`
 	OTPPolicy            string `json:"otp_policy"`
+	// L'assistant de liste (config/list_assistant.go).
+	ListAssistantEnabled    bool   `json:"list_assistant_enabled"`
+	ListAssistantProvider   string `json:"list_assistant_provider"`
+	ListAssistantAPIKeySet  bool   `json:"list_assistant_api_key_set"`
+	ListAssistantAPIKeyHint string `json:"list_assistant_api_key_hint,omitempty"`
+	ListAssistantModel      string `json:"list_assistant_model"`
+	// ListAssistantAudience : "all", "admins" ou "picked".
+	ListAssistantAudience   string `json:"list_assistant_audience"`
+	ListAssistantUsers      []int  `json:"list_assistant_users"`
+	ListAssistantDailyLimit int    `json:"list_assistant_daily_limit"`
 }
 
 func maskSecret(secret string) string {
@@ -267,19 +277,28 @@ func Snapshot() PublicSettings {
 	mhKey := MediaHubAPIKey()
 	tmdbKey := TMDBAPIKey()
 	fanartKey := FanartAPIKey()
+	assistant := ListAssistantSettings()
 	return PublicSettings{
-		MediaHubURL:          MediaHubURL(),
-		MediaHubAPIKeySet:    mhKey != "",
-		MediaHubAPIKeyHint:   maskSecret(mhKey),
-		RequestService:       string(RequestService()),
-		TMDBAPIKeySet:        tmdbKey != "",
-		TMDBAPIKeyHint:       maskSecret(tmdbKey),
-		TMDBLanguage:         TMDBLanguage(),
-		FanartAPIKeySet:      fanartKey != "",
-		FanartAPIKeyHint:     maskSecret(fanartKey),
-		PlaybackLogsEnabled:  PlaybackLogsEnabled(),
-		PlaybackStatsEnabled: PlaybackStatsEnabled(),
-		OTPPolicy:            string(OTPPolicy()),
+		ListAssistantEnabled:    assistant.Enabled,
+		ListAssistantProvider:   assistant.Provider,
+		ListAssistantAPIKeySet:  assistant.APIKey != "",
+		ListAssistantAPIKeyHint: maskSecret(assistant.APIKey),
+		ListAssistantModel:      assistant.Model,
+		ListAssistantAudience:   assistant.Audience,
+		ListAssistantUsers:      assistant.Users,
+		ListAssistantDailyLimit: assistant.DailyLimit,
+		MediaHubURL:             MediaHubURL(),
+		MediaHubAPIKeySet:       mhKey != "",
+		MediaHubAPIKeyHint:      maskSecret(mhKey),
+		RequestService:          string(RequestService()),
+		TMDBAPIKeySet:           tmdbKey != "",
+		TMDBAPIKeyHint:          maskSecret(tmdbKey),
+		TMDBLanguage:            TMDBLanguage(),
+		FanartAPIKeySet:         fanartKey != "",
+		FanartAPIKeyHint:        maskSecret(fanartKey),
+		PlaybackLogsEnabled:     PlaybackLogsEnabled(),
+		PlaybackStatsEnabled:    PlaybackStatsEnabled(),
+		OTPPolicy:               string(OTPPolicy()),
 	}
 }
 
@@ -301,6 +320,16 @@ type UpdateRequest struct {
 	// OTPPolicy : une des valeurs d'otp.Policy. Le handler refuse les autres
 	// avant d'arriver ici.
 	OTPPolicy *string `json:"otp_policy"`
+	// L'assistant de liste. Changer de fournisseur sans donner de clé efface
+	// celle de l'ancien (applyListAssistant).
+	ListAssistantEnabled     *bool   `json:"list_assistant_enabled"`
+	ListAssistantProvider    *string `json:"list_assistant_provider"`
+	ListAssistantAPIKey      *string `json:"list_assistant_api_key"`
+	ClearListAssistantAPIKey bool    `json:"clear_list_assistant_api_key"`
+	ListAssistantModel       *string `json:"list_assistant_model"`
+	ListAssistantAudience    *string `json:"list_assistant_audience"`
+	ListAssistantUsers       *[]int  `json:"list_assistant_users"`
+	ListAssistantDailyLimit  *int    `json:"list_assistant_daily_limit"`
 }
 
 // ApplyUpdate persists partial updates and returns the new public snapshot.
@@ -321,6 +350,13 @@ func ApplyUpdate(req UpdateRequest) (PublicSettings, error) {
 		if service, ok = mediahub.ParseService(*req.RequestService); !ok {
 			return PublicSettings{}, ErrInvalidRequestService
 		}
+	}
+
+	if err := checkListAssistant(req); err != nil {
+		return PublicSettings{}, err
+	}
+	if err := applyListAssistant(req); err != nil {
+		return PublicSettings{}, err
 	}
 
 	if req.RequestService != nil {

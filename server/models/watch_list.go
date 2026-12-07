@@ -150,3 +150,11 @@ type WatchListsResponse struct {
 	Mine   []WatchList `json:"mine"`
 	Shared []WatchList `json:"shared"`
 }
+
+// WatchListBatch est ce qu'un ajout groupé a créé : les titres entrés dans la
+// liste et les catégories nouvelles. C'est ce qu'une annulation renvoie tel
+// quel pour le défaire.
+type WatchListBatch struct {
+	ItemIDs    []int `json:"item_ids"`
+	SectionIDs []int `json:"section_ids"`
+}

@@ -139,6 +139,28 @@ mixin _LibraryAdminEndpoints {
     return MediaHubLinkTest.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Le serveur interroge le service de l'assistant avec la clé donnée, ou
+  /// celle enregistrée quand elle est vide, et dit les modèles qu'il sert.
+  Future<ListAssistantTest> testListAssistant({
+    required ListAssistantProvider provider,
+    String? apiKey,
+    String? model,
+  }) async {
+    final response = await _dio.post(
+      '/api/settings/list-assistant/test',
+      data: {
+        'provider': provider.wire,
+        if (apiKey != null && apiKey.isNotEmpty) 'api_key': apiKey,
+        if (model != null && model.isNotEmpty) 'model': model,
+      },
+      options: Options(extra: const {
+        ApiClient.receiveTimeoutKey: Duration(seconds: 60),
+      }),
+    );
+    return ListAssistantTest.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
   Future<ServerSettings> updateServerSettings({
     String? mediaHubUrl,
     String? mediaHubApiKey,
@@ -152,6 +174,14 @@ mixin _LibraryAdminEndpoints {
     bool? playbackLogsEnabled,
     bool? playbackStatsEnabled,
     OtpPolicy? otpPolicy,
+    bool? listAssistantEnabled,
+    ListAssistantProvider? listAssistantProvider,
+    String? listAssistantApiKey,
+    bool clearListAssistantApiKey = false,
+    String? listAssistantModel,
+    ListAssistantAudience? listAssistantAudience,
+    List<int>? listAssistantUsers,
+    int? listAssistantDailyLimit,
   }) async {
     final response = await _dio.put('/api/settings', data: {
       if (mediaHubUrl != null) 'mediahub_url': mediaHubUrl,
@@ -168,6 +198,21 @@ mixin _LibraryAdminEndpoints {
       if (playbackStatsEnabled != null)
         'playback_stats_enabled': playbackStatsEnabled,
       if (otpPolicy != null) 'otp_policy': otpPolicy.wire,
+      if (listAssistantEnabled != null)
+        'list_assistant_enabled': listAssistantEnabled,
+      if (listAssistantProvider != null)
+        'list_assistant_provider': listAssistantProvider.wire,
+      if (listAssistantApiKey != null)
+        'list_assistant_api_key': listAssistantApiKey,
+      if (clearListAssistantApiKey) 'clear_list_assistant_api_key': true,
+      if (listAssistantModel != null)
+        'list_assistant_model': listAssistantModel,
+      if (listAssistantAudience != null)
+        'list_assistant_audience': listAssistantAudience.wire,
+      if (listAssistantUsers != null)
+        'list_assistant_users': listAssistantUsers,
+      if (listAssistantDailyLimit != null)
+        'list_assistant_daily_limit': listAssistantDailyLimit,
     });
     return ServerSettings.fromJson(response.data as Map<String, dynamic>);
   }

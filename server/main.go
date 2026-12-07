@@ -200,6 +200,9 @@ func main() {
 	// Le test de la clé TMDB (ADR-0164) fait appeler TMDB au serveur avec une
 	// clé saisie : manage_settings, comme l'écriture de cette clé.
 	router.POST("/api/settings/tmdb/test", handlers.RequirePermission(models.PermManageSettings, handlers.TestTMDBKey))
+	// Le test de l'assistant de liste fait appeler au serveur un fournisseur de
+	// modèles avec une clé saisie : manage_settings, comme l'écriture de la clé.
+	router.POST("/api/settings/list-assistant/test", handlers.RequirePermission(models.PermManageSettings, handlers.TestListAssistant))
 
 	// L'assistant du premier lancement (ADR-0164) : où en est l'installation,
 	// et « c'est terminé ». Elles ne montrent que des booléens et des
@@ -253,6 +256,16 @@ func main() {
 	router.GET("/api/list-people", handlers.RequireAuth(handlers.ListWatchListPeople))
 	router.PUT("/api/lists/:id/members/:user", handlers.RequireAuth(handlers.AddWatchListMember))
 	router.DELETE("/api/lists/:id/members/:user", handlers.RequireAuth(handlers.RemoveWatchListMember))
+	// L'assistant de liste et l'ajout groupé (ADR
+	// 2026-12-07-fytroz-un-assistant-compose-une-liste). Tout compte connecté :
+	// c'est le réglage de l'assistant qui dit à qui il répond, et le package
+	// watchlists qui dit quelle liste se remplit. Une demande appelle un
+	// fournisseur avec la clé du serveur : la limite par personne et par jour
+	// la borne.
+	router.GET("/api/list-assistant", handlers.RequireAuth(handlers.GetListAssistantAccess))
+	router.POST("/api/lists/:id/assistant", handlers.RequireAuth(handlers.AskListAssistant))
+	router.POST("/api/lists/:id/batch", handlers.RequireAuth(handlers.AddWatchListBatch))
+	router.POST("/api/lists/:id/batch/undo", handlers.RequireAuth(handlers.UndoWatchListBatch))
 
 	// Réglages de lecture du compte (saut d'intro, langue audio), partagés par
 	// tous ses appareils. Chacun ne lit et n'écrit que les siens. Voir ADR-0043.

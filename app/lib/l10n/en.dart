@@ -3775,4 +3775,162 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} title filed in “{1}”',
   '{0} titres rangés dans « {1} »':
       '{0} titles filed in “{1}”',
+  'Impossible d’ajouter ce titre.':
+      'This title couldn’t be added.',
+  'Impossible de retirer ce titre.':
+      'This title couldn’t be removed.',
+  'Derniers ajouts du serveur':
+      'Latest additions on the server',
+  'Sur ton serveur':
+      'On your server',
+  'Dans le catalogue':
+      'In the catalogue',
+  'Ajouter à « {0} »':
+      'Add to “{0}”',
+  'Rechercher un film ou une série':
+      'Search for a film or a series',
+  'Chaque « + » ajoute le titre tout de suite.':
+      'Each “+” adds the title right away.',
+  'Déjà dans la liste':
+      'Already in the list',
+  'Ajouter à la liste':
+      'Add to the list',
+  'Choisir la catégorie':
+      'Choose the category',
+  'Ranger dans : {0}':
+      'File in: {0}',
+  'Aucun titre ne correspond à cette recherche.':
+      'No title matches this search.',
+  'Cherche un film ou une série pour l’ajouter.':
+      'Search for a film or a series to add it.',
+  '{0} titre ajouté':
+      '{0} title added',
+  '{0} titres ajoutés':
+      '{0} titles added',
+  'Limite du jour atteinte. Elle se remet à zéro demain.':
+      'Daily limit reached. It resets tomorrow.',
+  'Les titres sont vérifiés dans le catalogue avant d’être proposés.':
+      'Titles are checked against the catalogue before being suggested.',
+  'Assistant de liste':
+      'List assistant',
+  'Ne travaille que sur « {0} »':
+      'Only works on “{0}”',
+  'Tous les films Marvel dans l’ordre de sortie':
+      'Every Marvel film in release order',
+  'Les films du Studio Ghibli, par année':
+      'Studio Ghibli films, by year',
+  'Dix séries de science-fiction à ne pas manquer':
+      'Ten science fiction series not to miss',
+  'Décris la liste que tu veux : une saga dans l’ordre, un réalisateur, un thème. Je propose les titres, rangés par catégorie, et tu gardes ceux que tu veux.':
+      'Describe the list you want: a saga in order, a director, a theme. I suggest the titles, sorted by category, and you keep the ones you want.',
+  'Je n’ai trouvé aucun titre à proposer pour cette demande.':
+      'I found no title to suggest for this request.',
+  'L’assistant cherche et vérifie les titres…':
+      'The assistant is searching and checking the titles…',
+  'Décris ce que tu veux dans cette liste':
+      'Describe what you want in this list',
+  'Envoyer':
+      'Send',
+  '{0} film demandé':
+      '{0} film requested',
+  '{0} films demandés':
+      '{0} films requested',
+  '{0} demande a échoué':
+      '{0} request failed',
+  '{0} demandes ont échoué':
+      '{0} requests failed',
+  '{0} demande restante aujourd’hui · les titres sont vérifiés dans le catalogue.':
+      '{0} request left today · titles are checked against the catalogue.',
+  '{0} demandes restantes aujourd’hui · les titres sont vérifiés dans le catalogue.':
+      '{0} requests left today · titles are checked against the catalogue.',
+  '{0} sur le serveur, {1} à demander':
+      '{0} on the server, {1} to request',
+  'Proposition remplacée · {0}':
+      'Suggestion replaced · {0}',
+  'Ajouté à la liste':
+      'Added to the list',
+  '{0} catégorie':
+      '{0} category',
+  '{0} catégories':
+      '{0} categories',
+  '{0} titre cité n’a pas été retrouvé dans le catalogue.':
+      '{0} title mentioned wasn’t found in the catalogue.',
+  '{0} titres cités n’ont pas été retrouvés dans le catalogue.':
+      '{0} titles mentioned weren’t found in the catalogue.',
+  'Demander le film absent':
+      'Request the missing film',
+  'Demander les {0} films absents':
+      'Request the {0} missing films',
+  'Ajouter {0} titre à la liste':
+      'Add {0} title to the list',
+  'Ajouter {0} titres à la liste':
+      'Add {0} titles to the list',
+  'L’assistant n’a pas répondu. Réessayez dans un instant.':
+      'The assistant didn’t answer. Try again in a moment.',
+  'Impossible d’ajouter ces titres.':
+      'These titles couldn’t be added.',
+  'Impossible d’annuler cet ajout.':
+      'This addition couldn’t be undone.',
+  'Assistant de liste enregistré.':
+      'List assistant saved.',
+  'Gratuit, sans carte bancaire, avec un quota par jour. Le plus simple à régler.':
+      'Free, no credit card, with a daily quota. The easiest to set up.',
+  'Palier gratuit de Google. Dans l’Espace économique européen, en Suisse et au Royaume-Uni, ses conditions réservent aux offres payantes une app ouverte à d’autres personnes.':
+      'Google’s free tier. In the European Economic Area, Switzerland and the United Kingdom, its terms restrict an app open to other people to paid plans.',
+  'Passe par les modèles gratuits d’OpenRouter, avec un quota par jour.':
+      'Uses OpenRouter’s free models, with a daily quota.',
+  'Le service répond avec cette clé.':
+      'The service answers with this key.',
+  'Le service refuse cette clé.':
+      'The service rejects this key.',
+  'Le quota de cette clé est épuisé pour le moment.':
+      'This key’s quota is used up for now.',
+  'Le service ne propose aucun modèle utilisable avec cette clé.':
+      'The service offers no usable model with this key.',
+  'Le serveur n’arrive pas à joindre le service.':
+      'The server can’t reach the service.',
+  'Dans une liste, on décrit ce qu’on veut y mettre et l’assistant propose les titres. Il lui faut la clé d’un service d’IA, gratuite chez ceux proposés ici.':
+      'In a list, you describe what you want in it and the assistant suggests the titles. It needs a key from an AI service, free with the ones offered here.',
+  'Ce serveur est trop ancien pour l’assistant de liste. Mettez-le à jour.':
+      'This server is too old for the list assistant. Update it.',
+  'Activer l’assistant de liste':
+      'Enable the list assistant',
+  'Le bouton « Assistant » n’apparaît dans aucune liste.':
+      'The “Assistant” button doesn’t appear in any list.',
+  'Le bouton « Assistant » apparaît dans les listes.':
+      'The “Assistant” button appears in lists.',
+  'Il manque encore une clé enregistrée : le bouton reste caché.':
+      'A saved key is still missing: the button stays hidden.',
+  'Ce qui sort du serveur : la demande tapée, le nom de la liste, ses catégories et ses titres. Ni les comptes, ni l’historique, ni les fichiers. Changer de service efface la clé du précédent.':
+      'What leaves the server: the typed request, the list’s name, its categories and its titles. No accounts, no history, no files. Switching service erases the previous one’s key.',
+  'Créer une clé : {0}':
+      'Create a key: {0}',
+  'Clé d’API':
+      'API key',
+  'Modèle':
+      'Model',
+  'Qui peut l’utiliser':
+      'Who can use it',
+  'Un administrateur peut toujours l’ouvrir. Chacun ne l’utilise que dans les listes qu’il peut remplir.':
+      'An administrator can always open it. Everyone only uses it in the lists they can fill.',
+  'Ouvert à':
+      'Open to',
+  'Administrateurs':
+      'Administrators',
+  'Personnes choisies':
+      'Chosen people',
+  'Limite par personne':
+      'Limit per person',
+  'Moins de demandes par jour':
+      'Fewer requests per day',
+  'Plus de demandes par jour':
+      'More requests per day',
+  '{0} demande par jour':
+      '{0} request per day',
+  '{0} demandes par jour':
+      '{0} requests per day',
+  'Assistant':
+      'Assistant',
+  'Ajouter des titres':
+      'Add titles',
 };

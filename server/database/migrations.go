@@ -1009,6 +1009,25 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_watch_list_items_section ON watch_list_items(section_id);`,
 		},
 	},
+	{
+		id:   39,
+		name: "list assistant usage",
+		// Voir l'ADR 2026-12-07-fytroz-un-assistant-compose-une-liste. Les
+		// demandes à l'assistant de liste, par compte et par jour : la clé du
+		// fournisseur est celle du serveur, la limite par personne empêche un
+		// seul compte d'en vider le quota. day est la date locale
+		// (« 2026-12-07 ») ; les jours passés sont effacés à la première
+		// demande du jour.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS list_assistant_usage (
+				user_id INTEGER NOT NULL,
+				day TEXT NOT NULL,
+				requests INTEGER NOT NULL DEFAULT 0,
+				PRIMARY KEY (user_id, day),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

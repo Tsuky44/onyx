@@ -566,6 +566,25 @@ class ListableTitle {
         releaseDate: item.releaseDate,
       );
 
+  /// Un titre que l'assistant de liste propose : celui du serveur quand il
+  /// l'a ([mediaId]), sinon celui du catalogue.
+  factory ListableTitle.proposed({
+    required String title,
+    required WatchListMediaType mediaType,
+    int mediaId = 0,
+    int tmdbId = 0,
+    String? posterPath,
+    String? releaseDate,
+  }) =>
+      ListableTitle._(
+        title: title,
+        mediaId: mediaId,
+        tmdbId: tmdbId,
+        mediaType: mediaType,
+        posterPath: posterPath,
+        releaseDate: releaseDate,
+      );
+
   final String title;
   final int mediaId;
   final int tmdbId;

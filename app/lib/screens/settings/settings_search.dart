@@ -303,6 +303,12 @@ List<_Setting> _settings(Permissions p) {
           tr('Mesurer la lecture'), 'metrics mesures debit cadence decodeur'),
       _s(SettingsSections.announcement, tr('Message'),
           tr('Message aux utilisateurs'), 'annonce banniere publier'),
+      _s(
+          SettingsSections.listAssistant,
+          tr('Assistant de liste'),
+          tr('Activer l’assistant de liste'),
+          'ia ai assistant liste groq gemini openrouter cle api key quota '
+          'limite'),
     ],
     if (p.manageLibrary) ...[
       _s(SettingsSections.library, tr('Analyse'),

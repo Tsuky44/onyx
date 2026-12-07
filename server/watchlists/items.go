@@ -176,47 +176,9 @@ func (s *Store) add(viewerID, listID int, resolve func(querier) (identity, snaps
 		return models.WatchListItem{}, err
 	}
 
-	existing, err := findItem(tx, listID, id)
+	existing, _, err := s.insert(tx, listID, id, snap)
 	if err != nil {
 		return models.WatchListItem{}, err
-	}
-	if existing == 0 {
-		var count int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM watch_list_items WHERE list_id = ?`, listID).Scan(&count); err != nil {
-			return models.WatchListItem{}, fmt.Errorf("count watch list items: %w", err)
-		}
-		if count >= MaxItemsPerList {
-			return models.WatchListItem{}, ErrTooMany
-		}
-		var mediaID interface{}
-		if id.mediaID > 0 {
-			mediaID = id.mediaID
-		}
-		now := s.nowMillis()
-		res, err := tx.Exec(`
-			INSERT INTO watch_list_items (list_id, media_type, media_id, tmdb_id, title, poster_url, release_date, added_at, position)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?,
-				(SELECT COALESCE(MAX(position), 0) + 1 FROM watch_list_items WHERE list_id = ?))`,
-			listID, id.mediaType, mediaID, id.tmdbID, snap.title, snap.posterURL, snap.releaseDate, now, listID)
-		switch {
-		case isUniqueViolation(err):
-			// Un autre appareil vient d'ajouter le même titre : SQLite n'a
-			// annulé que cette instruction, l'élément qu'il a rangé se relit.
-			if existing, err = findItem(tx, listID, id); err != nil {
-				return models.WatchListItem{}, err
-			}
-		case err != nil:
-			return models.WatchListItem{}, fmt.Errorf("insert watch list item: %w", err)
-		default:
-			itemID, err := res.LastInsertId()
-			if err != nil {
-				return models.WatchListItem{}, fmt.Errorf("watch list item id: %w", err)
-			}
-			existing = int(itemID)
-		}
-		if _, err := tx.Exec(`UPDATE watch_lists SET updated_at = ? WHERE id = ?`, now, listID); err != nil {
-			return models.WatchListItem{}, fmt.Errorf("touch watch list: %w", err)
-		}
 	}
 
 	items, err := s.items(tx, listID, existing)
@@ -230,6 +192,54 @@ func (s *Store) add(viewerID, listID int, resolve func(querier) (identity, snaps
 		return models.WatchListItem{}, fmt.Errorf("add watch list item: commit: %w", err)
 	}
 	return items[0], nil
+}
+
+// insert range un titre à la fin de la liste, hors catégorie, et dit s'il vient
+// d'y entrer : un titre déjà présent rend son élément, sans rien écrire.
+func (s *Store) insert(tx *sql.Tx, listID int, id identity, snap snapshot) (int, bool, error) {
+	existing, err := findItem(tx, listID, id)
+	if err != nil || existing != 0 {
+		return existing, false, err
+	}
+	var count int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM watch_list_items WHERE list_id = ?`, listID).Scan(&count); err != nil {
+		return 0, false, fmt.Errorf("count watch list items: %w", err)
+	}
+	if count >= MaxItemsPerList {
+		return 0, false, ErrTooMany
+	}
+	var mediaID interface{}
+	if id.mediaID > 0 {
+		mediaID = id.mediaID
+	}
+	now := s.nowMillis()
+	created := true
+	res, err := tx.Exec(`
+		INSERT INTO watch_list_items (list_id, media_type, media_id, tmdb_id, title, poster_url, release_date, added_at, position)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?,
+			(SELECT COALESCE(MAX(position), 0) + 1 FROM watch_list_items WHERE list_id = ?))`,
+		listID, id.mediaType, mediaID, id.tmdbID, snap.title, snap.posterURL, snap.releaseDate, now, listID)
+	switch {
+	case isUniqueViolation(err):
+		// Un autre appareil vient d'ajouter le même titre : SQLite n'a
+		// annulé que cette instruction, l'élément qu'il a rangé se relit.
+		created = false
+		if existing, err = findItem(tx, listID, id); err != nil {
+			return 0, false, err
+		}
+	case err != nil:
+		return 0, false, fmt.Errorf("insert watch list item: %w", err)
+	default:
+		itemID, err := res.LastInsertId()
+		if err != nil {
+			return 0, false, fmt.Errorf("watch list item id: %w", err)
+		}
+		existing = int(itemID)
+	}
+	if _, err := tx.Exec(`UPDATE watch_lists SET updated_at = ? WHERE id = ?`, now, listID); err != nil {
+		return 0, false, fmt.Errorf("touch watch list: %w", err)
+	}
+	return existing, created, nil
 }
 
 // findItem renvoie l'élément de la liste qui porte ce titre, 0 s'il n'y est
