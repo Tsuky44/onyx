@@ -6,6 +6,7 @@ import '../../../models/calendar.dart';
 import '../../../providers/calendar_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
+import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import '../../../tv/nav/tv_focusable.dart';
 import '../../../tv/nav/tv_region.dart';
@@ -74,63 +75,68 @@ class CalendarDisplayView extends StatelessWidget {
 
     final pad = AppLayout.pagePadding(context);
 
-    return TvRegion.sections(
-      child: CustomScrollView(
-        scrollCacheExtent: AppLayout.imageCacheExtent(context),
-        slivers: [
-          SliverToBoxAdapter(
-            child: TvRegion.section(
-              id: 'calendar-hero',
-              child: _DisplayHero(
-                entry: hero,
-                today: today,
-                topInset: topInset,
-                horizontalPadding: pad,
-              ),
+    // Un onglet, pas une fiche : le parcours ordinaire de l'accueil, sans
+    // `TvRegion.sections`. Seul le bandeau en était une section, et Haut et
+    // Bas n'atteignent rien hors d'une section (ADR-0128) : le focus restait
+    // sur ses boutons, les rangées étaient hors d'atteinte et Haut ne
+    // remontait plus aux onglets (ADR 2026-12-04-fytroz-a-venir-a-la-telecommande).
+    return CustomScrollView(
+      scrollCacheExtent: AppLayout.imageCacheExtent(context),
+      slivers: [
+        SliverToBoxAdapter(
+          // L'entrée de la page tant qu'il est à l'écran, comme le bandeau
+          // de l'accueil : Bas depuis les onglets arrive sur son premier
+          // bouton.
+          child: TvRegion.slide(
+            child: _DisplayHero(
+              entry: hero,
+              today: today,
+              topInset: topInset,
+              horizontalPadding: pad,
             ),
           ),
-          if (thisWeek.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _DisplayRail(
-                id: 'calendar-this-week',
-                title: tr('Cette semaine'),
-                range: CalendarFormat.rangeLabel(
-                  today,
-                  today.add(const Duration(days: 6)),
-                ),
-                entries: thisWeek,
-                today: today,
-                horizontalPadding: pad,
+        ),
+        if (thisWeek.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _DisplayRail(
+              id: 'calendar-this-week',
+              title: tr('Cette semaine'),
+              range: CalendarFormat.rangeLabel(
+                today,
+                today.add(const Duration(days: 6)),
               ),
+              entries: thisWeek,
+              today: today,
+              horizontalPadding: pad,
             ),
-          if (nextWeek.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _DisplayRail(
-                id: 'calendar-next-week',
-                title: tr('La semaine prochaine'),
-                range: CalendarFormat.rangeLabel(
-                  today.add(const Duration(days: 7)),
-                  today.add(const Duration(days: 13)),
-                ),
-                entries: nextWeek,
-                today: today,
-                horizontalPadding: pad,
+          ),
+        if (nextWeek.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _DisplayRail(
+              id: 'calendar-next-week',
+              title: tr('La semaine prochaine'),
+              range: CalendarFormat.rangeLabel(
+                today.add(const Duration(days: 7)),
+                today.add(const Duration(days: 13)),
               ),
+              entries: nextWeek,
+              today: today,
+              horizontalPadding: pad,
             ),
-          if (later.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _DisplayRail(
-                id: 'calendar-later',
-                title: tr('Plus tard'),
-                range: '',
-                entries: later,
-                today: today,
-                horizontalPadding: pad,
-              ),
+          ),
+        if (later.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _DisplayRail(
+              id: 'calendar-later',
+              title: tr('Plus tard'),
+              range: '',
+              entries: later,
+              today: today,
+              horizontalPadding: pad,
             ),
-          const SliverScrollEnd(),
-        ],
-      ),
+          ),
+        const SliverScrollEnd(),
+      ],
     );
   }
 }
@@ -150,6 +156,34 @@ class _DisplayHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      // Le bandeau est le haut de la page : la télécommande qui y revient
+      // le revoit en entier. Ses boutons, de Material, n'étaient ramenés
+      // qu'au bord de l'écran, le titre resté sous la barre des onglets.
+      onFocusChange: (focused) {
+        if (focused) _showFromTop(context);
+      },
+      child: _buildHero(context),
+    );
+  }
+
+  /// Ramène la page tout en haut, à l'allure d'un pas de focus.
+  void _showFromTop(BuildContext context) {
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position == null || !position.hasPixels) return;
+    final top = position.minScrollExtent;
+    if (position.pixels == top) return;
+    final duration = AppMotion.move(context);
+    if (duration == Duration.zero) {
+      position.jumpTo(top);
+    } else {
+      position.animateTo(top, duration: duration, curve: AppMotion.curve);
+    }
+  }
+
+  Widget _buildHero(BuildContext context) {
     final daysLeft = entry.date.difference(today).inDays;
     final big = daysLeft <= 0 ? tr('Jour J') : tr('J-{0}', [daysLeft]);
     final hue = entry.hue;

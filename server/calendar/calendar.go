@@ -151,6 +151,9 @@ type Movie struct {
 	// ReleaseType vaut « digital », « physical » ou « theatrical » : la
 	// sortie qu'on retient, celle qui permet de le voir chez soi d'abord.
 	ReleaseType string
+	// Releases : la première sortie de chaque canal, pour dire pourquoi un
+	// film demandé n'a pas encore de release (en salle, pas encore chez soi).
+	Releases ReleaseDays
 }
 
 // Presence est ce que la bibliothèque détient déjà, pour dire « Disponible »

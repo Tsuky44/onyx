@@ -160,7 +160,8 @@ func (s *Store) AddCatalogTitle(viewerID, listID int, t CatalogTitle) (models.Wa
 
 // add range un titre dans une liste que le compte peut remplir (la sienne, ou
 // une où il est invité). Un titre déjà présent n'est pas doublé : l'élément
-// existant est renvoyé tel quel.
+// existant est renvoyé tel quel. Un nouveau titre arrive hors catégorie, à la
+// fin de l'ordre de la liste.
 func (s *Store) add(viewerID, listID int, resolve func(querier) (identity, snapshot, error)) (models.WatchListItem, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -193,9 +194,10 @@ func (s *Store) add(viewerID, listID int, resolve func(querier) (identity, snaps
 		}
 		now := s.nowMillis()
 		res, err := tx.Exec(`
-			INSERT INTO watch_list_items (list_id, media_type, media_id, tmdb_id, title, poster_url, release_date, added_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			listID, id.mediaType, mediaID, id.tmdbID, snap.title, snap.posterURL, snap.releaseDate, now)
+			INSERT INTO watch_list_items (list_id, media_type, media_id, tmdb_id, title, poster_url, release_date, added_at, position)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?,
+				(SELECT COALESCE(MAX(position), 0) + 1 FROM watch_list_items WHERE list_id = ?))`,
+			listID, id.mediaType, mediaID, id.tmdbID, snap.title, snap.posterURL, snap.releaseDate, now, listID)
 		switch {
 		case isUniqueViolation(err):
 			// Un autre appareil vient d'ajouter le même titre : SQLite n'a

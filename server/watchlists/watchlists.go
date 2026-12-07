@@ -46,6 +46,8 @@ var (
 	// ErrTooMany : la borne de listes du compte ou d'éléments de la liste
 	// est atteinte.
 	ErrTooMany = errors.New("watch list limit reached")
+	// ErrDuplicate : la liste a déjà une catégorie de ce nom.
+	ErrDuplicate = errors.New("watch list section name already used")
 )
 
 const (
@@ -59,6 +61,10 @@ const (
 	// MaxMembersPerList borne les invités d'une liste : qui peut écrire dans
 	// une liste doit rester une poignée de personnes.
 	MaxMembersPerList = 50
+	// MaxSectionsPerList et MaxSectionNameRunes bornent les catégories d'une
+	// liste : au-delà, ce n'est plus un rangement.
+	MaxSectionsPerList  = 50
+	MaxSectionNameRunes = 60
 	// maxSharedLists borne la page des listes des autres : au-delà, elle ne
 	// se lirait plus.
 	maxSharedLists = 500

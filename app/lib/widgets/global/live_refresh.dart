@@ -20,6 +20,7 @@ class LiveRefresh extends StatefulWidget {
     required this.onRefresh,
     required this.child,
     this.active = true,
+    this.onReturn = false,
     this.interval = const Duration(seconds: 5),
   });
 
@@ -27,6 +28,11 @@ class LiveRefresh extends StatefulWidget {
 
   /// Faux : rien à suivre, la minuterie s'arrête.
   final bool active;
+
+  /// Vrai : le retour sur l'écran relit même quand [active] est faux. Une
+  /// liste où rien n'est en route a pu changer pendant qu'on regardait
+  /// ailleurs, et rien d'autre ne la relirait.
+  final bool onReturn;
   final Duration interval;
   final Widget child;
 
@@ -45,7 +51,9 @@ class _LiveRefreshState extends State<LiveRefresh>
 
   @override
   void didChangeOnScreen(bool onScreen) {
-    if (onScreen && _seen && widget.active) unawaited(_tick());
+    if (onScreen && _seen && (widget.active || widget.onReturn)) {
+      unawaited(_tick());
+    }
     if (onScreen) _seen = true;
     _sync();
   }

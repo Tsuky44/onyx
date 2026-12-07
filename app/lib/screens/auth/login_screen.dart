@@ -22,7 +22,7 @@ import '../../widgets/global/otp_code_dialog.dart';
 import 'login_password_field.dart';
 import '../shared_link/shared_link_guest.dart';
 import 'phone_sign_in_panel.dart';
-import '../../services/tv_link_host.dart';
+import 'widgets/phone_sign_in_split.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
 
@@ -202,75 +202,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Whether this screen offers the QR sign-in at all.
   ///
-  /// Not on a phone: the phone is what scans. Not on a television either, which
-  /// has its own linking screen and reaches this form only as the fallback —
-  /// except the LG television, whose page cannot run that screen and gets the
-  /// server pairing here instead (ADR-0076).
-  bool _offersPhoneSignIn(BuildContext context) {
-    final tv = TvScope.of(context);
-    if (tv && TvLinkHost.isSupported) return false;
-    if (_mode != _LoginMode.signIn) return false;
-    return tv ||
-        AppPlatform.isDesktop ||
-        MediaQuery.sizeOf(context).shortestSide >= 600;
-  }
+  /// The QR sits beside the sign-in form only: creating an account or asking
+  /// for one has nothing a phone could deliver.
+  bool _offersPhoneSignIn(BuildContext context) =>
+      _mode == _LoginMode.signIn && PhoneSignInSplit.offeredOn(context);
 
-  /// The form alone, or the form beside the QR — side by side when there is
-  /// room, the QR under the form when there is not.
+  /// The form alone, or the form with the QR (`PhoneSignInSplit`).
   Widget _layout(BuildContext context, Widget form) {
-    if (!_offersPhoneSignIn(context)) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: form,
-      );
-    }
-
-    final panel = PhoneSignInPanel(
-      serverUrl: _pairingServer,
-      probing: _probing,
-    );
-
-    if (MediaQuery.sizeOf(context).width >= 880) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: form,
-            ),
-          ),
-          const SizedBox(width: 48),
-          Container(width: 1, height: 300, color: AppColors.glassBorder),
-          const SizedBox(width: 48),
-          SizedBox(width: 280, child: panel),
-        ],
-      );
-    }
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          form,
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              Expanded(child: Divider(color: AppColors.glassBorder)),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Text('ou',
-                    style: TextStyle(color: AppColors.textMuted)),
-              ),
-              Expanded(child: Divider(color: AppColors.glassBorder)),
-            ],
-          ),
-          const SizedBox(height: 24),
-          panel,
-        ],
-      ),
+    return PhoneSignInSplit(
+      form: form,
+      panel: _offersPhoneSignIn(context)
+          ? PhoneSignInPanel(serverUrl: _pairingServer, probing: _probing)
+          : null,
     );
   }
 

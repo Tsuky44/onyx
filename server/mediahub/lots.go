@@ -39,6 +39,10 @@ type Lot struct {
 	// encore en route (Posters). Le compagnon ne la donne pas toujours :
 	// MediaHub avec sorraa n'en a aucune. Vide tant qu'elle n'est pas lue.
 	ReleaseDate string `json:"releaseDate,omitempty"`
+	// AwaitingRelease : la raison d'attente est une sortie à venir, pas une
+	// recherche sans résultat. Pour le serveur, qui précise la raison ; l'app
+	// lit Waiting.
+	AwaitingRelease bool `json:"-"`
 	// Note est le motif d'un refus.
 	Note      *string `json:"note,omitempty"`
 	Requester string  `json:"requester,omitempty"`
@@ -151,6 +155,7 @@ func GroupLots(rows []Request) []Lot {
 		}
 		if lot.Waiting == nil {
 			lot.Waiting = row.Waiting
+			lot.AwaitingRelease = row.Waiting != nil && row.AwaitingRelease
 		}
 		if lot.Note == nil && row.Status == "declined" {
 			lot.Note = row.Note

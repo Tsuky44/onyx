@@ -21,6 +21,7 @@ class WatchListsProvider extends ChangeNotifier {
   bool? _supported;
   bool _supportsMembers = false;
   bool _supportsMemberRoles = false;
+  bool _supportsSections = false;
   WatchListsOverview? _overview;
   bool _isLoading = false;
   String? _errorMessage;
@@ -42,6 +43,10 @@ class WatchListsProvider extends ChangeNotifier {
   /// Le serveur annonce `watch_list_member_roles` : la feuille de partage
   /// propose d'inviter à voir seulement (ADR-0129).
   bool get supportsMemberRoles => _supportsMemberRoles;
+
+  /// Le serveur annonce `watch_list_sections` : « Organiser » et « Ranger
+  /// dans… » ne se montrent qu'à cette condition.
+  bool get supportsSections => _supportsSections;
   bool get hasLoaded => _overview != null;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -68,6 +73,13 @@ class WatchListsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pour les tests d'écran : un serveur qui range ses listes par catégories.
+  @visibleForTesting
+  void debugMarkSections() {
+    _supportsSections = true;
+    notifyListeners();
+  }
+
   /// Vide les listes du serveur précédent, chargements en cours compris, puis
   /// relit celles du nouveau. Voir [HomeProvider.reset].
   void reset() {
@@ -78,6 +90,7 @@ class WatchListsProvider extends ChangeNotifier {
     _supported = null;
     _supportsMembers = false;
     _supportsMemberRoles = false;
+    _supportsSections = false;
     _overview = null;
     _isLoading = false;
     _errorMessage = null;
@@ -115,6 +128,9 @@ class WatchListsProvider extends ChangeNotifier {
       if (request != _overviewRequest) return;
       _supportsMemberRoles =
           _supportsMembers && await apiClient.supportsWatchListMemberRoles();
+      if (request != _overviewRequest) return;
+      _supportsSections =
+          supported && await apiClient.supportsWatchListSections();
       if (request != _overviewRequest) return;
       _overview = supported
           ? await apiClient.getWatchLists()
@@ -193,10 +209,7 @@ class WatchListsProvider extends ChangeNotifier {
     final updated = await apiClient.updateWatchList(list.id,
         name: name, description: description, isShared: isShared);
     final detail = _details[list.id];
-    if (detail != null) {
-      _details[list.id] = WatchListDetail(
-          list: updated, items: detail.items, members: detail.members);
-    }
+    if (detail != null) _details[list.id] = detail.copyWith(list: updated);
     notifyListeners();
     unawaited(load(silent: true));
     return updated;
@@ -224,11 +237,8 @@ class WatchListsProvider extends ChangeNotifier {
   Future<void> removeItem(int listId, int itemId) async {
     final detail = _details[listId];
     if (detail != null) {
-      _details[listId] = WatchListDetail(
-        list: detail.list,
-        items: detail.items.where((i) => i.id != itemId).toList(),
-        members: detail.members,
-      );
+      _details[listId] = detail.copyWith(
+          items: detail.items.where((i) => i.id != itemId).toList());
       notifyListeners();
     }
     try {
@@ -250,11 +260,8 @@ class WatchListsProvider extends ChangeNotifier {
     final ids = {for (final i in items) i.id};
     final detail = _details[listId];
     if (detail != null) {
-      _details[listId] = WatchListDetail(
-        list: detail.list,
-        items: detail.items.where((i) => !ids.contains(i.id)).toList(),
-        members: detail.members,
-      );
+      _details[listId] = detail.copyWith(
+          items: detail.items.where((i) => !ids.contains(i.id)).toList());
       notifyListeners();
     }
     final done = <WatchListItem>[];
@@ -311,6 +318,123 @@ class WatchListsProvider extends ChangeNotifier {
     unawaited(load(silent: true));
   }
 
+  /// Une écriture sur le rangement de la liste : [paint] montre le résultat
+  /// tout de suite, le serveur suit, et la liste relue dit ce qu'il en est
+  /// vraiment, y compris quand il a refusé.
+  Future<T> _arranging<T>(
+    int listId,
+    Future<T> Function() write, {
+    WatchListDetail Function(WatchListDetail detail)? paint,
+  }) async {
+    final detail = _details[listId];
+    if (detail != null && paint != null) {
+      _details[listId] = paint(detail);
+      notifyListeners();
+    }
+    try {
+      return await write();
+    } finally {
+      _refresh(listId);
+    }
+  }
+
+  /// Ajoute une catégorie à la fin de la liste.
+  Future<WatchListSection> createSection(int listId, String name) async {
+    final section = await _arranging(
+        listId, () => apiClient.createWatchListSection(listId, name));
+    final detail = _details[listId];
+    if (detail != null && detail.sections.every((s) => s.id != section.id)) {
+      _details[listId] =
+          detail.copyWith(sections: [...detail.sections, section]);
+      notifyListeners();
+    }
+    return section;
+  }
+
+  Future<void> renameSection(int listId, int sectionId, String name) =>
+      _arranging(
+        listId,
+        () => apiClient.renameWatchListSection(listId, sectionId, name),
+        paint: (d) => d.copyWith(sections: [
+          for (final s in d.sections)
+            s.id == sectionId
+                ? WatchListSection(id: s.id, name: name, position: s.position)
+                : s,
+        ]),
+      );
+
+  /// Supprime une catégorie : ses titres repassent hors catégorie, à la suite
+  /// de ceux qui y sont, comme le serveur les range.
+  Future<void> deleteSection(int listId, int sectionId) => _arranging(
+        listId,
+        () => apiClient.deleteWatchListSection(listId, sectionId),
+        paint: (d) {
+          final freed = [
+            for (final i in d.items)
+              if (i.sectionId == sectionId) i
+          ]..sort(_byPosition);
+          return _place(d, 0, [for (final i in freed) i.id]).copyWith(
+            sections: [
+              for (final s in d.sections)
+                if (s.id != sectionId) s
+            ],
+          );
+        },
+      );
+
+  /// Range les catégories dans cet ordre.
+  Future<void> orderSections(int listId, List<int> sectionIds) => _arranging(
+        listId,
+        () => apiClient.orderWatchListSections(listId, sectionIds),
+        paint: (d) {
+          final byId = {for (final s in d.sections) s.id: s};
+          final order = [
+            for (final id in sectionIds)
+              if (byId.containsKey(id)) id,
+            for (final s in d.sections)
+              if (!sectionIds.contains(s.id)) s.id,
+          ];
+          return d.copyWith(sections: [
+            for (final (i, id) in order.indexed)
+              WatchListSection(id: id, name: byId[id]!.name, position: i + 1),
+          ]);
+        },
+      );
+
+  /// Range ces titres dans la catégorie [sectionId] (0 : hors catégorie),
+  /// dans cet ordre, à la suite de ceux qu'elle garde : nommer toute la
+  /// catégorie la réordonne.
+  Future<void> arrangeItems(int listId, int sectionId, List<int> itemIds) =>
+      _arranging(
+        listId,
+        () => apiClient.arrangeWatchListItems(listId, sectionId, itemIds),
+        paint: (d) => _place(d, sectionId, itemIds),
+      );
+
+  static int _byPosition(WatchListItem a, WatchListItem b) {
+    final byPosition = a.position.compareTo(b.position);
+    return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
+  }
+
+  /// La règle du serveur (`placeItems`), rejouée sur ce qui est à l'écran :
+  /// [moved] passe dans la catégorie, derrière ce qu'elle garde, et toute la
+  /// catégorie se renumérote.
+  static WatchListDetail _place(
+      WatchListDetail detail, int sectionId, List<int> moved) {
+    final kept = [
+      for (final i in detail.items)
+        if (i.sectionId == sectionId && !moved.contains(i.id)) i
+    ]..sort(_byPosition);
+    final order = [for (final i in kept) i.id, ...moved];
+    final place = {for (final (i, id) in order.indexed) id: i + 1};
+    return detail.copyWith(items: [
+      for (final i in detail.items)
+        place.containsKey(i.id)
+            ? i.placed(sectionId: sectionId, position: place[i.id]!)
+            : i,
+    ]);
+  }
+
   /// Les autres comptes du serveur, pour choisir qui inviter.
   Future<List<WatchListMember>> people() => apiClient.getWatchListPeople();
 
@@ -346,8 +470,7 @@ class WatchListsProvider extends ChangeNotifier {
   void _setMembers(int listId, List<WatchListMember> members) {
     final detail = _details[listId];
     if (detail != null) {
-      _details[listId] = WatchListDetail(
-          list: detail.list, items: detail.items, members: members);
+      _details[listId] = detail.copyWith(members: members);
       notifyListeners();
     }
   }

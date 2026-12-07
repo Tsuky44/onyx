@@ -185,6 +185,7 @@ class RequestAccess {
   const RequestAccess({
     required this.service,
     required this.linked,
+    this.requestsByName = false,
     required this.canRequest,
     required this.canReadAll,
     required this.canModerate,
@@ -212,6 +213,11 @@ class RequestAccess {
   /// MediaHub ne retrouve pas ses demandes ; Overseerr et Jellyseerr le font
   /// agir par le compte de la clé, partagé (ADR-0136).
   final bool linked;
+
+  /// MediaHub retrouve par son nom les demandes d'un compte sans homonyme chez
+  /// lui : « Les miennes » les montre quand même. Faux chez un MediaHub plus
+  /// ancien, où elles partent sans se retrouver.
+  final bool requestsByName;
   final bool canRequest;
   final bool canReadAll;
   final bool canModerate;
@@ -235,6 +241,7 @@ class RequestAccess {
     return RequestAccess(
       service: json['service'] as String? ?? '',
       linked: json['linked'] as bool? ?? false,
+      requestsByName: json['requestsByName'] as bool? ?? false,
       canRequest: can['request'] as bool? ?? false,
       canReadAll: can['readAllRequests'] as bool? ?? false,
       canModerate: can['moderate'] as bool? ?? false,

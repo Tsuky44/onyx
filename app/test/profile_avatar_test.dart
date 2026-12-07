@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,8 @@ import 'package:onyx/screens/auth/add_user_screen.dart';
 import 'package:onyx/screens/auth/avatar_picker_screen.dart';
 import 'package:onyx/screens/auth/user_choice_screen.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/services/tv_link.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:onyx/theme/profile_avatars.dart';
 
 /// Les images de profil, le choix d'une personne en changeant de serveur, et
@@ -62,6 +66,27 @@ class _FakeApiClient extends ApiClient {
 
   @override
   Future<void> refreshAccountLinks() async {}
+}
+
+/// L'écoute du réseau derrière le QR, sans port ouvert.
+class _FakeLinkSession implements TvLinkSession {
+  final _delivery = Completer<TvLinkPayload>();
+
+  @override
+  Future<TvLinkOffer?> start({required String deviceName}) async =>
+      const TvLinkOffer(
+        url: 'http://192.168.1.42:41234/link?c=abcdef&n=Bureau&a=10.0.0.4',
+        host: '192.168.1.42',
+        port: 41234,
+      );
+
+  @override
+  Future<TvLinkPayload> get linked => _delivery.future;
+
+  @override
+  Future<void> stop() async {}
+
+  void deliver(TvLinkPayload payload) => _delivery.complete(payload);
 }
 
 Future<void> _settle(AuthProvider auth) async {
@@ -240,7 +265,12 @@ void main() {
         builder: (context) => TextButton(
           onPressed: () async {
             added = await Navigator.of(context).push<ServerAccount>(
-              MaterialPageRoute(builder: (_) => AddUserScreen(server: maison)),
+              MaterialPageRoute(
+                builder: (_) => AddUserScreen(
+                  server: maison,
+                  createLinkSession: _FakeLinkSession.new,
+                ),
+              ),
             );
           },
           child: const Text('ouvrir'),
@@ -252,6 +282,8 @@ void main() {
 
     expect(find.byType(TextFormField), findsNWidgets(2),
         reason: 'pas d’adresse à taper : c’est ce serveur-ci');
+    expect(find.byType(QrImageView), findsOneWidget,
+        reason: 'le QR de l’écran de connexion est là aussi');
     await tester.enterText(find.byType(TextFormField).first, 'zoe');
     await tester.enterText(find.byType(TextFormField).last, 'secret');
     await tester.tap(find.widgetWithText(FilledButton, 'Ajouter'));
@@ -260,5 +292,59 @@ void main() {
 
     expect(added?.username, 'zoe');
     expect(added?.url, 'http://maison.local');
+  });
+
+  testWidgets(
+      'ajouter quelqu’un par le QR : son téléphone ouvre sa session, '
+      'l’écran se referme', (tester) async {
+    final api = await tester.runAsync(deviceWithAFamilyElsewhere);
+    final auth = AuthProvider(api!, startupRetryPauses: const []);
+    await tester.runAsync(() => _settle(auth));
+    final maison = api.servers.accountForUrl('http://maison.local')!;
+    final session = _FakeLinkSession();
+    var closed = false;
+    ServerAccount? added;
+    await tester.pumpWidget(app(
+      api,
+      auth,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            added = await Navigator.of(context).push<ServerAccount>(
+              MaterialPageRoute(
+                builder: (_) => AddUserScreen(
+                  server: maison,
+                  createLinkSession: () => session,
+                ),
+              ),
+            );
+            closed = true;
+          },
+          child: const Text('ouvrir'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('ouvrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connexion avec un QR code'), findsOneWidget);
+
+    session.deliver(TvLinkPayload(
+      serverUrl: 'http://maison.local',
+      token: 'jeton-zoe',
+      user: User(id: 9, username: 'zoe'),
+    ));
+    await tester.runAsync(() async {
+      for (var i = 0; i < 200 && !closed; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddUserScreen), findsNothing);
+    // Rien à rendre : la session du téléphone est déjà celle de l'app.
+    expect(added, isNull);
+    expect(auth.currentUser?.username, 'zoe');
+    expect(api.servers.active?.url, 'http://maison.local');
+    expect(api.servers.active?.username, 'zoe');
   });
 }

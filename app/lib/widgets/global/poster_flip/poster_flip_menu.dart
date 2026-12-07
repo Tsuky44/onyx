@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
@@ -8,7 +9,16 @@ import '../../../tv/tv_mode.dart';
 import '../../../tv/tv_ui_scale.dart';
 import 'poster_flip_back.dart';
 
-export 'poster_flip_back.dart' show PosterFlipAction;
+export 'poster_flip_back.dart' show PosterFlipAction, PosterFlipContent;
+
+/// Ce qu'une carte donne pour que son affiche se retourne : la clé de
+/// l'affiche telle qu'on la voit, et son image.
+class PosterFlipSource {
+  const PosterFlipSource({required this.key, required this.poster});
+
+  final GlobalKey key;
+  final Widget poster;
+}
 
 /// Retourne l'affiche posée sous [posterKey] et montre son menu au dos.
 ///
@@ -22,6 +32,9 @@ export 'poster_flip_back.dart' show PosterFlipAction;
 ///
 /// [poster] est l'image de l'affiche : la face avant pendant la rotation, et
 /// le fond flouté du dos. Rend la valeur de l'action choisie, ou nul.
+///
+/// [content] remplace [subtitle], [progress] et [actions] quand le dos doit
+/// suivre une réponse du serveur pendant qu'il est ouvert.
 Future<T?> showPosterFlipMenu<T>({
   required BuildContext context,
   required GlobalKey posterKey,
@@ -29,16 +42,26 @@ Future<T?> showPosterFlipMenu<T>({
   required String title,
   String? subtitle,
   double? progress,
-  required List<PosterFlipAction<T>> actions,
+  List<PosterFlipAction<T>> actions = const [],
+  ValueListenable<PosterFlipContent<T>>? content,
 }) async {
   final box = posterKey.currentContext?.findRenderObject() as RenderBox?;
   final navigator = Navigator.of(context, rootNavigator: true);
   final overlay = navigator.overlay?.context.findRenderObject() as RenderBox?;
+  final fixed = content == null
+      ? ValueNotifier(PosterFlipContent<T>(
+          subtitle: subtitle,
+          progress: progress,
+          actions: actions,
+        ))
+      : null;
+  final live = content ?? fixed!;
   if (box == null ||
       !box.attached ||
       !box.hasSize ||
       overlay == null ||
-      actions.isEmpty) {
+      live.value.actions.isEmpty) {
+    fixed?.dispose();
     return null;
   }
   // Mesurée dans le repère de l'overlay où la route se pose, pas dans celui de
@@ -58,12 +81,11 @@ Future<T?> showPosterFlipMenu<T>({
       overlayWidth: overlay.size.width,
       poster: poster,
       title: title,
-      subtitle: subtitle,
-      progress: progress,
-      actions: actions,
+      content: live,
       barrierLabel: tr('Fermer'),
     ),
   );
+  fixed?.dispose();
 
   // La route rend d'ordinaire le focus à sa page ; sous dpad, rien ne garantit
   // que ce soit la carte d'où l'on venait. On le lui rend explicitement.
@@ -84,9 +106,7 @@ class _PosterFlipRoute<T> extends PopupRoute<T> {
     required this.overlayWidth,
     required this.poster,
     required this.title,
-    required this.subtitle,
-    required this.progress,
-    required this.actions,
+    required this.content,
     required this.barrierLabel,
   });
 
@@ -100,9 +120,7 @@ class _PosterFlipRoute<T> extends PopupRoute<T> {
   final double overlayWidth;
   final Widget poster;
   final String title;
-  final String? subtitle;
-  final double? progress;
-  final List<PosterFlipAction<T>> actions;
+  final ValueListenable<PosterFlipContent<T>> content;
 
   @override
   final String barrierLabel;
@@ -154,6 +172,11 @@ class _PosterFlipStage<T> extends StatelessWidget {
   /// reconnaisse la carte qui s'est retournée.
   static const double _lift = 1.18;
 
+  /// La largeur en dessous de laquelle le dos ne descend pas : celle du dos
+  /// d'une carte « Reprendre » (176 × [_lift]). L'affiche d'une grille de
+  /// téléphone fait 110 de large ; son dos à 130 ne logeait pas trois actions.
+  static const double _minWidth = 176 * _lift;
+
   /// La profondeur de la perspective. Plus fort, l'affiche se déforme en
   /// trapèze au passage de la tranche ; plus faible, elle s'aplatit et la
   /// rotation ne se lit plus.
@@ -171,8 +194,9 @@ class _PosterFlipStage<T> extends StatelessWidget {
   }
 
   Rect _target(Rect o, Size screen) {
-    var w = o.width * _lift;
-    var h = o.height * _lift;
+    final grow = o.width <= 0 ? _lift : math.max(_lift, _minWidth / o.width);
+    var w = o.width * grow;
+    var h = o.height * grow;
     final maxW = screen.width - _margin * 2;
     final maxH = screen.height - _margin * 2;
     if (w > maxW || h > maxH) {
@@ -202,9 +226,7 @@ class _PosterFlipStage<T> extends StatelessWidget {
     final back = PosterFlipBack<T>(
       poster: route.poster,
       title: route.title,
-      subtitle: route.subtitle,
-      progress: route.progress,
-      actions: route.actions,
+      content: route.content,
       borderRadius: radius,
       onSelected: (value) => Navigator.of(context).pop(value),
       onClose:

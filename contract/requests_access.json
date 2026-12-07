@@ -2,6 +2,7 @@
   "service": "mediahub",
   "version": "version-value",
   "linked": true,
+  "requestsByName": true,
   "can": {
     "read": true,
     "request": true,

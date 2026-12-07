@@ -1,11 +1,14 @@
 package mediahub
 
+import "slices"
+
 // Les messages de l'API d'intégration v1 de MediaHub, tels qu'Onyx les lit.
 // Les exemples réels sont épinglés dans contract/mediahub/ (ADR-0089).
 
 // Waiting dit, en français et prêt à afficher, pourquoi rien ne se télécharge
-// encore. MediaHub donne la date de sortie attendue ; OnyxHub donnait l'heure
-// de la prochaine tentative.
+// encore. MediaHub donne la date de sortie attendue et l'heure de la prochaine
+// recherche ; OnyxHub ne donnait que l'heure. Le serveur précise le message
+// des sorties que TMDB connaît avant de le rendre (handlers/request_waiting.go).
 type Waiting struct {
 	Message       string `json:"message"`
 	ReleaseDate   string `json:"releaseDate,omitempty"`
@@ -149,4 +152,15 @@ type Ping struct {
 	// saisons ». Absent chez un MediaHub d'avant ce champ : nil.
 	RequestAllSeasons *bool     `json:"requestAllSeasons"`
 	User              *PingUser `json:"user"`
+}
+
+// requestsByNameFeature est la fonction du ping d'un MediaHub qui retrouve par
+// son nom les demandes d'un compte sans homonyme chez lui.
+const requestsByNameFeature = "my-requests-by-name"
+
+// RequestsByName : un compte que MediaHub ne connaît pas y retrouve quand
+// même ses demandes. Faux chez un MediaHub plus ancien, qui les laisse partir
+// sans les lui rendre.
+func (p Ping) RequestsByName() bool {
+	return slices.Contains(p.Features, requestsByNameFeature)
 }

@@ -1062,6 +1062,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Maintenance': 'Maintenance',
   'Maintenez pour déverrouiller': 'Hold to unlock',
   'Marquer comme vu': 'Mark as watched',
+  'Marquer comme vue': 'Mark series as watched',
   'Marquer la saison vue': 'Mark the season as watched',
   'Marquer non vu': 'Mark as unwatched',
   'Marquer vu': 'Mark as watched',
@@ -1368,6 +1369,7 @@ const Map<String, String> kEnglish = <String, String>{
       'Enter the address and the username.',
   'Reprendre': 'Resume',
   'Reprendre la lecture': 'Continue watching',
+  'ou': 'or',
   'ou lecture/pause sur la télécommande': 'or press play/pause on the remote',
   'Reprendre la lecture ici': 'Resume playback here',
   'Reprendre le téléchargement': 'Resume the download',
@@ -1448,6 +1450,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Saison incomplète sur le serveur': 'Season incomplete on the server',
   'Saison manquante sur le serveur': 'Season missing on the server',
   'Saison marquée non vue': 'Season marked as unwatched',
+  'Série marquée non vue': 'Series marked as unwatched',
   'Saison téléchargée · {0}': 'Season downloaded · {0}',
   'Saison vue': 'Season watched',
   'Saison {0}': 'Season {0}',
@@ -2396,6 +2399,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Partager la série': 'Share series',
   'Partager': 'Share',
   'Marquer comme non vu': 'Mark as unwatched',
+  'Marquer comme non vue': 'Mark series as unwatched',
   'Marquer la saison comme vue': 'Mark season as watched',
   'Marquer la saison {0} comme vue': 'Mark season {0} as watched',
   'Marquer la saison comme non vue': 'Mark season as unwatched',
@@ -2482,7 +2486,6 @@ const Map<String, String> kEnglish = <String, String>{
   'À voir': 'To watch',
   'Vus': 'Watched',
   'À demander': 'To request',
-  'Ajoutés en premier': 'Oldest first',
   'Année': 'Year',
   'Partage…': 'Sharing…',
   'Partager…': 'Share…',
@@ -3681,4 +3684,88 @@ const Map<String, String> kEnglish = <String, String>{
       'Playing here',
   'Ouvrez Onyx dessus pour y lire':
       'Open Onyx on them to play there',
+  'Ordre de la liste':
+      'List order',
+  'Date d’ajout':
+      'Date added',
+  'Z → A':
+      'Z → A',
+  'Plus anciens d’abord':
+      'Oldest first',
+  'Plus récents d’abord':
+      'Newest first',
+  'Ordre':
+      'Order',
+  'Sans catégorie':
+      'Uncategorized',
+  '{0} vu':
+      '{0} watched',
+  '{0} vus':
+      '{0} watched',
+  'Déplier {0}':
+      'Expand {0}',
+  'Replier {0}':
+      'Collapse {0}',
+  'Monter {0}':
+      'Move {0} up',
+  'Descendre {0}':
+      'Move {0} down',
+  'Renommer {0}':
+      'Rename {0}',
+  'Glissez un titre ici':
+      'Drag a title here',
+  'Glissez ici un titre pour le sortir de sa catégorie':
+      'Drag a title here to take it out of its category',
+  'Lâchez ici pour créer une catégorie avec ce titre':
+      'Drop here to create a category with this title',
+  'Nom de la catégorie':
+      'Category name',
+  'Catégorie {0}':
+      'Category {0}',
+  'Aucun titre dans cette catégorie':
+      'No titles in this category',
+  'Nouvelle catégorie':
+      'New category',
+  'Nouvelle catégorie…':
+      'New category…',
+  'Phase 1':
+      'Phase 1',
+  'Ranger dans':
+      'File in',
+  'Ranger dans…':
+      'File in…',
+  'Ranger':
+      'File',
+  'Son titre reste dans la liste, sans catégorie.':
+      'Its title stays in the list, uncategorized.',
+  'Ses {0} titres restent dans la liste, sans catégorie.':
+      'Its {0} titles stay in the list, uncategorized.',
+  'Appui sur une affiche, puis glissez-la dans une catégorie : elle va à la fin, ou entre deux affiches si vous l’y posez.':
+      'Press a poster, then drag it into a category: it goes to the end, or between two posters if you drop it there.',
+  'Glissez une affiche dans une catégorie : elle va à la fin, ou entre deux affiches si vous l’y posez.':
+      'Drag a poster into a category: it goes to the end, or between two posters if you drop it there.',
+  'Organiser la liste':
+      'Organize list',
+  'Catégories et ordre des titres':
+      'Categories and title order',
+  'La catégorie n’a pas pu être créée. Réessayez.':
+      'The category couldn’t be created. Try again.',
+  'La catégorie n’a pas pu être renommée.':
+      'The category couldn’t be renamed.',
+  'La catégorie n’a pas pu être supprimée.':
+      'The category couldn’t be deleted.',
+  'L’ordre des catégories n’a pas pu être enregistré.':
+      'The category order couldn’t be saved.',
+  'Les titres n’ont pas pu être rangés.':
+      'The titles couldn’t be filed.',
+  'Le titre n’a pas pu être rangé.':
+      'The title couldn’t be filed.',
+  '{0} titre sorti de sa catégorie':
+      '{0} title removed from its category',
+  '{0} titres sortis de leur catégorie':
+      '{0} titles removed from their category',
+  '{0} titre rangé dans « {1} »':
+      '{0} title filed in “{1}”',
+  '{0} titres rangés dans « {1} »':
+      '{0} titles filed in “{1}”',
 };

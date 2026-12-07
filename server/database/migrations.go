@@ -984,6 +984,31 @@ var migrations = []migration{
 		},
 		run: backfillAccountCreation,
 	},
+	{
+		id:   38,
+		name: "watch list sections",
+		// Voir l'ADR 2026-12-06-fytroz-les-listes-se-rangent-par-categories.
+		// Une liste se découpe en catégories nommées (« Phase 1 », « Phase 2 »),
+		// rangées par position. section_id range un titre dans l'une d'elles,
+		// NULL hors catégorie : supprimer la catégorie y renvoie ses titres.
+		// position est l'ordre choisi à la main, dans la catégorie ; les titres
+		// déjà là reprennent l'ordre de leur ajout (id croît avec lui).
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS watch_list_sections (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				list_id INTEGER NOT NULL,
+				name TEXT NOT NULL,
+				position INTEGER NOT NULL DEFAULT 0,
+				created_at INTEGER NOT NULL,
+				FOREIGN KEY (list_id) REFERENCES watch_lists(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_watch_list_sections_list ON watch_list_sections(list_id, position);`,
+			`ALTER TABLE watch_list_items ADD COLUMN section_id INTEGER REFERENCES watch_list_sections(id) ON DELETE SET NULL;`,
+			`ALTER TABLE watch_list_items ADD COLUMN position INTEGER NOT NULL DEFAULT 0;`,
+			`UPDATE watch_list_items SET position = id WHERE position = 0;`,
+			`CREATE INDEX IF NOT EXISTS idx_watch_list_items_section ON watch_list_items(section_id);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

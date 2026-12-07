@@ -23,7 +23,7 @@ const listColumns = `w.id, w.kind, w.name, w.description, w.is_shared, w.owner_i
 const resolvedItems = `
 	WITH resolved AS (
 		SELECT i.id, i.list_id, i.media_type, i.tmdb_id, i.title, i.poster_url,
-			i.release_date, i.added_at,
+			i.release_date, i.added_at, COALESCE(i.section_id, 0) AS section_id, i.position,
 			CASE WHEN i.tmdb_id > 0
 				THEN COALESCE((SELECT MIN(m.id) FROM medias m
 					WHERE m.tmdb_id = i.tmdb_id AND m.type = i.media_type), 0)
@@ -264,6 +264,10 @@ func (s *Store) Get(viewerID, listID int) (models.WatchListDetail, error) {
 	if err != nil {
 		return models.WatchListDetail{}, err
 	}
+	sections, err := s.sections(s.db, listID)
+	if err != nil {
+		return models.WatchListDetail{}, err
+	}
 	members, err := s.members(listID)
 	if err != nil {
 		return models.WatchListDetail{}, err
@@ -283,13 +287,14 @@ func (s *Store) Get(viewerID, listID int) (models.WatchListDetail, error) {
 			items[i].NextEpisodeNumber = st.nextEpisode
 		}
 	}
-	return models.WatchListDetail{WatchList: l, Items: items, Members: members}, nil
+	return models.WatchListDetail{WatchList: l, Items: items, Sections: sections, Members: members}, nil
 }
 
 // items lit les éléments d'une liste, ou le seul itemID s'il est donné.
 func (s *Store) items(q querier, listID, itemID int) ([]models.WatchListItem, error) {
 	query := fmt.Sprintf(resolvedItems, "?") + `
-		SELECT id, media_type, tmdb_id, title, poster_url, release_date, added_at, resolved_id
+		SELECT id, media_type, tmdb_id, title, poster_url, release_date, added_at, resolved_id,
+			section_id, position
 		FROM resolved`
 	args := []interface{}{listID}
 	if itemID > 0 {
@@ -307,7 +312,7 @@ func (s *Store) items(q querier, listID, itemID int) ([]models.WatchListItem, er
 		var it models.WatchListItem
 		var added int64
 		if err := rows.Scan(&it.ID, &it.MediaType, &it.TMDBID, &it.Title, &it.PosterURL,
-			&it.ReleaseDate, &added, &it.MediaID); err != nil {
+			&it.ReleaseDate, &added, &it.MediaID, &it.SectionID, &it.Position); err != nil {
 			return nil, fmt.Errorf("scan watch list item: %w", err)
 		}
 		it.AddedAt = time.UnixMilli(added).UTC()

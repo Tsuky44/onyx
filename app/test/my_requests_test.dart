@@ -6,8 +6,10 @@ import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/screens/requests/my_requests_screen.dart';
 import 'package:onyx/screens/requests/request_stage.dart';
 import 'package:onyx/screens/requests/request_transfer_words.dart';
+import 'package:onyx/screens/requests/widgets/my_request_card.dart';
 import 'package:onyx/screens/requests/widgets/request_stepper.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/widgets/global/empty_state.dart';
 import 'package:onyx/widgets/global/onyx_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +38,13 @@ class _Api extends ApiClient {
   }
 
   @override
-  Future<List<MyRequest>> getMyRequests() async => requests;
+  Future<List<MyRequest>> getMyRequests() async => [
+        for (final request in requests)
+          if (!request.requestIds.any(_gone.contains)) request
+      ];
+
+  /// Les lignes retirées : la relecture d'après ne les rend plus.
+  Set<int> get _gone => {for (final ids in withdrawn) ...ids};
 
   @override
   Future<List<MyRequest>> getAllRequests() async => all;
@@ -544,6 +552,35 @@ void main() {
     expect(find.text('Aucune demande'), findsOneWidget);
   });
 
+  testWidgets(
+      'un compte sans homonyme n’est prévenu que si MediaHub ne lui rend pas '
+      'ses demandes', (tester) async {
+    Future<void> open({required bool byName}) async {
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        key: ValueKey(byName),
+        value: _Api(const [],
+            access: RequestAccess(
+              service: 'mediahub',
+              linked: false,
+              requestsByName: byName,
+              canRequest: true,
+              canReadAll: false,
+              canModerate: false,
+              canDelete: false,
+            )),
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    final notice = find.textContaining('ne se retrouvent pas ici');
+    await open(byName: false);
+    expect(notice, findsOneWidget);
+    await open(byName: true);
+    expect(notice, findsNothing);
+    expect(find.text('Aucune demande'), findsOneWidget);
+  });
+
   test('lit un lot de MediaHub : saisons, refus et raison d’attente', () {
     final request = MyRequest.fromJson({
       'requestIds': [41, 42],
@@ -752,6 +789,58 @@ void main() {
       expect(find.text('Demande supprimée.'), findsOneWidget);
     });
 
+    // Sur un bureau, la liste repartait de son début à chaque suppression :
+    // le rechargement la remplaçait par l'attente, puis la reconstruisait.
+    testWidgets('supprimer une demande garde la liste à sa place',
+        (tester) async {
+      final api = _Api([
+        for (var i = 0; i < 30; i++)
+          MyRequest(
+            requestIds: [100 + i],
+            tmdbId: 100 + i,
+            mediaType: RequestMediaType.movie,
+            title: 'Film $i',
+            posterPath: null,
+            seasons: const [],
+            status: MyRequestStatus.processing,
+            requestedAt: null,
+            progress: null,
+          ),
+      ], withdraw: true);
+      await tester.pumpWidget(Provider<ApiClient>.value(
+        value: api,
+        child: const MaterialApp(home: MyRequestsScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      // Le champ de recherche de la page a lui aussi son défilement.
+      final list = find
+          .descendant(
+              of: find.byType(ListView), matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(find.text('Film 20'), 300,
+          scrollable: list);
+      await tester.pumpAndSettle();
+      final before = tester.state<ScrollableState>(list).position.pixels;
+      expect(before, greaterThan(0));
+
+      await tester.tap(find.descendant(
+          of: find.ancestor(
+              of: find.text('Film 20'), matching: find.byType(MyRequestCard)),
+          matching: find.text('Supprimer')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(OnyxDialog), matching: find.text('Supprimer')));
+      // Pas d'écran d'attente entre la décision et la liste relue.
+      await tester.pump();
+      expect(find.byType(LoadingView), findsNothing);
+      await tester.pumpAndSettle();
+
+      expect(api.withdrawn.single, [120]);
+      expect(find.text('Film 20'), findsNothing);
+      expect(tester.state<ScrollableState>(list).position.pixels, before);
+    });
+
     testWidgets('un serveur qui ne sait pas retirer ne propose rien',
         (tester) async {
       await tester.pumpWidget(Provider<ApiClient>.value(
@@ -782,4 +871,52 @@ void main() {
       expect(find.text('Supprimer'), findsNothing);
     });
   });
+
+  // L'onglet Demandes reste monté sous les autres : une demande partie d'une
+  // fiche ouverte ailleurs doit s'y retrouver sans rouvrir la vue.
+  testWidgets('une demande partie ailleurs dans l’app relit la liste',
+      (tester) async {
+    final api = _MutableApi();
+    Widget host(int sent) => Provider<ApiClient>.value(
+          value: api,
+          child: MaterialApp(home: MyRequestsScreen(sent: sent)),
+        );
+    await tester.pumpWidget(host(0));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune demande'), findsOneWidget);
+
+    api.requests = const [
+      MyRequest(
+        tmdbId: 603,
+        mediaType: RequestMediaType.movie,
+        title: 'Matrix',
+        posterPath: null,
+        seasons: [],
+        status: MyRequestStatus.approved,
+        requestedAt: null,
+        progress: null,
+      ),
+    ];
+    await tester.pumpWidget(host(1));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Matrix'), findsOneWidget);
+    expect(find.text('Aucune demande'), findsNothing);
+    // La liste suit une demande en route : on arrête sa minuterie.
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+class _MutableApi extends ApiClient {
+  List<MyRequest> requests = const [];
+
+  @override
+  Future<bool> supportsRequestWithdraw() async => false;
+
+  @override
+  Future<List<MyRequest>> getMyRequests() async => requests;
+
+  @override
+  Future<RequestAccess> getRequestAccess() async => RequestAccess.basic;
 }

@@ -6,6 +6,7 @@ import '../../models/server_account.dart';
 import '../../providers/auth_error_text.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/tv_link.dart';
 import '../../services/tv_link_host.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -17,20 +18,32 @@ import '../../widgets/global/overlay_back_button.dart';
 import '../../widgets/global/profile_disc.dart';
 import '../../l10n/tr.dart';
 import 'login_password_field.dart';
+import 'phone_sign_in_panel.dart';
 import 'tv_login_screen.dart';
+import 'widgets/phone_sign_in_split.dart';
 
 /// Ajoute une personne du serveur [server] sur cet appareil : son identifiant
-/// et son mot de passe, rien d'autre.
+/// et son mot de passe, rien d'autre. Là où un téléphone peut scanner l'écran,
+/// le QR de l'écran de connexion est à côté : la personne ouvre sa session
+/// depuis son téléphone, sans rien taper ici.
 ///
 /// L'adresse ne se demande pas : on ajoute quelqu'un au serveur qu'on a sous
 /// les yeux dans « Qui regarde ? ». Ajouter un autre serveur reste le travail
 /// de l'écran des serveurs (ADR-0078). Rend le compte ajouté, sans basculer
 /// dessus : c'est l'écran appelant qui décide.
 class AddUserScreen extends StatefulWidget {
-  const AddUserScreen({super.key, required this.server});
+  const AddUserScreen({
+    super.key,
+    required this.server,
+    this.createLinkSession,
+  });
 
   /// N'importe quel compte de ce serveur : seule son adresse sert.
   final ServerAccount server;
+
+  /// Remplace l'écoute du réseau derrière le QR. Seuls les tests le passent :
+  /// la vraie ouvre un port.
+  final TvLinkSession Function()? createLinkSession;
 
   @override
   State<AddUserScreen> createState() => _AddUserScreenState();
@@ -114,6 +127,28 @@ class _AddUserScreenState extends State<AddUserScreen> {
     if (linked == true && mounted) Navigator.of(context).pop();
   }
 
+  /// Le QR, là où il se propose. Une session ouverte par le téléphone est
+  /// déjà celle de l'app : l'écran se referme sans rien rendre, comme au
+  /// retour de la télévision.
+  Widget? _phonePanel(BuildContext context) {
+    if (!PhoneSignInSplit.offeredOn(context)) return null;
+    // Sans écoute du réseau, le code s'ouvre sur le serveur que l'app a sous
+    // la main : il ne vaut que si c'est bien celui-ci.
+    final api = context.read<ApiClient>();
+    final here = ServerAccount.normalizeUrl(api.baseUrl) ==
+        ServerAccount.normalizeUrl(widget.server.url);
+    final direct = widget.createLinkSession != null || TvLinkHost.isSupported;
+    if (!direct && !here) return null;
+    return PhoneSignInPanel(
+      serverUrl: here ? api.baseUrl : null,
+      directLink: widget.createLinkSession == null ? null : true,
+      createLinkSession: widget.createLinkSession,
+      onSignedIn: () {
+        if (mounted) Navigator.of(context).pop();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final byPhone = TvScope.of(context) && TvLinkHost.isSupported;
@@ -125,9 +160,10 @@ class _AddUserScreenState extends State<AddUserScreen> {
             Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 56, 24, 32),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: AutofillGroup(
+                child: PhoneSignInSplit(
+                  formWidth: 400,
+                  panel: _phonePanel(context),
+                  form: AutofillGroup(
                     child: Form(
                       key: _formKey,
                       child: Column(

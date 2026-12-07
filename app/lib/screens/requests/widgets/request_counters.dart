@@ -5,6 +5,8 @@ import '../../../models/my_request.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
+import '../../../tv/nav/tv_region.dart';
+import 'request_tv_target.dart';
 
 /// Les familles de « Mes demandes » : ce que chaque compteur compte, et ce
 /// que la liste garde quand on le touche.
@@ -83,7 +85,11 @@ class RequestCounters extends StatelessWidget {
         final shared =
             (constraints.maxWidth - _gap * (tiles.length - 1)) / tiles.length;
         final width = shared < _minTile ? _minTile : shared;
-        return SingleChildScrollView(
+        // Une rangée pour la télécommande : on y entre par « Toutes ». Une
+        // demande prend toute la largeur, et Haut depuis elle tombait sur le
+        // compteur du milieu.
+        return TvRegion.rail(
+            child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
@@ -102,7 +108,7 @@ class RequestCounters extends StatelessWidget {
               ],
             ],
           ),
-        );
+        ));
       },
     );
   }
@@ -131,66 +137,75 @@ class _CounterTile extends StatelessWidget {
       label: tr('{0} : {1}', [label, count]),
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: AppColors.surface,
+      child: RequestTvTarget(
+        onSelect: onTap,
         borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.fade(context, AppMotion.micro),
-            curve: AppMotion.curve,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? AppColors.textPrimary : AppColors.glassBorder,
-                width: 1.5,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: AppType.title2,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    height: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    if (tint != null) ...[
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration:
-                            BoxDecoration(color: tint, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 7),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: AppType.subhead,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            canRequestFocus: RequestTvTarget.inkFocusable(context),
+            child: _face(context),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _face(BuildContext context) {
+    return AnimatedContainer(
+      duration: AppMotion.fade(context, AppMotion.micro),
+      curve: AppMotion.curve,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: selected ? AppColors.textPrimary : AppColors.glassBorder,
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: AppType.title2,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (tint != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration:
+                      BoxDecoration(color: tint, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 7),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: AppType.subhead,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

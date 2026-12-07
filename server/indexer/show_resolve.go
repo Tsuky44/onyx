@@ -99,21 +99,6 @@ func resolveShowTitleFromPath(parts []string, fileName string) string {
 	return "Unknown Show"
 }
 
-func lookupShowIDByTitle(title string) (int, bool) {
-	title = strings.TrimSpace(title)
-	if title == "" {
-		return 0, false
-	}
-	var id int
-	err := database.DB.QueryRow(
-		`SELECT id FROM medias
-		 WHERE type = ? AND LOWER(TRIM(title)) = LOWER(TRIM(?))
-		 ORDER BY id ASC LIMIT 1`,
-		models.TypeShow, title,
-	).Scan(&id)
-	return id, err == nil
-}
-
 func lookupShowIDByTMDBID(tmdbID int) (int, bool) {
 	if tmdbID <= 0 {
 		return 0, false
@@ -161,7 +146,11 @@ func findOrCreateShow(displayTitle, tmdbSearchKey, showFolderPath string) (int, 
 		}
 	}
 
-	if id, ok := lookupShowIDByTitle(displayTitle); ok {
+	tmdbIDHint := 0
+	if identity.Matched {
+		tmdbIDHint = identity.TMDBID
+	}
+	if id, ok := lookupShowIDByTitle(displayTitle, tmdbIDHint, showIdentityYear(identity, tmdbSearchKey)); ok {
 		ensureShowHasTMDBID(id)
 		return id, nil
 	}
@@ -350,12 +339,15 @@ func dedupeDuplicateShows() {
 		GROUP BY tmdb_id
 		HAVING COUNT(*) > 1`)
 	merged += dedupeByNormalizedTitle()
+	// Deux fiches TMDB distinctes sous un même titre sont des homonymes
+	// ("One Piece" 1999 et 2023), pas des doublons : le groupe est laissé tel quel.
 	merged += dedupeShowGroups(`
 		SELECT LOWER(TRIM(title)), GROUP_CONCAT(id)
 		FROM medias
 		WHERE type = 'show'
 		GROUP BY LOWER(TRIM(title))
-		HAVING COUNT(*) > 1`)
+		HAVING COUNT(*) > 1
+		   AND COUNT(DISTINCT CASE WHEN tmdb_id > 0 THEN tmdb_id END) <= 1`)
 
 	if merged > 0 {
 		cleanEmptySeasonsAndShows()

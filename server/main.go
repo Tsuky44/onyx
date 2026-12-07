@@ -243,6 +243,13 @@ func main() {
 	router.DELETE("/api/lists/:id", handlers.RequireAuth(handlers.DeleteWatchList))
 	router.POST("/api/lists/:id/items", handlers.RequireAuth(handlers.AddWatchListItem))
 	router.DELETE("/api/lists/:id/items/:item", handlers.RequireAuth(handlers.RemoveWatchListItem))
+	// Catégories et ordre d'une liste : qui peut la remplir la range, le
+	// package tranche là aussi.
+	router.PUT("/api/lists/:id/items", handlers.RequireAuth(handlers.ArrangeWatchListItems))
+	router.POST("/api/lists/:id/sections", handlers.RequireAuth(handlers.CreateWatchListSection))
+	router.PUT("/api/lists/:id/sections", handlers.RequireAuth(handlers.OrderWatchListSections))
+	router.PUT("/api/lists/:id/sections/:section", handlers.RequireAuth(handlers.RenameWatchListSection))
+	router.DELETE("/api/lists/:id/sections/:section", handlers.RequireAuth(handlers.DeleteWatchListSection))
 	router.GET("/api/list-people", handlers.RequireAuth(handlers.ListWatchListPeople))
 	router.PUT("/api/lists/:id/members/:user", handlers.RequireAuth(handlers.AddWatchListMember))
 	router.DELETE("/api/lists/:id/members/:user", handlers.RequireAuth(handlers.RemoveWatchListMember))

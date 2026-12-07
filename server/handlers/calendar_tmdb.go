@@ -255,6 +255,7 @@ func fetchCalendarMovie(tmdbID int, lang mediaLanguage) (calendar.Movie, bool) {
 		movie.BackdropPath = *payload.BackdropPath
 	}
 	movie.ReleaseDate, movie.ReleaseType = calendar.PickRelease(releases, localeCountry(locale), payload.ReleaseDate)
+	movie.Releases = calendar.PickReleaseDays(releases, localeCountry(locale), payload.ReleaseDate)
 	calendarMovieCache.Put(calendarCacheKey(tmdbID, lang), movie)
 	return movie, true
 }

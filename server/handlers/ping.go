@@ -43,6 +43,10 @@ const (
 	// PUT /api/lists/:id/members/:user accepte {"role": "viewer"} : un invité
 	// peut seulement voir une liste, même privée (ADR-0129).
 	CapabilityWatchListMemberRoles = "watch_list_member_roles"
+	// /api/lists/:id/sections et PUT /api/lists/:id/items existent : une liste
+	// se range par catégories et dans un ordre choisi à la main (ADR
+	// 2026-12-06-fytroz-les-listes-se-rangent-par-categories).
+	CapabilityWatchListSections = "watch_list_sections"
 	// POST /api/settings/mediahub/test existe : le serveur vérifie lui-même
 	// qu'il joint OnyxHub (ADR-0072).
 	CapabilityMediaHubLinkTest = "mediahub_link_test"
@@ -151,6 +155,7 @@ func pingPayload() pingResponse {
 			CapabilityWatchLists,
 			CapabilityWatchListMembers,
 			CapabilityWatchListMemberRoles,
+			CapabilityWatchListSections,
 			CapabilityMediaHubLinkTest,
 			CapabilityLibraryTMDBIndex,
 			CapabilityLibraryShowEpisodes,

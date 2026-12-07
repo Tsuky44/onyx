@@ -266,8 +266,12 @@ type Access struct {
 	// Linked : un compte du compagnon porte le nom du compte Onyx. Sans lui,
 	// MediaHub prête les droits d'un compte sans rôle, sans demandes à lui ;
 	// Overseerr et Jellyseerr font agir le compte de la clé (ADR-0136).
-	Linked bool      `json:"linked"`
-	Can    Abilities `json:"can"`
+	Linked bool `json:"linked"`
+	// RequestsByName : MediaHub retrouve par son nom les demandes d'un compte
+	// sans homonyme chez lui (la fonction my-requests-by-name de son ping). Un
+	// MediaHub plus ancien les laisse partir sans les lui rendre.
+	RequestsByName bool      `json:"requestsByName"`
+	Can            Abilities `json:"can"`
 	// SeasonChoice : le compagnon laisse choisir les saisons d'une série au
 	// moment de la demander. Faux quand MediaHub force toutes les saisons.
 	SeasonChoice bool `json:"seasonChoice"`
@@ -293,7 +297,8 @@ func (c Client) Access(ctx context.Context, as Account) (Access, error) {
 	// Un MediaHub qui ne dit rien du réglage laisse choisir : c'est sa valeur
 	// par défaut, et ce que fait sa propre page de demande.
 	seasonChoice := ping.RequestAllSeasons == nil || !*ping.RequestAllSeasons
-	access := Access{Service: DialectV1.String(), Version: ping.Version, SeasonChoice: seasonChoice}
+	access := Access{Service: DialectV1.String(), Version: ping.Version, SeasonChoice: seasonChoice,
+		RequestsByName: ping.RequestsByName()}
 	if ping.User != nil {
 		access.Linked = ping.User.Linked
 		access.Can = ping.User.Can.Abilities

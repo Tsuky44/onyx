@@ -50,3 +50,33 @@ func TestPickReleasePrefersWatchingAtHome(t *testing.T) {
 		})
 	}
 }
+
+func TestPickReleaseDaysKeepsEachChannel(t *testing.T) {
+	releases := []Release{
+		{Country: "FR", Type: 3, Date: "2026-11-18T00:00:00.000Z"},
+		{Country: "FR", Type: 2, Date: "2026-11-11T00:00:00.000Z"},
+		{Country: "US", Type: 3, Date: "2026-11-06T00:00:00.000Z"},
+		{Country: "US", Type: 4, Date: "2027-01-20T00:00:00.000Z"},
+		{Country: "US", Type: 5, Date: "2027-02-10T00:00:00.000Z"},
+		{Country: "DE", Type: 4, Date: "2026-12-01T00:00:00.000Z"},
+	}
+	// La salle du pays, le numérique des États-Unis faute de date française.
+	got := PickReleaseDays(releases, "fr", "2026-11-05")
+	if want := (ReleaseDays{Theatrical: "2026-11-11", Digital: "2027-01-20", Physical: "2027-02-10"}); got != want {
+		t.Fatalf("sorties = %+v, attendu %+v", got, want)
+	}
+	if date, kind := got.Home(); date != "2027-01-20" || kind != "digital" {
+		t.Errorf("chez soi = %s %s", date, kind)
+	}
+	// Sans aucune sortie listée : la date générale du film, en salle.
+	bare := PickReleaseDays(nil, "FR", "2026-11-05")
+	if bare != (ReleaseDays{Theatrical: "2026-11-05"}) {
+		t.Errorf("sans liste = %+v", bare)
+	}
+	if date, kind := bare.Home(); date != "" || kind != "" {
+		t.Errorf("chez soi sans annonce = %q %q", date, kind)
+	}
+	if date, kind := (ReleaseDays{Digital: "2027-03-01", Physical: "2027-02-10"}).Home(); date != "2027-02-10" || kind != "physical" {
+		t.Errorf("le Blu-ray d'abord = %s %s", date, kind)
+	}
+}

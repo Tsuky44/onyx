@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
+import '../../../tv/nav/tv_region.dart';
 import '../../../utils/responsive.dart';
 import 'requests_view_switch.dart';
 
@@ -21,7 +22,21 @@ class RequestsHeader extends StatelessWidget {
     required this.inFlight,
     required this.search,
     this.showTitle = true,
+    this.viewsKey,
+    this.entersPage = false,
   });
+
+  /// La clé du sélecteur de vue. L'en-tête change de place dans l'arbre d'une
+  /// vue à l'autre ; avec une clé globale, le sélecteur le suit : son curseur
+  /// glisse au lieu de sauter, et sur un téléviseur le focus reste sur le
+  /// segment qu'on vient de choisir au lieu de se perdre avec lui.
+  final Key? viewsKey;
+
+  /// Sur un téléviseur, dans le catalogue : tant qu'il est à l'écran, le
+  /// sélecteur de vue est l'entrée de la page. Bas depuis la barre arrive sur
+  /// « Découvrir », la vue montrée, et non sur une carte plus bas
+  /// (`TvRegion.slide`, comme le bandeau de l'accueil).
+  final bool entersPage;
 
   /// Faux : l'en-tête ne garde que le sélecteur et la recherche, et l'écran
   /// pose le titre ([titleOf]) au-dessus, dans ce qui défile.
@@ -62,12 +77,16 @@ class RequestsHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = AppLayout.isCompact(context);
     final title = titleOf(context);
-    RequestsViewSwitch views({bool expand = false}) => RequestsViewSwitch(
-          selected: view,
-          onChanged: onViewChanged,
-          inFlight: inFlight,
-          expand: expand,
-        );
+    Widget views({bool expand = false}) {
+      final views = RequestsViewSwitch(
+        key: viewsKey,
+        selected: view,
+        onChanged: onViewChanged,
+        inFlight: inFlight,
+        expand: expand,
+      );
+      return entersPage ? TvRegion.slide(child: views) : views;
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {

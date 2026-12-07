@@ -12,6 +12,7 @@ import '../../../utils/format.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../l10n/tr.dart';
 import '../../../widgets/global/detail_hero.dart';
+import '../../../widgets/global/watch_badge.dart';
 import 'request_release_sheet.dart';
 import 'season_cascade.dart';
 import 'request_status_badge.dart';
@@ -193,6 +194,24 @@ class _RequestSeasonPanelState extends State<RequestSeasonPanel>
               fontSize: AppType.subhead,
             ),
           ),
+          // Où le compte en est de la saison, quand il en a vu quelque chose.
+          if (season.watchedEpisodes > 0)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(AppIcons.check,
+                    color: AppColors.textSecondary, size: 14),
+                const SizedBox(width: 4),
+                Text(
+                  tr('{0}/{1} épisodes vus',
+                      [season.watchedEpisodes, season.episodeCount]),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: AppType.subhead,
+                  ),
+                ),
+              ],
+            ),
           if (season.status.canRequest)
             HeroPill(
               label: tr('Demander'),
@@ -338,6 +357,15 @@ class _EpisodeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              // Sans capture, la coche « vu » suit le numéro.
+              if (episode.watched) ...[
+                Semantics(
+                  label: tr('Vu'),
+                  child: const Icon(AppIcons.check,
+                      color: AppColors.textSecondary, size: 16),
+                ),
+                const SizedBox(width: 8),
+              ],
             ],
             Expanded(
               child: Text(
@@ -490,6 +518,9 @@ class _EpisodeCard extends StatelessWidget {
                 ),
               ),
             ),
+            // La pastille « vu » des affiches de la bibliothèque.
+            if (episode.watched)
+              const Positioned(top: 8, right: 8, child: WatchBadge.watched()),
           ],
         ),
       ),

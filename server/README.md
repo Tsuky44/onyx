@@ -200,11 +200,18 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   lot devenu disponible depuis moins de dix heures `"arrived": { "count", "importedAt", "recap":
   { "waitSeconds", "downloadSeconds", "importSeconds", "transferSeconds", "totalSeconds" } }` : ce
   qui vient d'arriver et le temps mis, que la carte de « Mes demandes » garde affichés.
+  `waiting.message` est précisé par le serveur quand la raison tient à la sortie (une date attendue,
+  une recherche prévue) : ce que TMDB dit des sorties du film (salle, numérique, Blu-ray) ou de la
+  diffusion de la saison, puis le délai avant la prochaine recherche, dans la langue de l'appel.
+  `GET /api/requests/media/:id` rend la même phrase. Une demande pas encore partie garde la phrase
+  du compagnon.
 * `GET /api/requests/access` (`request_media`, ADR-0089) — `{ "service", "version"?, "linked",
-  "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les droits du compte
-  MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr : ceux du compte de
-  même nom, sinon du compte de la clé). `readAllRequests`, `moderate`, `delete` et
+  "requestsByName", "can": { "read", "request", "readAllRequests", "moderate", "delete" } }`, les
+  droits du compte MediaHub de même nom (OnyxHub : `request` seulement ; Overseerr et Jellyseerr :
+  ceux du compte de même nom, sinon du compte de la clé). `readAllRequests`, `moderate`, `delete` et
   `interactiveSearch` ne sont vrais que pour qui a aussi `manage_settings` chez Onyx.
+  `requestsByName` : MediaHub rend ses demandes à un compte sans homonyme chez lui, par son nom (la
+  fonction `my-requests-by-name` de son ping) ; faux, elles partent sans se retrouver.
 * `GET /api/requests/progress?tmdbId=&type=movie|tv` (`request_media`) — le téléchargement et
   l'import du titre, lus chez MediaHub (`GET /progress/:tmdbId`) : `{ "active", "downloading",
   "download": { "progress", "timeleft", "speed", "size", "sizeLeft", "releaseTitle" } | null,
@@ -526,6 +533,17 @@ capacité `watch_lists` sur `/api/ping`.
   "release_date": "1999-03-31" }` pour un titre du catalogue. Un titre déjà présent revient tel
   quel. 1 000 titres par liste.
 * `DELETE /api/lists/:id/items/:item` — retire un titre.
+* `PUT /api/lists/:id/items` — `{ "section_id": 3, "item_ids": [8, 5] }` range ces titres dans
+  la catégorie (`0` : hors catégorie), dans cet ordre, à la suite de ceux qu'elle garde : nommer
+  toute la catégorie la réordonne. `404` pour une catégorie d'une autre liste, `400` pour un
+  titre qui n'est pas de la liste.
+* `POST /api/lists/:id/sections` — `{ "name": "Phase 1" }` (60 caractères, 50 catégories par
+  liste) → `{ "id", "name", "position" }`, `201` ; `409` si la liste a déjà ce nom.
+* `PUT /api/lists/:id/sections` — `{ "section_ids": [4, 3] }` range les catégories dans cet
+  ordre ; celles qui ne sont pas nommées restent à la suite.
+* `PUT /api/lists/:id/sections/:section` — `{ "name": "…" }` renomme la catégorie.
+* `DELETE /api/lists/:id/sections/:section` — supprime la catégorie ; ses titres restent dans la
+  liste, hors catégorie.
 * `GET /api/list-people` — les autres comptes du serveur `[{ "id", "username", "avatar" }]`,
   ceux qu'on peut inviter (ADR-0127).
 * `PUT /api/lists/:id/members/:user` — invite un compte à une liste `custom` du propriétaire,
@@ -538,6 +556,13 @@ capacité `watch_lists` sur `/api/ping`.
 
 Une liste porte aussi `can_edit` (le compte peut la remplir), `is_member` (il y est invité, à la
 remplir ou à la voir) et `member_count` ; `GET /api/lists/:id` renvoie `members`.
+
+Une liste se range par catégories (ADR `2026-12-06-fytroz-les-listes-se-rangent-par-categories`,
+capacité `watch_list_sections`) : `GET /api/lists/:id` renvoie `sections` dans leur ordre
+(`[{ "id", "name", "position" }]`), et chaque titre porte `section_id` (0 hors catégorie) et
+`position`, sa place dans l'ordre choisi à la main (celui de l'ajout tant que personne n'y a
+touché). Qui peut remplir la liste la range. Le prochain titre (`next_item`) suit cet ordre :
+les catégories, puis les titres hors catégorie.
 
 ---
 

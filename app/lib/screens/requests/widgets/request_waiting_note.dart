@@ -23,7 +23,8 @@ class RequestWaitingNote extends StatelessWidget {
     this.maxLines = 3,
   }) : assert(dotCenter >= iconSize / 2);
 
-  /// La raison, telle que le compagnon l'écrit.
+  /// La raison, telle que le serveur la rend : celle du compagnon, précisée
+  /// des dates de sortie quand il les connaît.
   final String message;
 
   /// Sous un parcours, l'abscisse du centre de son premier point

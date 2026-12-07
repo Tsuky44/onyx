@@ -29,6 +29,7 @@ class ListSelectionBar extends StatelessWidget {
     required this.onMove,
     required this.onCopy,
     required this.onRemove,
+    this.onFile,
   });
 
   final int count;
@@ -40,6 +41,10 @@ class ListSelectionBar extends StatelessWidget {
   final ValueChanged<BuildContext> onCopy;
   final VoidCallback onRemove;
 
+  /// « Ranger dans… » une catégorie de la liste ; null quand le serveur ne
+  /// les tient pas. Reçoit le contexte de son bouton, comme [onMove].
+  final ValueChanged<BuildContext>? onFile;
+
   @override
   Widget build(BuildContext context) {
     final some = count > 0;
@@ -47,6 +52,8 @@ class ListSelectionBar extends StatelessWidget {
     // Sur un téléphone, les libellés courts : la barre tient sur une ligne.
     final moveLabel = compact ? tr('Déplacer') : tr('Déplacer vers…');
     final copyLabel = compact ? tr('Copier') : tr('Copier vers…');
+    final fileLabel = compact ? tr('Ranger') : tr('Ranger dans…');
+    final onFile = this.onFile;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated,
@@ -89,6 +96,14 @@ class ListSelectionBar extends StatelessWidget {
               OnyxCapsuleButton(
                 label: tr('Tout sélectionner'),
                 onPressed: onSelectAll,
+              ),
+            if (onFile != null)
+              Builder(
+                builder: (b) => OnyxCapsuleButton(
+                  label: fileLabel,
+                  icon: AppIcons.folder,
+                  onPressed: some ? () => onFile(b) : null,
+                ),
               ),
             if (canMoveOrCopy) ...[
               Builder(
