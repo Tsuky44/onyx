@@ -432,6 +432,9 @@ class _HomeScreenState extends State<HomeScreen>
                             RemotePlaybackBanner.notice(
                               hold: isTv,
                               selectable: isTv && !AppPlatform.isTvOS,
+                              // Sur un ordinateur, le premier défilement
+                              // la range dans la barre du haut.
+                              scroll: _scrollController,
                             ),
                             const WatchPartyInviteBanner(),
                           ],

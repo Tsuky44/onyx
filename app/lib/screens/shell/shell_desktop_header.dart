@@ -16,6 +16,7 @@ import '../../theme/app_type.dart';
 import '../../utils/window_controls.dart';
 import '../../widgets/global/account_menu.dart';
 import '../../widgets/global/app_download_button.dart';
+import '../../widgets/global/remote_playback_dock_button.dart';
 import '../../widgets/global/remote_tv_button.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/interface_tour/tour_anchor.dart';
@@ -152,6 +153,7 @@ class ShellDesktopHeader extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             ShellIndexerStatus(homeProvider: homeProvider),
+            const RemotePlaybackDockButton(),
             const RemoteTvButton(),
             const AppDownloadButton(),
             AccountMenu(authProvider: authProvider),

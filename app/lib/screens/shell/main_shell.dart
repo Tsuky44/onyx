@@ -703,7 +703,14 @@ class _MainShellState extends State<MainShell> {
       ),
     );
 
-    if (!isTv) return shell;
+    // Sur un ordinateur, la notification « En lecture sur… » de l'accueil se
+    // range dans la barre du haut (`RemotePlaybackDockButton`). Sans barre
+    // (téléphone, tablette en portrait), elle reste où elle est.
+    if (!isTv) {
+      return isWide
+          ? RemotePlaybackSlotScope(slot: _remotePlayback, child: shell)
+          : shell;
+    }
 
     // Sur un téléviseur, Retour sur l'écran principal remonte d'abord vers
     // l'en-tête. Voir [ShellTvBack].

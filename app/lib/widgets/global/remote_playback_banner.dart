@@ -36,6 +36,11 @@ import 'remote_playback_slot.dart';
 /// - sur un téléphone, la même en plus ramassé, en bas de l'écran : toucher
 ///   reprend, la croix l'écarte.
 ///
+/// Sur un ordinateur, la notification ne reste pas posée sur les rangées qui
+/// défilent : au premier défilement de l'accueil ([scroll]), ou au bout de
+/// [dockDelay], elle se range en une pastille de la barre du haut
+/// (`RemotePlaybackDockButton`), qui la rouvre sous elle (ADR 2026-12-05).
+///
 /// La télé que ce téléphone pilote n'y paraît pas : le mini-lecteur la
 /// montre déjà. Sans télé pilotée, l'avis d'une télé gagne « Piloter »
 /// (docs/telecommande-telephone.md, 5.4).
@@ -56,16 +61,27 @@ class RemotePlaybackBanner extends StatefulWidget {
   /// appui court sur lecture/pause l'y amène (ADR-0136).
   final bool selectable;
 
+  /// La page de l'accueil, que l'on fait défiler : sur un ordinateur, la
+  /// notification se range dans la barre du haut dès qu'elle bouge.
+  final ScrollController? scroll;
+
   const RemotePlaybackBanner({super.key})
       : notice = false,
         hold = false,
-        selectable = false;
+        selectable = false,
+        scroll = null;
 
   const RemotePlaybackBanner.notice({
     super.key,
     this.hold = false,
     this.selectable = false,
+    this.scroll,
   }) : notice = true;
+
+  /// Le temps que la notification d'un ordinateur reste sur l'accueil quand
+  /// on ne le fait pas défiler : assez pour la lire, pas assez pour qu'elle
+  /// gêne. Elle se range ensuite dans la barre du haut.
+  static const Duration dockDelay = Duration(seconds: 8);
 
   /// Le temps que lecture/pause doit rester enfoncée pour reprendre. Assez
   /// long pour ne pas partir d'un appui machinal, assez court pour ne pas
@@ -118,6 +134,22 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
   /// notification sans barre.
   FocusNode get _target => _slot?.focus ?? _noticeFocus;
 
+  /// Un ordinateur dont la coquille a une barre du haut : la notification
+  /// s'y range ([RemotePlaybackBanner.dockDelay]). Ni un téléviseur, dont la
+  /// barre a son propre bouton, ni un téléphone.
+  bool get _docks => widget.notice && !widget.hold && _slot != null;
+
+  /// La lecture dont la notification s'est rangée dans la barre : elle n'y
+  /// revient pas tant que c'est la même. Une autre lecture s'annonce de
+  /// nouveau sur l'accueil.
+  String? _dockedKey;
+
+  /// Le compte à rebours de [RemotePlaybackBanner.dockDelay].
+  Timer? _dockTimer;
+
+  bool _isDocked(RemotePlayback? play) =>
+      _docks && play != null && _dockedKey == _dismissKey(play);
+
   /// L'appui en cours sur lecture/pause ([RemotePlaybackBanner.hold]) :
   /// il avance tant que la touche est tenue, et la lecture reprend au bout.
   late final AnimationController _hold;
@@ -127,13 +159,17 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
 
   /// La télé pilotée change : son avis s'en va ou revient.
   void _onSession() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // La pastille d'un ordinateur suit aussi.
+    if (_docks) _offer();
   }
 
   @override
   void initState() {
     super.initState();
     RemoteSession.instance?.addListener(_onSession);
+    widget.scroll?.addListener(_onScroll);
     // Ici et non à la première lecture : un bandeau qui ne s'en sert pas le
     // créerait dans `dispose`, quand l'arbre ne se lit plus.
     _hold = AnimationController(
@@ -144,15 +180,56 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
   }
 
   @override
+  void didUpdateWidget(RemotePlaybackBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.scroll, widget.scroll)) return;
+    oldWidget.scroll?.removeListener(_onScroll);
+    widget.scroll?.addListener(_onScroll);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final slot = widget.selectable
+    // Un téléviseur hors Apple TV y met son bouton (ADR-0136), un ordinateur
+    // y range sa notification.
+    final slot = widget.selectable || (widget.notice && !widget.hold)
         ? RemotePlaybackSlotScope.maybeOf(context, listen: false)
         : null;
     if (identical(slot, _slot)) return;
-    _slot?.focus.removeListener(_onSlotFocus);
+    if (widget.selectable) _slot?.focus.removeListener(_onSlotFocus);
     _slot = slot;
-    slot?.focus.addListener(_onSlotFocus);
+    if (widget.selectable) slot?.focus.addListener(_onSlotFocus);
+  }
+
+  /// Le premier défilement range la notification : posée au-dessus des
+  /// rangées, elle cachait les affiches qui passaient dessous.
+  void _onScroll() {
+    final scroll = widget.scroll;
+    if (scroll == null || !scroll.hasClients) return;
+    if (scroll.offset > 0) _dock();
+  }
+
+  /// Range la notification de l'accueil dans la barre du haut.
+  void _dock() {
+    _dockTimer?.cancel();
+    _dockTimer = null;
+    if (!mounted) return;
+    final play = _shown(_current);
+    if (!_docks || play == null || _isDocked(play)) return;
+    setState(() => _dockedKey = _dismissKey(play));
+    _offer();
+  }
+
+  /// Ce que la barre du haut montre : le bouton d'un téléviseur, ou la
+  /// pastille d'un ordinateur quand la notification s'y est rangée.
+  void _offer() {
+    final play = _shown(_current);
+    _slot?.offer(
+      play,
+      _resume,
+      onDismiss: _docks ? _dismissCurrent : null,
+      docked: _isDocked(play),
+    );
   }
 
   /// La notification s'éclaire quand le bouton de la barre a le focus.
@@ -190,6 +267,10 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
   void didChangeOnScreen(bool onScreen) {
     _timer?.cancel();
     _timer = null;
+    // Le compte à rebours ne court que sous les yeux : au retour, la
+    // notification a de nouveau le temps d'être lue.
+    _dockTimer?.cancel();
+    _dockTimer = null;
     HardwareKeyboard.instance.removeHandler(_onMediaKey);
     if (!onScreen) {
       // Le bouton ne vaut que pour l'accueil : un autre onglet, une fiche ou
@@ -207,8 +288,10 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
   void dispose() {
     _timer?.cancel();
     _release?.cancel();
+    _dockTimer?.cancel();
+    widget.scroll?.removeListener(_onScroll);
     HardwareKeyboard.instance.removeHandler(_onMediaKey);
-    _slot?.focus.removeListener(_onSlotFocus);
+    if (widget.selectable) _slot?.focus.removeListener(_onSlotFocus);
     _withdraw();
     _hold.dispose();
     _noticeFocus.dispose();
@@ -310,7 +393,8 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
           .loadHome(silent: true));
     }
     setState(() => _current = next);
-    _slot?.offer(next, _resume);
+    _offer();
+    _armDock();
     if (next == null || !_announced.add(_dismissKey(next))) return;
     if (!arriving || !widget.selectable) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -318,6 +402,20 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
       if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
       _target.requestFocus();
     });
+  }
+
+  /// Lance [RemotePlaybackBanner.dockDelay] pour la notification affichée.
+  /// Arrivée sur un accueil déjà défilé, elle se montre quand même : c'est
+  /// une nouvelle, et le prochain défilement la range.
+  void _armDock() {
+    final play = _shown(_current);
+    if (!_docks || play == null || _isDocked(play)) {
+      _dockTimer?.cancel();
+      _dockTimer = null;
+      return;
+    }
+    if (_dockTimer != null) return;
+    _dockTimer = Timer(RemotePlaybackBanner.dockDelay, _dock);
   }
 
   String _dismissKey(RemotePlayback p) =>
@@ -334,7 +432,7 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
         shown;
     if (!mounted) return;
     setState(() => _current = null);
-    _slot?.offer(null, null);
+    _offer();
     // « Reprendre ici » : la lecture vient d'ailleurs vers cet appareil.
     await PlaybackLauncher.playHere(
       Navigator.of(context, rootNavigator: true),
@@ -394,7 +492,9 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
 
   @override
   Widget build(BuildContext context) {
-    final play = _shown(_current);
+    var play = _shown(_current);
+    // Rangée dans la barre du haut : elle quitte l'accueil par la droite.
+    if (_isDocked(play)) play = null;
     if (widget.notice) {
       // Elle entre et sort par la droite, comme une notification de tvOS.
       return AnimatedSwitcher(
@@ -437,10 +537,19 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
     );
   }
 
-  void _dismiss(RemotePlayback play) => setState(() {
-        _dismissed.add(_dismissKey(play));
-        _current = null;
-      });
+  void _dismiss(RemotePlayback play) {
+    setState(() {
+      _dismissed.add(_dismissKey(play));
+      _current = null;
+    });
+    _offer();
+  }
+
+  /// La croix de la carte que rouvre la pastille d'un ordinateur.
+  void _dismissCurrent() {
+    final play = _current;
+    if (play != null && mounted) _dismiss(play);
+  }
 
   /// Voir [RemotePlaybackNotice].
   Widget _notice(RemotePlayback play) {
@@ -458,7 +567,7 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
       // s'éclaire seulement.
       selectable: widget.selectable && _slot == null,
       focusNode: widget.selectable && _slot == null ? _noticeFocus : null,
-      headerFocused: _slot?.focus.hasFocus,
+      headerFocused: widget.selectable ? _slot?.focus.hasFocus : null,
       compact: !widget.notice,
       onResume: direct && !_opening ? _resume : null,
       onDismiss: widget.hold ? null : () => _dismiss(play),
