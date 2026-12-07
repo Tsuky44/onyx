@@ -1,0 +1,15 @@
+{
+  "id": "8d1f3a22-4b6e-4c19-9f0a-2e7c5d9b1a40",
+  "event": "media.imported",
+  "apiVersion": 1,
+  "occurredAt": "2026-12-07T15:00:00.000Z",
+  "data": {
+    "tmdbId": 207347,
+    "mediaType": "tv",
+    "seasons": [2],
+    "settled": true,
+    "episodeGroupId": "6ac230bc8528f5c94746ac93",
+    "paths": ["/series/Blue Box/Season 02/Blue Box - S02E05 - Le 26 août WEB-DL-1080p.mkv"],
+    "previousPaths": ["/series/Blue Box/Season 01/Blue Box - S01E30 - Le 26 août WEB-DL-1080p.mkv"]
+  }
+}

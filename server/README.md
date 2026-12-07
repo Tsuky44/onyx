@@ -247,7 +247,9 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   `X-MediaHub-Signature: sha256=<HMAC-SHA256 du corps, clé d'intégration>` (`401` sinon). Corps
   `{ "id", "event", "apiVersion", "occurredAt", "data" }` → `202 { "status": "accepted" }`. Une
   livraison (`X-MediaHub-Delivery`) n'est appliquée qu'une fois. `media.imported` oublie le statut en
-  cache du titre et avance le moniteur sur ses chemins ; `request.created`, `request.status_changed`
+  cache du titre et avance le moniteur sur ses chemins (et sur `previousPaths`, les anciens chemins d'un
+  renommage) ; son `episodeGroupId`, quand il est là (sorraa), devient l'ordre d'épisodes de la série
+  (ADR 2026-12-07-tsuky-ordre-des-episodes-d-une-serie) ; `request.created`, `request.status_changed`
   et `request.deleted` oublient le statut en cache ; un évènement inconnu est accepté sans effet.
   Capacité `mediahub_events`.
 * `GET /api/integrations/mediahub/users`, `/movies`, `/shows`, `/counts`, `GET|PUT /api/integrations/mediahub/link`

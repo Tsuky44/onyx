@@ -44,7 +44,7 @@ func GetShowSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httprouter
 	}
 	showID = indexer.ResolveCanonicalShowID(showID)
 
-	episodes := FetchTMDBSeasonEpisodes(showTMDBID(showID), seasonNumber, languageOf(r))
+	episodes := FetchLibrarySeasonEpisodes(showTMDBID(showID), seasonNumber, languageOf(r))
 	_ = json.NewEncoder(w).Encode(buildVirtualEpisodes(showID, seasonNumber, episodes))
 }
 
@@ -91,7 +91,7 @@ func withMissingEpisodes(seasonID int, local []models.HomeMediaItem, lang mediaL
 	if showID <= 0 || seasonNumber <= 0 {
 		return mergeMissingEpisodes(local, nil)
 	}
-	tmdb := FetchTMDBSeasonEpisodes(showTMDBID(showID), seasonNumber, lang)
+	tmdb := FetchLibrarySeasonEpisodes(showTMDBID(showID), seasonNumber, lang)
 	return mergeMissingEpisodes(local, buildVirtualEpisodes(showID, seasonNumber, tmdb))
 }
 

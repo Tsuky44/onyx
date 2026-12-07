@@ -208,7 +208,7 @@ func resolveFollowingSeason(showID, currentNumber int) (number, localSeasonID in
 			best, bestID = season.SeasonNumber, season.ID
 		}
 	}
-	for _, season := range FetchTMDBShowSeasons(showTMDBID(showID), baseMediaLanguage()) {
+	for _, season := range FetchLibraryShowSeasons(showTMDBID(showID), baseMediaLanguage()) {
 		if season.Number > currentNumber && (best == 0 || season.Number < best) {
 			best, bestID = season.Number, 0
 		}
@@ -265,7 +265,7 @@ func describeUpcomingEpisode(showID, seasonNumber, afterEpisodeNumber int, lang 
 		return nil
 	}
 
-	episodes := FetchTMDBSeasonEpisodes(showTMDBID(showID), seasonNumber, lang)
+	episodes := FetchLibrarySeasonEpisodes(showTMDBID(showID), seasonNumber, lang)
 	if len(episodes) == 0 {
 		return nil // TMDB unreachable or season unknown: claim nothing
 	}
@@ -317,7 +317,7 @@ func describeSkippedEpisode(seasonID, currentNumber, nextNumber int, lang mediaL
 		MissingCount: nextNumber - currentNumber - 1,
 	}
 
-	episodes := FetchTMDBSeasonEpisodes(showTMDBID(showID), seasonNumber, lang)
+	episodes := FetchLibrarySeasonEpisodes(showTMDBID(showID), seasonNumber, lang)
 	if len(episodes) == 0 {
 		return payload
 	}
@@ -398,7 +398,7 @@ func describeMissingSeason(showID, seasonNumber int, lang mediaLanguage) *nextSe
 		CanRequest:    true,
 	}
 
-	for _, season := range FetchTMDBShowSeasons(tmdbID, lang) {
+	for _, season := range FetchLibraryShowSeasons(tmdbID, lang) {
 		if season.Number != seasonNumber {
 			continue
 		}

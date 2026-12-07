@@ -74,7 +74,7 @@ func TestBuildKeepsOnlyTheWindowAndMarksWhatTheServerHolds(t *testing.T) {
 	movies := map[int]Movie{9: {Name: "Brume", PosterPath: "/b.jpg", BackdropPath: "/b-bg.jpg", ReleaseDate: "2026-12-01", ReleaseType: "digital"}}
 	presence := Presence{Episodes: map[int]map[[2]int]int{1: {{2, 9}: 555}}}
 
-	got := Build(interests, shows, movies, presence, "2026-11-27", "2026-12-31")
+	got := Build(interests, shows, movies, presence, "2026-11-27", "2026-12-31", "2026-11-27")
 	if len(got) != 3 {
 		t.Fatalf("Build = %+v", got)
 	}
@@ -98,7 +98,7 @@ func TestBuildCallsTheFirstEpisodeOfASeasonAPremiere(t *testing.T) {
 	got := Build(
 		[]Interest{{Kind: KindShow, TMDBID: 1, Source: SourceRequest}},
 		map[int]Show{1: {Name: "Cendres", Episodes: []Episode{{Season: 3, Number: 1, AirDate: "2026-11-28"}}}},
-		nil, Presence{}, "2026-11-01", "2026-11-30")
+		nil, Presence{}, "2026-11-01", "2026-11-30", "2026-11-01")
 	if len(got) != 1 || got[0].EpisodeType != "premiere" {
 		t.Fatalf("got %+v", got)
 	}
@@ -115,7 +115,7 @@ func TestFollowedGivesTheNextEpisodeFromToday(t *testing.T) {
 			1: {Episodes: []Episode{{Season: 1, Number: 1, AirDate: "2026-11-01"}, {Season: 1, Number: 3, AirDate: "2026-12-10"}, {Season: 1, Number: 2, AirDate: "2026-11-27"}}},
 			2: {Name: "Zénith"},
 		},
-		"2026-11-27")
+		Presence{}, "2026-11-27")
 	if len(got) != 2 {
 		t.Fatalf("les films n'ont pas leur place dans « Séries suivies », got %+v", got)
 	}
@@ -124,5 +124,36 @@ func TestFollowedGivesTheNextEpisodeFromToday(t *testing.T) {
 	}
 	if got[1].Title != "Zénith" || got[1].NextAirDate != "" {
 		t.Errorf("une série sans date reste listée pour pouvoir la retirer, got %+v", got[1])
+	}
+}
+
+// Overgeared : TMDB date l'épisode 11 du vendredi, mais il est déjà importé.
+func TestAHeldEpisodeIsOutWhateverTMDBSays(t *testing.T) {
+	interests := []Interest{{Kind: KindShow, TMDBID: 7, Source: SourceWatching, Title: "Overgeared"}}
+	shows := map[int]Show{7: {Episodes: []Episode{
+		{Season: 1, Number: 10, AirDate: "2026-12-04"},
+		{Season: 1, Number: 11, AirDate: "2026-12-11"},
+		{Season: 1, Number: 12, AirDate: "2026-12-18"},
+	}}}
+	presence := Presence{Episodes: map[int]map[[2]int]int{7: {{1, 10}: 70, {1, 11}: 71}}}
+
+	followed := Followed(interests, shows, presence, "2026-12-07")
+	if len(followed) != 1 || followed[0].NextEpisode != 12 || followed[0].NextAirDate != "2026-12-18" {
+		t.Fatalf("le prochain épisode est le premier qu'on n'a pas, got %+v", followed)
+	}
+
+	entries := Build(interests, shows, nil, presence, "2026-12-01", "2026-12-31", "2026-12-07")
+	byEpisode := map[int]Entry{}
+	for _, e := range entries {
+		byEpisode[e.EpisodeNumber] = e
+	}
+	if e := byEpisode[11]; e.AirDate != "2026-12-07" || !e.Ready {
+		t.Errorf("l'épisode détenu se place aujourd'hui, got %+v", e)
+	}
+	if e := byEpisode[10]; e.AirDate != "2026-12-04" {
+		t.Errorf("un épisode détenu déjà passé garde sa date, got %+v", e)
+	}
+	if e := byEpisode[12]; e.AirDate != "2026-12-18" || e.Ready {
+		t.Errorf("un épisode à venir garde la date TMDB, got %+v", e)
 	}
 }

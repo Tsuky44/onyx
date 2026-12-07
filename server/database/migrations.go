@@ -1009,6 +1009,27 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_watch_list_items_section ON watch_list_items(section_id);`,
 		},
 	},
+	{
+		// 40 et non 39 : la branche fytroz a déjà pris 39 (assistant de
+		// liste). Les migrations se jouent par id manquant, l'ordre de fusion
+		// n'y change rien.
+		id:   40,
+		name: "show episode orders",
+		// Voir l'ADR 2026-12-07-tsuky-ordre-des-episodes-d-une-serie. Le
+		// groupe d'épisodes TMDB que suit une série (« Seasons » : Blue Box en
+		// deux saisons comme Netflix), par identifiant TMDB de la série. Sans
+		// ligne, la série suit l'ordre de diffusion de TMDB. source dit qui
+		// l'a choisi : « manager » quand le gestionnaire qui nomme les
+		// fichiers (sorraa) l'annonce.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS show_episode_orders (
+				tmdb_id INTEGER PRIMARY KEY,
+				group_id TEXT NOT NULL,
+				source TEXT NOT NULL,
+				updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+			);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur
