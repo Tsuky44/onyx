@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
 import '../../../models/watch_list.dart';
+import '../../../providers/watch_lists_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
@@ -113,7 +116,12 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
     try {
       final updated = await write(_api);
       saved = true;
-      if (mounted) setState(() => _apply(updated));
+      if (mounted) {
+        setState(() => _apply(updated));
+        // Les listes de cet appareil n'attendent pas un redémarrage pour
+        // montrer ou cacher le bouton « Assistant ».
+        unawaited(context.read<WatchListsProvider?>()?.refreshAssistant());
+      }
     } catch (e) {
       if (mounted) {
         showSettingsSnack(

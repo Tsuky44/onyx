@@ -92,3 +92,8 @@ sur son serveur (un NAS), ni un réglage compliqué.
   leur ordre ne l'est pas : on le corrige en rangeant la liste (ADR du 2026-12-06).
 - Un nouveau service compatible « chat completions » s'ajoute par une entrée dans
   `listassistant/provider.go` et une valeur dans l'app.
+- L'app demande au serveur si l'assistant lui est ouvert (`GET /api/list-assistant`) avec ses
+  listes, **et à l'ouverture de chaque liste tant qu'il ne l'est pas**, et après chaque réglage de
+  la page d'administration. Au départ elle ne le demandait qu'avec les listes, donc au lancement :
+  allumé ensuite, l'assistant manquait dans les listes déjà là et n'apparaissait qu'en en créant
+  une (vu sur l'appareil le 2026-12-07).

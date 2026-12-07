@@ -69,7 +69,26 @@ Map<String, Object?> _answer({int remaining = 19}) => {
       'remaining': remaining,
     };
 
-Map<String, Object?> _list({bool canEdit = true}) => {
+/// Les titres d'une liste déjà remplie.
+List<Object> _items() => [
+      for (final (id, tmdb, title) in [
+        (41, 1726, 'Iron Man'),
+        (42, 10195, 'Thor'),
+      ])
+        {
+          'id': id,
+          'media_type': 'movie',
+          'tmdb_id': tmdb,
+          'title': title,
+          'poster_url': '',
+          'release_date': '2008-05-02',
+          'added_at': '2026-10-19T20:00:00Z',
+          'media_id': 0,
+          'watched': false,
+        },
+    ];
+
+Map<String, Object?> _list({bool canEdit = true, bool filled = false}) => {
       'id': 2,
       'kind': 'custom',
       'name': 'Marvel',
@@ -78,7 +97,7 @@ Map<String, Object?> _list({bool canEdit = true}) => {
       'is_mine': true,
       'can_edit': canEdit,
       'owner': {'id': 1, 'username': 'alice'},
-      'item_count': 0,
+      'item_count': filled ? 2 : 0,
       'posters': <String>[],
       'updated_at': '2026-10-19T20:00:00Z',
       'watched_count': 0,
@@ -119,7 +138,9 @@ _Api _server(
   List<String> requests, {
   bool assistant = true,
   bool canEdit = true,
+  bool filled = false,
   List<bool>? failAsk,
+  bool Function()? assistantOn,
 }) {
   final dio = Dio()
     ..httpClientAdapter = Adapter((options) {
@@ -164,17 +185,17 @@ _Api _server(
             ],
           }),
         '/api/list-assistant' => _json({
-            'available': assistant,
+            'available': assistantOn?.call() ?? assistant,
             'daily_limit': 20,
             'remaining': 20,
           }),
         '/api/lists' => _json({
-            'mine': [_list(canEdit: canEdit)],
+            'mine': [_list(canEdit: canEdit, filled: filled)],
             'shared': <Object>[],
           }),
         '/api/lists/2' => _json({
-            ..._list(canEdit: canEdit),
-            'items': <Object>[],
+            ..._list(canEdit: canEdit, filled: filled),
+            'items': filled ? _items() : <Object>[],
             'sections': <Object>[],
             'members': <Object>[],
           }),
@@ -395,6 +416,7 @@ void main() {
       WidgetTester tester, {
       bool assistant = true,
       bool canEdit = true,
+      bool filled = false,
       Size size = const Size(1400, 1000),
     }) async {
       tester.view
@@ -402,7 +424,8 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final requests = <String>[];
-      final api = _server(requests, assistant: assistant, canEdit: canEdit);
+      final api = _server(requests,
+          assistant: assistant, canEdit: canEdit, filled: filled);
       final lists = WatchListsProvider(api);
       await tester.runAsync(() async {
         await lists.load();
@@ -429,6 +452,62 @@ void main() {
       await pump(tester);
       expect(find.text('Ajouter'), findsOneWidget);
       expect(find.text('Assistant'), findsOneWidget);
+    });
+
+    for (final (name, size) in [
+      ('sur un téléphone', const Size(390, 844)),
+      ('sur un écran large', const Size(1400, 1000)),
+    ]) {
+      testWidgets('une liste déjà remplie garde « Assistant », $name',
+          (tester) async {
+        await pump(tester, filled: true, size: size);
+        expect(find.text('Iron Man'), findsWidgets);
+        expect(find.text('Assistant').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('Assistant'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ListAssistantPanel), findsOneWidget);
+      });
+    }
+
+    // Vu sur l'appareil : l'assistant allumé après le lancement de l'app
+    // manquait dans les listes déjà là, et n'apparaissait qu'en en créant
+    // une. L'accès ne se relisait qu'avec les listes.
+    testWidgets('allumé après le lancement, il apparaît en ouvrant une liste',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var on = false;
+      final api = _server([], filled: true, assistantOn: () => on);
+      final lists = WatchListsProvider(api);
+      await tester.runAsync(() async {
+        await lists.load();
+        await lists.refreshAssistant();
+        await lists.loadDetail(2);
+      });
+      expect(lists.assistant.available, isFalse);
+
+      on = true;
+      // L'écran redemande l'accès en s'ouvrant : sa requête doit vivre hors
+      // du temps simulé pour aboutir.
+      await tester.runAsync(() async {
+        await tester.pumpWidget(MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<AuthProvider>(
+                create: (_) => AuthProvider(api)),
+            ChangeNotifierProvider(create: (_) => LibraryProvider(api)),
+            ChangeNotifierProvider<WatchListsProvider>.value(value: lists),
+          ],
+          child: const MaterialApp(home: ListDetailScreen(listId: 2)),
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Assistant').hitTestable(), findsOneWidget);
     });
 
     testWidgets('sans assistant ouvert au compte, « Ajouter » reste seul',

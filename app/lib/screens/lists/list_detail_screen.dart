@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -110,7 +112,15 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _provider.loadDetail(widget.listId, silent: true);
+      if (!mounted) return;
+      _provider.loadDetail(widget.listId, silent: true);
+      // L'accès à l'assistant ne se lisait qu'avec les listes, au lancement :
+      // allumé depuis, il manquait dans toutes les listes déjà là, jusqu'à ce
+      // qu'on en crée une. Tant qu'il n'est pas ouvert, chaque liste ouverte
+      // le redemande.
+      if (!TvMode.isTv && !_provider.assistant.available) {
+        unawaited(_provider.refreshAssistant());
+      }
     });
   }
 

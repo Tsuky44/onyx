@@ -1146,9 +1146,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/lists/list_detail_screen.dart": {
-    "mtime": 1796644526.8089128,
-    "seen": 1796645937.8772235,
-    "ast_hash": "e24d0a2514c70c222d5dc679cc3ecf5e",
+    "mtime": 1796662099.8980777,
+    "seen": 1796662597.1084194,
+    "ast_hash": "d6d5e358656863dd30be6149e74a2ca9",
     "semantic_hash": ""
   },
   "app/lib/screens/lists/lists_screen.dart": {
@@ -18504,9 +18504,9 @@
     "semantic_hash": ""
   },
   "app/lib/screens/settings/pages/list_assistant_page.dart": {
-    "mtime": 1796661514.9203064,
-    "seen": 1796661883.28109,
-    "ast_hash": "d207472d10e86856cb67d92121ee4762",
+    "mtime": 1796662038.250996,
+    "seen": 1796662597.1092327,
+    "ast_hash": "ff92cea48a1a440726039bf01ce8aa00",
     "semantic_hash": ""
   },
   "app/test/list_assistant_settings_test.dart": {
@@ -18516,9 +18516,9 @@
     "semantic_hash": ""
   },
   "app/test/list_assistant_test.dart": {
-    "mtime": 1796645883.8481455,
-    "seen": 1796645937.8785954,
-    "ast_hash": "b4c641d900b5cd12b84cbedebe0aa34c",
+    "mtime": 1796662083.5292413,
+    "seen": 1796662597.1102335,
+    "ast_hash": "b2f5c6deac1bb35717ce01f3e5c164d6",
     "semantic_hash": ""
   },
   "contract/list_assistant.json": {
@@ -18624,9 +18624,9 @@
     "semantic_hash": ""
   },
   "docs/adr/2026-12-07-fytroz-un-assistant-compose-une-liste.md": {
-    "mtime": 1796649787.436353,
-    "seen": 1796650327.7063186,
-    "ast_hash": "fb3276ee4596f06178cb0611a37b3de5",
+    "mtime": 1796662110.7652733,
+    "seen": 1796662597.112634,
+    "ast_hash": "67c68082db0f76c8a45a073c5edf5c6d",
     "semantic_hash": ""
   },
   "docs/adr/2026-12-07-fytroz-l-assistant-repond-sans-cle-par-defaut.md": {
