@@ -44,6 +44,30 @@ void openRemoteControl(
   );
 }
 
+/// Après « Envoyer sur un appareil » : cet appareil devient celui que l'on
+/// pilote, comme depuis « Piloter un appareil » — mini-lecteur, télécommande
+/// complète, et les lectures suivantes partent sur lui. Si la connexion est
+/// refusée (serveur trop ancien, compte changé), la télécommande simple
+/// s'ouvre quand même : l'envoi a déjà eu lieu.
+Future<void> connectAndOpenRemoteControl(
+  NavigatorState navigator, {
+  required ApiClient api,
+  required RemoteDevice device,
+  int? expectedMediaId,
+}) async {
+  final session = RemoteSession.instance;
+  if (session != null && session.device?.id != device.id) {
+    try {
+      await session.connect(device);
+    } catch (e) {
+      debugPrint('RemoteControl: connect: $e');
+    }
+  }
+  if (!navigator.mounted) return;
+  openRemoteControl(navigator,
+      api: api, device: device, expectedMediaId: expectedMediaId);
+}
+
 /// La télécommande : ce que l'autre appareil lit, avec pause, ±10 s, la barre
 /// de temps et l'arrêt.
 class RemoteControlScreen extends StatefulWidget {

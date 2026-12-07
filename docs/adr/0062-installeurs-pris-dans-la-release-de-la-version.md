@@ -38,6 +38,13 @@ version, et seulement celle-là.**
    `GET` puis resservi depuis le disque, avec l'annotation de l'ADR-0042 et les `Range`. Un `HEAD`
    ne déclenche pas le téléchargement. À la mise à jour du serveur, les dossiers des versions
    précédentes sont supprimés.
+   **2026-12-03 :** les paquets de mise à jour (ZIP Windows, DMG, APK) sont téléchargés dès que
+   la liste est lue (`Config.Prefetch`), sans attendre la première app : elles les réclament
+   toutes dans les minutes qui suivent une nouvelle version. Un téléchargement appartient à la
+   `Source`, plus à la requête : un client qui raccroche (délai de l'app, reverse proxy qui coupe
+   une réponse muette) ne l'annule plus, et l'essai suivant le rejoint. Avant, il était annulé
+   avec la requête et tout ce qui était reçu était jeté, si bien qu'un lien lent pouvait échouer
+   à chaque essai. Un transfert sans octet reçu depuis une minute est abandonné.
 4. **Hors ligne.** Si GitHub ne répond pas, le serveur ressert la dernière liste connue (mémoire,
    puis disque) et réessaie dans une minute. Sans liste jamais vue, la section « Applications »
    disparaît, comme avant. `RELEASE_REPO=off` coupe la source.
@@ -56,7 +63,10 @@ version, et seulement celle-là.**
 
 - L'image perd environ 358 Mo décompressés. `mesa-vulkan-swrast` (240 Mo, ADR-0060) reste.
 - Le premier utilisateur qui télécharge un installeur sur un serveur attend le transfert depuis
-  GitHub (une centaine de Mo) avant que ses premiers octets arrivent. Les suivants non.
+  GitHub (une centaine de Mo) avant que ses premiers octets arrivent. Les suivants non. Depuis le
+  2026-12-03, cela ne vaut plus pour les paquets de mise à jour, tirés en avance : seulement pour
+  l'EXE et les IPA, ou pour une app qui demande sa mise à jour pendant ce préchargement.
+- Le cache garde environ 300 Mo par version (ZIP, DMG, APK) même si personne ne s'en sert.
 - Un serveur a besoin d'Internet (GitHub) au moins une fois par version pour proposer les
   installeurs. L'ancienne image les portait sans réseau.
 - L'API non authentifiée de GitHub limite à 60 requêtes par heure et par adresse ; le cache de 15

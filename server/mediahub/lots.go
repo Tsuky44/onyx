@@ -34,6 +34,14 @@ type Lot struct {
 	// au lieu de se réduire à « Disponible ».
 	Arrived *ArrivalSummary `json:"arrived,omitempty"`
 	Waiting *Waiting        `json:"waiting,omitempty"`
+	// ReleaseDate : la sortie du titre chez TMDB (AAAA-MM-JJ, celle du film
+	// ou la première diffusion de la série), posée par Onyx sur les lots
+	// encore en route (Posters). Le compagnon ne la donne pas toujours :
+	// MediaHub avec sorraa n'en a aucune. Vide tant qu'elle n'est pas lue.
+	ReleaseDate string `json:"releaseDate,omitempty"`
+	// ReleaseInReason : la raison d'attente dit déjà ce jour (« sortie
+	// numérique le 20 janvier ») ; l'app ne le répète pas dans l'étiquette.
+	ReleaseInReason bool `json:"releaseInReason,omitempty"`
 	// AwaitingRelease : la raison d'attente est une sortie à venir, pas une
 	// recherche sans résultat. Pour le serveur, qui précise la raison ; l'app
 	// lit Waiting.
@@ -42,6 +50,10 @@ type Lot struct {
 	Note      *string `json:"note,omitempty"`
 	Requester string  `json:"requester,omitempty"`
 }
+
+// InFlight dit si le lot attend encore quelque chose : ni arrivé, ni refusé.
+// Seul un lot en route a une date de sortie à dire.
+func (l Lot) InFlight() bool { return l.Status != "available" && l.Status != "declined" }
 
 // SeasonStatus est l'état de la demande d'une saison.
 type SeasonStatus struct {
@@ -151,6 +163,11 @@ func GroupLots(rows []Request) []Lot {
 		if lot.Waiting == nil {
 			lot.Waiting = row.Waiting
 			lot.AwaitingRelease = row.Waiting != nil && row.AwaitingRelease
+		}
+		// La sortie que le compagnon attend devient celle du lot : les
+		// affiches ne la remplacent pas, le calendrier de TMDB la précise.
+		if lot.ReleaseDate == "" && row.Waiting != nil && len(row.Waiting.ReleaseDate) >= len("2006-01-02") {
+			lot.ReleaseDate = row.Waiting.ReleaseDate[:len("2006-01-02")]
 		}
 		if lot.Note == nil && row.Status == "declined" {
 			lot.Note = row.Note

@@ -51,6 +51,7 @@ class MyRequest {
     this.updatedAt,
     this.waitingMessage,
     this.releaseDate,
+    this.releaseInReason = false,
     this.note,
     this.requester,
   });
@@ -87,8 +88,15 @@ class MyRequest {
   /// Pourquoi rien ne se télécharge encore, en français, prêt à afficher.
   final String? waitingMessage;
 
-  /// La sortie attendue d'un titre pas encore sorti.
+  /// La sortie qui fera avancer la demande, posée par le serveur (la sortie
+  /// numérique d'un film encore en salle, le début de la saison demandée).
+  /// Passée pour un titre déjà sorti : [RequestTimeline.upcomingRelease] ne
+  /// garde que l'avenir.
   final DateTime? releaseDate;
+
+  /// [waitingMessage] nomme déjà [releaseDate] : l'étiquette ne la répète
+  /// pas.
+  final bool releaseInReason;
 
   /// Le motif d'un refus.
   final String? note;
@@ -124,7 +132,13 @@ class MyRequest {
           .toList(),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       waitingMessage: _nonEmpty(waiting?['message']),
-      releaseDate: DateTime.tryParse(waiting?['releaseDate'] as String? ?? ''),
+      // Celle que pose le serveur d'abord : le jour dont parle la raison
+      // d'attente (la sortie numérique d'un film encore en salle), lu dans le
+      // calendrier TMDB, sinon celle du compagnon. waiting.releaseDate ne
+      // sert plus qu'avec un serveur d'avant ce champ.
+      releaseDate: DateTime.tryParse(json['releaseDate'] as String? ?? '') ??
+          DateTime.tryParse(waiting?['releaseDate'] as String? ?? ''),
+      releaseInReason: json['releaseInReason'] == true,
       note: _nonEmpty(json['note']),
       requester: _nonEmpty(json['requester']),
     );

@@ -35,6 +35,10 @@ abstract interface class RemoteControlledPlayer {
   /// Répond à [prompt] s'il est à l'écran ; ignoré sinon.
   void answer(RemotePrompt prompt, {required bool accept});
 
+  /// [choice] : un identifiant des choix que [RemotePlayerState.settings]
+  /// annonce pour [key] ; un choix qui n'y est plus est ignoré.
+  void selectSetting(RemoteSettingKey key, String choice);
+
   /// Un message bref par-dessus l'image.
   void notice(String message);
   void stop();
@@ -304,6 +308,11 @@ class RemoteControlInbox {
       case RemoteAction.answer:
         final prompt = command.prompt;
         if (prompt != null) player?.answer(prompt, accept: command.accept);
+      case RemoteAction.setSetting:
+        final setting = command.setting;
+        if (setting != null && command.track.isNotEmpty) {
+          player?.selectSetting(setting, command.track);
+        }
       case RemoteAction.stop:
         player?.stop();
     }

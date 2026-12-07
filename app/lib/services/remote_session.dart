@@ -206,12 +206,13 @@ class RemoteSession extends ChangeNotifier {
     final account = _account();
     final api = await _api();
     if (account == null || api == null) {
-      throw RemoteSessionException(tr('Connectez-vous pour piloter une télé.'));
+      throw RemoteSessionException(
+          tr('Connectez-vous pour piloter un appareil.'));
     }
     final caps = await api.remoteCapabilities();
     if (caps == null || !caps.supports(ServerCapabilities.remoteState)) {
       throw RemoteSessionException(
-          tr('Mettez à jour le serveur Onyx pour piloter une télé.'));
+          tr('Mettez à jour le serveur Onyx pour piloter un appareil.'));
     }
     _accountKey = account;
     _attach(device, api);
@@ -246,15 +247,17 @@ class RemoteSession extends ChangeNotifier {
     bool fromStart = false,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async {
     final device = _device;
     final api = _client;
     if (device == null || api == null) {
-      throw RemoteSessionException(tr('Aucune télé connectée.'));
+      throw RemoteSessionException(tr('Aucun appareil connecté.'));
     }
-    _guess(action, position: position, delta: delta);
+    _guess(action,
+        position: position, delta: delta, setting: setting, choice: track);
     try {
       await api.sendRemoteCommand(
         device.id,
@@ -264,6 +267,7 @@ class RemoteSession extends ChangeNotifier {
         fromStart: fromStart,
         delta: delta,
         track: track,
+        setting: setting,
         prompt: prompt,
         accept: accept,
       );
@@ -273,15 +277,20 @@ class RemoteSession extends ChangeNotifier {
       final name = device.name.isEmpty ? device.client : device.name;
       throw RemoteSessionException(switch (e.response?.statusCode) {
         409 => tr('Onyx n’est plus ouvert sur {0}.', [name]),
-        404 => tr('La télé {0} n’est plus connectée à ce compte.', [name]),
+        404 => tr('L’appareil {0} n’est plus connecté à ce compte.', [name]),
         _ => tr('{0} ne répond pas. Réessayez.', [name]),
       });
     }
   }
 
   /// Ce que l'ordre va faire, montré avant que la télé ne le confirme.
-  void _guess(RemoteAction action,
-      {required Duration position, required Duration delta}) {
+  void _guess(
+    RemoteAction action, {
+    required Duration position,
+    required Duration delta,
+    required RemoteSettingKey? setting,
+    required String choice,
+  }) {
     final now = state;
     if (now == null || now.media == null) return;
     final RemotePlayerState? guess = switch (action) {
@@ -290,6 +299,10 @@ class RemoteSession extends ChangeNotifier {
         _with(now, RemotePlayerPhase.playing, this.position),
       RemoteAction.seek => _with(now, now.playback, position),
       RemoteAction.seekBy => _with(now, now.playback, this.position + delta),
+      // Le choix coché tout de suite, sans attendre l'aller-retour.
+      RemoteAction.setSetting when setting != null => _with(
+          now, now.playback, this.position,
+          settings: _choose(now.settings, setting, choice)),
       _ => null,
     };
     if (guess == null) return;
@@ -299,8 +312,25 @@ class RemoteSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  static List<RemoteSetting> _choose(
+          List<RemoteSetting> settings, RemoteSettingKey key, String id) =>
+      [
+        for (final setting in settings)
+          setting.key != key
+              ? setting
+              : RemoteSetting(key: key, choices: [
+                  for (final c in setting.choices)
+                    RemoteTrack(
+                        id: c.id,
+                        label: c.label,
+                        detail: c.detail,
+                        selected: c.id == id),
+                ]),
+      ];
+
   static RemotePlayerState _with(
-      RemotePlayerState s, RemotePlayerPhase phase, Duration position) {
+      RemotePlayerState s, RemotePlayerPhase phase, Duration position,
+      {List<RemoteSetting>? settings}) {
     final clamped = position.isNegative
         ? Duration.zero
         : (s.duration > Duration.zero && position > s.duration
@@ -314,12 +344,14 @@ class RemoteSession extends ChangeNotifier {
       // Figé jusqu'à la confirmation : la barre ne court pas sur une supposition.
       rate: 0,
       skipIntro: s.skipIntro,
+      skipRecap: s.skipRecap,
       nextEpisode: s.nextEpisode,
       previousEpisode: s.previousEpisode,
       audio: s.audio,
       subtitles: s.subtitles,
       prompt: s.prompt,
       promptSeconds: s.promptSeconds,
+      settings: settings ?? s.settings,
     );
   }
 
@@ -441,7 +473,7 @@ class RemoteSession extends ChangeNotifier {
         if (generation != _generation || CancelToken.isCancel(e)) return;
         if (e.response?.statusCode == 404) {
           _lose(
-              tr('La télé {0} n’est plus connectée à ce compte.',
+              tr('L’appareil {0} n’est plus connecté à ce compte.',
                   [_nameOf(device)]),
               forget: true);
           return;

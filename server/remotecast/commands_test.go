@@ -29,6 +29,12 @@ func TestValidateKeepsOnlyWhatTheActionUses(t *testing.T) {
 		{"answer next up", Command{Action: ActionAnswer, Prompt: PromptNextUp, Accept: true}, true,
 			Command{Action: ActionAnswer, Prompt: PromptNextUp, Accept: true}},
 		{"answer an unknown question", Command{Action: ActionAnswer, Prompt: "format_disk"}, false, Command{}},
+		{"quality", Command{Action: ActionSetSetting, Setting: SettingQuality, Track: "1080p", MediaID: 4}, true,
+			Command{Action: ActionSetSetting, Setting: SettingQuality, Track: "1080p"}},
+		{"speed", Command{Action: ActionSetSetting, Setting: SettingSpeed, Track: "1.25"}, true,
+			Command{Action: ActionSetSetting, Setting: SettingSpeed, Track: "1.25"}},
+		{"setting needs a choice", Command{Action: ActionSetSetting, Setting: SettingSleep}, false, Command{}},
+		{"unknown setting", Command{Action: ActionSetSetting, Setting: "volume", Track: "11"}, false, Command{}},
 		{"unknown action", Command{Action: "shutdown"}, false, Command{}},
 	}
 	for _, c := range cases {

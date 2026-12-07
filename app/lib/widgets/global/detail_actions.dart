@@ -163,7 +163,7 @@ class _DetailActionsState extends State<DetailActions> {
                 label: tv == null
                     ? playLabel
                     : tr('{0} · {1}', [playLabel, remoteDeviceName(tv)]),
-                icon: tv == null ? AppIcons.play : AppIcons.television,
+                icon: tv == null ? AppIcons.play : remoteDeviceIcon(tv),
                 style: HeroPillStyle.primary,
                 autofocus: widget.autofocusPlay,
                 focusNode: _play,

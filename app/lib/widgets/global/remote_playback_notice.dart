@@ -249,7 +249,7 @@ class _RemotePlaybackNoticeState extends State<RemotePlaybackNotice> {
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      icon: const Icon(AppIcons.television, size: 16),
+                      icon: const Icon(AppIcons.devices, size: 16),
                       label: Text(tr('Piloter')),
                     ),
                   ),

@@ -58,6 +58,9 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   Timer? _autoRestartTimer;
   static const _autoRestartDelay = 10;
 
+  /// Essais de téléchargement avant d'afficher l'échec.
+  static const _downloadAttempts = 3;
+
   @override
   void initState() {
     super.initState();
@@ -98,15 +101,30 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
       final cancel = CancelToken();
       _cancel = cancel;
 
-      await api.downloadAppArtifact(
-        widget.download,
-        archive,
-        cancelToken: cancel,
-        onReceiveProgress: (received, total) {
-          if (!mounted || total <= 0) return;
-          setState(() => _progress = received / total);
-        },
-      );
+      // Juste après une nouvelle version, le serveur peut encore être en train
+      // de tirer le paquet de GitHub ; un reverse proxy coupe parfois une
+      // réponse restée muette. Le serveur garde ce téléchargement en cours, donc
+      // un nouvel essai le rejoint : on en refait quelques-uns avant d'afficher
+      // une erreur.
+      for (var attempt = 1;; attempt++) {
+        try {
+          await api.downloadAppArtifact(
+            widget.download,
+            archive,
+            cancelToken: cancel,
+            onReceiveProgress: (received, total) {
+              if (!mounted || total <= 0) return;
+              setState(() => _progress = received / total);
+            },
+          );
+          break;
+        } on DioException catch (e) {
+          if (CancelToken.isCancel(e) || attempt >= _downloadAttempts) rethrow;
+          await Future<void>.delayed(Duration(seconds: 5 * attempt));
+          if (!mounted || cancel.isCancelled) return;
+          setState(() => _progress = null);
+        }
+      }
       _cancel = null;
       if (!mounted) return;
 

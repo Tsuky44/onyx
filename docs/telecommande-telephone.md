@@ -229,6 +229,15 @@ Cadre de dialogue Onyx partagé (ADR-0128) :
   Onyx sur cette télé » ;
 - filtre sur la plateforme annoncée (Android TV, webOS, tvOS). Les PC et autres
   téléphones restent accessibles par l'actuel « Envoyer sur un appareil » ;
+
+*Changé le 2026-12-04, à la demande de Tsuky* : la fenêtre devient
+**« Piloter un appareil »** et propose **tout appareil du compte**, télé,
+ordinateur ou téléphone, chacun avec l'icône de sa plateforme. Elle ne montre
+**que ceux où Onyx est ouvert** : un appareil éteint ou fermé n'y figure plus
+(plus de ligne grisée « Ouvrez Onyx sur cette télé »). Seul l'appareil piloté
+reste, même muet, avec « Ne répond pas pour l'instant », pour pouvoir
+« Arrêter de piloter ». L'avis ADR-0127 propose « Piloter » quel que soit
+l'autre appareil. Une télé, elle, ne pilote toujours rien.
 - connecté : la télé active cochée + **« Se déconnecter »** ;
 - vide : explication courte + rafraîchissement automatique tant que la fenêtre
   est ouverte (une télé qu'on allume apparaît sans rien toucher).
@@ -277,6 +286,16 @@ glissement vers le bas ou retour, la lecture continue) :
 
 Retour haptique léger à chaque ordre. Les gestes de la télécommande ne passent
 jamais par le lecteur local.
+
+*Changé le 2026-12-04, à la demande de Tsuky* (maquette validée, voir
+`docs/adr/2026-12-04-tsuky-reglages-du-lecteur-depuis-le-telephone.md`) :
+l'appareil piloté est une pastille en haut, qui ouvre « Piloter un appareil » ;
+l'image du titre passe en 16:9, « Passer l'intro » posé dessus ; sous les
+commandes, deux onglets, **« À suivre »** (séries : épisodes voisins, tous les
+épisodes) et **« Paramètres »** : la **qualité** dépliée en tête, puis audio,
+sous-titres, vitesse, format d'image et minuterie de veille, tout ce que le menu
+à roue crantée de la télé propose. « Voir la fiche » et « Arrêter » passent dans
+le menu ⋯ ; « Reprendre sur ce téléphone » reste en bas.
 
 ### 5.6 Boutons de lecture
 

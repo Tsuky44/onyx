@@ -128,19 +128,19 @@ void main() {
       expect(find.text('Connecter un appareil'), findsOneWidget);
     });
 
-    testWidgets('« Piloter une télé » n’est là que si on peut piloter',
+    testWidgets('« Piloter un appareil » n’est là que si on peut piloter',
         (tester) async {
       await tester.pumpWidget(MaterialApp(home: Center(child: _panel())));
-      expect(find.text('Piloter une télé'), findsNothing,
-          reason: 'une télé ne pilote pas une télé');
+      expect(find.text('Piloter un appareil'), findsNothing,
+          reason: 'une télé ne pilote rien');
 
       final picked = <AccountMenuChoice>[];
       await tester.pumpWidget(MaterialApp(
         home: Center(
-          child: _panel(onChoice: picked.add, tvLabel: 'Piloter une télé'),
+          child: _panel(onChoice: picked.add, tvLabel: 'Piloter un appareil'),
         ),
       ));
-      await tester.tap(find.text('Piloter une télé'));
+      await tester.tap(find.text('Piloter un appareil'));
       expect(picked, [AccountMenuAction.controlTv]);
     });
   });

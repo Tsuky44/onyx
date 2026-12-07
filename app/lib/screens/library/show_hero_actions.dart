@@ -44,7 +44,7 @@ class ShowHeroActions extends StatelessWidget {
     required this.onChangePoster,
     this.nextAirDate,
     this.nextAirCaption,
-    this.sendMediaId,
+    this.sendTarget,
   });
 
   final Media show;
@@ -69,7 +69,7 @@ class ShowHeroActions extends StatelessWidget {
   final String? nextAirCaption;
 
   /// L'épisode que « Lecture » lancerait, pour l'envoyer sur un appareil.
-  final int? sendMediaId;
+  final HomeMediaItem? sendTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -108,8 +108,15 @@ class ShowHeroActions extends StatelessWidget {
                 nextAirCaption: nextAirCaption,
               ),
               AddToListButton(title: ListableTitle.server(show), named: true),
-              if (sendMediaId != null)
-                SendToDeviceButton(mediaId: sendMediaId!),
+              if (sendTarget case final target?)
+                SendToDeviceButton(
+                  mediaId: target.media.id,
+                  title: target.episodeTitle ?? target.media.title,
+                  resumeAt:
+                      !target.isFinished && target.currentPositionSeconds > 0
+                          ? Duration(seconds: target.currentPositionSeconds)
+                          : null,
+                ),
               _ShowMoreButton(actions: this),
             ],
     );

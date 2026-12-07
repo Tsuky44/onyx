@@ -22,33 +22,39 @@ func TestAMovieWaitsForTheReleaseThatLetsItBeDownloaded(t *testing.T) {
 		days     calendar.ReleaseDays
 		expected string
 		want     string
+		day      string
 	}{
 		{"en salle, numérique annoncé", calendar.ReleaseDays{Theatrical: "2026-11-18", Digital: "2027-01-20"}, "",
-			"Au cinéma depuis le 18 novembre, sortie numérique le 20 janvier 2027 : aucune release avant."},
+			"Au cinéma depuis le 18 novembre, sortie numérique le 20 janvier 2027 : aucune release avant.", "2027-01-20"},
 		{"pas encore en salle, numérique annoncé", calendar.ReleaseDays{Theatrical: "2026-12-16", Digital: "2027-02-01"}, "",
-			"Sortie numérique le 1er février 2027 : aucune release avant."},
+			"Sortie numérique le 1er février 2027 : aucune release avant.", "2027-02-01"},
 		{"le Blu-ray avant le numérique", calendar.ReleaseDays{Theatrical: "2026-09-02", Digital: "2027-03-01", Physical: "2026-12-20"}, "",
-			"Au cinéma depuis le 2 septembre, sortie en Blu-ray le 20 décembre : aucune release avant."},
+			"Au cinéma depuis le 2 septembre, sortie en Blu-ray le 20 décembre : aucune release avant.", "2026-12-20"},
 		{"sorti en numérique, rien trouvé", calendar.ReleaseDays{Theatrical: "2026-06-10", Digital: "2026-10-01"}, "",
-			"Sortie numérique le 1er octobre, mais aucune release trouvée pour l'instant."},
+			"Sortie numérique le 1er octobre, mais aucune release trouvée pour l'instant.", ""},
 		{"pas encore en salle", calendar.ReleaseDays{Theatrical: "2026-12-16"}, "",
-			"Sortie au cinéma le 16 décembre : aucune release avant."},
+			"Sortie au cinéma le 16 décembre : aucune release avant.", "2026-12-16"},
 		{"en salle, numérique pas annoncé", calendar.ReleaseDays{Theatrical: "2026-11-18"}, "",
-			"Au cinéma depuis le 18 novembre, sortie numérique pas encore annoncée : aucune release pour l'instant."},
+			"Au cinéma depuis le 18 novembre, sortie numérique pas encore annoncée : aucune release pour l'instant.", ""},
 		{"sorti depuis longtemps", calendar.ReleaseDays{Theatrical: "2004-12-03"}, "",
-			"Sorti le 3 décembre 2004, mais aucune release trouvée pour l'instant."},
+			"Sorti le 3 décembre 2004, mais aucune release trouvée pour l'instant.", ""},
 		{"TMDB ne sait rien, le compagnon donne la date", calendar.ReleaseDays{}, "2027-01-20T00:00:00Z",
-			"Sortie attendue le 20 janvier 2027 : aucune release avant."},
+			"Sortie attendue le 20 janvier 2027 : aucune release avant.", "2027-01-20"},
 		{"la date du compagnon complète la salle", calendar.ReleaseDays{Theatrical: "2026-11-18"}, "2027-01-20",
-			"Au cinéma depuis le 18 novembre, sortie attendue le 20 janvier 2027 : aucune release avant."},
-		{"rien de connu", calendar.ReleaseDays{}, "", ""},
+			"Au cinéma depuis le 18 novembre, sortie attendue le 20 janvier 2027 : aucune release avant.", "2027-01-20"},
+		{"rien de connu", calendar.ReleaseDays{}, "", "", ""},
 	}
 	for _, c := range cases {
-		if got := movieWaitCause("fr", c.days, c.expected, today); got != c.want {
+		got, day := movieWaitCause("fr", c.days, c.expected, today)
+		if got != c.want {
 			t.Errorf("%s :\n  %q\nattendu\n  %q", c.name, got, c.want)
 		}
+		// Le jour que montre l'étiquette « Sortie le … » est celui dont parle la raison.
+		if day != c.day {
+			t.Errorf("%s : jour %q, attendu %q", c.name, day, c.day)
+		}
 	}
-	english := movieWaitCause("en", calendar.ReleaseDays{Theatrical: "2026-11-18", Digital: "2027-01-20"}, "", today)
+	english, _ := movieWaitCause("en", calendar.ReleaseDays{Theatrical: "2026-11-18", Digital: "2027-01-20"}, "", today)
 	if english != "In theaters since November 18, digital release on January 20, 2027: nothing to download before then." {
 		t.Errorf("anglais : %q", english)
 	}
@@ -68,21 +74,23 @@ func TestAShowWaitsForTheSeasonThatWasAsked(t *testing.T) {
 		name    string
 		seasons []int
 		want    string
+		day     string
 	}{
-		{"saison en cours", []int{3}, "Saison 3 en cours de diffusion, épisode 3 le 13 décembre : aucune release trouvée pour l'instant."},
-		{"saison pas commencée", []int{4}, "La saison 4 commence le 1er septembre 2027 : aucune release avant."},
-		{"saison finie", []int{2}, "Saison 2 diffusée jusqu'au 8 mai, mais aucune release trouvée pour l'instant."},
-		{"saison hors du programme connu", []int{1}, ""},
-		{"toute la série", nil, "Saison 3 en cours de diffusion, épisode 3 le 13 décembre : aucune release trouvée pour l'instant."},
+		{"saison en cours", []int{3}, "Saison 3 en cours de diffusion, épisode 3 le 13 décembre : aucune release trouvée pour l'instant.", "2026-12-13"},
+		{"saison pas commencée", []int{4}, "La saison 4 commence le 1er septembre 2027 : aucune release avant.", "2027-09-01"},
+		{"saison finie", []int{2}, "Saison 2 diffusée jusqu'au 8 mai, mais aucune release trouvée pour l'instant.", ""},
+		{"saison hors du programme connu", []int{1}, "", ""},
+		{"toute la série", nil, "Saison 3 en cours de diffusion, épisode 3 le 13 décembre : aucune release trouvée pour l'instant.", "2026-12-13"},
 	}
 	for _, c := range cases {
-		if got := showWaitCause("fr", airing, c.seasons, today); got != c.want {
-			t.Errorf("%s :\n  %q\nattendu\n  %q", c.name, got, c.want)
+		got, day := showWaitCause("fr", airing, c.seasons, today)
+		if got != c.want || day != c.day {
+			t.Errorf("%s :\n  %q (%q)\nattendu\n  %q (%q)", c.name, got, day, c.want, c.day)
 		}
 	}
 	upcoming := calendar.Show{Episodes: []calendar.Episode{episode(1, 1, "2027-01-10"), episode(2, 1, "2027-09-10")}}
-	if got := showWaitCause("fr", upcoming, nil, today); got != "Diffusion à partir du 10 janvier 2027 : aucune release avant." {
-		t.Errorf("plusieurs saisons à venir : %q", got)
+	if got, day := showWaitCause("fr", upcoming, nil, today); got != "Diffusion à partir du 10 janvier 2027 : aucune release avant." || day != "2027-01-10" {
+		t.Errorf("plusieurs saisons à venir : %q (%q)", got, day)
 	}
 }
 
@@ -138,6 +146,9 @@ func TestMyRequestsSayWhyAMovieHasNoReleaseYet(t *testing.T) {
 	calendarMovieCache.Put(calendarCacheKey(987001, baseMediaLanguage()), calendar.Movie{
 		Releases: calendar.ReleaseDays{Theatrical: day(-10), Digital: day(40)},
 	})
+	calendarMovieCache.Put(calendarCacheKey(987003, baseMediaLanguage()), calendar.Movie{
+		Releases: calendar.ReleaseDays{Theatrical: day(-5), Digital: day(20)},
+	})
 	next := today.Add(42*time.Minute + 30*time.Second).UTC().Format(time.RFC3339)
 	v1Stub(t, map[string]http.HandlerFunc{
 		"GET /requests": func(w http.ResponseWriter, _ *http.Request) {
@@ -145,14 +156,15 @@ func TestMyRequestsSayWhyAMovieHasNoReleaseYet(t *testing.T) {
 				{"id":1,"mediaType":"movie","tmdbId":987001,"title":"Film en salle","seasons":[],"status":"approved","requestedAt":"2026-12-01T10:00:00Z","updatedAt":"2026-12-01T10:00:00Z","awaitingRelease":false,
 				 "waiting":{"message":"Release non disponible au téléchargement","releaseDate":null,"nextAttemptAt":"` + next + `"}},
 				{"id":2,"mediaType":"movie","tmdbId":987002,"title":"Pas partie","seasons":[],"status":"approved","requestedAt":"2026-12-01T09:00:00Z","updatedAt":"2026-12-01T09:00:00Z","awaitingRelease":false,
-				 "waiting":{"message":"Cette demande n’est pas encore partie au téléchargement.","releaseDate":null,"nextAttemptAt":null}}
+				 "waiting":{"message":"Cette demande n’est pas encore partie au téléchargement.","releaseDate":null,"nextAttemptAt":null}},
+				{"id":3,"mediaType":"movie","tmdbId":987003,"title":"Pas encore approuvé","seasons":[],"status":"pending","requestedAt":"2026-12-01T08:00:00Z","updatedAt":"2026-12-01T08:00:00Z","awaitingRelease":false,"waiting":null}
 			],"nextBefore":null}`))
 		},
 	})
 	recorder := httptest.NewRecorder()
 	MediaHubMyRequests(recorder, httptest.NewRequest(http.MethodGet, "/api/requests/mine", nil), nil, 3)
 	var body myRequestsResponse
-	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || len(body.Requests) != 2 {
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || len(body.Requests) != 3 {
 		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
 	}
 	waiting := body.Requests[0].Waiting
@@ -163,5 +175,19 @@ func TestMyRequestsSayWhyAMovieHasNoReleaseYet(t *testing.T) {
 	}
 	if kept := body.Requests[1].Waiting; kept == nil || kept.Message != "Cette demande n’est pas encore partie au téléchargement." {
 		t.Errorf("raison d'une demande pas partie = %+v", kept)
+	}
+	// La date de l'étiquette est celle dont parle la raison : la sortie
+	// numérique, pas la salle. Une demande sans raison d'attente la reçoit aussi.
+	if got := body.Requests[0].ReleaseDate; got != day(40) {
+		t.Errorf("date du film en salle = %q, attendu la sortie numérique %q", got, day(40))
+	}
+	if got := body.Requests[2].ReleaseDate; got != day(20) {
+		t.Errorf("date d'une demande en attente d'approbation = %q, attendu %q", got, day(20))
+	}
+	// La raison du film en salle nomme déjà ce jour : l'étiquette ne le
+	// répète pas. Sans raison, l'étiquette est seule à le dire.
+	if !body.Requests[0].ReleaseInReason || body.Requests[2].ReleaseInReason {
+		t.Errorf("date dans la raison = %v / %v, attendu true / false",
+			body.Requests[0].ReleaseInReason, body.Requests[2].ReleaseInReason)
 	}
 }

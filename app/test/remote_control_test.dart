@@ -18,6 +18,7 @@ RemoteCommand _command(
   bool fromStart = false,
   int delta = 0,
   String track = '',
+  String setting = '',
   String prompt = '',
   bool accept = false,
   String from = 'Pixel',
@@ -30,6 +31,7 @@ RemoteCommand _command(
       'from_start': fromStart,
       'delta_seconds': delta,
       'track': track,
+      if (setting.isNotEmpty) 'setting': setting,
       'prompt': prompt,
       'accept': accept,
       'from': from,
@@ -77,6 +79,10 @@ class _Player implements RemoteControlledPlayer {
       log.add('answer ${prompt.wire} $accept');
 
   @override
+  void selectSetting(RemoteSettingKey key, String choice) =>
+      log.add('${key.wire} $choice');
+
+  @override
   void notice(String message) => notices.add(message);
 
   @override
@@ -113,10 +119,12 @@ class _Api extends ApiClient {
     bool fromStart = false,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async =>
-      sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}');
+      sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}'
+          '${fromStart ? ' début' : ''}');
 }
 
 Map<String, dynamic> _device(
@@ -203,6 +211,11 @@ void main() {
       inbox.receive(_command(6, 'set_subtitle'));
       inbox.receive(_command(7, 'answer', prompt: 'next_up', accept: true));
       inbox.receive(_command(8, 'answer'));
+      inbox.receive(
+          _command(9, 'set_setting', setting: 'quality', track: '720p'));
+      inbox
+          .receive(_command(10, 'set_setting', setting: 'volume', track: '11'));
+      inbox.receive(_command(11, 'set_setting', setting: 'speed'));
       expect(player.log, [
         'seekBy -10',
         'skipIntro',
@@ -211,6 +224,7 @@ void main() {
         'audio a1',
         'subtitle ""',
         'answer next_up true',
+        'quality 720p',
       ]);
     });
 
@@ -331,9 +345,15 @@ void main() {
     ));
     await tester.tap(find.text('ouvrir'));
     await tester.pumpAndSettle();
+    expect(find.text('Continuer sur…'), findsOneWidget);
+    expect(find.text('En lecture ici'), findsOneWidget);
     expect(find.text('Prêt'), findsOneWidget);
-    expect(find.text('Ouvrez Onyx sur cet appareil'), findsOneWidget);
+    expect(find.text('Chambre'), findsNothing,
+        reason: 'un appareil fermé est replié en bas');
 
+    await tester.tap(find.text('1 appareil hors ligne'));
+    await tester.pump();
+    expect(find.text('Ouvrez Onyx sur cet appareil'), findsOneWidget);
     await tester.tap(find.text('Chambre'));
     await tester.pump();
     expect(api.sent, isEmpty);
@@ -343,6 +363,35 @@ void main() {
     expect(api.sent, ['1 play 7 42']);
     expect(result?.sent, isTrue);
     expect(result?.device.id, 1);
+  });
+
+  testWidgets('remplacer une lecture en cours se demande d’abord',
+      (tester) async {
+    final api = _Api([_device(1, 'Salon', playing: _dune)]);
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showSendToDeviceSheet(context,
+              api: api, mediaId: 9, resumeAt: const Duration(minutes: 3)),
+          child: const Text('ouvrir'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('ouvrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lire sur…'), findsOneWidget);
+
+    await tester.tap(find.text('Depuis le début'));
+    await tester.pump();
+    await tester.tap(find.text('Salon'));
+    await tester.pump();
+    expect(api.sent, isEmpty, reason: 'Salon lit Dune : on demande');
+    expect(find.text('Remplacer la lecture en cours sur cet appareil ?'),
+        findsOneWidget);
+
+    await tester.tap(find.text('Remplacer'));
+    await tester.pumpAndSettle();
+    expect(api.sent, ['1 play 9 0 début']);
   });
 
   testWidgets('la télécommande attend le média envoyé, puis le pilote',

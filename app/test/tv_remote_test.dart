@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:onyx/models/media_details.dart';
 import 'package:onyx/models/remote_control.dart';
 import 'package:onyx/models/remote_state.dart';
 import 'package:onyx/models/server_capabilities.dart';
@@ -52,6 +53,17 @@ RemotePlayerState _state({
       subtitles: const [RemoteTrack(id: 's0', label: 'Français')],
       prompt: prompt,
       promptSeconds: promptSeconds,
+      settings: const [
+        RemoteSetting(key: RemoteSettingKey.quality, choices: [
+          RemoteTrack(
+              id: 'auto', label: 'Auto', detail: '1080p', selected: true),
+          RemoteTrack(id: '720p', label: '720p'),
+        ]),
+        RemoteSetting(key: RemoteSettingKey.speed, choices: [
+          RemoteTrack(id: '1', label: 'Normale', selected: true),
+          RemoteTrack(id: '1.5', label: '1.5×'),
+        ]),
+      ],
     );
 
 class _Memory implements RemoteSessionMemory {
@@ -100,6 +112,11 @@ class _Api extends ApiClient {
     return cancelled.future;
   }
 
+  /// Pas de fiche : la télécommande garde l'affiche.
+  @override
+  Future<MediaDetails> getMediaDetails(int mediaId) async =>
+      throw StateError('pas de fiche dans ce test');
+
   @override
   Future<void> sendRemoteCommand(
     int deviceId, {
@@ -109,6 +126,7 @@ class _Api extends ApiClient {
     bool fromStart = false,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async {
@@ -117,6 +135,7 @@ class _Api extends ApiClient {
       if (delta != Duration.zero) '${delta.inSeconds}',
       if (action == RemoteAction.setAudio || action == RemoteAction.setSubtitle)
         '"$track"',
+      if (setting != null) '${setting.wire} $track',
       if (prompt != null) '${prompt.wire} $accept',
     ].join(' '));
   }
@@ -258,17 +277,55 @@ void main() {
     expect(find.text('Lecture dans 5 s'), findsOneWidget);
   });
 
-  testWidgets('les pistes de la télé se choisissent dans une feuille',
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Paramètres'));
+    await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('la qualité de la télé se change d’ici, cochée tout de suite',
       (tester) async {
     await connect(tester, _state());
     await openRemote(tester);
-    await tester.tap(find.text('Audio et sous-titres'));
+    await openSettings(tester);
+    await tester.ensureVisible(find.text('720p'));
+    await tester.tap(find.text('720p'));
+    await tester.pump();
+    expect(api.sent, ['set_setting quality 720p']);
+    final chosen = session.state!.setting(RemoteSettingKey.quality)!.selected;
+    expect(chosen?.id, '720p',
+        reason: 'le choix se voit avant la confirmation de la télé');
+    await finish(tester);
+  });
+
+  testWidgets('les autres réglages s’ouvrent en liste', (tester) async {
+    await connect(tester, _state());
+    await openRemote(tester);
+    await openSettings(tester);
+    await tester.ensureVisible(find.text('Vitesse de lecture'));
+    await tester.tap(find.text('Vitesse de lecture'));
     await tester.pumpAndSettle();
-    expect(find.text('Japonais'), findsOneWidget);
-    await tester.tap(find.text('Désactivés'));
+    await tester.tap(find.text('1.5×'));
+    await tester.pumpAndSettle();
+    expect(api.sent, ['set_setting speed 1.5']);
+    expect(find.text('Normale'), findsNothing,
+        reason: 'la feuille se ferme, et la ligne dit déjà le nouveau choix');
+    expect(find.text('1.5×'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('les sous-titres se coupent depuis les paramètres',
+      (tester) async {
+    await connect(tester, _state());
+    await openRemote(tester);
+    await openSettings(tester);
+    await tester.ensureVisible(find.text('Sous-titres'));
+    await tester.tap(find.text('Sous-titres'));
+    await tester.pumpAndSettle();
+    // La ligne dit déjà « Désactivés » : le dernier est celui de la feuille.
+    await tester.tap(find.text('Désactivés').last);
     await tester.pumpAndSettle();
     expect(api.sent, ['set_subtitle ""']);
-    expect(find.text('Japonais'), findsNothing, reason: 'la feuille se ferme');
     await finish(tester);
   });
 
@@ -286,7 +343,7 @@ void main() {
     await tester.tap(find.text('ouvrir'));
     await tester.pumpAndSettle();
     expect(find.byType(TvRemoteScreen), findsOneWidget);
-    await tester.ensureVisible(find.text('Arrêter la lecture'));
+    await tester.tap(find.byTooltip('Plus d’options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Arrêter la lecture'));
     await tester.pumpAndSettle();
@@ -309,6 +366,31 @@ void main() {
     ));
     await tester.tap(find.text('ouvrir'));
     await tester.pumpAndSettle();
+    expect(find.byType(TvRemoteScreen), findsOneWidget);
+    expect(find.byType(RemoteControlScreen), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('envoyer sur un appareil le connecte, comme le piloter',
+      (tester) async {
+    api = _Api(_state());
+    session = RemoteSession(
+        api: () async => api, account: () => 'moi', memory: _Memory());
+    session.accountChanged();
+    RemoteSession.instance = session;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => connectAndOpenRemoteControl(Navigator.of(context),
+              api: api, device: _salon, expectedMediaId: 31),
+          child: const Text('envoyer'),
+        ),
+      ),
+    ));
+    expect(session.isConnected, isFalse);
+    await tester.tap(find.text('envoyer'));
+    await tester.pumpAndSettle();
+    expect(session.device?.id, _salon.id);
     expect(find.byType(TvRemoteScreen), findsOneWidget);
     expect(find.byType(RemoteControlScreen), findsNothing);
     await finish(tester);

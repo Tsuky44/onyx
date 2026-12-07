@@ -10,17 +10,33 @@ import 'send_to_device_sheet.dart';
 
 /// Le bouton « Envoyer sur un appareil » d'une fiche.
 class SendToDeviceButton extends StatelessWidget {
-  const SendToDeviceButton({super.key, required this.mediaId});
+  const SendToDeviceButton({
+    super.key,
+    required this.mediaId,
+    this.title,
+    this.resumeAt,
+  });
 
   final int mediaId;
+
+  /// Le titre rappelé sous « Lire sur… ».
+  final String? title;
+
+  /// Où en est le compte : la feuille propose alors de reprendre ou de
+  /// repartir du début.
+  final Duration? resumeAt;
 
   Future<void> _open(BuildContext context) async {
     final api = context.read<AuthProvider>().apiClient;
     final navigator = Navigator.of(context, rootNavigator: true);
     final result = await showSendToDeviceSheet(context,
-        api: api, mediaId: mediaId, anchor: context);
+        api: api,
+        mediaId: mediaId,
+        title: title,
+        resumeAt: resumeAt,
+        anchor: context);
     if (result == null || !navigator.mounted) return;
-    openRemoteControl(navigator,
+    await connectAndOpenRemoteControl(navigator,
         api: api,
         device: result.device,
         expectedMediaId: result.sent ? mediaId : null);

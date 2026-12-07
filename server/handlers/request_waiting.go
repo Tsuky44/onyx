@@ -38,11 +38,15 @@ func explainsWaiting(w *mediahub.Waiting, awaitingRelease bool) bool {
 	return w != nil && (awaitingRelease || w.NextAttemptAt != "" || w.ReleaseDate != "")
 }
 
-// explainLotsWaiting précise la raison d'attente des lots qui en ont une.
+// explainLotsWaiting précise la raison d'attente des lots qui en ont une, et
+// pose sur chaque lot en route le jour de sortie qui compte : celui dont parle
+// la raison (la sortie numérique d'un film encore en salle, le début de la
+// saison demandée), lu dans le même calendrier. Sans ce calendrier (délai
+// passé, pas de clé TMDB), le lot garde la date du compagnon ou des affiches.
 func explainLotsWaiting(r *http.Request, lots []mediahub.Lot) {
 	var interests []calendar.Interest
 	for _, lot := range lots {
-		if explainsWaiting(lot.Waiting, lot.AwaitingRelease) {
+		if lot.InFlight() || explainsWaiting(lot.Waiting, lot.AwaitingRelease) {
 			interests = append(interests, waitingInterest(lot.MediaType, lot.TMDBID))
 		}
 	}
@@ -54,11 +58,23 @@ func explainLotsWaiting(r *http.Request, lots []mediahub.Lot) {
 	lang := i18n.FromRequest(r)
 	for i := range lots {
 		lot := &lots[i]
-		if !explainsWaiting(lot.Waiting, lot.AwaitingRelease) {
+		explains := explainsWaiting(lot.Waiting, lot.AwaitingRelease)
+		if !explains && !lot.InFlight() {
 			continue
 		}
-		cause := waitingCause(lang, lot.MediaType, lot.TMDBID, lot.Seasons, lot.Waiting, shows, movies, now)
-		lot.Waiting = explainedWaiting(lang, lot.Waiting, cause, now)
+		var expected string
+		if lot.Waiting != nil {
+			expected = lot.Waiting.ReleaseDate
+		}
+		cause, day := waitingCause(lang, lot.MediaType, lot.TMDBID, lot.Seasons, expected, shows, movies, now)
+		if day != "" && lot.InFlight() {
+			lot.ReleaseDate = day
+			// Une cause qui rend un jour le nomme toujours dans sa phrase.
+			lot.ReleaseInReason = explains
+		}
+		if explains {
+			lot.Waiting = explainedWaiting(lang, lot.Waiting, cause, now)
+		}
 	}
 }
 
@@ -70,7 +86,8 @@ func explainTitleWaiting(r *http.Request, mediaType string, tmdbID int, w *media
 	now := time.Now()
 	shows, movies := calendarSchedules([]calendar.Interest{waitingInterest(mediaType, tmdbID)}, languageOf(r), now, waitingFactsBudget)
 	lang := i18n.FromRequest(r)
-	return explainedWaiting(lang, w, waitingCause(lang, mediaType, tmdbID, nil, w, shows, movies, now), now)
+	cause, _ := waitingCause(lang, mediaType, tmdbID, nil, w.ReleaseDate, shows, movies, now)
+	return explainedWaiting(lang, w, cause, now)
 }
 
 func waitingInterest(mediaType string, tmdbID int) calendar.Interest {
@@ -81,17 +98,20 @@ func waitingInterest(mediaType string, tmdbID int) calendar.Interest {
 	return calendar.Interest{Kind: kind, TMDBID: tmdbID}
 }
 
-func waitingCause(lang, mediaType string, tmdbID int, seasons []int, w *mediahub.Waiting, shows map[int]calendar.Show, movies map[int]calendar.Movie, now time.Time) string {
+// waitingCause rend la raison d'attente d'un titre et le jour à venir dont
+// elle parle (AAAA-MM-JJ, vide quand rien n'est attendu à une date). expected
+// est la date que donne le compagnon.
+func waitingCause(lang, mediaType string, tmdbID int, seasons []int, expected string, shows map[int]calendar.Show, movies map[int]calendar.Movie, now time.Time) (cause, day string) {
 	today := now.Format(dayLayout)
 	if mediaType == "tv" {
 		if show, ok := shows[tmdbID]; ok {
-			if cause := showWaitCause(lang, show, seasons, today); cause != "" {
-				return cause
+			if cause, day := showWaitCause(lang, show, seasons, today); cause != "" {
+				return cause, day
 			}
 		}
-		return expectedReleaseCause(lang, w.ReleaseDate, today)
+		return expectedReleaseCause(lang, expected, today)
 	}
-	return movieWaitCause(lang, movies[tmdbID].Releases, w.ReleaseDate, today)
+	return movieWaitCause(lang, movies[tmdbID].Releases, expected, today)
 }
 
 // explainedWaiting rend la raison précisée : la cause, puis la prochaine
@@ -116,8 +136,9 @@ func explainedWaiting(lang string, w *mediahub.Waiting, cause string, now time.T
 
 // movieWaitCause dit, d'après les sorties du film, pourquoi il n'a pas encore
 // de release. expected est la date que donne le compagnon quand il attend une
-// sortie : elle sert quand TMDB n'annonce rien pour chez soi.
-func movieWaitCause(lang string, days calendar.ReleaseDays, expected, today string) string {
+// sortie : elle sert quand TMDB n'annonce rien pour chez soi. Le jour rendu est
+// la sortie à venir qui permettra le téléchargement : la vidéo, sinon la salle.
+func movieWaitCause(lang string, days calendar.ReleaseDays, expected, today string) (cause, day string) {
 	home, kind := days.Home()
 	if expected = dayPart(expected); home == "" && expected > today {
 		home, kind = expected, ""
@@ -140,26 +161,28 @@ func movieWaitCause(lang string, days calendar.ReleaseDays, expected, today stri
 	theatrical := days.Theatrical
 	switch {
 	case home != "" && home > today && theatrical != "" && theatrical <= today:
-		return i18n.T(lang, afterTheaters, dayWords(lang, theatrical, today), dayWords(lang, home, today))
+		return i18n.T(lang, afterTheaters, dayWords(lang, theatrical, today), dayWords(lang, home, today)), home
 	case home != "" && home > today:
-		return i18n.T(lang, ahead, dayWords(lang, home, today))
+		return i18n.T(lang, ahead, dayWords(lang, home, today)), home
 	case home != "":
-		return i18n.T(lang, past, dayWords(lang, home, today))
+		return i18n.T(lang, past, dayWords(lang, home, today)), ""
 	case theatrical == "":
-		return ""
+		return "", ""
 	case theatrical > today:
-		return i18n.T(lang, "Sortie au cinéma le {0} : aucune release avant.", dayWords(lang, theatrical, today))
+		return i18n.T(lang, "Sortie au cinéma le {0} : aucune release avant.", dayWords(lang, theatrical, today)), theatrical
 	case daysBetween(theatrical, today) <= theatricalRunDays:
 		return i18n.T(lang, "Au cinéma depuis le {0}, sortie numérique pas encore annoncée : aucune release pour l'instant.",
-			dayWords(lang, theatrical, today))
+			dayWords(lang, theatrical, today)), ""
 	}
-	return i18n.T(lang, "Sorti le {0}, mais aucune release trouvée pour l'instant.", dayWords(lang, theatrical, today))
+	return i18n.T(lang, "Sorti le {0}, mais aucune release trouvée pour l'instant.", dayWords(lang, theatrical, today)), ""
 }
 
 // showWaitCause dit où en est la diffusion des saisons demandées (toutes,
 // quand seasons est vide). Vide quand le programme connu ne les couvre pas :
-// une saison ancienne, dont le calendrier ne lit pas les épisodes.
-func showWaitCause(lang string, show calendar.Show, seasons []int, today string) string {
+// une saison ancienne, dont le calendrier ne lit pas les épisodes. Le jour
+// rendu est le prochain qui fera avancer la demande : le début de la diffusion,
+// sinon le prochain épisode.
+func showWaitCause(lang string, show calendar.Show, seasons []int, today string) (cause, day string) {
 	wanted := map[int]bool{}
 	for _, n := range seasons {
 		wanted[n] = true
@@ -188,27 +211,27 @@ func showWaitCause(lang string, show calendar.Show, seasons []int, today string)
 	}
 	switch {
 	case first == nil:
-		return ""
+		return "", ""
 	case last == nil && single:
-		return i18n.T(lang, "La saison {0} commence le {1} : aucune release avant.", season, dayWords(lang, first.AirDate, today))
+		return i18n.T(lang, "La saison {0} commence le {1} : aucune release avant.", season, dayWords(lang, first.AirDate, today)), first.AirDate
 	case last == nil:
-		return i18n.T(lang, "Diffusion à partir du {0} : aucune release avant.", dayWords(lang, first.AirDate, today))
+		return i18n.T(lang, "Diffusion à partir du {0} : aucune release avant.", dayWords(lang, first.AirDate, today)), first.AirDate
 	case next != nil:
 		return i18n.T(lang, "Saison {0} en cours de diffusion, épisode {1} le {2} : aucune release trouvée pour l'instant.",
-			next.Season, next.Number, dayWords(lang, next.AirDate, today))
+			next.Season, next.Number, dayWords(lang, next.AirDate, today)), next.AirDate
 	case single:
-		return i18n.T(lang, "Saison {0} diffusée jusqu'au {1}, mais aucune release trouvée pour l'instant.", season, dayWords(lang, last.AirDate, today))
+		return i18n.T(lang, "Saison {0} diffusée jusqu'au {1}, mais aucune release trouvée pour l'instant.", season, dayWords(lang, last.AirDate, today)), ""
 	}
-	return i18n.T(lang, "Diffusée jusqu'au {0}, mais aucune release trouvée pour l'instant.", dayWords(lang, last.AirDate, today))
+	return i18n.T(lang, "Diffusée jusqu'au {0}, mais aucune release trouvée pour l'instant.", dayWords(lang, last.AirDate, today)), ""
 }
 
 // expectedReleaseCause dit la sortie que le compagnon attend, quand il en
 // donne la date et que rien d'autre n'est connu.
-func expectedReleaseCause(lang, expected, today string) string {
+func expectedReleaseCause(lang, expected, today string) (cause, day string) {
 	if expected = dayPart(expected); expected <= today {
-		return ""
+		return "", ""
 	}
-	return i18n.T(lang, "Sortie attendue le {0} : aucune release avant.", dayWords(lang, expected, today))
+	return i18n.T(lang, "Sortie attendue le {0} : aucune release avant.", dayWords(lang, expected, today)), expected
 }
 
 // nextAttemptWords dit dans combien de temps le gestionnaire cherchera de

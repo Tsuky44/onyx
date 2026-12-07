@@ -54,9 +54,19 @@ type remoteStateEpisode struct {
 }
 
 type remoteStateTrack struct {
-	ID       string `json:"id"`
-	Label    string `json:"label"`
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// Detail : la ligne sous le libellé (« S'adapte à la connexion »).
+	Detail   string `json:"detail,omitempty"`
 	Selected bool   `json:"selected"`
+}
+
+// remoteStateSetting : un réglage du lecteur (remotecast.Setting*) et ses
+// choix, comme le menu à roue crantée les propose. Le téléphone en change un
+// par l'ordre set_setting.
+type remoteStateSetting struct {
+	Key     string             `json:"setting"`
+	Choices []remoteStateTrack `json:"choices"`
 }
 
 // RemoteState est ce que le lecteur d'un appareil annonce à sa télécommande.
@@ -69,7 +79,9 @@ type RemoteState struct {
 	DurationMs int64   `json:"duration_ms"`
 	Rate       float64 `json:"rate"`
 	// SkipIntro : le bouton « Passer l'intro » est affiché.
-	SkipIntro       bool                `json:"skip_intro"`
+	SkipIntro bool `json:"skip_intro"`
+	// SkipRecap : ce bouton saute le récap, pas l'intro.
+	SkipRecap       bool                `json:"skip_recap,omitempty"`
 	NextEpisode     *remoteStateEpisode `json:"next_episode,omitempty"`
 	PreviousEpisode *remoteStateEpisode `json:"previous_episode,omitempty"`
 	Audio           []remoteStateTrack  `json:"audio"`
@@ -77,6 +89,9 @@ type RemoteState struct {
 	// Prompt : la question affichée (remotecast.Prompt*), vide sinon.
 	Prompt        string `json:"prompt"`
 	PromptSeconds int    `json:"prompt_seconds"`
+	// Settings : la qualité, la vitesse, le cadrage, la minuterie ; chacun au
+	// plus une fois, absent quand le lecteur ne le propose pas.
+	Settings []remoteStateSetting `json:"settings,omitempty"`
 }
 
 type remoteStateResponse struct {
@@ -103,7 +118,7 @@ func validRemoteTracks(tracks []remoteStateTrack) bool {
 	}
 	selected := 0
 	for _, t := range tracks {
-		if !remotecast.ValidTrack(t.ID) || !shortText(t.Label) {
+		if !remotecast.ValidTrack(t.ID) || !shortText(t.Label) || !shortText(t.Detail) {
 			return false
 		}
 		if t.Selected {
@@ -111,6 +126,18 @@ func validRemoteTracks(tracks []remoteStateTrack) bool {
 		}
 	}
 	return selected <= 1
+}
+
+// validRemoteSettings vérifie les réglages : connus, chacun une fois.
+func validRemoteSettings(settings []remoteStateSetting) bool {
+	seen := map[string]bool{}
+	for _, setting := range settings {
+		if !remotecast.ValidSetting(setting.Key) || seen[setting.Key] || !validRemoteTracks(setting.Choices) {
+			return false
+		}
+		seen[setting.Key] = true
+	}
+	return true
 }
 
 func validRemoteEpisode(e *remoteStateEpisode) bool {
@@ -138,7 +165,7 @@ func (s *RemoteState) validate() error {
 		return errRemoteState
 	}
 	if !validRemoteEpisode(s.NextEpisode) || !validRemoteEpisode(s.PreviousEpisode) ||
-		!validRemoteTracks(s.Audio) || !validRemoteTracks(s.Subtitles) {
+		!validRemoteTracks(s.Audio) || !validRemoteTracks(s.Subtitles) || !validRemoteSettings(s.Settings) {
 		return errRemoteState
 	}
 	if s.Prompt == "" {

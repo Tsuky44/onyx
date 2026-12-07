@@ -179,7 +179,7 @@ class _RemoteMiniPlayerState extends State<RemoteMiniPlayer>
                         const SizedBox(height: 2),
                         Row(
                           children: [
-                            const Icon(AppIcons.television,
+                            Icon(remoteDeviceIcon(device),
                                 size: 13, color: AppColors.accent),
                             const SizedBox(width: 5),
                             Expanded(

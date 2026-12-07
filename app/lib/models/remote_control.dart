@@ -1,4 +1,5 @@
 import 'media.dart';
+import 'remote_state.dart' show RemoteSettingKey;
 
 /// Un autre appareil du compte, tel que « Envoyer sur un appareil » le montre.
 class RemoteDevice {
@@ -111,7 +112,11 @@ enum RemoteAction {
   setSubtitle('set_subtitle'),
 
   /// Répond à la question que le lecteur affiche.
-  answer('answer');
+  answer('answer'),
+
+  /// Change un réglage du lecteur ([RemoteCommand.setting]) pour l'un des
+  /// choix que son état annonce ([RemoteCommand.track]).
+  setSetting('set_setting');
 
   const RemoteAction(this.wire);
 
@@ -160,6 +165,7 @@ class RemoteCommand {
     this.fromStart = false,
     this.delta = Duration.zero,
     this.track = '',
+    this.setting,
     this.prompt,
     this.accept = false,
     this.media,
@@ -179,8 +185,12 @@ class RemoteCommand {
   /// Le pas de [RemoteAction.seekBy].
   final Duration delta;
 
-  /// La piste de [RemoteAction.setAudio] ou [RemoteAction.setSubtitle].
+  /// La piste de [RemoteAction.setAudio] ou [RemoteAction.setSubtitle], ou
+  /// le choix de [RemoteAction.setSetting].
   final String track;
+
+  /// Le réglage que [RemoteAction.setSetting] change.
+  final RemoteSettingKey? setting;
 
   /// La question à laquelle [RemoteAction.answer] répond, et la réponse.
   final RemotePrompt? prompt;
@@ -201,6 +211,7 @@ class RemoteCommand {
       fromStart: json['from_start'] == true,
       delta: Duration(seconds: (json['delta_seconds'] as num?)?.toInt() ?? 0),
       track: json['track'] as String? ?? '',
+      setting: RemoteSettingKey.parse(json['setting']),
       prompt: RemotePrompt.parse(json['prompt']),
       accept: json['accept'] == true,
       from: json['from'] as String? ?? '',

@@ -23,6 +23,11 @@ class AppDownload {
   final int size;
   final DateTime? builtAt;
 
+  /// The file's own address on GitHub, when it comes from the Release — empty
+  /// for a file the server admin dropped in by hand. The in-app updater
+  /// downloads from there first, see [safeDirectUrl].
+  final String directUrl;
+
   const AppDownload({
     required this.platform,
     required this.label,
@@ -31,6 +36,7 @@ class AppDownload {
     required this.version,
     required this.size,
     this.builtAt,
+    this.directUrl = '',
   });
 
   factory AppDownload.fromJson(Map<String, dynamic> json) {
@@ -42,6 +48,7 @@ class AppDownload {
       version: json['version'] as String? ?? '',
       size: (json['size'] as num?)?.toInt() ?? 0,
       builtAt: DateTime.tryParse(json['built_at'] as String? ?? ''),
+      directUrl: json['direct_url'] as String? ?? '',
     );
   }
 
@@ -60,6 +67,29 @@ class AppDownload {
     final valid = RegExp(r'^/api/downloads/[A-Za-z0-9._-]+$');
     if (valid.hasMatch(url)) return url;
     return '/api/downloads/${Uri.encodeComponent(localFileName)}';
+  }
+
+  /// [directUrl] when it is a GitHub Release file, null otherwise.
+  ///
+  /// The address comes from the server, so only an HTTPS link to a Release
+  /// asset on github.com is followed: a server must not be able to send the
+  /// updater anywhere else. What is downloaded is still checked by the update
+  /// itself (Onyx's signature on macOS and Windows, the APK's on Android).
+  Uri? get safeDirectUrl {
+    final uri = Uri.tryParse(directUrl);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'github.com' ||
+        uri.hasPort ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return null;
+    }
+    final valid = RegExp(
+      r'^/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$',
+    );
+    return valid.hasMatch(uri.path) ? uri : null;
   }
 
   /// Size as `142 Mo`, or an empty string when the server reported none.

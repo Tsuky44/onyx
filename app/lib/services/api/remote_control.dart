@@ -65,6 +65,7 @@ mixin _RemoteControlEndpoints {
     bool fromStart = false,
     Duration delta = Duration.zero,
     String track = '',
+    RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
   }) async {
@@ -77,6 +78,7 @@ mixin _RemoteControlEndpoints {
         if (fromStart) 'from_start': true,
         if (delta != Duration.zero) 'delta_seconds': delta.inSeconds,
         if (track.isNotEmpty) 'track': track,
+        if (setting != null) 'setting': setting.wire,
         if (prompt != null) 'prompt': prompt.wire,
         if (accept) 'accept': true,
       },

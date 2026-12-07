@@ -70,8 +70,8 @@ class AccountMenuPanel extends StatelessWidget {
   final bool canLinkDevice;
   final ValueChanged<AccountMenuChoice> onChoice;
 
-  /// « Piloter une télé », ou « Connecté à Salon » ; nul, pas de ligne (sur
-  /// une télé, qui ne pilote pas une télé).
+  /// « Piloter un appareil », ou « Appareil piloté : Salon » ; nul, pas de
+  /// ligne (sur une télé, qui ne pilote rien).
   final String? tvLabel;
 
   /// Ce que le menu prend en plus sur un téléviseur, lu de plus loin.
@@ -178,7 +178,7 @@ class AccountMenuPanel extends StatelessWidget {
                 ),
                 if (tvLabel case final label?)
                   _MenuRow(
-                    icon: AppIcons.television,
+                    icon: AppIcons.devices,
                     label: label,
                     scale: s,
                     onSelect: () => onChoice(AccountMenuAction.controlTv),

@@ -69,6 +69,7 @@ type remoteCommandView struct {
 	FromStart bool                  `json:"from_start"`
 	Delta     int                   `json:"delta_seconds"`
 	Track     string                `json:"track"`
+	Setting   string                `json:"setting,omitempty"`
 	Prompt    string                `json:"prompt"`
 	Accept    bool                  `json:"accept"`
 	From      string                `json:"from"`
@@ -235,6 +236,7 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 		FromStart bool   `json:"from_start"`
 		Delta     int    `json:"delta_seconds"`
 		Track     string `json:"track"`
+		Setting   string `json:"setting"`
 		Prompt    string `json:"prompt"`
 		Accept    bool   `json:"accept"`
 	}
@@ -244,7 +246,7 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 	}
 	cmd, err := remotecast.Validate(remotecast.Command{
 		Action: body.Action, MediaID: body.MediaID, Position: body.Position, FromStart: body.FromStart,
-		Delta: body.Delta, Track: body.Track, Prompt: body.Prompt, Accept: body.Accept,
+		Delta: body.Delta, Track: body.Track, Setting: body.Setting, Prompt: body.Prompt, Accept: body.Accept,
 	})
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Commande invalide")
@@ -299,7 +301,7 @@ func remoteCommandViews(userID int, commands []remotecast.Command) []remoteComma
 	for _, c := range commands {
 		view := remoteCommandView{
 			Seq: c.Seq, Action: c.Action, MediaID: c.MediaID, Position: c.Position, FromStart: c.FromStart,
-			Delta: c.Delta, Track: c.Track, Prompt: c.Prompt, Accept: c.Accept, From: c.From,
+			Delta: c.Delta, Track: c.Track, Setting: c.Setting, Prompt: c.Prompt, Accept: c.Accept, From: c.From,
 		}
 		if c.Action == remotecast.ActionPlay {
 			media, err := loadWatchPartyMedia(userID, c.MediaID)

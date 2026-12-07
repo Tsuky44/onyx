@@ -57,5 +57,33 @@ void main() {
       expect(download(url: '/api/downloads/x&calc').safePath,
           '/api/downloads/Onyx-1.0.0-macos.dmg');
     });
+
+    test('la mise à jour ne suit qu’un fichier de Release GitHub', () {
+      AppDownload direct(String url) => AppDownload(
+          platform: 'macos',
+          label: 'macOS',
+          file: 'Onyx-1.0.0-macos.dmg',
+          url: '/api/downloads/Onyx-1.0.0-macos.dmg',
+          version: '1.0.0',
+          size: 1,
+          directUrl: url);
+
+      const release = 'https://github.com/Tsuky44/player/releases/download/'
+          'v1.0.0/Onyx-1.0.0-macos.dmg';
+      expect(direct(release).safeDirectUrl, Uri.parse(release));
+      expect(download().safeDirectUrl, isNull);
+      for (final url in [
+        'http://github.com/Tsuky44/player/releases/download/v1.0.0/x.dmg',
+        'https://evil.example/Tsuky44/player/releases/download/v1.0.0/x.dmg',
+        'https://github.com.evil.example/a/b/releases/download/v1/x.dmg',
+        'https://user@github.com/a/b/releases/download/v1/x.dmg',
+        'https://github.com:8443/a/b/releases/download/v1/x.dmg',
+        'https://github.com/a/b/releases/download/v1/x.dmg?x=1',
+        'https://github.com/a/b/archive/main.zip',
+        'https://github.com/a/b/releases/download/v1/../../x.dmg',
+      ]) {
+        expect(direct(url).safeDirectUrl, isNull, reason: url);
+      }
+    });
   });
 }

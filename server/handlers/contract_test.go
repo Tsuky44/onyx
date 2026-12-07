@@ -54,6 +54,8 @@ var contractValues = map[string]string{
 	// L'état d'un lecteur et la question qu'il pose (remote_state.go).
 	"playback": "playing",
 	"prompt":   "next_up",
+	// Un réglage du lecteur que la télécommande change (remotecast.Setting*).
+	"setting": "quality",
 }
 
 var contractTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)

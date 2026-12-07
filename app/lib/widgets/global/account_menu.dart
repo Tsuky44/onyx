@@ -82,8 +82,8 @@ class _AccountMenuState extends State<AccountMenu> {
     final tvLabel = tv == null || TvScope.of(context)
         ? null
         : tvDevice != null
-            ? tr('Télé pilotée : {0}', [remoteDeviceName(tvDevice)])
-            : tr('Piloter une télé');
+            ? tr('Appareil piloté : {0}', [remoteDeviceName(tvDevice)])
+            : tr('Piloter un appareil');
 
     final choice = await showAccountMenu(
       context: context,

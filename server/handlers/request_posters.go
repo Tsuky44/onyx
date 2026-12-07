@@ -15,18 +15,27 @@ var requestPosters *mediahub.Posters
 // demandes. À appeler au démarrage, avant de servir.
 func StartRequestPosters() { requestPosters = mediahub.NewPosters(requestPosterFromTMDB) }
 
-// requestPosterFromTMDB lit l'affiche d'un titre dans la fiche que la recherche
-// garde déjà un jour (tmdbTitleRows) : un titre cherché puis demandé ne coûte
-// pas un second appel. La langue est celle de base : la même affiche sert tous
-// les comptes. Un serveur sans clé TMDB n'est pas une panne à journaliser.
-func requestPosterFromTMDB(mediaType string, tmdbID int) (string, error) {
+// requestPosterFromTMDB lit l'affiche et la date de sortie d'un titre dans la
+// fiche que la recherche garde déjà un jour (tmdbTitleRows) : un titre cherché
+// puis demandé ne coûte pas un second appel. La langue est celle de base : la
+// même affiche sert tous les comptes. La date est celle du film, ou la
+// première diffusion d'une série. Un serveur sans clé TMDB n'est pas une
+// panne à journaliser.
+func requestPosterFromTMDB(mediaType string, tmdbID int) (mediahub.TitleFacts, error) {
 	if config.TMDBAPIKey() == "" {
-		return "", nil
+		return mediahub.TitleFacts{}, nil
 	}
 	hit := titleindex.Hit{ID: tmdbID, MediaType: mediaType}
 	row, err := cachedTMDBTitleRow(httpx.Standard, hit, baseMediaLanguage().tmdbLocale())
-	if err != nil || row.PosterPath == nil {
-		return "", err
+	if err != nil {
+		return mediahub.TitleFacts{}, err
 	}
-	return *row.PosterPath, nil
+	facts := mediahub.TitleFacts{ReleaseDate: row.ReleaseDate}
+	if mediaType == "tv" {
+		facts.ReleaseDate = row.FirstAirDate
+	}
+	if row.PosterPath != nil {
+		facts.Poster = *row.PosterPath
+	}
+	return facts, nil
 }

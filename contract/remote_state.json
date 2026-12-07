@@ -18,6 +18,7 @@
     "duration_ms": 7,
     "rate": 8.5,
     "skip_intro": true,
+    "skip_recap": true,
     "next_episode": {
       "id": 9,
       "title": "title-value"
@@ -30,6 +31,7 @@
       {
         "id": "id-value",
         "label": "label-value",
+        "detail": "detail-value",
         "selected": true
       }
     ],
@@ -37,10 +39,24 @@
       {
         "id": "id-value",
         "label": "label-value",
+        "detail": "detail-value",
         "selected": true
       }
     ],
     "prompt": "next_up",
-    "prompt_seconds": 11
+    "prompt_seconds": 11,
+    "settings": [
+      {
+        "setting": "quality",
+        "choices": [
+          {
+            "id": "id-value",
+            "label": "label-value",
+            "detail": "detail-value",
+            "selected": true
+          }
+        ]
+      }
+    ]
   }
 }

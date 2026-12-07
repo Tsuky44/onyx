@@ -30,9 +30,10 @@ extension _PlayerRemoteLink on _PlayerScreenState {
     _pauseByChoice();
     // Envoyé : ce lecteur n'a plus rien à jouer, la télécommande le remplace.
     // Sinon on pilote l'autre appareil, et le film reste ici, en pause.
+    // Dans les deux cas, cet appareil devient celui que l'on pilote.
     if (result.sent) await _leavePlayer();
     if (!navigator.mounted) return;
-    openRemoteControl(navigator,
+    await connectAndOpenRemoteControl(navigator,
         api: api,
         device: result.device,
         expectedMediaId: result.sent ? mediaId : null);
@@ -53,6 +54,7 @@ extension _PlayerRemoteLink on _PlayerScreenState {
         chooseAudio: _chooseRemoteAudio,
         chooseSubtitle: _chooseRemoteSubtitle,
         respond: _answerRemote,
+        chooseSetting: _chooseRemoteSetting,
         showNotice: _party.showNotice,
         leave: () => unawaited(_leavePlayer()),
         open: (media, resumeAtSeconds) =>
@@ -98,6 +100,7 @@ extension _PlayerRemoteLink on _PlayerScreenState {
       duration: controller.duration,
       rate: phase == RemotePlayerPhase.playing ? controller.playbackSpeed : 0,
       skipIntro: nav?.showSkipIntro ?? false,
+      skipRecap: nav?.skipSegment == SkipSegment.recap,
       nextEpisode: _remoteEpisode(nav?.nextEpisode),
       previousEpisode: _remoteEpisode(_episodesPanel.previousEpisode),
       audio: session == null
@@ -119,7 +122,56 @@ extension _PlayerRemoteLink on _PlayerScreenState {
             ),
       prompt: prompt,
       promptSeconds: promptSeconds,
+      settings: ready ? _remoteSettings() : const [],
     );
+  }
+
+  /// Le fichier tel quel ne s'ouvre pas dans un navigateur : le menu ne le
+  /// propose pas, la télécommande non plus.
+  bool get _remoteOffersDirect => !AppPlatform.isWeb;
+
+  /// La qualité, la vitesse, le cadrage et la minuterie, comme le menu à roue
+  /// crantée les propose.
+  List<RemoteSetting> _remoteSettings() => [
+        remotePlayerQuality(_playerController,
+            directOffered: _remoteOffersDirect),
+        remoteSpeedSetting(
+            rate: _playbackRate, rates: _PlayerScreenState._playbackRates),
+        remoteDisplaySetting(_displayMode),
+        remoteSleepSetting(SleepTimer.instance, episodes: _episodeNav != null),
+      ];
+
+  /// Le même choix que le menu à roue crantée ; un choix qui n'y est plus
+  /// (titre changé entre-temps) ne fait rien.
+  void _chooseRemoteSetting(RemoteSettingKey key, String id) {
+    switch (key) {
+      case RemoteSettingKey.quality:
+        applyRemoteQuality(_playerController, id,
+            directOffered: _remoteOffersDirect);
+      case RemoteSettingKey.speed:
+        final rate =
+            remoteSpeedChoice(id, rates: _PlayerScreenState._playbackRates);
+        if (rate != null && rate != _playbackRate) {
+          unawaited(_setPlaybackRate(rate));
+        }
+      case RemoteSettingKey.display:
+        final mode = remoteDisplayChoice(id);
+        if (mode != null) _updateDisplayMode(mode);
+      case RemoteSettingKey.sleep:
+        final choice = remoteSleepChoice(id, episodes: _episodeNav != null);
+        final timer = SleepTimer.instance;
+        switch (choice) {
+          case (episodes: final int count, duration: _):
+            timer.startEpisodes(count);
+          case (episodes: _, duration: final Duration duration):
+            timer.start(duration);
+          case (episodes: null, duration: null):
+            timer.cancel();
+          case null:
+            // Un choix que cet écran ne propose pas : rien à changer.
+            break;
+        }
+    }
   }
 
   RemoteMediaInfo _remoteMediaInfo() {

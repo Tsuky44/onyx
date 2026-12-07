@@ -126,6 +126,7 @@ class RemoteTrack {
   const RemoteTrack({
     required this.id,
     required this.label,
+    this.detail = '',
     this.selected = false,
   });
 
@@ -133,16 +134,24 @@ class RemoteTrack {
   /// `remotecast.ValidTrack`).
   final String id;
   final String label;
+
+  /// La ligne sous le libellé (« S’adapte à la connexion »), vide sinon.
+  final String detail;
   final bool selected;
 
   factory RemoteTrack.fromJson(Map<String, dynamic> json) => RemoteTrack(
         id: json['id'] as String? ?? '',
         label: json['label'] as String? ?? '',
+        detail: json['detail'] as String? ?? '',
         selected: json['selected'] == true,
       );
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'label': _text(label), 'selected': selected};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': _text(label),
+        if (detail.isNotEmpty) 'detail': _text(detail),
+        'selected': selected,
+      };
 
   /// Au plus [_maxTracks], et une seule choisie : la première.
   static List<Map<String, dynamic>> listToJson(List<RemoteTrack> tracks) {
@@ -163,6 +172,70 @@ class RemoteTrack {
       ];
 }
 
+/// Les réglages du lecteur qu'une télécommande change, ceux du menu à roue
+/// crantée hors pistes (voir `remotecast.Setting*`).
+enum RemoteSettingKey {
+  quality('quality'),
+  speed('speed'),
+
+  /// Le cadrage de l'image (`VideoDisplayMode`).
+  display('display'),
+
+  /// La minuterie de veille.
+  sleep('sleep');
+
+  const RemoteSettingKey(this.wire);
+
+  final String wire;
+
+  static RemoteSettingKey? parse(Object? wire) {
+    for (final key in values) {
+      if (key.wire == wire) return key;
+    }
+    return null;
+  }
+}
+
+/// Un réglage du lecteur et ses choix, dans l'ordre du menu. Un choix est un
+/// [RemoteTrack] : le même identifiant court, le même « au plus un choisi ».
+class RemoteSetting {
+  const RemoteSetting({required this.key, required this.choices});
+
+  final RemoteSettingKey key;
+  final List<RemoteTrack> choices;
+
+  RemoteTrack? get selected =>
+      choices.where((choice) => choice.selected).firstOrNull;
+
+  Map<String, dynamic> toJson() =>
+      {'setting': key.wire, 'choices': RemoteTrack.listToJson(choices)};
+
+  /// Un réglage inconnu (annoncé par une app plus récente) est ignoré ; le
+  /// même deux fois, gardé une fois.
+  static List<RemoteSetting> listFromJson(Object? json) {
+    final seen = <RemoteSettingKey>{};
+    return [
+      if (json is List)
+        for (final item in json)
+          if (item is Map<String, dynamic>)
+            if (RemoteSettingKey.parse(item['setting']) case final key?)
+              if (seen.add(key))
+                RemoteSetting(
+                    key: key,
+                    choices: RemoteTrack.listFromJson(item['choices'])),
+    ];
+  }
+
+  /// Chacun une fois, comme le serveur l'exige.
+  static List<Map<String, dynamic>> listToJson(List<RemoteSetting> settings) {
+    final seen = <RemoteSettingKey>{};
+    return [
+      for (final setting in settings)
+        if (seen.add(setting.key)) setting.toJson(),
+    ];
+  }
+}
+
 /// Ce que le lecteur d'un appareil annonce à sa télécommande
 /// (`PUT /api/me/remote/state`).
 class RemotePlayerState {
@@ -173,12 +246,14 @@ class RemotePlayerState {
     this.duration = Duration.zero,
     this.rate = 0,
     this.skipIntro = false,
+    this.skipRecap = false,
     this.nextEpisode,
     this.previousEpisode,
     this.audio = const [],
     this.subtitles = const [],
     this.prompt,
     this.promptSeconds = 0,
+    this.settings = const [],
   });
 
   /// Aucun lecteur ouvert.
@@ -196,6 +271,9 @@ class RemotePlayerState {
 
   /// Le bouton « Passer l'intro » est affiché.
   final bool skipIntro;
+
+  /// Ce bouton saute le récap (« Passer le récap ») plutôt que l'intro.
+  final bool skipRecap;
   final RemoteEpisodeRef? nextEpisode;
   final RemoteEpisodeRef? previousEpisode;
   final List<RemoteTrack> audio;
@@ -204,6 +282,12 @@ class RemotePlayerState {
   /// La question affichée, et le temps qu'il lui reste ([promptSeconds]).
   final RemotePrompt? prompt;
   final int promptSeconds;
+
+  /// Qualité, vitesse, cadrage, minuterie : ceux que le lecteur propose.
+  final List<RemoteSetting> settings;
+
+  RemoteSetting? setting(RemoteSettingKey key) =>
+      settings.where((setting) => setting.key == key).firstOrNull;
 
   factory RemotePlayerState.fromJson(Map<String, dynamic> json) {
     final media = json['media'];
@@ -218,12 +302,14 @@ class RemotePlayerState {
           Duration(milliseconds: (json['duration_ms'] as num?)?.toInt() ?? 0),
       rate: (json['rate'] as num?)?.toDouble() ?? 0,
       skipIntro: json['skip_intro'] == true,
+      skipRecap: json['skip_recap'] == true,
       nextEpisode: RemoteEpisodeRef.fromJson(json['next_episode']),
       previousEpisode: RemoteEpisodeRef.fromJson(json['previous_episode']),
       audio: RemoteTrack.listFromJson(json['audio']),
       subtitles: RemoteTrack.listFromJson(json['subtitles']),
       prompt: RemotePrompt.parse(json['prompt']),
       promptSeconds: (json['prompt_seconds'] as num?)?.toInt() ?? 0,
+      settings: RemoteSetting.listFromJson(json['settings']),
     );
   }
 
@@ -241,6 +327,7 @@ class RemotePlayerState {
       'duration_ms': duration.isNegative ? 0 : duration.inMilliseconds,
       'rate': rate.isNaN ? 0.0 : rate.clamp(0.0, _maxRate),
       'skip_intro': skipIntro,
+      if (skipIntro && skipRecap) 'skip_recap': true,
       if (nextEpisode != null && nextEpisode!.id > 0)
         'next_episode': nextEpisode!.toJson(),
       if (previousEpisode != null && previousEpisode!.id > 0)
@@ -250,6 +337,7 @@ class RemotePlayerState {
       'prompt': prompt?.wire ?? '',
       'prompt_seconds':
           prompt == null ? 0 : promptSeconds.clamp(0, _maxPromptSeconds),
+      if (settings.isNotEmpty) 'settings': RemoteSetting.listToJson(settings),
     };
   }
 }

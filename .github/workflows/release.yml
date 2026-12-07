@@ -219,6 +219,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Les plugins et dependances Gradle d'une publication a l'autre :
+          # moins d'appels a Maven Central, qui repond 429 quand il sature.
+          cache: gradle
+          cache-dependency-path: |
+            app/android/*.gradle*
+            app/android/app/*.gradle*
+            app/android/gradle/wrapper/gradle-wrapper.properties
 
       - uses: subosito/flutter-action@v2
         with:
@@ -260,10 +267,11 @@ jobs:
       - name: Installer le NDK Android
         run: bash scripts/ci/install-ndk.sh
 
+      # Relance seulement si Maven Central refuse ou coupe (scripts/ci).
       - name: Build APK
         working-directory: app
         run: |
-          flutter build apk --release \
+          bash ../scripts/ci/gradle-retry.sh flutter build apk --release \
             --build-name="${{ needs.prepare.outputs.version }}" \
             --build-number="${{ github.run_number }}"
 
@@ -292,7 +300,7 @@ jobs:
       - name: Build App Bundle (Google Play)
         working-directory: app
         run: |
-          flutter build appbundle --release \
+          bash ../scripts/ci/gradle-retry.sh flutter build appbundle --release \
             --dart-define=STORE_BUILD=true \
             --build-name="${{ needs.prepare.outputs.version }}" \
             --build-number="${{ github.run_number }}"

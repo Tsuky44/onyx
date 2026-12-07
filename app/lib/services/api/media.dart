@@ -29,9 +29,14 @@ mixin _MediaEndpoints {
 
   /// Fetches an artifact to [savePath] for the in-app updater.
   ///
+  /// Straight from GitHub when the server names the Release file
+  /// ([AppDownload.safeDirectUrl]): its CDN beats a home server's upload link,
+  /// and the server then has nothing to relay. The server's own copy is the
+  /// fallback — GitHub unreachable, or a file the admin dropped in by hand.
+  ///
   /// On its own Dio on purpose: the shared client pins a 30 s receive timeout
-  /// that a 150 MB installer trips on any slow link, and /api/downloads is
-  /// unauthenticated so none of the interceptor's work is needed here.
+  /// that a 150 MB installer trips on any slow link, and neither address needs
+  /// the interceptor's authentication.
   Future<void> downloadAppArtifact(
     AppDownload download,
     String savePath, {
@@ -43,6 +48,21 @@ mixin _MediaEndpoints {
       receiveTimeout: const Duration(minutes: 5),
     ));
     try {
+      final direct = download.safeDirectUrl;
+      if (direct != null) {
+        try {
+          await dio.downloadUri(
+            direct,
+            savePath,
+            onReceiveProgress: onReceiveProgress,
+            cancelToken: cancelToken,
+          );
+          return;
+        } on DioException catch (e) {
+          if (CancelToken.isCancel(e)) rethrow;
+          // GitHub injoignable : le serveur a sa propre copie.
+        }
+      }
       await dio.download(
         getAppDownloadUrl(download),
         savePath,

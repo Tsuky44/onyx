@@ -384,10 +384,13 @@ void main() {
       expect(nav.outroCountdownSeconds,
           EpisodeNavigationController.nextEpisodeCountdownSeconds);
 
-      // 13 s, pas 5 : le temps de lire le résumé et d'atteindre « Plus tard ».
-      await tester.pump(const Duration(seconds: 12));
-      expect(played, 0);
+      // 8 s, et l'épisode part à 0, pas à 1 : le zéro reste un instant.
+      await tester.pump(const Duration(seconds: 7));
+      expect(nav.outroCountdownSeconds, 1);
       await tester.pump(const Duration(seconds: 1));
+      expect(nav.outroCountdownSeconds, 0);
+      expect(played, 0);
+      await tester.pump(EpisodeNavigationController.nextEpisodeZeroBeat);
       expect(played, 1);
     });
 

@@ -248,6 +248,94 @@ void main() {
     expect(RequestTimeline.sentence(importing), 'Import dans la bibliothèque');
   });
 
+  test('un titre pas encore sorti dit sa date de sortie dans le bandeau', () {
+    MyRequest awaiting(String date, {String status = 'approved'}) =>
+        MyRequest.fromJson({
+          'tmdbId': 438631,
+          'mediaType': 'movie',
+          'status': status,
+          'waiting': {
+            'message': 'Pas encore sorti, le téléchargement démarrera après '
+                'sa sortie ($date).',
+            'releaseDate': '${date}T00:00:00Z',
+          },
+        });
+    final now = DateTime(2026, 12, 4, 23, 30);
+    expect(RequestTimeline.upcomingRelease(awaiting('2026-12-18'), now),
+        DateTime(2026, 12, 18));
+    // Le jour même, la date tient encore ; la veille passée, plus rien.
+    expect(RequestTimeline.upcomingRelease(awaiting('2026-12-04'), now),
+        DateTime(2026, 12, 4));
+    expect(
+        RequestTimeline.upcomingRelease(awaiting('2026-12-03'), now), isNull);
+    // Arrivé ou refusé : il n'attend plus sa sortie.
+    expect(
+        RequestTimeline.upcomingRelease(
+            awaiting('2026-12-18', status: 'available'), now),
+        isNull);
+
+    // MediaHub avec sorraa ne donne pas de date : celle de TMDB, posée par
+    // Onyx, la remplace. Celle du serveur passe devant celle du compagnon :
+    // c'est le jour dont parle la raison d'attente.
+    final fromTmdb = MyRequest.fromJson({
+      'tmdbId': 1,
+      'mediaType': 'tv',
+      'status': 'approved',
+      'releaseDate': '2026-12-20',
+      'waiting': {'message': 'Release non disponible'},
+    });
+    expect(RequestTimeline.upcomingRelease(fromTmdb, now),
+        DateTime(2026, 12, 20));
+    expect(
+        MyRequest.fromJson({
+          'status': 'approved',
+          'releaseDate': '2026-12-20',
+          'waiting': {
+            'message': 'Pas encore sorti',
+            'releaseDate': '2027-01-05T00:00:00Z'
+          },
+        }).releaseDate,
+        DateTime(2026, 12, 20));
+
+    // La date reste dans l'étiquette même quand la raison est précise.
+    final future = awaiting('2099-12-18');
+    expect(RequestTimeline.shortLabel(future), startsWith('Sortie le 18'));
+    expect(RequestTimeline.sentence(future), startsWith('Pas encore sorti'));
+    final silent = MyRequest.fromJson({
+      'tmdbId': 2,
+      'mediaType': 'movie',
+      'status': 'pending',
+      'releaseDate': '2099-12-18',
+    });
+    expect(RequestTimeline.shortLabel(silent), startsWith('Sortie le 18'));
+    expect(RequestTimeline.sentence(silent),
+        'Le téléchargement partira à sa sortie.');
+  });
+
+  test('la date ne se répète pas quand la raison la dit déjà', () {
+    MyRequest inTheaters({required bool said}) => MyRequest.fromJson({
+          'tmdbId': 3,
+          'mediaType': 'movie',
+          'status': 'approved',
+          'releaseDate': '2099-01-20',
+          'releaseInReason': said,
+          'waiting': {
+            'message': said
+                ? 'Au cinéma depuis le 18 novembre, sortie numérique le '
+                    '20 janvier 2099 : aucune release avant.'
+                : 'Cette demande n’est pas encore partie au téléchargement.',
+          },
+        });
+    final said = inTheaters(said: true);
+    expect(RequestTimeline.shortLabel(said), 'En attente');
+    expect(RequestTimeline.sentence(said),
+        startsWith('Au cinéma depuis le 18 novembre'));
+    // Une raison qui ne parle pas de la sortie laisse la date à l'étiquette.
+    final unsaid = inTheaters(said: false);
+    expect(RequestTimeline.shortLabel(unsaid), startsWith('Sortie le 20'));
+    expect(RequestTimeline.sentence(unsaid), startsWith('Cette demande'));
+  });
+
   test('une demande lit son parcours dans « transfer », absent sans sorraa',
       () {
     final request = MyRequest.fromJson({

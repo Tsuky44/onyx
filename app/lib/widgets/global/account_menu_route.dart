@@ -17,6 +17,20 @@ Future<AccountMenuChoice?> showAccountMenu({
   required GlobalKey anchorKey,
   required Widget Function(double scale, ValueChanged<AccountMenuChoice> pick)
       panel,
+}) =>
+    showAnchoredPanel<AccountMenuChoice>(
+      context: context,
+      anchorKey: anchorKey,
+      panel: panel,
+    );
+
+/// Ouvre [panel] sous le bouton [anchorKey] de la barre du haut, aligné sur
+/// son bord droit, comme le menu du compte : la carte « En lecture sur… »
+/// que rouvre sa pastille passe par là aussi. Rend le choix fait, ou nul.
+Future<T?> showAnchoredPanel<T>({
+  required BuildContext context,
+  required GlobalKey anchorKey,
+  required Widget Function(double scale, ValueChanged<T> pick) panel,
 }) async {
   final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -33,7 +47,7 @@ Future<AccountMenuChoice?> showAccountMenu({
   );
   final returnFocus = FocusManager.instance.primaryFocus;
 
-  final choice = await navigator.push<AccountMenuChoice>(_AccountMenuRoute(
+  final choice = await navigator.push<T>(_AnchoredPanelRoute<T>(
     anchor: anchor,
     overlayWidth: overlay.size.width,
     panel: panel,
@@ -54,8 +68,8 @@ Future<AccountMenuChoice?> showAccountMenu({
   return choice;
 }
 
-class _AccountMenuRoute extends PopupRoute<AccountMenuChoice> {
-  _AccountMenuRoute({
+class _AnchoredPanelRoute<T> extends PopupRoute<T> {
+  _AnchoredPanelRoute({
     required this.anchor,
     required this.overlayWidth,
     required this.panel,
@@ -65,8 +79,7 @@ class _AccountMenuRoute extends PopupRoute<AccountMenuChoice> {
   /// Le bouton, dans le repère de l'overlay (voir [overlayWidth]).
   final Rect anchor;
   final double overlayWidth;
-  final Widget Function(double scale, ValueChanged<AccountMenuChoice> pick)
-      panel;
+  final Widget Function(double scale, ValueChanged<T> pick) panel;
 
   @override
   final String barrierLabel;

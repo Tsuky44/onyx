@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -78,6 +79,10 @@ func TestListDownloadsOffersTheReleaseOfTheServerVersion(t *testing.T) {
 	if got[1].Version != "1.2.0" || got[1].URL != "/api/downloads/Onyx-1.2.0-android.apk" {
 		t.Errorf("android entry = %+v", got[1])
 	}
+	// The updater fetches straight from GitHub.
+	if want := "/files/Onyx-1.2.0-android.apk"; !strings.HasSuffix(got[1].DirectURL, want) {
+		t.Errorf("android direct_url = %q, want the Release asset", got[1].DirectURL)
+	}
 }
 
 // What the admin dropped in by hand is a deliberate choice: it wins over the
@@ -92,6 +97,9 @@ func TestLocalInstallerShadowsTheReleaseForItsPlatform(t *testing.T) {
 	}
 	if got[0].File != "Onyx-9.9.9-windows.exe" {
 		t.Errorf("windows = %q, want the local file", got[0].File)
+	}
+	if got[0].DirectURL != "" {
+		t.Errorf("a local file has no copy elsewhere, got direct_url %q", got[0].DirectURL)
 	}
 	if got[1].File != "Onyx-1.2.0-android.apk" {
 		t.Errorf("android = %q, want the Release one", got[1].File)
@@ -134,5 +142,20 @@ func TestServeDownloadRefusesANameOutsideTheRelease(t *testing.T) {
 		httprouter.Params{{Key: "file", Value: "Onyx-1.1.0-windows.exe"}})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("an installer of another version answered %d, want 404", rec.Code)
+	}
+}
+
+func TestUpdaterInstallerNamesWhatTheAppsUpdateFrom(t *testing.T) {
+	for name, want := range map[string]bool{
+		"Onyx-1.2.0-windows.zip":   true,
+		"Onyx-1.2.0-macos.dmg":     true,
+		"Onyx-1.2.0-android.apk":   true,
+		"Onyx-1.2.0-windows.exe":   false,
+		"Onyx-1.2.0-ios.ipa":       false,
+		"Onyx-1.2.0-checksums.txt": false,
+	} {
+		if got := UpdaterInstaller(name); got != want {
+			t.Errorf("UpdaterInstaller(%q) = %v, want %v", name, got, want)
+		}
 	}
 }

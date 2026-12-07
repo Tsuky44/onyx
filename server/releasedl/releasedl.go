@@ -45,6 +45,11 @@ const (
 	// Internet attendrait la fin du délai à chaque affichage de la liste.
 	retryDelay     = time.Minute
 	listingTimeout = 10 * time.Second
+	// Un installeur dont GitHub n'envoie plus rien pendant ce délai est
+	// abandonné. Pas d'échéance globale : 150 Mo sur un lien lent prennent du
+	// temps, mais un transfert figé ne doit pas bloquer pour toujours ceux qui
+	// l'attendent.
+	downloadIdle = time.Minute
 )
 
 // Asset est un fichier de la Release.
@@ -73,6 +78,10 @@ type Config struct {
 	// leur propre serveur.
 	APIBase  string
 	CacheDir string
+	// Prefetch désigne les fichiers à télécharger dès que la liste est lue,
+	// sans attendre qu'on les demande : ceux que les apps installées réclament
+	// toutes ensemble à chaque nouvelle version. Nil : aucun.
+	Prefetch func(name string) bool
 }
 
 // Source rend les installeurs de la Release du serveur. La valeur nil est une
@@ -82,6 +91,7 @@ type Source struct {
 	repo     string
 	apiBase  string
 	cacheDir string
+	prefetch func(name string) bool
 
 	mu         sync.Mutex
 	current    *release
@@ -91,7 +101,18 @@ type Source struct {
 	// en cours, nil sinon.
 	loaded     bool
 	refreshing chan struct{}
-	locks      map[string]*sync.Mutex
+	// jobs : les téléchargements d'installeurs en cours, par Release et nom.
+	jobs map[string]*job
+}
+
+// job est le téléchargement d'un installeur. Il appartient à la Source, pas à
+// la requête qui l'a lancé : un client qui abandonne (délai de l'app, d'un
+// reverse proxy) ne l'annule pas, et celui qui réessaie le rejoint au lieu de
+// tout reprendre de zéro.
+type job struct {
+	done chan struct{}
+	path string
+	err  error
 }
 
 // New prépare une Source. Elle ne touche pas au réseau avant la première
@@ -110,7 +131,8 @@ func New(cfg Config) *Source {
 		repo:     repo,
 		apiBase:  api,
 		cacheDir: cfg.CacheDir,
-		locks:    map[string]*sync.Mutex{},
+		prefetch: cfg.Prefetch,
+		jobs:     map[string]*job{},
 	}
 }
 
@@ -259,6 +281,27 @@ func (s *Source) refresh(done chan struct{}) {
 	s.freshUntil = now.Add(listingTTL)
 	s.writeListing(rel)
 	s.prune(rel.Tag)
+	s.prefetchLocked(rel)
+}
+
+// prefetchLocked lance le téléchargement des installeurs que Config.Prefetch
+// désigne et qui ne sont pas encore sur le disque. Sans lui, la première app à
+// se mettre à jour après une nouvelle version attendait que le serveur ait tiré
+// 150 Mo de GitHub avant de recevoir un seul octet — et le perdait si elle
+// raccrochait avant.
+func (s *Source) prefetchLocked(rel *release) {
+	if s.prefetch == nil {
+		return
+	}
+	for _, a := range rel.Assets {
+		if !s.prefetch(a.Name) {
+			continue
+		}
+		if _, cached := s.Cached(a); cached {
+			continue
+		}
+		s.startLocked(a)
+	}
 }
 
 func (s *Source) fetch(ctx context.Context) (*release, error) {
@@ -370,20 +413,10 @@ func (s *Source) Cached(a Asset) (string, bool) {
 	return path, true
 }
 
-func (s *Source) lockFor(name string) *sync.Mutex {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	l, ok := s.locks[name]
-	if !ok {
-		l = &sync.Mutex{}
-		s.locks[name] = l
-	}
-	return l
-}
-
 // Ensure rend le chemin local du fichier, en le téléchargeant si besoin. Deux
-// demandes simultanées du même fichier n'en font qu'un téléchargement : la
-// seconde attend, puis le trouve sur le disque.
+// demandes simultanées du même fichier n'en font qu'un téléchargement, et
+// celui-ci continue quand ctx est annulé : seule l'attente de cet appelant
+// s'arrête.
 func (s *Source) Ensure(ctx context.Context, a Asset) (string, error) {
 	if s == nil {
 		return "", errors.New("installeurs de la Release désactivés")
@@ -391,9 +424,47 @@ func (s *Source) Ensure(ctx context.Context, a Asset) (string, error) {
 	if path, ok := s.Cached(a); ok {
 		return path, nil
 	}
-	lock := s.lockFor(a.Name)
-	lock.Lock()
-	defer lock.Unlock()
+	s.mu.Lock()
+	j := s.startLocked(a)
+	s.mu.Unlock()
+
+	select {
+	case <-j.done:
+		return j.path, j.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+// startLocked rend le téléchargement en cours de a, ou en lance un.
+func (s *Source) startLocked(a Asset) *job {
+	key := a.tag + "/" + a.Name
+	if j, ok := s.jobs[key]; ok {
+		return j
+	}
+	j := &job{
+		done: make(chan struct{}),
+		// Écrasée à la fin ; reste si fetchAsset panique.
+		err: fmt.Errorf("téléchargement de %s interrompu", a.Name),
+	}
+	s.jobs[key] = j
+	go safego.Run("releasedl.download", func() {
+		defer func() {
+			s.mu.Lock()
+			delete(s.jobs, key)
+			s.mu.Unlock()
+			close(j.done)
+		}()
+		j.path, j.err = s.fetchAsset(a)
+		if j.err != nil {
+			log.Printf("releasedl: %v", j.err)
+		}
+	})
+	return j
+}
+
+// fetchAsset télécharge a dans le cache, sauf s'il y est déjà.
+func (s *Source) fetchAsset(a Asset) (string, error) {
 	if path, ok := s.Cached(a); ok {
 		return path, nil
 	}
@@ -411,7 +482,7 @@ func (s *Source) Ensure(ctx context.Context, a Asset) (string, error) {
 	}
 	defer os.Remove(tmp.Name()) // sans effet une fois renommé
 
-	if err := s.download(ctx, a, tmp); err != nil {
+	if err := s.download(a, tmp); err != nil {
 		tmp.Close()
 		return "", err
 	}
@@ -427,7 +498,14 @@ func (s *Source) Ensure(ctx context.Context, a Asset) (string, error) {
 	return final, nil
 }
 
-func (s *Source) download(ctx context.Context, a Asset, dst io.Writer) error {
+func (s *Source) download(a Asset, dst io.Writer) error {
+	// Détaché de toute requête (voir job) ; c'est le silence de GitHub, pas la
+	// durée totale, qui l'arrête.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	idle := time.AfterFunc(downloadIdle, cancel)
+	defer idle.Stop()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL, nil)
 	if err != nil {
 		return err
@@ -440,7 +518,7 @@ func (s *Source) download(ctx context.Context, a Asset, dst io.Writer) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("téléchargement de %s: GitHub a répondu %s", a.Name, resp.Status)
 	}
-	written, err := io.Copy(dst, resp.Body)
+	written, err := io.Copy(dst, idleReader{resp.Body, idle})
 	if err != nil {
 		return fmt.Errorf("téléchargement de %s: %w", a.Name, err)
 	}
@@ -448,4 +526,18 @@ func (s *Source) download(ctx context.Context, a Asset, dst io.Writer) error {
 		return fmt.Errorf("téléchargement de %s: %d octets reçus sur %d", a.Name, written, a.Size)
 	}
 	return nil
+}
+
+// idleReader relance le minuteur d'inactivité à chaque octet reçu.
+type idleReader struct {
+	r     io.Reader
+	timer *time.Timer
+}
+
+func (i idleReader) Read(p []byte) (int, error) {
+	n, err := i.r.Read(p)
+	if n > 0 {
+		i.timer.Reset(downloadIdle)
+	}
+	return n, err
 }
