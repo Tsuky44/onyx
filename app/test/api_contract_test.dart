@@ -432,6 +432,28 @@ void main() {
     expect(tested.model, 'model-value');
   });
 
+  test('assistant des demandes : capacité et recommandations', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.assistantRecommendations),
+        isTrue);
+
+    final answer =
+        RecommendationAnswer.fromJson(_contract('recommendations'));
+    expect(answer.reply, 'reply-value');
+    expect(answer.context, 'context-value');
+    expect(answer.serverOnly, isTrue);
+    expect(answer.notOnServer, isPositive);
+    expect(answer.unresolved, isPositive);
+    expect(answer.remaining, isPositive);
+    final title = answer.titles.single;
+    expect(title.tmdbId, isPositive);
+    expect(title.mediaType, WatchListMediaType.movie);
+    expect(title.title, 'title-value');
+    expect(title.year, '2020');
+    expect(title.isOnServer, isTrue);
+  });
+
   // Ces deux réponses sont lues à la main, sans modèle : la clé est tout le
   // contrat.
   test('progression et jeton de révision', () {

@@ -611,6 +611,17 @@ fois les titres cochés, qui écrit.
   ouvert au compte ou si la liste ne se remplit pas par lui, `429` une fois la limite du jour
   atteinte, `503` sans clé TMDB, `424` quand le service d'IA refuse (clé, quota, panne) : la
   demande n'est alors pas comptée.
+* `POST /api/assistant/recommendations` — l'assistant recommande quoi regarder (capacité
+  `assistant_recommendations`). `{ "messages": [...], "server_only": false, "use_history": true }`,
+  la conversation comme pour une liste. `use_history` joint à la consigne les derniers titres que
+  le compte a terminés (40 au plus, sans date ni nom de compte) ; faux, rien de lui ne sort du
+  serveur. `server_only` s'en tient à ce que le serveur a ; le modèle le comprend aussi d'une
+  demande (« qui sont sur le serveur »). Réponse : `{ "reply", "titles": [{ "tmdb_id",
+  "media_type", "title", "release_date", "poster_path", "media_id" }], "context", "server_only",
+  "not_on_server", "unresolved", "remaining" }`, 30 titres au plus, du plus recommandé au moins
+  recommandé. `server_only` dit que la réponse a été bornée au serveur : `titles` n'a alors que
+  des titres qu'il a, et `not_on_server` compte ceux écartés pour cela. Mêmes comptes, même
+  limite du jour et mêmes refus (`403`, `429`, `503`, `424`) que l'assistant de liste.
 * `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
   "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
   seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":

@@ -53,3 +53,22 @@ type ListAssistantAccess struct {
 	DailyLimit int  `json:"daily_limit"`
 	Remaining  int  `json:"remaining"`
 }
+
+// RecommendationAnswer est ce que l'assistant recommande de regarder
+// (POST /api/assistant/recommendations).
+type RecommendationAnswer struct {
+	Reply string `json:"reply"`
+	// Titles : du plus recommandé au moins recommandé, chacun reconnu par
+	// TMDB. MediaID dit ceux que le serveur a.
+	Titles []ListAssistantTitle `json:"titles"`
+	// Context est le tour de l'assistant à renvoyer avec la demande suivante.
+	Context string `json:"context"`
+	// ServerOnly : la demande s'en tenait au serveur ; Titles n'a que ce qu'il
+	// a, et NotOnServer compte les titres écartés pour cela.
+	ServerOnly  bool `json:"server_only"`
+	NotOnServer int  `json:"not_on_server"`
+	// Unresolved compte les titres cités que TMDB ne connaît pas, écartés.
+	Unresolved int `json:"unresolved"`
+	// Remaining : les demandes qu'il reste au compte aujourd'hui.
+	Remaining int `json:"remaining"`
+}

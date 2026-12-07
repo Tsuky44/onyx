@@ -60,6 +60,10 @@ class ServerCapabilities {
   /// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
   static const watchListSeasons = 'watch_list_seasons';
 
+  /// L'assistant recommande quoi regarder, depuis l'onglet Demandes (ADR
+  /// 2026-12-07-fytroz-l-assistant-recommande-quoi-regarder).
+  static const assistantRecommendations = 'assistant_recommendations';
+
   /// Le serveur vérifie lui-même qu'il joint OnyxHub (ADR-0072).
   static const mediaHubLinkTest = 'mediahub_link_test';
 

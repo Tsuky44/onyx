@@ -228,6 +228,40 @@ mixin _WatchListEndpoints {
         Map<String, dynamic>.from(response.data as Map));
   }
 
+  /// Le serveur actif recommande-t-il quoi regarder ? Un « non » n'est pas
+  /// retenu, comme pour [supportsListAssistant].
+  Future<bool> supportsRecommendations() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null &&
+        info.supports(ServerCapabilities.assistantRecommendations);
+  }
+
+  /// Demande à l'assistant quoi regarder, à la suite de la conversation
+  /// [messages]. [serverOnly] s'en tient à ce que le serveur a ;
+  /// [useHistory] joint à la demande les derniers titres que le compte a
+  /// terminés (faux, rien de lui ne sort du serveur). Même délai que
+  /// [askListAssistant].
+  Future<RecommendationAnswer> askRecommendations(
+    List<Map<String, String>> messages, {
+    bool serverOnly = false,
+    bool useHistory = true,
+  }) async {
+    final response = await _dio.post(
+      '/api/assistant/recommendations',
+      data: {
+        'messages': messages,
+        'server_only': serverOnly,
+        'use_history': useHistory,
+      },
+      options: Options(extra: const {
+        ApiClient.receiveTimeoutKey: Duration(seconds: 90),
+      }),
+    );
+    return RecommendationAnswer.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
   /// Ajoute plusieurs titres d'un coup, rangés par catégorie ([sections] :
   /// nom de la catégorie, vide pour aucune, puis ses titres). La réponse dit
   /// ce qui a été créé, pour pouvoir le défaire.

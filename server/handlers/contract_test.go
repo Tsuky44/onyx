@@ -215,6 +215,8 @@ func TestAPIContract(t *testing.T) {
 	// rend une des raisons que l'app connaît.
 	assistantAnswer := filled[models.ListAssistantAnswer]()
 	assistantAnswer.Sections[0].Titles[0].MediaType = "movie"
+	recommendations := filled[models.RecommendationAnswer]()
+	recommendations.Titles[0].MediaType = "movie"
 	assistantTest := filled[listAssistantTestResult]()
 	assistantTest.Reason = assistantReasonOK
 
@@ -248,6 +250,7 @@ func TestAPIContract(t *testing.T) {
 		"list_assistant":        assistantAnswer,
 		"list_assistant_access": filled[models.ListAssistantAccess](),
 		"list_assistant_test":   assistantTest,
+		"recommendations":       recommendations,
 		"requests_mine":         myRequests,
 		"requests_progress":     requestProgress,
 		"requests_feed":         requestFeed,

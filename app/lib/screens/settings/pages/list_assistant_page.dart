@@ -269,11 +269,11 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
                 icon: Icons.auto_awesome_rounded,
                 title: tr('Activer l’assistant de liste'),
                 subtitle: !settings.enabled
-                    ? tr('Le bouton « Assistant » n’apparaît dans aucune '
-                        'liste.')
+                    ? tr('Le bouton « Assistant » n’apparaît ni dans les '
+                        'listes ni dans les Demandes.')
                     : settings.serviceReady
                         ? tr('Le bouton « Assistant » apparaît dans les '
-                            'listes.')
+                            'listes et dans les Demandes.')
                         : tr('Il manque encore une clé enregistrée : le '
                             'bouton reste caché.'),
                 value: settings.enabled,
@@ -284,10 +284,12 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
           ),
           SettingsGroup(
             title: tr('Service'),
-            footer: tr('Ce qui sort du serveur : la demande tapée, le nom de '
-                'la liste, ses catégories et ses titres. Ni les comptes, ni '
-                'l’historique, ni les fichiers. Changer de service efface la '
-                'clé du précédent.'),
+            footer: tr('Ce qui sort du serveur : la demande tapée ; pour une '
+                'liste, son nom, ses catégories et ses titres ; pour une '
+                'recommandation, des titres de la bibliothèque et, si le '
+                'compte le laisse coché, les derniers titres qu’il a '
+                'terminés. Jamais les noms des comptes ni les fichiers. '
+                'Changer de service efface la clé du précédent.'),
             padded: true,
             children: [
               Column(

@@ -3911,14 +3911,14 @@ const Map<String, String> kEnglish = <String, String>{
       'This server is too old for the list assistant. Update it.',
   'Activer l’assistant de liste':
       'Enable the list assistant',
-  'Le bouton « Assistant » n’apparaît dans aucune liste.':
-      'The “Assistant” button doesn’t appear in any list.',
-  'Le bouton « Assistant » apparaît dans les listes.':
-      'The “Assistant” button appears in lists.',
+  'Le bouton « Assistant » n’apparaît ni dans les listes ni dans les Demandes.':
+      'The “Assistant” button appears neither in lists nor in Requests.',
+  'Le bouton « Assistant » apparaît dans les listes et dans les Demandes.':
+      'The “Assistant” button appears in lists and in Requests.',
   'Il manque encore une clé enregistrée : le bouton reste caché.':
       'A saved key is still missing: the button stays hidden.',
-  'Ce qui sort du serveur : la demande tapée, le nom de la liste, ses catégories et ses titres. Ni les comptes, ni l’historique, ni les fichiers. Changer de service efface la clé du précédent.':
-      'What leaves the server: the typed request, the list’s name, its categories and its titles. No accounts, no history, no files. Switching service erases the previous one’s key.',
+  'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Changer de service efface la clé du précédent.':
+      'What leaves the server: the typed request; for a list, its name, its categories and its titles; for a recommendation, titles from the library and, if the account leaves it ticked, the last titles it finished. Never account names or files. Switching service erases the previous one’s key.',
   'Créer une clé : {0}':
       'Create a key: {0}',
   'Clé d’API':
@@ -3962,4 +3962,25 @@ const Map<String, String> kEnglish = <String, String>{
       'Remove the whole of “{0}”: its seasons replace it',
   'Retirer les {0} séries entières : leurs saisons les remplacent':
       'Remove the {0} whole series: their seasons replace them',
+  'tous sur le serveur': 'all on the server',
+  '{0} autre idée écartée : le serveur ne l’a pas.':
+      '{0} other idea left out: the server doesn’t have it.',
+  '{0} autres idées écartées : le serveur ne les a pas.':
+      '{0} other ideas left out: the server doesn’t have them.',
+  'Dis ce que tu as envie de regarder': 'Say what you feel like watching',
+  'Recommande quoi regarder': 'Recommends what to watch',
+  'Sur le serveur uniquement': 'On the server only',
+  'Tenir compte de ce que j’ai regardé': 'Take what I’ve watched into account',
+  'Les derniers titres que tu as terminés sont joints à la demande, sans ton nom.':
+      'The last titles you finished are sent with the request, without your name.',
+  'Des films d’après ce que j’ai l’habitude de regarder':
+      'Films based on what I usually watch',
+  'Une comédie qui est sur le serveur': 'A comedy that’s on the server',
+  'Une série courte à finir en un week-end':
+      'A short series to finish in a weekend',
+  'Dis ce que tu as envie de regarder : un genre, une humeur, « comme tel film », ou d’après tes habitudes. Je recommande des titres, et je dis lesquels sont déjà sur le serveur.':
+      'Say what you feel like watching: a genre, a mood, “like that film”, or based on your habits. I recommend titles and say which ones are already on the server.',
+  'Rien de ce que j’ai trouvé n’est sur le serveur. Demande sans te limiter au serveur pour voir ces idées.':
+      'Nothing I found is on the server. Ask without limiting yourself to the server to see these ideas.',
+  'Assistant : que regarder ?': 'Assistant: what to watch?',
 };

@@ -9,7 +9,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
-import '../../../tv/tv_deferred_keyboard.dart';
+import '../../../widgets/global/assistant/assistant_chat.dart';
 import '../../../widgets/global/onyx_toast.dart';
 import '../../player/widgets/onyx/onyx_capsule_button.dart';
 import '../../requests/request_availability.dart';
@@ -158,7 +158,7 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
                         padding: const EdgeInsets.only(bottom: 14),
                         child: switch (turn) {
                           AssistantQuestion(:final text) =>
-                            _QuestionBubble(text: text),
+                            AssistantQuestionBubble(text: text),
                           AssistantProposal() => _Answer(
                               proposal: turn,
                               current: _session.isCurrent(turn),
@@ -172,16 +172,19 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
                             ),
                         },
                       ),
-                  if (_session.thinking) const _Thinking(),
+                  if (_session.thinking) const AssistantThinking(),
                   if (_session.error != null)
-                    _Failure(message: _session.error!, onRetry: _session.retry),
+                    AssistantFailure(
+                        message: _session.error!, onRetry: _session.retry),
                 ],
               ),
             ),
-            _Composer(
+            AssistantComposer(
               controller: _input,
               enabled: !_session.thinking && !spent,
               onSend: _send,
+              hint: tr('Décris ce que tu veux dans cette liste'),
+              maxLength: ListAssistantSession.maxQuestionLength,
               note: spent
                   ? tr('Limite du jour atteinte. Elle se remet à zéro demain.')
                   : access.available
@@ -298,37 +301,6 @@ class _Welcome extends StatelessWidget {
   }
 }
 
-class _QuestionBubble extends StatelessWidget {
-  const _QuestionBubble({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.22),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: AppType.body,
-              height: 1.4,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Answer extends StatelessWidget {
   const _Answer({
     required this.proposal,
@@ -380,164 +352,6 @@ class _Answer extends StatelessWidget {
           onRequest: onRequest,
         ),
       ],
-    );
-  }
-}
-
-class _Thinking extends StatelessWidget {
-  const _Thinking();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              tr('L’assistant cherche et vérifie les titres…'),
-              style: const TextStyle(
-                fontSize: AppType.subhead,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Failure extends StatelessWidget {
-  const _Failure({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            message,
-            style: const TextStyle(
-              fontSize: AppType.subhead,
-              height: 1.4,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          OnyxCapsuleButton(
-            label: tr('Réessayer'),
-            icon: AppIcons.refresh,
-            onPressed: onRetry,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.enabled,
-    required this.onSend,
-    required this.note,
-  });
-
-  final TextEditingController controller;
-  final bool enabled;
-  final VoidCallback onSend;
-
-  /// La ligne sous le champ : ce qu'il reste au compte, ou pourquoi il ne
-  /// peut plus rien demander.
-  final String note;
-
-  @override
-  Widget build(BuildContext context) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(20),
-      borderSide: const BorderSide(color: AppColors.border),
-    );
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TvDeferredKeyboard(
-                  borderRadius: const BorderRadius.all(Radius.circular(20)),
-                  builder: (context, focusNode, canRequestFocus) => TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    canRequestFocus: canRequestFocus,
-                    enabled: enabled,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: ListAssistantSession.maxQuestionLength,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => onSend(),
-                    style: const TextStyle(fontSize: AppType.body),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      counterText: '',
-                      hintText: tr('Décris ce que tu veux dans cette liste'),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      border: border,
-                      enabledBorder: border,
-                      disabledBorder: border,
-                      focusedBorder: border.copyWith(
-                        borderSide: const BorderSide(
-                            color: AppColors.primary, width: 1.5),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: enabled ? onSend : null,
-                tooltip: tr('Envoyer'),
-                iconSize: 18,
-                icon: const Icon(AppIcons.moveUp),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            note,
-            style: const TextStyle(
-              fontSize: AppType.caption,
-              color: AppColors.textMuted,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

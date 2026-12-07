@@ -59,6 +59,11 @@ const (
 	// GET /api/list-seasons liste celles d'une série (ADR
 	// 2026-12-07-fytroz-une-saison-se-range-dans-une-liste).
 	CapabilityWatchListSeasons = "watch_list_seasons"
+	// POST /api/assistant/recommendations existe : l'assistant recommande quoi
+	// regarder, sur le serveur ou à demander (ADR
+	// 2026-12-07-fytroz-l-assistant-recommande-quoi-regarder). Il s'ouvre aux
+	// mêmes comptes que l'assistant de liste : GET /api/list-assistant.
+	CapabilityRecommendations = "assistant_recommendations"
 	// POST /api/settings/mediahub/test existe : le serveur vérifie lui-même
 	// qu'il joint OnyxHub (ADR-0072).
 	CapabilityMediaHubLinkTest = "mediahub_link_test"
@@ -170,6 +175,7 @@ func pingPayload() pingResponse {
 			CapabilityWatchListSections,
 			CapabilityListAssistant,
 			CapabilityWatchListSeasons,
+			CapabilityRecommendations,
 			CapabilityMediaHubLinkTest,
 			CapabilityLibraryTMDBIndex,
 			CapabilityLibraryShowEpisodes,

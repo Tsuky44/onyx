@@ -171,6 +171,53 @@ class ListAssistantAnswer {
       sections.expand((section) => section.titles);
 }
 
+/// Ce que l'assistant recommande de regarder
+/// (`POST /api/assistant/recommendations`, ADR
+/// 2026-12-07-fytroz-l-assistant-recommande-quoi-regarder).
+class RecommendationAnswer {
+  const RecommendationAnswer({
+    required this.reply,
+    required this.titles,
+    required this.context,
+    this.serverOnly = false,
+    this.notOnServer = 0,
+    this.unresolved = 0,
+    this.remaining = 0,
+  });
+
+  factory RecommendationAnswer.fromJson(Map<String, dynamic> json) =>
+      RecommendationAnswer(
+        reply: json['reply'] as String? ?? '',
+        titles: [
+          for (final t in json['titles'] as List<dynamic>? ?? const [])
+            ListAssistantTitle.fromJson(Map<String, dynamic>.from(t as Map)),
+        ],
+        context: json['context'] as String? ?? '',
+        serverOnly: json['server_only'] as bool? ?? false,
+        notOnServer: (json['not_on_server'] as num?)?.toInt() ?? 0,
+        unresolved: (json['unresolved'] as num?)?.toInt() ?? 0,
+        remaining: (json['remaining'] as num?)?.toInt() ?? 0,
+      );
+
+  final String reply;
+
+  /// Du plus recommandé au moins recommandé, chacun retrouvé dans le
+  /// catalogue.
+  final List<ListAssistantTitle> titles;
+
+  /// Ce que l'app renvoie comme tour de l'assistant à la demande suivante.
+  final String context;
+
+  /// La demande s'en tenait au serveur : [titles] n'a que ce qu'il a, et
+  /// [notOnServer] compte les idées écartées pour cela.
+  final bool serverOnly;
+  final int notOnServer;
+
+  /// Les titres qu'il a cités et que le catalogue ne connaît pas.
+  final int unresolved;
+  final int remaining;
+}
+
 /// Ce qu'un ajout groupé a créé : de quoi le défaire d'un geste.
 class WatchListAddition {
   const WatchListAddition({

@@ -46,7 +46,11 @@ type Brief struct {
 // Draft est la proposition du modèle, avant que TMDB n'ait rien vérifié.
 type Draft struct {
 	Reply    string         `json:"reply"`
-	Sections []DraftSection `json:"sections"`
+	Sections []DraftSection `json:"sections,omitempty"`
+	// Titles et Scope : la forme d'une recommandation (recommend.go), sans
+	// catégories. ParseDraft range Titles dans une catégorie sans nom.
+	Titles []DraftTitle `json:"titles,omitempty"`
+	Scope  string       `json:"scope,omitempty"`
 }
 
 // DraftSection est une catégorie proposée ; un nom vide range hors catégorie.
@@ -215,8 +219,23 @@ func (c Client) Propose(ctx context.Context, brief Brief, history []Message) (Dr
 // que la consigne cite : le serveur écarte de toute façon les doublons à
 // l'ajout.
 func (p Provider) messages(brief Brief, history []Message) []Message {
+	return p.fit(history,
+		func() string { return systemPrompt(brief, p.MaxTitles()) },
+		func() bool {
+			if len(brief.Existing) == 0 {
+				return false
+			}
+			brief.Existing = brief.Existing[:len(brief.Existing)/2]
+			return true
+		})
+}
+
+// fit compose une demande (la consigne de system, puis history) dans ce que
+// le service accepte : les tours les plus anciens tombent d'abord, puis
+// shrink raccourcit la consigne tant qu'il le peut.
+func (p Provider) fit(history []Message, system func() string, shrink func() bool) []Message {
 	build := func() ([]Message, int) {
-		out := append([]Message{{Role: "system", Content: systemPrompt(brief, p.MaxTitles())}}, history...)
+		out := append([]Message{{Role: "system", Content: system()}}, history...)
 		size := 0
 		for _, m := range out {
 			size += len(m.Content)
@@ -231,8 +250,7 @@ func (p Provider) messages(brief Brief, history []Message) []Message {
 		history = history[1:]
 		out, size = build()
 	}
-	for size > p.maxPrompt && len(brief.Existing) > 0 {
-		brief.Existing = brief.Existing[:len(brief.Existing)/2]
+	for size > p.maxPrompt && shrink() {
 		out, size = build()
 	}
 	return out
@@ -254,6 +272,10 @@ func ParseDraft(raw string) (Draft, error) {
 		}
 	}
 	draft.Reply = oneLine(draft.Reply, maxReply)
+	if len(draft.Titles) > 0 {
+		draft.Sections = append(draft.Sections, DraftSection{Titles: draft.Titles})
+		draft.Titles = nil
+	}
 
 	seen := map[string]bool{}
 	total := 0
