@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_motion.dart';
@@ -169,6 +170,16 @@ class GlassSearchInput extends StatelessWidget {
   /// qu'on lit de loin, pas un champ parmi d'autres dans une barre.
   final bool large;
 
+  /// L'icône de gauche ; nul garde la loupe. Le mode assistant de la
+  /// recherche y met son étoile, pour qu'on voie à qui l'on parle.
+  final IconData? leadingIcon;
+
+  /// Ce qui suit la croix, au bout du champ : le bouton du mode assistant.
+  final Widget? trailing;
+
+  /// Le plus long texte que le champ accepte ; nul ne limite rien.
+  final int? maxLength;
+
   /// La hauteur du champ, selon [large].
   static double heightFor({required bool large}) => large ? 48 : 34;
 
@@ -185,6 +196,9 @@ class GlassSearchInput extends StatelessWidget {
     this.canRequestFocus = true,
     this.selectAllOnFocus,
     this.large = false,
+    this.leadingIcon,
+    this.trailing,
+    this.maxLength,
   });
 
   @override
@@ -219,6 +233,9 @@ class GlassSearchInput extends StatelessWidget {
             selectAllOnFocus: selectAllOnFocus,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
+            inputFormatters: maxLength == null
+                ? null
+                : [LengthLimitingTextInputFormatter(maxLength)],
             onEditingComplete: () {
               final query = controller.text.trim();
               if (query.isNotEmpty) {
@@ -252,26 +269,33 @@ class GlassSearchInput extends StatelessWidget {
                 fontWeight: FontWeight.w400,
               ),
               prefixIcon: Icon(
-                AppIcons.search,
+                leadingIcon ?? AppIcons.search,
                 size: large ? 22 : 17,
                 color: AppColors.textSecondary
                     .withValues(alpha: focused ? 0.95 : 0.65),
               ),
               prefixIconConstraints:
                   BoxConstraints(minWidth: large ? 52 : 36, minHeight: height),
-              suffixIcon: hasText
-                  ? IconButton(
-                      icon: Icon(
-                        AppIcons.close,
-                        size: 15,
-                        color: AppColors.textMuted.withValues(alpha: 0.8),
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          BoxConstraints(minWidth: 32, minHeight: height),
-                      onPressed: onClear,
-                    )
-                  : null,
+              suffixIcon: !hasText && trailing == null
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasText)
+                          IconButton(
+                            icon: Icon(
+                              AppIcons.close,
+                              size: 15,
+                              color: AppColors.textMuted.withValues(alpha: 0.8),
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints:
+                                BoxConstraints(minWidth: 32, minHeight: height),
+                            onPressed: onClear,
+                          ),
+                        if (trailing != null) trailing!,
+                      ],
+                    ),
               contentPadding: EdgeInsets.symmetric(vertical: large ? 12 : 9),
               enabledBorder: OutlineInputBorder(
                 borderRadius: radius,

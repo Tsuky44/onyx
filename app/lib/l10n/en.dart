@@ -3983,6 +3983,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Rien de ce que j’ai trouvé n’est sur le serveur. Demande sans te limiter au serveur pour voir ces idées.':
       'Nothing I found is on the server. Ask without limiting yourself to the server to see these ideas.',
   'Assistant : que regarder ?': 'Assistant: what to watch?',
+  'Décris ce que tu as envie de regarder': 'Describe what you feel like watching',
+  'Revenir à la recherche': 'Back to search',
   'Mise à jour d’Onyx': 'Onyx update',
   'Annuler la mise à jour': 'Cancel the update',
   'Redémarrage…': 'Restarting…',

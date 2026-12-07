@@ -8,7 +8,21 @@ class SearchProvider extends ChangeNotifier {
   String _query = '';
   bool _expanded = false;
 
+  bool _assistant = false;
+
   String get query => _query;
+
+  /// La barre parle à l'assistant au lieu de filtrer les titres (ADR
+  /// 2026-12-07-fytroz-la-recherche-a-un-mode-assistant) : la feuille montre
+  /// alors la conversation à la place des résultats.
+  bool get isAssistant => _assistant;
+
+  void setAssistant(bool value) {
+    if (_assistant == value) return;
+    _assistant = value;
+    notifyListeners();
+  }
+
   bool get isExpanded => _expanded;
   bool get isActive => _query.trim().isNotEmpty;
 
@@ -27,6 +41,7 @@ class SearchProvider extends ChangeNotifier {
   void clear() {
     _query = '';
     _expanded = false;
+    _assistant = false;
     notifyListeners();
   }
 }

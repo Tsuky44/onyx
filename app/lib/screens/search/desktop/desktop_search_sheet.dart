@@ -24,6 +24,9 @@ import '../../../widgets/global/poster_grid_display_menu.dart';
 import '../../../widgets/global/poster_grid_zoom_region.dart';
 import '../../../widgets/global/staggered_entrance.dart';
 import '../../library/widgets/library_spotlight_prefetch.dart';
+import '../../requests/assistant/recommend_panel.dart';
+import '../../requests/assistant/recommend_session.dart';
+import '../../requests/assistant/requests_assistant.dart';
 import '../../requests/request_availability.dart';
 import '../../requests/request_detail_launch.dart';
 import '../../requests/widgets/request_media_card.dart';
@@ -48,12 +51,21 @@ class DesktopSearchSheet extends StatefulWidget {
   const DesktopSearchSheet({
     super.key,
     required this.controller,
+    required this.assistant,
     required this.recents,
     required this.onPickRecent,
     required this.onReturn,
   });
 
   final DesktopSearchController controller;
+
+  /// La conversation que la feuille montre à la place des résultats quand
+  /// l'en-tête parle à l'assistant ([SearchProvider.isAssistant]).
+  final RecommendSession assistant;
+
+  /// La largeur de cette conversation : une colonne de lecture, pas toute la
+  /// fenêtre.
+  static const double assistantWidth = 720;
   final RecentSearches recents;
 
   /// Une recherche récente choisie : le champ de l'en-tête la reprend.
@@ -243,7 +255,31 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
     final query = _shownQuery(context);
     // La recherche vient de l'en-tête : c'est ici que le catalogue l'apprend.
     // L'appel ne prévient personne sur le coup, la construction peut le faire.
-    _catalog.search(query, enabled: canRequestMedia(context, listen: true));
+    final canRequest = canRequestMedia(context, listen: true);
+    _catalog.search(query, enabled: canRequest);
+
+    if (context.select<SearchProvider, bool>((s) => s.isAssistant)) {
+      return Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                  maxWidth: DesktopSearchSheet.assistantWidth),
+              child: RecommendConversation(
+                key: const ValueKey('search-assistant'),
+                session: widget.assistant,
+                canRequest: canRequest,
+                onOpen: RequestsAssistant.open,
+                quota: true,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Material(
       type: MaterialType.transparency,

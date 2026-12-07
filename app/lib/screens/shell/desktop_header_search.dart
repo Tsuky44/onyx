@@ -6,10 +6,14 @@ import '../../l10n/tr.dart';
 import '../../navigation/shell_navigator.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/search_provider.dart';
+import '../../services/api_client.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../tv/tv_deferred_keyboard.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../utils/app_platform.dart';
+import '../requests/assistant/recommend_session.dart';
 import '../search/desktop/desktop_search_controller.dart';
 import '../search/desktop/desktop_search_hotkey.dart';
 import '../search/desktop/desktop_search_route.dart';
@@ -28,6 +32,13 @@ import '../search/recent_searches.dart';
 /// [SearchProvider.isExpanded] dit à l'en-tête que la recherche est ouverte ;
 /// [SearchProvider.query] porte la frappe jusqu'à la feuille.
 ///
+/// Recherche ouverte, l'étoile au bout du champ le fait changer de rôle (ADR
+/// 2026-12-07-fytroz-la-recherche-a-un-mode-assistant) : on y décrit ce
+/// qu'on a envie de regarder, Entrée le demande à l'assistant, et la feuille
+/// montre sa conversation à la place des résultats
+/// ([SearchProvider.isAssistant]). L'étoile n'existe que si l'assistant est
+/// ouvert au compte.
+///
 /// Le téléphone et le téléviseur gardent leur recherche (`GlassCatalogSearch`).
 class DesktopHeaderSearch extends StatefulWidget {
   const DesktopHeaderSearch({super.key, required this.width});
@@ -44,6 +55,11 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode(debugLabel: 'desktop-header-search');
   final DesktopSearchController _selection = DesktopSearchController();
+
+  /// La conversation avec l'assistant. Elle vit avec l'en-tête : refermer la
+  /// recherche ou ouvrir un titre ne l'efface pas.
+  late final RecommendSession _assistant =
+      RecommendSession(context.read<ApiClient>());
 
   /// Garde le champ en vie quand l'infobulle change de forme. Ouverte, la
   /// recherche vide le message de l'infobulle : [Tooltip] rend alors son
@@ -67,6 +83,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     super.initState();
     _focusNode.addListener(_onFocusChanged);
     DesktopSearchHotkey.register(this);
+    _assistant.addListener(_onAssistantChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
     });
@@ -80,8 +97,19 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     _controller.dispose();
     _selection.dispose();
     _recents?.dispose();
+    _assistant
+      ..removeListener(_onAssistantChanged)
+      ..dispose();
     super.dispose();
   }
+
+  /// L'étoile apparaît quand le serveur répond que l'assistant est ouvert au
+  /// compte, et le champ se grise le temps d'une réponse.
+  void _onAssistantChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _assistantMode => context.read<SearchProvider>().isAssistant;
 
   /// Les recherches récentes du profil ouvert, rechargées quand il change.
   RecentSearches _recentsFor(String? profileKey) {
@@ -146,9 +174,12 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
       return true;
     });
     final recents = _recents!;
+    // Ce que le compte peut attendre de l'assistant a pu changer.
+    _assistant.refreshAccess();
     final route = DesktopSearchRoute<void>(
       builder: (_) => DesktopSearchSheet(
         controller: _selection,
+        assistant: _assistant,
         recents: recents,
         onPickRecent: _pickRecent,
         onReturn: _refocus,
@@ -203,6 +234,12 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   // Frappe et touches
 
   void _onChanged(String value) {
+    // À l'assistant, on écrit une demande : rien ne se filtre en la tapant.
+    if (_assistantMode) {
+      setState(() {});
+      _open();
+      return;
+    }
     context.read<SearchProvider>().setQuery(value);
     _selection.restart();
     // Reprendre la frappe sur une fiche ouverte depuis les résultats ramène
@@ -225,8 +262,29 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     _focusNode.requestFocus();
   }
 
+  /// L'étoile : le champ passe de la recherche à l'assistant, ou en revient.
+  /// Il repart vide, une recherche n'est pas une demande.
+  void _toggleAssistant() {
+    final search = context.read<SearchProvider>();
+    _controller.clear();
+    search
+      ..setQuery('')
+      ..setAssistant(!search.isAssistant);
+    _selection.restart();
+    _open();
+    _focusNode.requestFocus();
+  }
+
   void _onSubmitted(String _) {
     if (!_isOpen) return;
+    if (_assistantMode) {
+      final question = _controller.text.trim();
+      if (question.isEmpty || _assistant.thinking || _assistant.spent) return;
+      _controller.clear();
+      _assistant.ask(question);
+      setState(() {});
+      return;
+    }
     final keyboard = HardwareKeyboard.instance;
     _selection.activate(
       play: keyboard.isControlPressed || keyboard.isMetaPressed,
@@ -235,12 +293,14 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
 
   /// Une flèche que la grille prend, ou null pour la laisser au champ.
   bool _arrow(TraversalDirection direction) =>
-      _isOpen && _selection.arrow(direction);
+      _isOpen && !_assistantMode && _selection.arrow(direction);
 
   @override
   Widget build(BuildContext context) {
     _recentsFor(RecentSearches.watchProfileKey(context));
     final open = context.select<SearchProvider, bool>((s) => s.isExpanded);
+    final assistant =
+        context.select<SearchProvider, bool>((s) => s.isAssistant);
     final focused = _focusNode.hasFocus;
     final hasText = _controller.text.isNotEmpty;
 
@@ -288,11 +348,58 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
               onChanged: _onChanged,
               onSubmitted: _onSubmitted,
               onClear: _clearText,
-              hint: open ? tr('Titre, film, série…') : tr('Rechercher'),
+              hint: assistant
+                  ? tr('Décris ce que tu as envie de regarder')
+                  : open
+                      ? tr('Titre, film, série…')
+                      : tr('Rechercher'),
               focused: focused,
               hasText: hasText,
+              leadingIcon: assistant ? AppIcons.isNew : null,
+              maxLength: assistant ? RecommendSession.maxQuestionLength : null,
+              trailing: open && _assistant.access.available
+                  ? _AssistantToggle(active: assistant, onTap: _toggleAssistant)
+                  : null,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// L'étoile au bout du champ : elle le fait parler à l'assistant, puis
+/// revenir à la recherche.
+class _AssistantToggle extends StatelessWidget {
+  const _AssistantToggle({required this.active, required this.onTap});
+
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = GlassSearchInput.heightFor(large: false);
+    return Padding(
+      padding: const EdgeInsets.only(right: 3),
+      child: IconButton(
+        onPressed: onTap,
+        isSelected: active,
+        tooltip: active
+            ? tr('Revenir à la recherche')
+            : tr('Assistant : que regarder ?'),
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints(minWidth: height - 6, minHeight: height - 6),
+        style: IconButton.styleFrom(
+          backgroundColor:
+              active ? AppColors.primary.withValues(alpha: 0.28) : null,
+          // Sa place est celle de la croix voisine, pas les 48 points d'une
+          // cible tactile : le champ ne fait que 34 points de haut.
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: Icon(
+          AppIcons.isNew,
+          size: 15,
+          color: active ? AppColors.textPrimary : AppColors.accentMuted,
         ),
       ),
     );

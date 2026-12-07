@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
@@ -7,6 +8,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_type.dart';
 import '../../tv/tv_deferred_keyboard.dart';
+import '../requests/assistant/recommend_session.dart';
 import '../search/phone/phone_search_screen.dart';
 import '../search/recent_searches.dart';
 
@@ -24,8 +26,17 @@ import '../search/recent_searches.dart';
 /// résultats sont au premier plan. Une fiche ouverte depuis les résultats les
 /// recouvre ([isCovered]) : la bulle rend la place à la capsule, et revient
 /// au retour.
+///
+/// L'étoile de la bulle la fait parler à l'assistant ([isAssistant], ADR
+/// 2026-12-07-fytroz-la-recherche-a-un-mode-assistant) : la bulle devient le
+/// champ de la conversation, que la page montre à la place des résultats.
 class PhoneSearchSession extends ChangeNotifier {
-  PhoneSearchSession({required this.navigatorKey});
+  PhoneSearchSession({required this.navigatorKey, this.assistant});
+
+  /// La conversation avec l'assistant, null là où la recherche n'en a pas
+  /// (un test qui ne s'y intéresse pas). La session la garde tant qu'elle
+  /// vit, et la libère avec elle.
+  final RecommendSession? assistant;
 
   /// Le navigateur des pages de la coquille : les résultats s'y ouvrent, sous
   /// la barre, qui reste au-dessus d'eux.
@@ -40,6 +51,29 @@ class PhoneSearchSession extends ChangeNotifier {
 
   bool _open = false;
   bool _covered = false;
+  bool _assistantMode = false;
+
+  /// La bulle parle à l'assistant au lieu de filtrer les titres.
+  bool get isAssistant => _assistantMode && assistant != null;
+
+  /// L'étoile de la bulle : de la recherche à l'assistant, ou retour. Le
+  /// champ repart vide, une recherche n'est pas une demande.
+  void toggleAssistant() {
+    if (assistant == null) return;
+    _assistantMode = !_assistantMode;
+    controller.clear();
+    notifyListeners();
+  }
+
+  /// Envoie à l'assistant ce que la bulle contient.
+  void ask() {
+    final session = assistant;
+    final question = controller.text.trim();
+    if (session == null || question.isEmpty) return;
+    if (session.thinking || session.spent) return;
+    controller.clear();
+    session.ask(question);
+  }
 
   /// La page des résultats est dans la pile, au premier plan ou non.
   bool get isOpen => _open;
@@ -85,6 +119,8 @@ class PhoneSearchSession extends ChangeNotifier {
     _open = true;
     _covered = false;
     notifyListeners();
+    // Ce que le compte peut attendre de l'assistant a pu changer.
+    assistant?.refreshAccess();
 
     final duration = reduced ? Duration.zero : AppMotion.standard;
     final route = PageRouteBuilder<void>(
@@ -145,6 +181,7 @@ class PhoneSearchSession extends ChangeNotifier {
     if (!_open || _disposed) return;
     _open = false;
     _covered = false;
+    _assistantMode = false;
     focusNode.unfocus();
     controller.clear();
     notifyListeners();
@@ -156,6 +193,7 @@ class PhoneSearchSession extends ChangeNotifier {
     controller.dispose();
     focusNode.dispose();
     _recents?.dispose();
+    assistant?.dispose();
     super.dispose();
   }
 }
@@ -194,7 +232,8 @@ class _CoverWatchState extends State<_CoverWatch> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Le champ dans la bulle : la loupe, la frappe, la croix qui referme.
+/// Le champ dans la bulle : la loupe, la frappe, l'étoile de l'assistant
+/// quand il est ouvert au compte, la croix qui referme.
 class PhoneSearchField extends StatelessWidget {
   const PhoneSearchField({super.key, required this.session});
 
@@ -202,13 +241,26 @@ class PhoneSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // L'étoile apparaît quand le serveur a répondu, et la bulle change de
+    // rôle quand on la touche.
+    return ListenableBuilder(
+      listenable: Listenable.merge([session, session.assistant]),
+      builder: (context, _) => _row(context),
+    );
+  }
+
+  Widget _row(BuildContext context) {
+    final assistant = session.isAssistant;
+    final offered = session.assistant?.access.available ?? false;
     return Row(
       children: [
         const SizedBox(width: 16),
         Icon(
-          AppIcons.search,
+          assistant ? AppIcons.isNew : AppIcons.search,
           size: 20,
-          color: AppColors.textPrimary.withValues(alpha: 0.92),
+          color: assistant
+              ? AppColors.accentMuted
+              : AppColors.textPrimary.withValues(alpha: 0.92),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -218,8 +270,15 @@ class PhoneSearchField extends StatelessWidget {
               controller: session.controller,
               focusNode: focusNode,
               canRequestFocus: canRequestFocus,
-              textInputAction: TextInputAction.search,
-              onSubmitted: session.submit,
+              textInputAction:
+                  assistant ? TextInputAction.send : TextInputAction.search,
+              onSubmitted: assistant ? (_) => session.ask() : session.submit,
+              inputFormatters: assistant
+                  ? [
+                      LengthLimitingTextInputFormatter(
+                          RecommendSession.maxQuestionLength),
+                    ]
+                  : null,
               cursorColor: AppColors.accent,
               style: const TextStyle(
                 color: AppColors.textPrimary,
@@ -232,7 +291,9 @@ class PhoneSearchField extends StatelessWidget {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: tr('Titre, film, série…'),
+                hintText: assistant
+                    ? tr('Décris ce que tu as envie de regarder')
+                    : tr('Titre, film, série…'),
                 hintStyle: TextStyle(
                   color: AppColors.textMuted.withValues(alpha: 0.8),
                   fontSize: AppType.headline,
@@ -242,6 +303,39 @@ class PhoneSearchField extends StatelessWidget {
             ),
           ),
         ),
+        if (offered)
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: Semantics(
+              button: true,
+              selected: assistant,
+              label: assistant
+                  ? tr('Revenir à la recherche')
+                  : tr('Assistant : que regarder ?'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: session.toggleAssistant,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: assistant
+                        ? AppColors.primary.withValues(alpha: 0.45)
+                        : Colors.white.withValues(alpha: 0.16),
+                  ),
+                  child: Icon(
+                    AppIcons.isNew,
+                    size: 17,
+                    color: assistant
+                        ? AppColors.textPrimary
+                        : AppColors.accentMuted,
+                  ),
+                ),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.all(6),
           child: Semantics(

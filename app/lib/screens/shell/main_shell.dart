@@ -34,6 +34,7 @@ import '../calendar/calendar_screen.dart';
 import '../downloads/downloads_screen.dart';
 import '../home/home_screen.dart';
 import '../library/library_screen.dart';
+import '../requests/assistant/recommend_session.dart';
 import '../requests/request_availability.dart';
 import '../requests/requests_screen.dart';
 import '../lists/lists_screen.dart';
@@ -359,6 +360,7 @@ class _MainShellState extends State<MainShell> {
   /// page de résultats (ADR-0142).
   late final PhoneSearchSession _phoneSearch = PhoneSearchSession(
     navigatorKey: shellNavigatorKey,
+    assistant: RecommendSession(context.read<ApiClient>()),
   )..addListener(_onPhoneSearchChanged);
 
   void _onPhoneSearchChanged() {

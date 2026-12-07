@@ -14,6 +14,8 @@ import '../../../theme/app_type.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/empty_state.dart';
 import '../../../widgets/global/sliver_scroll_end.dart';
+import '../../requests/assistant/recommend_panel.dart';
+import '../../requests/assistant/requests_assistant.dart';
 import '../../requests/request_availability.dart';
 import '../../requests/request_detail_launch.dart';
 import '../../shell/phone_search.dart';
@@ -34,6 +36,8 @@ import 'phone_search_row.dart';
 ///   titres en lignes ([PhoneSearchRow]) : ceux de la bibliothèque, puis
 ///   ceux que le serveur n'a pas (ADR-0129).
 /// - Faire défiler baisse le clavier ; vider le champ ne referme rien.
+/// - L'étoile de la bulle ([PhoneSearchSession.isAssistant]) : la page montre
+///   la conversation avec l'assistant, et la bulle en est le champ.
 ///
 /// Le bureau a sa feuille sous l'en-tête (ADR-0139), le téléviseur son écran
 /// (ADR-0126) ; tous rangent les titres par `SearchShelves`.
@@ -69,6 +73,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
   void initState() {
     super.initState();
     _controller.addListener(_onTyped);
+    widget.session.addListener(_onSessionChanged);
     _catalog.addListener(_onCatalogAnswered);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
@@ -89,6 +94,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
   @override
   void dispose() {
     _controller.removeListener(_onTyped);
+    widget.session.removeListener(_onSessionChanged);
     _catalog.removeListener(_onCatalogAnswered);
     _catalog.dispose();
     super.dispose();
@@ -106,6 +112,11 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
   }
 
   void _onCatalogAnswered() => setState(() {});
+
+  /// La bulle passe de la recherche à l'assistant, ou en revient.
+  void _onSessionChanged() {
+    if (mounted) setState(() {});
+  }
 
   /// La recherche tapée, figée dès que la page se referme : la croix de la
   /// bulle vide le champ, et sans cela les derniers ajouts reprenaient la
@@ -149,7 +160,9 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final lp = context.watch<LibraryProvider>();
-    final query = _shownQuery();
+    final assistant = widget.session.isAssistant;
+    // À l'assistant, la frappe est une demande : elle ne cherche rien.
+    final query = assistant ? '' : _shownQuery();
     final canRequest = canRequestMedia(context, listen: true);
     // C'est ici que le catalogue de demandes apprend la recherche. L'appel ne
     // prévient personne sur le coup, la construction peut le faire.
@@ -166,8 +179,19 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: layout == null
-            ? _idle(lp, padding)
+        child: assistant
+            ? RecommendConversation(
+                key: const ValueKey('search-assistant'),
+                session: widget.session.assistant!,
+                canRequest: canRequest,
+                onOpen: RequestsAssistant.open,
+                quota: true,
+                // La dernière réponse passe au-dessus de la bulle et du
+                // clavier.
+                bottomInset: SliverScrollEnd.extentOf(context, 24),
+              )
+            : layout == null
+                ? _idle(lp, padding)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
