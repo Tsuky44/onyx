@@ -240,6 +240,60 @@ void main() {
     expect(RequestTimeline.sentence(importing), 'Import dans la bibliothèque');
   });
 
+  test('un titre pas encore sorti dit sa date de sortie dans le bandeau', () {
+    MyRequest awaiting(String date, {String status = 'approved'}) =>
+        MyRequest.fromJson({
+          'tmdbId': 438631,
+          'mediaType': 'movie',
+          'status': status,
+          'waiting': {
+            'message': 'Pas encore sorti, le téléchargement démarrera après '
+                'sa sortie ($date).',
+            'releaseDate': '${date}T00:00:00Z',
+          },
+        });
+    final now = DateTime(2026, 12, 4, 23, 30);
+    expect(RequestTimeline.upcomingRelease(awaiting('2026-12-18'), now),
+        DateTime(2026, 12, 18));
+    // Le jour même, la date tient encore ; la veille passée, plus rien.
+    expect(RequestTimeline.upcomingRelease(awaiting('2026-12-04'), now),
+        DateTime(2026, 12, 4));
+    expect(
+        RequestTimeline.upcomingRelease(awaiting('2026-12-03'), now), isNull);
+    // Arrivé ou refusé : il n'attend plus sa sortie.
+    expect(
+        RequestTimeline.upcomingRelease(
+            awaiting('2026-12-18', status: 'available'), now),
+        isNull);
+
+    // MediaHub avec sorraa ne donne pas de date : celle de TMDB, posée par
+    // Onyx, la remplace. Celle du compagnon passe devant quand il en a une.
+    final fromTmdb = MyRequest.fromJson({
+      'tmdbId': 1,
+      'mediaType': 'tv',
+      'status': 'approved',
+      'releaseDate': '2026-12-20',
+      'waiting': {'message': 'Release non disponible'},
+    });
+    expect(RequestTimeline.upcomingRelease(fromTmdb, now),
+        DateTime(2026, 12, 20));
+    expect(
+        MyRequest.fromJson({
+          'status': 'approved',
+          'releaseDate': '2026-12-20',
+          'waiting': {
+            'message': 'Pas encore sorti',
+            'releaseDate': '2027-01-05T00:00:00Z'
+          },
+        }).releaseDate,
+        DateTime.utc(2027, 1, 5));
+
+    final future = awaiting('2099-12-18');
+    expect(RequestTimeline.shortLabel(future), startsWith('Sortie le 18'));
+    expect(RequestTimeline.sentence(future),
+        'Le téléchargement partira à sa sortie.');
+  });
+
   test('une demande lit son parcours dans « transfer », absent sans sorraa',
       () {
     final request = MyRequest.fromJson({

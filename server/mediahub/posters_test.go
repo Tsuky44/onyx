@@ -73,7 +73,7 @@ func TestPostersFillWithoutMakingTheListWait(t *testing.T) {
 	var mu sync.Mutex
 	calls, running, most := map[string]int{}, 0, 0
 	release := make(chan struct{})
-	p := NewPosters(func(mediaType string, tmdbID int) (string, error) {
+	p := NewPosters(func(mediaType string, tmdbID int) (TitleFacts, error) {
 		mu.Lock()
 		calls[AvailabilityKey(mediaType, tmdbID)]++
 		running++
@@ -83,10 +83,11 @@ func TestPostersFillWithoutMakingTheListWait(t *testing.T) {
 		mu.Lock()
 		running--
 		mu.Unlock()
-		return fmt.Sprintf("/%s-%d.jpg", mediaType, tmdbID), nil
+		return TitleFacts{Poster: fmt.Sprintf("/%s-%d.jpg", mediaType, tmdbID)}, nil
 	})
 	list := func() []Lot {
-		lots := []Lot{{MediaType: "movie", TMDBID: 603, PosterPath: strptr("/matrix.jpg")}, {MediaType: "tv", TMDBID: 7}}
+		// Matrix est là, avec son affiche : rien à lire pour lui.
+		lots := []Lot{{MediaType: "movie", TMDBID: 603, PosterPath: strptr("/matrix.jpg"), Status: "available"}, {MediaType: "tv", TMDBID: 7}}
 		for id := 1; id <= 30; id++ {
 			lots = append(lots, Lot{MediaType: "movie", TMDBID: id})
 		}
@@ -137,19 +138,19 @@ func TestPostersFillWithoutMakingTheListWait(t *testing.T) {
 func TestPostersLeaveATitleAloneAfterAFailure(t *testing.T) {
 	var mu sync.Mutex
 	calls := map[int]int{}
-	p := NewPosters(func(_ string, tmdbID int) (string, error) {
+	p := NewPosters(func(_ string, tmdbID int) (TitleFacts, error) {
 		mu.Lock()
 		calls[tmdbID]++
 		mu.Unlock()
 		switch tmdbID {
 		case 1:
-			return "", nil
+			return TitleFacts{}, nil
 		case 2:
-			return "", errors.New("tmdb muet")
+			return TitleFacts{}, errors.New("tmdb muet")
 		case 3:
 			panic("fiche mal formée")
 		}
-		return "/ok.jpg", nil
+		return TitleFacts{Poster: "/ok.jpg"}, nil
 	})
 	lots := []Lot{}
 	for poll := 0; poll < 5; poll++ {
@@ -167,6 +168,50 @@ func TestPostersLeaveATitleAloneAfterAFailure(t *testing.T) {
 		if got := lots[id-1].PosterPath; (got != nil) != (id > 3) {
 			t.Errorf("titre %d : affiche %v", id, got)
 		}
+	}
+}
+
+// Un titre encore en route reçoit sa date de sortie, même avec l'affiche du
+// compagnon ; un titre arrivé ou refusé n'en a que faire, et la date que le
+// compagnon donne déjà reste la sienne.
+func TestPostersDateTheTitlesStillOnTheirWay(t *testing.T) {
+	var mu sync.Mutex
+	calls := map[int]int{}
+	p := NewPosters(func(_ string, tmdbID int) (TitleFacts, error) {
+		mu.Lock()
+		calls[tmdbID]++
+		mu.Unlock()
+		return TitleFacts{Poster: "/tmdb.jpg", ReleaseDate: fmt.Sprintf("2026-12-%02d", tmdbID)}, nil
+	})
+	list := func() []Lot {
+		return []Lot{
+			{MediaType: "movie", TMDBID: 18, PosterPath: strptr("/hub.jpg"), Status: "approved"},
+			{MediaType: "tv", TMDBID: 19, Status: "pending"},
+			{MediaType: "movie", TMDBID: 20, PosterPath: strptr("/hub.jpg"), Status: "available"},
+			{MediaType: "movie", TMDBID: 21, PosterPath: strptr("/hub.jpg"), Status: "declined"},
+			{MediaType: "movie", TMDBID: 22, PosterPath: strptr("/hub.jpg"), Status: "processing", ReleaseDate: "2027-01-01"},
+		}
+	}
+	p.Complete(list())
+	settle(t, p)
+	lots := list()
+	p.Complete(lots)
+	if lots[0].ReleaseDate != "2026-12-18" || *lots[0].PosterPath != "/hub.jpg" {
+		t.Errorf("film en route = %+v", lots[0])
+	}
+	if lots[1].ReleaseDate != "2026-12-19" || lots[1].PosterPath == nil || *lots[1].PosterPath != "/tmdb.jpg" {
+		t.Errorf("série en route = %+v", lots[1])
+	}
+	for _, lot := range lots[2:4] {
+		if lot.ReleaseDate != "" {
+			t.Errorf("%d : %s n'attend plus de sortie", lot.TMDBID, lot.Status)
+		}
+	}
+	if lots[4].ReleaseDate != "2027-01-01" {
+		t.Errorf("la date du compagnon doit rester : %q", lots[4].ReleaseDate)
+	}
+	if calls[20] != 0 || calls[21] != 0 || calls[22] != 0 {
+		t.Errorf("appels = %v", calls)
 	}
 }
 

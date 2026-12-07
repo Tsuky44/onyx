@@ -2169,6 +2169,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Ajouté le {0}': 'Added on {0}',
   'Demandé · en attente de sortie': 'Requested · awaiting release',
   'Sortie le {0}': 'Out on {0}',
+  'Le téléchargement partira à sa sortie.':
+      'The download will start once it is out.',
   'Envoi de la demande': 'Sending request',
   'Importation': 'Importing',
   '{0} restant': '{0} remaining',

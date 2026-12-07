@@ -1,3 +1,4 @@
+import '../../l10n/locale_formats.dart';
 import '../../l10n/tr.dart';
 import '../../models/my_request.dart';
 import '../../models/request_transfer.dart';
@@ -227,6 +228,25 @@ abstract final class RequestTimeline {
     }
   }
 
+  /// Le jour de sortie d'un film ou d'une saison demandés et pas encore
+  /// sortis, aujourd'hui compris, ou null ([MyRequest.releaseDate]). Rien ne
+  /// l'attend plus dès qu'une release est en route.
+  static DateTime? upcomingRelease(MyRequest request, [DateTime? now]) {
+    final release = request.releaseDate;
+    if (release == null ||
+        !request.isInFlight ||
+        request.transfer != null ||
+        stepProgress(request) != null) {
+      return null;
+    }
+    // Le jour tel que MediaHub l'écrit (minuit UTC), sans fuseau : la sortie
+    // du 1er décembre reste le 1er décembre à Paris comme à Montréal.
+    final day = DateTime(release.year, release.month, release.day);
+    final clock = now ?? DateTime.now();
+    final today = DateTime(clock.year, clock.month, clock.day);
+    return day.isBefore(today) ? null : day;
+  }
+
   /// Le statut en quelques mots, à droite du titre.
   static String shortLabel(MyRequest request) {
     final transfer = request.transfer;
@@ -240,6 +260,10 @@ abstract final class RequestTimeline {
       };
     }
     if (percent != null) return tr('{0} %', [percent]);
+    final release = upcomingRelease(request);
+    if (release != null) {
+      return tr('Sortie le {0}', [LocaleFormats.shortDate(release)]);
+    }
     return switch (request.status) {
       MyRequestStatus.pending => tr('En attente'),
       // « Approuvée » au-dessus de « Release non disponible » se contredisait.
@@ -256,6 +280,11 @@ abstract final class RequestTimeline {
   /// Ce qui se passe, en une phrase : la raison d'attente du compagnon quand
   /// il en donne une, sinon l'étape en cours, sinon celle du statut.
   static String sentence(MyRequest request) {
+    // La date est déjà dans l'étiquette : la phrase dit ce qui suivra, dans
+    // la langue de l'appli, et non la raison brute de MediaHub.
+    if (upcomingRelease(request) != null) {
+      return tr('Le téléchargement partira à sa sortie.');
+    }
     final waiting = request.waitingMessage;
     if (waiting != null) return waiting;
     final transfer = request.transfer;

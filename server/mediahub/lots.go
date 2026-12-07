@@ -34,6 +34,11 @@ type Lot struct {
 	// au lieu de se réduire à « Disponible ».
 	Arrived *ArrivalSummary `json:"arrived,omitempty"`
 	Waiting *Waiting        `json:"waiting,omitempty"`
+	// ReleaseDate : la sortie du titre chez TMDB (AAAA-MM-JJ, celle du film
+	// ou la première diffusion de la série), posée par Onyx sur les lots
+	// encore en route (Posters). Le compagnon ne la donne pas toujours :
+	// MediaHub avec sorraa n'en a aucune. Vide tant qu'elle n'est pas lue.
+	ReleaseDate string `json:"releaseDate,omitempty"`
 	// Note est le motif d'un refus.
 	Note      *string `json:"note,omitempty"`
 	Requester string  `json:"requester,omitempty"`

@@ -87,7 +87,9 @@ class MyRequest {
   /// Pourquoi rien ne se télécharge encore, en français, prêt à afficher.
   final String? waitingMessage;
 
-  /// La sortie attendue d'un titre pas encore sorti.
+  /// La sortie du titre : celle que le compagnon attend, sinon celle de TMDB
+  /// (le film, ou la première diffusion d'une série). Passée pour un titre
+  /// déjà sorti : [RequestTimeline.upcomingRelease] ne garde que l'avenir.
   final DateTime? releaseDate;
 
   /// Le motif d'un refus.
@@ -124,7 +126,11 @@ class MyRequest {
           .toList(),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       waitingMessage: _nonEmpty(waiting?['message']),
-      releaseDate: DateTime.tryParse(waiting?['releaseDate'] as String? ?? ''),
+      // Celle du compagnon d'abord (MediaHub donne la sortie en vidéo), sinon
+      // celle de TMDB, qu'Onyx pose sur les demandes en route.
+      releaseDate:
+          DateTime.tryParse(waiting?['releaseDate'] as String? ?? '') ??
+              DateTime.tryParse(json['releaseDate'] as String? ?? ''),
       note: _nonEmpty(json['note']),
       requester: _nonEmpty(json['requester']),
     );
