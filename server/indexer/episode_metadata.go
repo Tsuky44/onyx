@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/episodeorder"
 	"project-player/server/httpx"
 	"project-player/server/models"
 	"project-player/server/tmdb"
@@ -112,6 +113,11 @@ func fetchTMDBEpisodeTranslation(showTMDBID, seasonNum, episodeNum int) (title, 
 
 func fetchTMDBEpisode(showTMDBID, seasonNum, episodeNum int) (title, overview, posterURL, airDate string, episodeTMDBID int) {
 	apiKey := tmdbAPIKey()
+	if apiKey != "" {
+		// Les numéros sont ceux du fichier ; TMDB ne connaît que la diffusion
+		// (Blue Box S02E05 est S01E30). Voir le paquet episodeorder.
+		seasonNum, episodeNum = episodeorder.For(showTMDBID).Aired(seasonNum, episodeNum)
+	}
 	if apiKey == "" || showTMDBID <= 0 || seasonNum <= 0 || episodeNum <= 0 {
 		return "", "", "", "", 0
 	}

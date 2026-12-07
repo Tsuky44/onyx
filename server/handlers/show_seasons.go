@@ -155,7 +155,7 @@ func mergeMissingSeasons(showID int, local []showSeasonPayload, lang mediaLangua
 	}
 
 	tmdbID := showTMDBID(showID)
-	tmdbSeasons := FetchTMDBShowSeasons(tmdbID, lang)
+	tmdbSeasons := FetchLibraryShowSeasons(tmdbID, lang)
 	if len(tmdbSeasons) == 0 {
 		// No TMDB match, or TMDB unreachable: local seasons only, unchanged
 		// behaviour from before this endpoint was enriched.

@@ -1,0 +1,62 @@
+name: Playback Issue
+description: Report stuttering, audio/subtitle issues, or Direct Play / transcoding problems
+labels: ["bug", "playback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Playback issues depend heavily on codecs and device decoders. The more details below, the faster we can fix it.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Client platform
+      options:
+        - Windows (mpv)
+        - macOS (AetherEngine)
+        - Android (ExoPlayer)
+        - Android TV (ExoPlayer)
+        - iOS / iPadOS (AetherEngine)
+        - Apple TV (AetherEngine)
+        - Web browser
+        - LG webOS
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Playback mode
+      options:
+        - Direct Play
+        - Remux
+        - Hardware Transcode (NVENC / QSV / VA-API / VideoToolbox)
+        - Software Transcode (CPU)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: media_info
+    attributes:
+      label: Media container & codecs
+      placeholder: "MKV · HEVC 10-bit HDR10 · TrueHD Atmos · PGS subtitles"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: App & Server versions
+      placeholder: "App 1.2.21 · Server 1.2.21 (Docker, Intel iGPU /dev/dri)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens during playback?
+      description: Describe the issue (stuttering, black screen, out-of-sync audio, subtitle rendering, crash, etc.).
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server logs (optional)
+      description: Output of `docker logs onyx-server` around the issue (redact URLs/tokens).
+      render: text

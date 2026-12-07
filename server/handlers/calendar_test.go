@@ -138,7 +138,9 @@ func TestCalendarEntriesMarkEpisodesTheServerAlreadyHas(t *testing.T) {
 	if veilleurs[1].Ready || veilleurs[1].EpisodeType != "finale" {
 		t.Errorf("l'épisode 3 n'est pas encore là : %+v", veilleurs[1])
 	}
-	if f := followedByTMDB(resp)[100]; f.NextAirDate != day(0) || f.NextEpisode != 2 {
+	// L'épisode 2 est déjà sur le serveur : le prochain est le 3, le premier
+	// qu'on n'a pas.
+	if f := followedByTMDB(resp)[100]; f.NextAirDate != day(7) || f.NextEpisode != 3 {
 		t.Errorf("prochain épisode = %+v", f)
 	}
 }

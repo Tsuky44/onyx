@@ -242,7 +242,19 @@
         if (next) { event.preventDefault(); next.focus(); }
       });
 
-      var known = read();
+      // L'adresse donnée au lancement ({"server": "…"}), par l'installateur
+      // de scripts/webos-installer : elle remplace celle qu'on connaît dès
+      // que le serveur répond.
+      function launchServer() {
+        try {
+          var raw = window.PalmSystem && window.PalmSystem.launchParams;
+          var params = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw;
+          return params && typeof params.server === 'string' ? params.server : '';
+        } catch (e) { return ''; }
+      }
+
+      var given = normalize(launchServer());
+      var known = given || read();
       if (!known) { showForm(''); return; }
 
       status.textContent = T.connecting + known.replace(/^https?:\/\//, '');
@@ -252,6 +264,7 @@
       ping(known, function (ok) {
         if (cancelled) return;
         if (!ok) { showForm(known.replace(/^http:\/\//, ''), T.unreachable); return; }
+        if (given) save(given);
         setTimeout(function () {
           if (!cancelled) open(known);
         }, Math.max(0, CHANGE_WINDOW_MS - (Date.now() - started)));

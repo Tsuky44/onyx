@@ -1,7 +1,7 @@
 // Les textes que le bot publie sur le serveur Discord. Ils vivent à part de
 // provision.mjs pour se relire et se corriger sans toucher à la mécanique.
 
-const REPO = 'https://github.com/Tsuky44/player';
+const REPO = 'https://github.com/Tsuky44/onyx';
 // `tertiary` de design.md : la seule couleur d'accent de la marque.
 const ACCENT = 0xadc6ff;
 
@@ -10,64 +10,67 @@ const role = (id) => `<@&${id}>`;
 const block = (...lines) => ['```', ...lines, '```'].join('\n');
 
 const SECRETS = '⚠️ Masque l’adresse de ton serveur, tes jetons et tes mots de passe dans les captures et les logs.';
+const EN_SECRETS = '⚠️ Redact your server URL, tokens, and passwords in screenshots and logs.';
 
 export function rulesEmbeds(channels, roles) {
   return [
     {
       color: ACCENT,
-      title: 'Bienvenue sur le Discord d’Onyx',
+      title: 'Bienvenue sur Onyx · Welcome to Onyx',
       description: [
-        'Onyx est un serveur multimédia auto-hébergé et son application, pensés pour ta bibliothèque personnelle : Direct Play en priorité, un serveur léger, et un lecteur que tu règles comme tu veux.',
+        '🇫🇷 **Onyx** est un serveur multimédia auto-hébergé et son application, pensés pour ta bibliothèque personnelle : Direct Play en priorité, un serveur léger, et un lecteur que tu règles comme tu veux. Le projet est en bêta.',
         '',
-        'Le projet est en bêta. Ce serveur sert à s’entraider, remonter les bugs et discuter de la suite.',
+        '🇬🇧 **Onyx** is a self-hosted media server and app built for your personal library: Direct Play first, a lightweight server, and a customizable player. The project is currently in beta.',
       ].join('\n'),
     },
     {
       color: ACCENT,
-      title: '📜 Règlement',
+      title: '📜 Règlement · Rules',
       description: [
+        '🇫🇷',
         '**1. Reste respectueux.** Pas d’insulte, de harcèlement ni de propos discriminatoires. On critique le code, pas les personnes.',
-        '',
-        '**2. Pas de piratage.** Onyx lit ta bibliothèque personnelle. Pas de lien de téléchargement, de torrent ou de contenu protégé, et pas de demande d’accès au serveur de quelqu’un d’autre.',
-        '',
-        '**3. Protège tes accès.** Ne publie jamais d’adresse de serveur, de jeton, de mot de passe ou d’invitation à ton serveur Onyx. Masque-les dans tes captures et tes logs.',
-        '',
+        '**2. Pas de piratage.** Onyx lit ta bibliothèque personnelle. Aucun lien de téléchargement, torrent ou contenu protégé, ni demande d’accès au serveur d’un autre.',
+        '**3. Protège tes accès.** Ne publie jamais d’adresse de serveur, jeton, mot de passe ou invitation Onyx. Masque-les dans tes captures et logs.',
         '**4. Poste au bon endroit.** Un sujet par post, et cherche avant d’en ouvrir un nouveau.',
-        '',
         '**5. Pas de pub ni de spam.** Ni dans les salons, ni en message privé.',
+        '**6. Partage du serveur.** Le serveur est ouvert à la communauté et aux bêta-testeurs (https://discord.gg/27e498duuy). Pour la bêta fermée Android ou les tests de MediaHub, demande dans le salon dédié.',
+        '**7. L’équipe a le dernier mot.** Les règles Discord s’appliquent aussi ici.',
         '',
-        '**6. Le serveur est sur invitation.** Pour faire entrer quelqu’un, demande à l’équipe.',
-        '',
-        '**7. L’équipe a le dernier mot.** Les conditions d’utilisation et les règles de la communauté Discord s’appliquent aussi ici.',
+        '🇬🇧',
+        '**1. Be respectful.** No insults, harassment, or discrimination. Critique code, not people.',
+        '**2. No piracy.** Onyx is for your personal library. No download/torrent links, copyrighted content, or asking for access to someone else’s server.',
+        '**3. Protect your credentials.** Never share server URLs, tokens, passwords, or Onyx invites. Redact them in screenshots and logs.',
+        '**4. Post in the right place.** One topic per post, and search before opening a new one.',
+        '**5. No ads or spam.** Neither in channels nor in DMs.',
+        '**6. Community server.** The server is open to the community and beta testers (https://discord.gg/27e498duuy). Ask in the dedicated channel to join the Android closed beta or MediaHub testing.',
+        '**7. Staff has the final say.** Discord’s Terms and Community Guidelines apply here.',
       ].join('\n'),
     },
     {
       color: ACCENT,
-      title: '🧭 Où aller',
+      title: '🧭 Langues et salons · Languages & Channels',
       description: [
-        `${mention(channels['annonces'])} et ${mention(channels['versions'])} : les nouvelles et les notes de version.`,
-        `${mention(channels['aide'])} : un souci d’installation ou d’utilisation.`,
-        `${mention(channels['bugs'])} : quelque chose ne marche pas comme prévu.`,
-        `${mention(channels['suggestions'])} : une idée de fonctionnalité.`,
-        `${mention(channels['développement'])} : le code et l’architecture.`,
+        '🇫🇷 Choisis ta langue (`🇫🇷 Français` / `🇬🇧 English`), tes plateformes et tes notifications dans **Salons et rôles** en haut de la liste des salons.',
+        `${mention(channels['annonces'])}, ${mention(channels['versions'])} & ${mention(channels['versions-bêta'])} : nouvelles, releases officielles et builds bêta.`,
+        `${mention(channels['aide'])}, ${mention(channels['bugs'])}, ${mention(channels['suggestions'])} : entraide, bugs et idées en français.`,
+        `${mention(channels['développement'])} : code et architecture.`,
         '',
-        'Chaque forum commence par un post épinglé qui explique quoi écrire, avec un modèle à copier.',
-        '',
-        'Tu choisis tes plateformes et tes notifications dans **Salons et rôles**, en haut de la liste des salons.',
+        '🇬🇧 Pick your language (`🇫🇷 Français` / `🇬🇧 English`), platforms, and notifications in **Channels & Roles** at the top of the channel list.',
+        `${mention(channels['annonces'])}, ${mention(channels['versions'])} & ${mention(channels['versions-bêta'])} : announcements, official releases, and beta builds.`,
+        `${mention(channels['help'])}, ${mention(channels['bug-reports'])}, ${mention(channels['feature-requests'])} : English support, bugs, and ideas.`,
+        `${mention(channels['développement'])} : code and architecture.`,
       ].join('\n'),
     },
     {
       color: ACCENT,
-      title: '🛡️ L’équipe et les rôles',
+      title: '🛡️ L’équipe et les rôles · Team & Roles',
       description: [
-        `${role(roles['Créateur'])} : l’auteur d’Onyx.`,
-        `${role(roles['Administrateur'])} : gère le serveur, ses salons et ses rôles.`,
-        `${role(roles['Modérateur'])} : fait respecter le règlement, peut exclure et bannir.`,
-        `${role(roles['Assistant'])} : range les salons, supprime les messages hors règlement et peut mettre en sourdine.`,
+        `${role(roles['Créateur'])} : auteur d’Onyx / creator of Onyx.`,
+        `${role(roles['Administrateur'])} : gère le serveur, ses salons et ses rôles / server admin.`,
+        `${role(roles['Modérateur'])} : fait respecter le règlement / enforces the rules.`,
+        `${role(roles['Assistant'])} : range les salons et aide à la modération / helps tidy channels.`,
         '',
-        `${role(roles['Contributeur'])}, ${role(roles['Membre fondateur'])} et ${role(roles['Bêta-testeur'])} sont attribués par l’équipe.`,
-        '',
-        'Un souci avec un message ou un membre ? Écris à un membre de l’équipe.',
+        `${role(roles['Contributeur'])}, ${role(roles['Membre fondateur'])} & ${role(roles['Bêta-testeur'])} : attribués par l’équipe / granted by staff.`,
       ].join('\n'),
     },
   ];
@@ -76,13 +79,15 @@ export function rulesEmbeds(channels, roles) {
 export function announcement(channels) {
   return {
     color: ACCENT,
-    title: '🎬 Le Discord d’Onyx est ouvert',
+    title: '🎬 Le Discord d’Onyx est ouvert · Welcome to the Onyx Discord',
     description: [
-      'C’est ici que tu trouveras les annonces du projet.',
-      '',
-      `Commence par ${mention(channels['règlement'])}, puis passe dire bonjour dans ${mention(channels['général'])}.`,
-      '',
+      '🇫🇷 C’est ici que tu trouveras les annonces du projet.',
+      `Commence par ${mention(channels['règlement'])}, choisis ta langue dans **Salons et rôles**, puis passe dire bonjour dans ${mention(channels['général'])}.`,
       'Onyx est en bêta et tout y est gratuit aujourd’hui. Si tu installes un serveur pendant la bêta, tu gardes Onyx Premium à vie : c’est l’offre fondateur.',
+      '',
+      '🇬🇧 This is where project announcements are posted.',
+      `Start with ${mention(channels['règlement'])}, pick your language in **Channels & Roles**, then say hi in ${mention(channels['general'])}.`,
+      'Onyx is currently in beta and completely free. Set up a server during the beta and keep Onyx Premium for life with the Founder offer.',
     ].join('\n'),
   };
 }
@@ -90,18 +95,13 @@ export function announcement(channels) {
 export function contributing() {
   return {
     color: ACCENT,
-    title: '🔧 Contribuer à Onyx',
+    title: '🔧 Contribuer à Onyx · Contributing to Onyx',
     description: [
-      `Le code est sur [GitHub](${REPO}) : un serveur en Go et une application Flutter.`,
+      `🇫🇷 Le code est sur [GitHub](${REPO}) : serveur Go et app Flutter (source disponible, licence PolyForm Noncommercial).`,
+      `• Ouvre d’abord une [issue](${REPO}/issues) avant une PR conséquente, un sujet par PR, CI verte, et accepte le [CLA](${REPO}/blob/master/CLA.md). Détails dans [CONTRIBUTING.md](${REPO}/blob/master/CONTRIBUTING.md).`,
       '',
-      'Onyx est en source disponible, sous licence PolyForm Noncommercial.',
-      '',
-      '**Avant une pull request**',
-      `• Pour autre chose qu’une petite correction, ouvre d’abord une [issue](${REPO}/issues) pour en discuter.`,
-      '• Un sujet par pull request, et la CI doit passer.',
-      `• Accepte l’[accord de contribution](${REPO}/blob/main/CLA.md) en cochant la case dans la description de la pull request.`,
-      '',
-      `Le détail est dans [CONTRIBUTING.md](${REPO}/blob/main/CONTRIBUTING.md).`,
+      `🇬🇧 The code is on [GitHub](${REPO}): Go server & Flutter app (source-available, PolyForm Noncommercial license).`,
+      `• Open an [issue](${REPO}/issues) first for non-trivial changes, one topic per PR, passing CI, and accept the [CLA](${REPO}/blob/master/CLA.md). Details in [CONTRIBUTING.md](${REPO}/blob/master/CONTRIBUTING.md).`,
     ].join('\n'),
   };
 }
@@ -206,24 +206,104 @@ export function forumGuides(channels) {
         ].join('\n'),
       }],
     },
-  };
-}
-
-export function betaFeedback(channels) {
-  return {
-    color: ACCENT,
-    title: '📝 Comment faire un retour de bêta',
-    description: [
-      `Les versions de test sont annoncées dans ${mention(channels['annonces-bêta'])}, avec ce qu’il faut y vérifier.`,
-      '',
-      '**Modèle à copier**',
-      block(
-        'Version testée :',
-        'Plateforme :',
-        'Ce qui marche bien :',
-        'Ce qui pose problème :',
-      ),
-      `Un bug précis et reproductible va plutôt dans ${mention(channels['bugs'])}, pour ne pas se perdre dans la discussion.`,
-    ].join('\n'),
+    help: {
+      tag: 'Read first',
+      title: '📌 Read before asking for help',
+      embeds: [{
+        color: ACCENT,
+        title: '🆘 How to ask for help',
+        description: [
+          '**Before posting**',
+          '• Search if your question was already answered here.',
+          '• Make sure both your server and app are up to date.',
+          '',
+          '**In your post**',
+          '• Use a clear title: "No audio on Apple TV with DTS file" rather than "It does not work".',
+          '• Pick your platform tag.',
+          '• One question per post.',
+          '',
+          '**Template to copy**',
+          block(
+            'Platform and app version:',
+            'Server version and setup (Docker, NAS, other):',
+            'What I want to do:',
+            'What happens instead:',
+            'What I already tried:',
+          ),
+          'You can find the app version in Settings → About.',
+          '',
+          EN_SECRETS,
+          '',
+          'Once resolved, let us know in the thread so staff can mark it **Solved**.',
+        ].join('\n'),
+      }],
+    },
+    'bug-reports': {
+      tag: 'Read first',
+      title: '📌 Read before reporting a bug',
+      embeds: [{
+        color: ACCENT,
+        title: '🐛 How to report a bug',
+        description: [
+          '**Before posting**',
+          '• Search if the bug is already reported: add your details to the existing post instead of duplicating.',
+          `• If you are unsure whether it is a bug, ask in ${mention(channels['help'])} first.`,
+          '',
+          '**In your post**',
+          '• One bug per post, with a specific title.',
+          '• Pick the affected platform tag.',
+          '• Attach a screenshot or short clip if the issue is visual.',
+          '',
+          '**Template to copy**',
+          block(
+            'Platform and app version:',
+            'Server version and setup (Docker, NAS, other):',
+            'Steps to reproduce:',
+            '1.',
+            '2.',
+            'Expected behavior:',
+            'Actual behavior:',
+            'Frequency: always / sometimes / once',
+            'For playback issues, file container & codecs:',
+          ),
+          EN_SECRETS,
+          '',
+          '**Next steps**',
+          '🔎 **Confirmed**: staff reproduced the bug and is working on it.',
+          '❓ **Need info**: more details are needed to reproduce.',
+          '✅ **Fixed**: the fix is in a published release.',
+        ].join('\n'),
+      }],
+    },
+    'feature-requests': {
+      tag: 'Read first',
+      title: '📌 Read before suggesting an idea',
+      embeds: [{
+        color: ACCENT,
+        title: '💡 How to suggest an idea',
+        description: [
+          '**Before posting**',
+          '• Search if the idea already exists: a 👍 on the original post counts more than a duplicate.',
+          '',
+          '**In your post**',
+          '• One idea per post, with a clear title: "Per-series default audio track".',
+          '• Start with the problem, not the solution: what you want to achieve and why you cannot today.',
+          '• Pick the relevant tag: Player, Library, Server, UI, or Offline.',
+          '',
+          '**Template to copy**',
+          block(
+            'The problem / need:',
+            'What I do today instead:',
+            'What I suggest:',
+            'Affected platforms:',
+          ),
+          '**Next steps**',
+          '👍 votes help prioritize, though Onyx stays intentionally lightweight.',
+          '🗓️ **Planned**: accepted for a future release.',
+          '✅ **Done**: shipped in a published release.',
+          '🚫 **Declined**: will not be implemented, with the reason in the thread.',
+        ].join('\n'),
+      }],
+    },
   };
 }

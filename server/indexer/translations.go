@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/episodeorder"
 	"project-player/server/httpx"
 	"project-player/server/medialang"
 	"project-player/server/models"
@@ -268,18 +269,27 @@ func translateEpisodes(language string) int {
 	type key struct{ showTMDBID, seasonNum int }
 	seasons := map[key]map[int]medialang.Text{}
 	failed := map[key]bool{}
+	orders := map[int]episodeorder.Mapping{}
 	saved := 0
 	for _, it := range queue {
-		k := key{it.showTMDBID, it.seasonNum}
+		// La saison demandée à TMDB est celle de la diffusion, pas celle du
+		// fichier (Blue Box S02E05 se lit dans la saison 1, épisode 30).
+		order, known := orders[it.showTMDBID]
+		if !known {
+			order = episodeorder.For(it.showTMDBID)
+			orders[it.showTMDBID] = order
+		}
+		seasonNum, episodeNum := order.Aired(it.seasonNum, it.episodeNum)
+		k := key{it.showTMDBID, seasonNum}
 		if failed[k] {
 			continue
 		}
 		texts, ok := seasons[k]
 		if !ok {
-			texts, err = fetchSeasonTranslation(it.showTMDBID, it.seasonNum, language)
+			texts, err = fetchSeasonTranslation(it.showTMDBID, seasonNum, language)
 			time.Sleep(translationPause)
 			if err != nil {
-				log.Printf("TMDB: translations: tv %d season %d (%s): %v", it.showTMDBID, it.seasonNum, language, err)
+				log.Printf("TMDB: translations: tv %d season %d (%s): %v", it.showTMDBID, seasonNum, language, err)
 				failed[k] = true
 				continue
 			}
@@ -287,7 +297,7 @@ func translateEpisodes(language string) int {
 		}
 		// Un épisode absent de TMDB reçoit une ligne vide : la question est
 		// réglée, et le texte de base reste affiché.
-		if err := medialang.Save(it.id, language, it.showTMDBID, texts[it.episodeNum]); err != nil {
+		if err := medialang.Save(it.id, language, it.showTMDBID, texts[episodeNum]); err != nil {
 			log.Printf("TMDB: translations: %v", err)
 			continue
 		}

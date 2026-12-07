@@ -15,10 +15,10 @@ import { join } from 'node:path';
 
 import { api, bare, findGuild } from './api.mjs';
 
-const FORUMS = ['aide', 'bugs', 'suggestions'];
+const FORUMS = ['aide', 'bugs', 'suggestions', 'help', 'bug-reports', 'feature-requests'];
 const CHANNELS = [
-  'général', 'vos-installations', 'hors-sujet', 'développement',
-  'retours-bêta', 'salon-des-fondateurs', 'contributeurs',
+  'général', 'general', 'vos-installations', 'show-your-setup', 'hors-sujet', 'off-topic',
+  'développement', 'salon-des-fondateurs', 'contributeurs',
 ];
 const TEAM_CHANNEL = 'équipe';
 const STAFF = ['créateur', 'administrateur', 'modérateur', 'assistant'];

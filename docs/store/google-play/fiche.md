@@ -192,7 +192,7 @@ Affiches et résumés : TMDB. Musique de la vidéo : composée pour Onyx (géné
 - **Catégorie** : Application > Lecteurs et éditeurs vidéo.
 - **Tags** : Lecteur vidéo, Streaming, Divertissement (choisis-en jusqu'à 5 dans la liste).
 - **Coordonnées** : adresse e-mail de contact obligatoire, site facultatif.
-- **Politique de confidentialité** : https://tsuky44.github.io/player/confidentialite.html
+- **Politique de confidentialité** : https://tsuky44.github.io/onyx/confidentialite.html
 - **Notes pour l'examen** : voir [`docs/store-listing.md`](../../store-listing.md), section
   « Notes de review » (serveur et compte de démo à fournir).
 

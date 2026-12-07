@@ -8,7 +8,7 @@
 //   $env:FLUTTER_ENGINE_SWITCHES = 2
 //   $env:FLUTTER_ENGINE_SWITCH_1 = 'vm-service-port=8181'
 //   $env:FLUTTER_ENGINE_SWITCH_2 = 'disable-service-auth-codes'
-//   build\windows\x64\runner\Profile\app.exe
+//   build\windows\x64\runner\Profile\Onyx.exe
 //
 // Puis, pour chaque geste :
 //

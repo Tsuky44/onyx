@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.14)
 project(onyx_updater LANGUAGES CXX)
 
-# Programme de mise a jour Windows (ADR-0030). Installe a cote de app.exe par
+# Programme de mise a jour Windows (ADR-0030). Installe a cote d'Onyx.exe par
 # le CMakeLists.txt parent : il part donc dans l'installeur Inno comme dans le
 # ZIP portable sans rien declarer ailleurs.
 

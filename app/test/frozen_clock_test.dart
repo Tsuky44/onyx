@@ -29,8 +29,7 @@ void main() {
     expect(run(clock, 30, fromMs: 0, stepMs: 920), isFalse);
   });
 
-  test('une position immobile six secondes est figée, dite une seule fois',
-      () {
+  test('une position immobile six secondes est figée, dite une seule fois', () {
     final clock = FrozenClock();
     // L'ancrage, puis cinq relevés immobiles : pas encore.
     expect(run(clock, 6, fromMs: 2159000), isFalse);
@@ -41,7 +40,8 @@ void main() {
     expect(clock.frozen, isTrue);
   });
 
-  test('les recalages de la séance ne font pas passer une image fixe pour '
+  test(
+      'les recalages de la séance ne font pas passer une image fixe pour '
       'une lecture', () {
     final clock = FrozenClock();
     var position = 2159000;
@@ -85,5 +85,67 @@ void main() {
     expect(clock.frozen, isTrue);
     clock.observe(shouldAdvance: true, positionMs: 2000);
     expect(clock.frozen, isFalse);
+  });
+
+  group('une image arrêtée sous une horloge qui avance (2026-12-06)', () {
+    /// [count] relevés : la position avance d'une seconde, les images de
+    /// [framesStep] à chacun.
+    bool watch(FrozenClock clock, int count,
+        {int fromMs = 0, int fromFrames = 100, int framesStep = 0}) {
+      var became = false;
+      for (var i = 0; i < count; i++) {
+        became |= clock.observe(
+          shouldAdvance: true,
+          positionMs: fromMs + i * 1000,
+          frames: fromFrames + i * framesStep,
+        );
+      }
+      return became;
+    }
+
+    test('la position défile sans nouvelle image : figée, horloge en marche',
+        () {
+      final clock = FrozenClock();
+      expect(watch(clock, 7), isTrue);
+      expect(clock.frozen, isTrue);
+      expect(clock.clockRunning, isTrue);
+    });
+
+    test('des images qui s’affichent avec la position : rien à redire', () {
+      final clock = FrozenClock();
+      expect(watch(clock, 60, framesStep: 24), isFalse);
+    });
+
+    test('une image qui repart dégèle', () {
+      final clock = FrozenClock();
+      watch(clock, 7);
+      clock.observe(shouldAdvance: true, positionMs: 8000, frames: 124);
+      expect(clock.frozen, isFalse);
+    });
+
+    test('un compte qui repart de zéro (réouverture) ré-ancre sans juger', () {
+      final clock = FrozenClock();
+      watch(clock, 5, framesStep: 24);
+      // Le rendu s'est réinitialisé : le compte recule, puis repart.
+      expect(watch(clock, 10, fromMs: 5000, fromFrames: 3, framesStep: 24),
+          isFalse);
+    });
+
+    test('sans compte d’images, la position juge seule', () {
+      final clock = FrozenClock();
+      for (var i = 0; i < 30; i++) {
+        expect(
+            clock.observe(shouldAdvance: true, positionMs: i * 1000), isFalse);
+      }
+    });
+
+    test('une horloge arrêtée reste dite comme telle', () {
+      final clock = FrozenClock();
+      for (var i = 0; i < 7; i++) {
+        clock.observe(shouldAdvance: true, positionMs: 1000, frames: 100);
+      }
+      expect(clock.frozen, isTrue);
+      expect(clock.clockRunning, isFalse);
+    });
   });
 }

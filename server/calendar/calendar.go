@@ -218,7 +218,11 @@ func TMDBImage(path, size string) string {
 // Build rend les sorties de [from, to] (AAAA-MM-JJ, bornes incluses), triées
 // par date puis par titre. Un titre dont on ne connaît pas le programme est
 // absent, sans erreur : TMDB injoignable ne vide pas le calendrier des autres.
-func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, presence Presence, from, to string) []Entry {
+//
+// Un épisode que la bibliothèque détient déjà est sorti, quoi qu'en dise
+// TMDB : il se place à today au plus tard. Overgeared avait son épisode 11
+// « vendredi » sur TMDB alors qu'il était déjà importé depuis Crunchyroll.
+func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, presence Presence, from, to, today string) []Entry {
 	entries := []Entry{}
 	for _, it := range interests {
 		switch it.Kind {
@@ -231,10 +235,11 @@ func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, prese
 			poster := firstNonEmpty(it.PosterURL, TMDBImage(show.PosterPath, "w342"))
 			backdrop := TMDBImage(show.BackdropPath, "w780")
 			for _, ep := range show.Episodes {
+				mediaID := presence.Episodes[it.TMDBID][[2]int{ep.Season, ep.Number}]
+				ep.AirDate = heldAirDate(ep.AirDate, mediaID > 0, today)
 				if !inRange(ep.AirDate, from, to) {
 					continue
 				}
-				mediaID := presence.Episodes[it.TMDBID][[2]int{ep.Season, ep.Number}]
 				entries = append(entries, Entry{
 					ID:             fmt.Sprintf("tv:%d:s%de%d", it.TMDBID, ep.Season, ep.Number),
 					Kind:           KindShow,
@@ -294,7 +299,10 @@ func Build(interests []Interest, shows map[int]Show, movies map[int]Movie, prese
 
 // Followed rend les séries du calendrier avec leur prochain épisode à partir
 // de today (AAAA-MM-JJ), triées par titre.
-func Followed(interests []Interest, shows map[int]Show, today string) []FollowedShow {
+//
+// Le prochain épisode est le premier que la bibliothèque n'a pas encore : un
+// épisode déjà là n'est plus « à venir », même daté plus tard par TMDB.
+func Followed(interests []Interest, shows map[int]Show, presence Presence, today string) []FollowedShow {
 	out := []FollowedShow{}
 	for _, it := range interests {
 		if it.Kind != KindShow {
@@ -311,8 +319,9 @@ func Followed(interests []Interest, shows map[int]Show, today string) []Followed
 		if item.Title == "" {
 			continue // ni la bibliothèque ni TMDB ne savent nommer la série
 		}
+		held := presence.Episodes[it.TMDBID]
 		for _, ep := range show.Episodes {
-			if ep.AirDate == "" || ep.AirDate < today {
+			if ep.AirDate == "" || ep.AirDate < today || held[[2]int{ep.Season, ep.Number}] > 0 {
 				continue
 			}
 			if item.NextAirDate == "" || ep.AirDate < item.NextAirDate {
@@ -328,6 +337,15 @@ func Followed(interests []Interest, shows map[int]Show, today string) []Followed
 		return strings.ToLower(out[i].Title) < strings.ToLower(out[j].Title)
 	})
 	return out
+}
+
+// heldAirDate rend la date à laquelle placer un épisode : celle de TMDB, ou
+// today quand la bibliothèque le détient et que TMDB le date plus tard.
+func heldAirDate(airDate string, held bool, today string) string {
+	if held && today != "" && airDate > today {
+		return today
+	}
+	return airDate
 }
 
 func episodeType(ep Episode) string {

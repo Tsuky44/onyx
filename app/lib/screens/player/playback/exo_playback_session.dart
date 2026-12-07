@@ -451,6 +451,8 @@ class ExoPlaybackSession implements PlaybackSession {
       hardwareDecoder: stats.videoDecoder ?? 'mediacodec',
       droppedByDisplay: stats.droppedFrames,
       renderedFrames: stats.renderedFrames,
+      // Relevé dans les compteurs du décodeur à chaque appel (PlayerHost.kt).
+      liveFrameCount: true,
       containerFps: stats.containerFps,
       videoBitrate: stats.videoBitrate?.toDouble(),
       audioBitrate: stats.audioBitrate?.toDouble(),

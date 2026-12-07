@@ -225,7 +225,7 @@ bool ParseVersion(const std::string& text, unsigned parts[3]) {
   return true;
 }
 
-// Version de l'app installee, lue dans les ressources d'app.exe : le build
+// Version de l'app installee, lue dans les ressources de l'exe : le build
 // Flutter y ecrit --build-name. Le quatrieme nombre (numero de build) n'entre
 // pas dans la comparaison, pas plus que dans le nom des artefacts.
 bool InstalledVersion(const std::wstring& exe, unsigned parts[3]) {
@@ -253,9 +253,12 @@ bool IsNewer(const std::string& version, const std::wstring& app_dir) {
   unsigned candidate[3];
   if (!ParseVersion(version, candidate)) return false;
   unsigned installed[3];
-  // app.exe illisible : rien a proteger, l'installation est de toute facon a
-  // reparer.
-  if (!InstalledVersion(app_dir + L"\\app.exe", installed)) return true;
+  // Exe illisible : rien a proteger, l'installation est de toute facon a
+  // reparer. app.exe ne sert qu'aux installations d'avant le renommage.
+  if (!InstalledVersion(app_dir + L"\\" + kAppExe, installed) &&
+      !InstalledVersion(app_dir + L"\\" + kLegacyAppExe, installed)) {
+    return true;
+  }
   for (int i = 0; i < 3; ++i) {
     if (candidate[i] != installed[i]) return candidate[i] > installed[i];
   }
@@ -434,7 +437,7 @@ UpdateResult Stage(const std::wstring& package, const std::wstring& staging,
 
   const std::wstring files = staging + L"\\files";
   if (!CreateDirectoryW(files.c_str(), nullptr) || !Extract(zip, files) ||
-      GetFileAttributesW((files + L"\\app.exe").c_str()) ==
+      GetFileAttributesW((files + L"\\" + kAppExe).c_str()) ==
           INVALID_FILE_ATTRIBUTES) {
     return kUpdateExtractFailed;
   }

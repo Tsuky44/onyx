@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Onyx Discord Community
+    url: https://discord.gg/27e498duuy
+    about: Ask questions, share testing feedback, and follow beta updates on Discord.
+  - name: 💡 GitHub Discussions
+    url: https://github.com/Tsuky44/onyx/discussions
+    about: Share ideas, ask setup questions, or discuss features with other users.

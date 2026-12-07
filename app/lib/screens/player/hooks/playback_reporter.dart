@@ -14,6 +14,7 @@ import '../../../services/playback_access.dart';
 import '../../../utils/monotonic.dart';
 import '../../../utils/watched_verdict.dart';
 import '../playback/playback_stats.dart';
+import '../playback/sleep_detector.dart';
 
 /// L'instant de la lecture, tel que le rapporteur le décrit au serveur.
 typedef PlaybackMoment = ({
@@ -52,11 +53,16 @@ class PlaybackReporter {
     required this.moment,
     required this.stats,
     Duration Function()? clock,
-  }) : _clock = clock ?? monotonicNow;
+    DateTime Function()? wallClock,
+  })  : _clock = clock ?? monotonicNow,
+        _wallClock = wallClock;
 
   final PlaybackMoment Function() moment;
 
   final Duration Function() _clock;
+
+  /// L'heure du mur, pour reconnaître une veille ([SleepDetector]).
+  final DateTime Function()? _wallClock;
 
   /// Les mesures de la séance, envoyées avec son journal.
   final PlaybackStatsCollector stats;
@@ -236,7 +242,16 @@ class PlaybackReporter {
         apiClient: apiClient,
         event: announce ? 'start' : 'progress');
     var beat = 0;
+    final sleep = SleepDetector(now: _wallClock)..slept();
     _heartbeat = Timer.periodic(progressInterval, (_) {
+      // Au réveil d'une veille, ce battement peut partir avant que le lecteur
+      // ne se recale (`PlayerDozeGuard`) : sa position date d'avant, et
+      // écrite maintenant elle passerait devant ce qu'un autre appareil a lu
+      // entre-temps. La progression est cédée jusqu'à la prochaine lecture.
+      if (sleep.slept()) {
+        _yielded = true;
+        return;
+      }
       // The activity signal goes out paused too: a film on pause is still
       // someone watching, and the dashboard says so.
       if (++beat % activityEveryBeats == 0 ||

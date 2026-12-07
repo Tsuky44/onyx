@@ -25,9 +25,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag Docker a publier"
+        description: "Tag Docker (auto = latest sur master, beta sur beta, dev-<branche> ailleurs)"
         required: true
-        default: "latest"
+        default: "auto"
         type: string
       variant:
         description: "Image publiee sous ce tag : alpine (et <tag>-nvidia a cote), ou nvidia (le tag lui-meme porte l'image NVIDIA)"
@@ -77,12 +77,37 @@ jobs:
         env:
           TAG_INPUT: ${{ inputs.tag }}
           VARIANT_INPUT: ${{ inputs.variant }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           OWNER_LC="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           IMAGE="ghcr.io/$OWNER_LC/$IMAGE_NAME"
 
-          TAG="${TAG_INPUT:-latest}"
+          if [ "$REF_NAME" = "master" ]; then
+            CHANNEL="release"
+          elif [ "$REF_NAME" = "beta" ]; then
+            CHANNEL="beta"
+          else
+            CHANNEL="other"
+          fi
+
+          TAG="${TAG_INPUT:-auto}"
+          if [ "$TAG" = "auto" ]; then
+            if [ "$CHANNEL" = "release" ]; then
+              TAG="latest"
+            elif [ "$CHANNEL" = "beta" ]; then
+              TAG="beta"
+            else
+              SLUG="$(printf '%s' "$REF_NAME" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9._-' '-' | sed 's/^-//;s/-$//')"
+              TAG="dev-${SLUG:-branch}"
+            fi
+          fi
+
+          if [ "$TAG" = "latest" ] && [ "$CHANNEL" != "release" ]; then
+            echo "::error::Le tag 'latest' est reserve a la branche master (branche actuelle : $REF_NAME)."
+            exit 1
+          fi
+
           VARIANT="${VARIANT_INPUT:-alpine}"
 
           # `latest` est le tag du compose de tout le monde, publie pour amd64
@@ -99,6 +124,7 @@ jobs:
 
           {
             echo "image=$IMAGE"
+            echo "channel=$CHANNEL"
             echo "tag=$TAG"
             echo "variant=$VARIANT"
             echo "nvidia_tag=$NVIDIA_TAG"
@@ -180,3 +206,20 @@ jobs:
               echo "Egalement taguee \`$SHA_TAG\`. Variante NVIDIA : \`$NVIDIA_TAG\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Notification Discord automatique uniquement sur master (#versions) et
+      # beta (#versions-bêta) ; les autres branches ne notifient pas.
+      - name: Notifier Discord
+        if: steps.meta.outputs.channel == 'release' || steps.meta.outputs.channel == 'beta'
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ steps.meta.outputs.channel == 'release' && secrets.DISCORD_WEBHOOK_RELEASES || secrets.DISCORD_WEBHOOK_BETA }}
+          DISCORD_ROLE_ID: ${{ steps.meta.outputs.channel == 'release' && vars.DISCORD_RELEASE_ROLE_ID || vars.DISCORD_BETA_ROLE_ID }}
+          RELEASE_CHANNEL: ${{ steps.meta.outputs.channel }}
+          RELEASE_KIND: server
+          RELEASE_VERSION: ${{ steps.meta.outputs.sha_tag }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DOCKER_IMAGE: ${{ steps.meta.outputs.image }}
+          DOCKER_TAG: ${{ steps.meta.outputs.tag }}
+          DOCKER_EXTRA_TAGS: ${{ steps.meta.outputs.sha_tag }},${{ steps.meta.outputs.nvidia_tag }}
+        run: node scripts/ci/notify-discord.mjs

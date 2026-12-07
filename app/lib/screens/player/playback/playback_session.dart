@@ -94,6 +94,7 @@ class PlaybackDiagnostics {
     this.outputChannels,
     this.audioCodec,
     this.renderedFrames,
+    this.liveFrameCount = false,
     this.estimatedFps,
     this.videoBitrate,
     this.audioBitrate,
@@ -113,6 +114,12 @@ class PlaybackDiagnostics {
   /// Les images effectivement présentées depuis l'ouverture. Avec les images
   /// perdues, c'est de quoi dire quelle proportion de la lecture a sauté.
   final int? renderedFrames;
+
+  /// [renderedFrames] est relevé à l'instant, image par image : il dit si
+  /// l'image avance encore quand l'horloge, elle, avance. Faux par défaut :
+  /// mpv rend sous ce nom le nombre d'images du fichier, qui ne bouge jamais,
+  /// et un moteur qui ne compte qu'à l'arrêt passerait pour figé.
+  final bool liveFrameCount;
 
   /// La cadence mesurée à l'instant de la lecture, distincte de
   /// [containerFps] qui est celle que le fichier annonce. L'écart entre les
@@ -143,6 +150,7 @@ class PlaybackDiagnostics {
         outputChannels: outputChannels,
         audioCodec: audioCodec,
         renderedFrames: renderedFrames,
+        liveFrameCount: liveFrameCount,
         estimatedFps: estimatedFps,
         videoBitrate: videoBitrate,
         audioBitrate: audioBitrate,

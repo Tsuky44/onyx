@@ -52,6 +52,14 @@ type ImportedData struct {
 	// qu'une fois fini). Absent pour Radarr et Sonarr, dont le webhook part
 	// quand l'import est décidé.
 	Settled bool `json:"settled,omitempty"`
+	// EpisodeGroupID : le groupe d'épisodes TMDB dans lequel le gestionnaire
+	// numérote les fichiers de la série (sorraa, son ADR 0038). nil quand il
+	// ne le dit pas (Radarr, Sonarr, un sorraa plus ancien) ; "" pour l'ordre
+	// de diffusion. Voir l'ADR 2026-12-07-tsuky-ordre-des-episodes-d-une-serie.
+	EpisodeGroupID *string `json:"episodeGroupId,omitempty"`
+	// PreviousPaths : où étaient les fichiers qu'un renommage vient de
+	// déplacer, pour que la bibliothèque oublie l'ancien emplacement.
+	PreviousPaths []string `json:"previousPaths,omitempty"`
 }
 
 // MaxImportPaths : une saison entière tient largement dedans.

@@ -320,13 +320,13 @@ BOOL CALLBACK FindVisibleWindow(HWND window, LPARAM lparam) {
   return TRUE;
 }
 
-// Lance depuis ce processus sans console : app.exe, qui se rattache a la
+// Lance depuis ce processus sans console : Onyx.exe, qui se rattache a la
 // console de son parent quand il y en a une, n'en trouve aucune. On attend
 // que sa fenetre soit visible — le runner ne la montre qu'a la premiere
 // image — pour que le passage de l'une a l'autre soit sans trou, comme
 // Discord.
 void Relaunch(const std::wstring& app_dir) {
-  const std::wstring exe = app_dir + L"\\app.exe";
+  const std::wstring exe = app_dir + L"\\" + kAppExe;
   std::wstring command = L"\"" + exe + L"\"";
   STARTUPINFOW startup{};
   startup.cb = sizeof(startup);

@@ -16,6 +16,7 @@ import (
 	"github.com/julienschmidt/httprouter"
 
 	"project-player/server/database"
+	"project-player/server/episodeorder"
 	"project-player/server/httpx"
 	"project-player/server/mediahub"
 )
@@ -596,5 +597,40 @@ func TestRetryImportAsksMediaHubInTheNameOfTheAccount(t *testing.T) {
 	}
 	if bad := retry("abc"); bad.Code != http.StatusBadRequest {
 		t.Fatalf("identifiant invalide accepté : HTTP %d", bad.Code)
+	}
+}
+
+// Sorraa nomme les fichiers de Blue Box dans le groupe « Seasons » et le dit
+// (ADR 2026-12-07-tsuky-ordre-des-episodes-d-une-serie) : Onyx retient l'ordre,
+// pour lire S02E05 comme l'épisode 30 de la diffusion TMDB.
+func TestMediaHubContractImportEventCarriesTheEpisodeOrder(t *testing.T) {
+	setupAuthDB(t)
+	t.Setenv("MEDIAHUB_API_KEY", "cle")
+	if recorder := postEvent(t, mediaHubContract(t, "event_media_renamed.json"), "cle", "cle"); recorder.Code != http.StatusAccepted {
+		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
+	}
+	var groupID, source string
+	if err := database.DB.QueryRow(`SELECT group_id, source FROM show_episode_orders WHERE tmdb_id = 207347`).Scan(&groupID, &source); err != nil {
+		t.Fatalf("ordre non retenu : %v", err)
+	}
+	if groupID != "6ac230bc8528f5c94746ac93" || source != episodeorder.SourceManager {
+		t.Errorf("ordre = %q (%s)", groupID, source)
+	}
+}
+
+// Radarr, Sonarr ou un sorraa plus ancien ne disent rien de l'ordre : celui
+// qu'Onyx connaît reste.
+func TestMediaHubContractImportEventWithoutOrderKeepsTheKnownOne(t *testing.T) {
+	setupAuthDB(t)
+	t.Setenv("MEDIAHUB_API_KEY", "cle")
+	if _, err := episodeorder.Set(1399, "g", episodeorder.SourceManager); err != nil {
+		t.Fatal(err)
+	}
+	if recorder := postEvent(t, mediaHubContract(t, "event_media_imported.json"), "cle", "cle"); recorder.Code != http.StatusAccepted {
+		t.Fatalf("HTTP %d", recorder.Code)
+	}
+	var groupID string
+	if err := database.DB.QueryRow(`SELECT group_id FROM show_episode_orders WHERE tmdb_id = 1399`).Scan(&groupID); err != nil || groupID != "g" {
+		t.Errorf("ordre = %q, %v", groupID, err)
 	}
 }

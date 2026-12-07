@@ -21,7 +21,7 @@ func useRelease(t *testing.T, version string, files ...string) *atomic.Int32 {
 	var fileHits atomic.Int32
 	var server *httptest.Server
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/Tsuky44/player/releases/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/Tsuky44/onyx/releases/", func(w http.ResponseWriter, r *http.Request) {
 		type asset struct {
 			Name string `json:"name"`
 			Size int64  `json:"size"`

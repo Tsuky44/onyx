@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 
+	"project-player/server/episodeorder"
 	"project-player/server/i18n"
 	"project-player/server/indexer"
 	"project-player/server/mediahub"
@@ -70,10 +71,15 @@ func applyMediaHubEvent(event mediahub.Event) error {
 	switch event.Event {
 	case mediahub.EventImported:
 		var data mediahub.ImportedData
-		if err := json.Unmarshal(event.Data, &data); err != nil || len(data.Paths) > mediahub.MaxImportPaths {
+		if err := json.Unmarshal(event.Data, &data); err != nil ||
+			len(data.Paths) > mediahub.MaxImportPaths || len(data.PreviousPaths) > mediahub.MaxImportPaths {
 			return errors.New("bad media.imported data")
 		}
 		invalidateMediaHubStatus(data.TMDBID)
+		applyAnnouncedEpisodeOrder(data)
+		// Un renommage : l'ancien dossier se relit aussi, pour que la
+		// bibliothèque y voie le fichier parti.
+		indexer.NudgeLibraryMonitor(data.PreviousPaths...)
 		// Les chemins sont ceux de Radarr et Sonarr : le moniteur ignore ceux
 		// qui ne tombent dans aucune bibliothèque, et relève quand même les
 		// dossiers surveillés. Un import déjà fini (sorraa) se regarde tout de
@@ -93,4 +99,23 @@ func applyMediaHubEvent(event mediahub.Event) error {
 		log.Printf("MediaHubEvents: évènement de test reçu (%s)", event.ID)
 	}
 	return nil
+}
+
+// applyAnnouncedEpisodeOrder retient l'ordre d'épisodes que le gestionnaire
+// annonce pour une série (ADR 2026-12-07-tsuky-ordre-des-episodes-d-une-serie).
+// Il nomme les fichiers : son ordre fait foi. Quand il change, les épisodes
+// déjà indexés se relisent chez TMDB dans le nouvel ordre.
+func applyAnnouncedEpisodeOrder(data mediahub.ImportedData) {
+	if data.EpisodeGroupID == nil || data.MediaType != "tv" || data.TMDBID <= 0 {
+		return
+	}
+	changed, err := episodeorder.Set(data.TMDBID, *data.EpisodeGroupID, episodeorder.SourceManager)
+	if err != nil {
+		log.Printf("MediaHubEvents: %v", err)
+		return
+	}
+	if changed {
+		log.Printf("MediaHubEvents: tv %d suit maintenant l'ordre d'épisodes %q", data.TMDBID, *data.EpisodeGroupID)
+		indexer.RefreshShowEpisodeOrder(data.TMDBID)
+	}
 }

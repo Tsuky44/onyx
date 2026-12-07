@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"project-player/server/clientip"
 	"project-player/server/devline"
+	"project-player/server/hoststats"
 	"project-player/server/playbackauth"
 	"project-player/server/streaming/capacity"
 	"strconv"
@@ -219,7 +220,7 @@ func (h *Handler) handleStart(w http.ResponseWriter, r *http.Request, mediaID in
 		return
 	}
 	if floor := minFreeBytes(); floor > 0 {
-		if free, err := freeBytes(h.workspace); err == nil && free < floor {
+		if free, err := hoststats.FreeBytes(h.workspace); err == nil && free < floor {
 			log.Printf("HLS start: media %d refused, only %d MiB free in %s", mediaID, free>>20, h.workspace)
 			w.Header().Set("Retry-After", "60")
 			http.Error(w, "not enough disk space to transcode", http.StatusServiceUnavailable)

@@ -43,7 +43,7 @@ func newFakeGitHub(t *testing.T, releases map[string][]string, latest string) *f
 	t.Helper()
 	f := &fakeGitHub{releases: releases, latest: latest, unstall: make(chan struct{}), filesGate: make(chan struct{})}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/Tsuky44/player/releases/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/Tsuky44/onyx/releases/", func(w http.ResponseWriter, r *http.Request) {
 		f.apiHits.Add(1)
 		if f.stalled.Load() {
 			<-f.unstall

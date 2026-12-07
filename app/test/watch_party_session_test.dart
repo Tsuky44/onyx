@@ -119,6 +119,8 @@ class _FakePlayer implements WatchPartyPlayer {
   bool isBusy = false;
   @override
   bool isLoading = false;
+  @override
+  String loadingReason = 'tampon';
 
   final List<bool> playingApplied = [];
   final List<Duration> seeks = [];
@@ -343,6 +345,24 @@ void main() {
     expect(session.snapshot.waitingForYou, isTrue);
   });
 
+  test(
+      'once the party stops waiting for this device, it does not ask to be '
+      'waited for again right away', () async {
+    final (session, api) = await open();
+    final player = _FakePlayer();
+    session.attach(player);
+    api.onUpdate = (_) => _party(version: 3, waitingForYou: true);
+
+    api.polls.last
+        .complete(_party(version: 2, actionKind: 'lagging', byYou: true));
+    await _settle();
+    player.isLoading = true;
+    // Bien au-delà du délai de grâce d'un hoquet de tampon.
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+
+    expect(api.updates, isEmpty);
+  });
+
   test('the others are told when the party stops waiting for someone',
       () async {
     final (session, api) = await open();
@@ -353,8 +373,7 @@ void main() {
     api.polls.last.complete(_party(version: 2, actionKind: 'lagging'));
     await _settle();
 
-    expect(notices,
-        ['alex a du mal à suivre — la lecture reprend sans attendre']);
+    expect(
+        notices, ['alex a du mal à suivre — la lecture reprend sans attendre']);
   });
 }
-

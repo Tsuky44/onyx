@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { api, bare, findGuild } from './api.mjs';
-import { announcement, betaFeedback, contributing, forumGuides, rulesEmbeds } from './content.mjs';
+import { announcement, contributing, forumGuides, rulesEmbeds } from './content.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -102,15 +102,26 @@ const WRITE = bits(
 
 // --- Structure ---------------------------------------------------------------
 
+const LANGUAGES = [
+  {
+    role: 'Français', emoji: '🇫🇷', hint: 'Accéder aux salons en français',
+    channels: ['général', 'vos-installations', 'aide', 'bugs', 'suggestions', 'hors-sujet'],
+  },
+  {
+    role: 'English', emoji: '🇬🇧', hint: 'Access English channels',
+    channels: ['general', 'show-your-setup', 'help', 'bug-reports', 'feature-requests', 'off-topic'],
+  },
+];
+
 const PLATFORMS = [
-  { role: 'Auto-hébergeur', tag: 'Serveur', emoji: '🖥️', hint: "J'héberge mon propre serveur Onyx" },
-  { role: 'Android', tag: 'Android', emoji: '🤖', hint: 'Téléphone ou tablette' },
-  { role: 'Android TV', tag: 'Android TV', emoji: '📺', hint: 'Télé ou boîtier Android TV' },
-  { role: 'iOS', tag: 'iOS', emoji: '📱', hint: 'iPhone ou iPad' },
-  { role: 'Apple TV', tag: 'Apple TV', emoji: '🍎', hint: 'tvOS' },
-  { role: 'macOS', tag: 'macOS', emoji: '💻', hint: 'Mac' },
-  { role: 'Windows', tag: 'Windows', emoji: '🪟', hint: 'PC' },
-  { role: 'Web', tag: 'Web', emoji: '🌐', hint: 'Dans le navigateur' },
+  { role: 'Auto-hébergeur', tag: 'Serveur', enTag: 'Server', emoji: '🖥️', hint: 'Serveur Onyx / Self-hosted server' },
+  { role: 'Android', tag: 'Android', enTag: 'Android', emoji: '🤖', hint: 'Téléphone ou tablette / Phone or tablet' },
+  { role: 'Android TV', tag: 'Android TV', enTag: 'Android TV', emoji: '📺', hint: 'Télé ou boîtier Android TV / TV or box' },
+  { role: 'iOS', tag: 'iOS', enTag: 'iOS', emoji: '📱', hint: 'iPhone / iPad' },
+  { role: 'Apple TV', tag: 'Apple TV', enTag: 'Apple TV', emoji: '🍎', hint: 'tvOS' },
+  { role: 'macOS', tag: 'macOS', enTag: 'macOS', emoji: '💻', hint: 'Mac' },
+  { role: 'Windows', tag: 'Windows', enTag: 'Windows', emoji: '🪟', hint: 'PC' },
+  { role: 'Web', tag: 'Web', enTag: 'Web', emoji: '🌐', hint: 'Navigateur / Browser' },
 ];
 
 // Du plus haut au plus bas dans la hiérarchie.
@@ -122,15 +133,20 @@ const ROLES = [
   { name: 'Contributeur', icon: '🔧', color: 0x7fd1ae, hoist: true },
   { name: 'Membre fondateur', icon: '⭐', color: 0xe6c068, hoist: true },
   { name: 'Bêta-testeur', icon: '🧪', color: 0xc9a7f5, hoist: true },
+  ...LANGUAGES.map((l) => ({ name: l.role, icon: l.emoji })),
   ...PLATFORMS.map((p) => ({ name: p.role, icon: p.emoji })),
   { name: 'Notif versions', icon: '🔔', mentionable: true },
+  { name: 'Notif bêta', icon: '🧪', mentionable: true },
 ];
 
 const platformTags = PLATFORMS.map((p) => ({ name: p.tag, emoji_name: p.emoji }));
+const enPlatformTags = PLATFORMS.map((p) => ({ name: p.enTag, emoji_name: p.emoji }));
 const staffTag = (name, emoji) => ({ name, emoji_name: emoji, moderated: true });
 // Étiquette du post épinglé qui explique comment écrire dans le forum.
 const GUIDE_TAG = 'À lire';
+const EN_GUIDE_TAG = 'Read first';
 const guideTag = staffTag(GUIDE_TAG, '📌');
+const enGuideTag = staffTag(EN_GUIDE_TAG, '📌');
 
 const TEXT = 0;
 const VOICE = 2;
@@ -145,22 +161,24 @@ const CATEGORIES = [
   {
     name: 'ACCUEIL', icon: '🏠',
     channels: [
-      { name: 'règlement', icon: '📜', access: 'readonly', topic: 'Les règles du serveur. À lire avant de poster.' },
-      { name: 'annonces', icon: '📣', type: NEWS, access: 'readonly', topic: "Les nouvelles importantes d'Onyx." },
-      { name: 'versions', icon: '🚀', type: NEWS, access: 'readonly', topic: 'Les notes de chaque version, serveur et applications.' },
+      { name: 'bienvenue', icon: '👋', access: 'readonly', topic: 'Arrivées des nouveaux membres. / New members joining Onyx.' },
+      { name: 'règlement', icon: '📜', access: 'readonly', topic: 'Les règles du serveur (FR / EN). À lire avant de poster. / Server rules. Read before posting.' },
+      { name: 'annonces', icon: '📣', type: NEWS, access: 'readonly', topic: "Les nouvelles importantes d'Onyx. / Important Onyx announcements." },
     ],
   },
   {
-    name: 'COMMUNAUTÉ', icon: '💬',
+    name: 'VERSIONS', icon: '🚀',
+    channels: [
+      { name: 'versions', icon: '🚀', type: NEWS, access: 'readonly', topic: 'Releases officielles (branche master, Docker :latest). / Official releases (master branch, Docker :latest).' },
+      { name: 'versions-bêta', icon: '🧪', type: NEWS, access: 'readonly', topic: 'Builds bêta (branche beta, Docker :beta). / Beta builds (beta branch, Docker :beta).' },
+    ],
+  },
+  {
+    name: 'FRANÇAIS', icon: '🇫🇷',
+    access: ['Français'],
     channels: [
       { name: 'général', icon: '💬', topic: "Discussion libre autour d'Onyx." },
       { name: 'vos-installations', icon: '🍿', topic: 'Montre ton installation : serveur, salon, écran.' },
-      { name: 'hors-sujet', icon: '🎲', topic: 'Tout le reste, dans le respect du règlement.' },
-    ],
-  },
-  {
-    name: 'ENTRAIDE', icon: '🛟',
-    channels: [
       {
         name: 'aide', icon: '🆘', type: FORUM, flags: REQUIRE_TAG, reaction: '👍',
         topic: "Une question par post. Indique ta plateforme, la version d'Onyx et ce que tu as déjà essayé. Masque les adresses de serveur, jetons et mots de passe dans tes captures et tes logs.",
@@ -182,29 +200,52 @@ const CATEGORIES = [
           staffTag('Prévu', '🗓️'), staffTag('Fait', '✅'), staffTag('Écarté', '🚫'),
         ],
       },
+      { name: 'hors-sujet', icon: '🎲', topic: 'Tout le reste, dans le respect du règlement.' },
     ],
   },
   {
-    name: 'BÊTA', icon: '🧪',
-    access: ['Bêta-testeur', 'Membre fondateur', 'Contributeur'],
+    name: 'ENGLISH', icon: '🇬🇧',
+    access: ['English'],
     channels: [
-      { name: 'annonces-bêta', icon: '📢', writers: [], topic: 'Les versions de test et ce qu’il faut y vérifier.' },
-      { name: 'retours-bêta', icon: '📝', topic: 'Tes retours sur les versions de test.' },
+      { name: 'general', icon: '💬', topic: 'General chat about Onyx.' },
+      { name: 'show-your-setup', icon: '🍿', topic: 'Show off your setup: server, living room, screen.' },
+      {
+        name: 'help', icon: '🆘', type: FORUM, flags: REQUIRE_TAG, reaction: '👍',
+        topic: 'One question per post. Include your platform, Onyx version, and what you already tried. Redact server URLs, tokens, and passwords in screenshots and logs.',
+        tags: [enGuideTag, ...enPlatformTags, staffTag('Solved', '✅')],
+      },
+      {
+        name: 'bug-reports', icon: '🐛', type: FORUM, flags: REQUIRE_TAG, reaction: '🐛',
+        topic: 'One bug per post. Include platform, Onyx version, reproduction steps, expected vs actual behavior, and logs (without server URLs or tokens).',
+        tags: [enGuideTag, ...enPlatformTags, staffTag('Confirmed', '🔎'), staffTag('Need info', '❓'), staffTag('Fixed', '✅')],
+      },
+      {
+        name: 'feature-requests', icon: '💡', type: FORUM, reaction: '👍',
+        topic: 'One idea per post. Describe the problem before the solution. Upvote existing posts with 👍 instead of opening duplicates.',
+        tags: [
+          enGuideTag,
+          { name: 'Player', emoji_name: '🎬' }, { name: 'Library', emoji_name: '📚' },
+          { name: 'Server', emoji_name: '🖥️' }, { name: 'UI', emoji_name: '🎨' },
+          { name: 'Offline', emoji_name: '📥' },
+          staffTag('Planned', '🗓️'), staffTag('Done', '✅'), staffTag('Declined', '🚫'),
+        ],
+      },
+      { name: 'off-topic', icon: '🎲', topic: 'Anything else, keeping it respectful.' },
     ],
   },
   {
     name: 'FONDATEURS', icon: '⭐',
     access: ['Membre fondateur'],
     channels: [
-      { name: 'salon-des-fondateurs', icon: '⭐', topic: "Le salon de celles et ceux qui ont installé un serveur pendant la bêta." },
+      { name: 'salon-des-fondateurs', icon: '⭐', topic: "Le salon de celles et ceux qui ont installé un serveur pendant la bêta. / Lounge for beta server founders." },
     ],
   },
   {
     name: 'CONTRIBUTION', icon: '🔧',
     channels: [
-      { name: 'développement', icon: '💻', topic: "Discussion technique : serveur Go, app Flutter, architecture." },
-      { name: 'github', icon: '🐙', access: 'readonly', topic: "Le fil d'activité du dépôt." },
-      { name: 'contributeurs', icon: '🤝', access: ['Contributeur'], topic: 'Coordination entre contributeurs.' },
+      { name: 'développement', icon: '💻', topic: "Discussion technique : serveur Go, app Flutter, architecture. / Technical discussion: Go server, Flutter app, architecture." },
+      { name: 'github', icon: '🐙', access: 'readonly', topic: "Le fil d'activité du dépôt. / Repository activity feed." },
+      { name: 'contributeurs', icon: '🤝', access: ['Contributeur'], topic: 'Coordination entre contributeurs. / Contributor coordination.' },
     ],
   },
   {
@@ -221,11 +262,10 @@ const CATEGORIES = [
   },
 ];
 
-// Les salons proposés d'office à l'arrivée. Discord en exige au moins sept,
-// dont cinq où @everyone peut écrire.
+// Les salons communs visibles par @everyone à l'arrivée. En mode avancé (mode: 1),
+// les salons débloqués par les questions d'onboarding (FR / EN) s'y ajoutent.
 const DEFAULT_CHANNELS = [
-  'règlement', 'annonces', 'versions', 'général', 'vos-installations',
-  'hors-sujet', 'aide', 'bugs', 'suggestions', 'développement',
+  'bienvenue', 'règlement', 'annonces', 'versions', 'versions-bêta', 'développement', 'github',
 ];
 
 // --- Provisioning ------------------------------------------------------------
@@ -377,14 +417,14 @@ async function configureGuild(guild, channels) {
     features: [...new Set([...guild.features, 'COMMUNITY'])],
     rules_channel_id: channels['règlement'],
     public_updates_channel_id: channels['journal-modération'],
-    system_channel_id: channels['général'],
+    system_channel_id: channels['bienvenue'],
     // Garde le message d'arrivée, coupe les rappels de boost et les astuces.
     system_channel_flags: (1 << 1) | (1 << 2),
     verification_level: 2,
     explicit_content_filter: 2,
     default_message_notifications: 1,
     preferred_locale: 'fr',
-    description: 'Onyx, ton cinéma privé : un serveur multimédia auto-hébergé et son application.',
+    description: 'Onyx — Self-hosted media server & app / Serveur multimédia auto-hébergé et son application.',
   };
   if (!guild.icon) body.icon = logo();
   await api('PATCH', `/guilds/${guild.id}`, body);
@@ -437,17 +477,40 @@ async function ensureOnboarding(guild, roles, channels) {
 
   const prompts = [
     {
-      title: 'Où utilises-tu Onyx ?',
+      title: 'Quelle langue parles-tu ? / What language do you speak?',
+      required: true,
+      options: LANGUAGES.map((l) => ({
+        title: l.role,
+        description: l.hint,
+        emoji_name: l.emoji,
+        role_ids: [roles[l.role]],
+        channel_ids: l.channels.map((name) => channels[name]),
+      })),
+    },
+    {
+      title: 'Où utilises-tu Onyx ? / Where do you use Onyx?',
       options: PLATFORMS.map((p) => ({
         title: p.role, description: p.hint, emoji_name: p.emoji, role_ids: [roles[p.role]], channel_ids: [],
       })),
     },
     {
-      title: 'Veux-tu être prévenu des nouvelles versions ?',
-      options: [{
-        title: 'Oui, préviens-moi', description: 'Une mention à chaque version publiée', emoji_name: '🔔',
-        role_ids: [roles['Notif versions']], channel_ids: [],
-      }],
+      title: 'Notif versions / Release notifications',
+      options: [
+        {
+          title: 'Releases officielles / Official releases',
+          description: 'Ping à chaque version stable (master) / Ping on stable releases',
+          emoji_name: '🚀',
+          role_ids: [roles['Notif versions']],
+          channel_ids: [channels['versions']],
+        },
+        {
+          title: 'Versions bêta / Beta builds',
+          description: 'Ping à chaque build bêta (beta) / Ping on beta builds',
+          emoji_name: '🧪',
+          role_ids: [roles['Notif bêta']],
+          channel_ids: [channels['versions-bêta']],
+        },
+      ],
     },
   ].map((prompt) => {
     const known = current.prompts.find((p) => p.title === prompt.title);
@@ -456,7 +519,7 @@ async function ensureOnboarding(guild, roles, channels) {
       type: 0,
       title: prompt.title,
       single_select: false,
-      required: false,
+      required: prompt.required ?? false,
       in_onboarding: true,
       options: prompt.options.map((option) => ({
         id: known?.options.find((o) => o.title === option.title)?.id ?? newId(),
@@ -469,7 +532,7 @@ async function ensureOnboarding(guild, roles, channels) {
     prompts,
     default_channel_ids: DEFAULT_CHANNELS.map((name) => channels[name]),
     enabled: true,
-    mode: 0,
+    mode: 1,
   });
 }
 
@@ -497,7 +560,8 @@ async function ensureMessages(bot, channelId, messages, { pin = false } = {}) {
 // retrouver sans se fier à son titre.
 async function ensureForumGuide(bot, guild, forumId, guide) {
   const forum = await api('GET', `/channels/${forumId}`);
-  const tag = forum.available_tags.find((t) => t.name === GUIDE_TAG).id;
+  const tagName = guide.tag ?? GUIDE_TAG;
+  const tag = forum.available_tags.find((t) => t.name === tagName).id;
   const { threads: active } = await api('GET', `/guilds/${guild.id}/threads/active`);
   const { threads: archived } = await api('GET', `/channels/${forumId}/threads/archived/public`);
   const found = [...active, ...archived].find(
@@ -541,7 +605,7 @@ async function main() {
   // Les salons d'annonces et les forums n'existent qu'en mode Communauté, et
   // ce mode exige d'abord un salon de règles et un salon pour l'équipe.
   const seed = await step('salons requis par le mode Communauté', () =>
-    ensureChannels(guild, roles, ['règlement', 'journal-modération', 'général']));
+    ensureChannels(guild, roles, ['règlement', 'journal-modération', 'bienvenue']));
   await step('réglages du serveur', () => configureGuild(guild, seed));
   const channels = await step('catégories et salons', () => ensureChannels(guild, roles));
   await step('AutoMod', () => ensureAutoMod(bot, guild, roles, channels));
@@ -550,7 +614,6 @@ async function main() {
     await ensureMessages(bot, channels['règlement'], [{ embeds: rulesEmbeds(channels, roles) }]);
     await ensureMessages(bot, channels['annonces'], [{ embeds: [announcement(channels)] }]);
     await ensureMessages(bot, channels['développement'], [{ embeds: [contributing()] }], { pin: true });
-    await ensureMessages(bot, channels['retours-bêta'], [{ embeds: [betaFeedback(channels)] }], { pin: true });
   });
   await step('modes d’emploi des forums', async () => {
     for (const [name, guide] of Object.entries(forumGuides(channels))) {

@@ -76,4 +76,22 @@ void main() {
 
     expect(ClientLog.entries.single.message, 'après');
   });
+
+  test('une erreur non rattrapée dit d’où elle vient dans le code d’Onyx', () {
+    final stack = StackTrace.fromString(
+      '#0      _Hidden.run (dart:async/zone.dart:1:1)\n'
+      '#1      PlayerWatchParty.sync (package:onyx/screens/player/hooks/use_player_watch_party.dart:84:31)\n'
+      '#2      ChangeNotifier.notifyListeners (package:flutter/src/foundation/change_notifier.dart:437:24)\n'
+      '#3      WatchPartySession._open (package:onyx/services/watch_party.dart:216:12)\n',
+    );
+
+    expect(
+      ClientLog.whereIn(stack),
+      ' — à PlayerWatchParty.sync '
+      '(screens/player/hooks/use_player_watch_party.dart:84:31) ← '
+      'WatchPartySession._open (services/watch_party.dart:216:12)',
+    );
+    expect(ClientLog.whereIn(StackTrace.fromString('#0 main (dart:core)')), '');
+    expect(ClientLog.whereIn(null), '');
+  });
 }

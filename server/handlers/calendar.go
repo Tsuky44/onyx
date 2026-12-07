@@ -74,15 +74,18 @@ func GetCalendar(w http.ResponseWriter, r *http.Request, _ httprouter.Params, us
 		return
 	}
 	shows, movies := calendarSchedules(interests, lang, today, calendarScheduleBudget)
+	orders := calendarEpisodeOrders(interests)
+	presence = presenceInAiredOrder(presence, orders)
 
 	const day = "2006-01-02"
 	resp := CalendarResponse{
 		From:     from.Format(day),
 		To:       to.Format(day),
 		Today:    today.Format(day),
-		Entries:  calendar.Build(interests, shows, movies, presence, from.Format(day), to.Format(day)),
-		Followed: calendar.Followed(interests, shows, today.Format(day)),
+		Entries:  calendar.Build(interests, shows, movies, presence, from.Format(day), to.Format(day), today.Format(day)),
+		Followed: calendar.Followed(interests, shows, presence, today.Format(day)),
 	}
+	numberInSeriesOrder(resp.Entries, resp.Followed, orders)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
 }

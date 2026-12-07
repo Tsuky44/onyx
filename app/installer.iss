@@ -23,7 +23,7 @@ OutputBaseFilename=Onyx-Setup
 Compression=lzma
 SolidCompression=yes
 PrivilegesRequired=admin
-UninstallDisplayIcon={app}\app.exe
+UninstallDisplayIcon={app}\Onyx.exe
 SetupIconFile=windows\runner\resources\app_icon.ico
 VersionInfoDescription=Onyx Setup
 VersionInfoProductName=Onyx
@@ -80,15 +80,17 @@ SetupWindowTitle=Onyx
 Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Onyx"; Filename: "{app}\app.exe"
-Name: "{commondesktop}\Onyx"; Filename: "{app}\app.exe"
+; Onyx.exe : app.exe n'est plus qu'un lanceur garde pour les installations
+; d'avant le renommage. Reinstaller remet ces deux raccourcis sur le vrai exe.
+Name: "{group}\Onyx"; Filename: "{app}\Onyx.exe"
+Name: "{commondesktop}\Onyx"; Filename: "{app}\Onyx.exe"
 
 [Run]
 ; Le service de mise a jour (ADR-0030), installe avec les droits admin de
 ; l'installation pour que les mises a jour n'en demandent plus jamais.
 ; Relance a chaque installation pour remettre sa configuration d'aplomb.
 Filename: "{app}\onyx-updater.exe"; Parameters: "install-service"; Flags: runhidden waituntilterminated
-Filename: "{app}\app.exe"; Description: "{cm:LaunchOnyx}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Onyx.exe"; Description: "{cm:LaunchOnyx}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\onyx-updater.exe"; Parameters: "uninstall-service"; Flags: runhidden waituntilterminated; RunOnceId: "OnyxUpdaterService"

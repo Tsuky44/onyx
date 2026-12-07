@@ -7,7 +7,7 @@
   serveur et de l'app, et par deux vraies demandes au service sans clé (voir Conséquences). Pas
   encore vu sur un appareil.
 - **Date :** 2026-12-07
-- **Portée :** `server/database/migrations.go` (migration 40), `server/watchlists/` (`items.go`,
+- **Portée :** `server/database/migrations.go` (migration 41), `server/watchlists/` (`items.go`,
   `read.go`, `progress.go`, `batch.go`), `server/handlers/watch_list_seasons.go`,
   `server/handlers/watch_lists.go`, `server/handlers/watch_list_batch.go`,
   `server/handlers/list_assistant.go`, `server/listassistant/` (`draft.go`, `resolve.go`) ;

@@ -57,7 +57,6 @@ internal class PlayerInstance(
     private var fit: OnyxVideoFit = OnyxVideoFit.CONTAIN
 
     private var droppedFrames: Long = 0
-    private var renderedFrames: Long = 0
 
     /// Ce qui a réellement transité, cumulé depuis l'ouverture.
     ///
@@ -147,14 +146,6 @@ internal class PlayerInstance(
             elapsedMs: Long,
         ) {
             this@PlayerInstance.droppedFrames += droppedFrames
-        }
-
-        override fun onVideoFrameProcessingOffset(
-            eventTime: AnalyticsListener.EventTime,
-            totalProcessingOffsetUs: Long,
-            frameCount: Int,
-        ) {
-            renderedFrames += frameCount
         }
 
         override fun onVideoDecoderInitialized(
@@ -362,7 +353,6 @@ internal class PlayerInstance(
         // d'une séance entière recompose le cumul, lui seul sachant ce qui est
         // la même séance (voir `PlaybackStatsCollector` côté Dart).
         droppedFrames = 0
-        renderedFrames = 0
         bytesLoaded = 0
         videoDecoder = null
         audioDecoder = null
@@ -591,10 +581,27 @@ internal class PlayerInstance(
         return null
     }
 
+    /// Les images que le décodeur vidéo a rendues à l'écran, relevées à
+    /// l'instant.
+    ///
+    /// Lues dans ses compteurs et non plus cumulées depuis
+    /// `onVideoFrameProcessingOffset` : ExoPlayer ne publie ce dernier qu'à
+    /// l'arrêt du rendu, si bien que le compte restait figé pendant toute une
+    /// lecture. Or c'est lui qui voit une image bloquée dont l'horloge avance
+    /// (Galaxy S21 en séance partagée, 2026-12-06 : position qui défile, ni
+    /// image ni son). Le compte repart de zéro quand le rendu vidéo se
+    /// réinitialise — réouverture, changement de piste — et le côté Dart
+    /// recompose le cumul, comme pour les images perdues.
+    private fun renderedFrames(): Long {
+        val counters = player?.videoDecoderCounters ?: return 0
+        counters.ensureUpdated()
+        return counters.renderedOutputBufferCount.toLong()
+    }
+
     fun stats(): OnyxPlaybackStats =
         OnyxPlaybackStats(
             droppedFrames = droppedFrames,
-            renderedFrames = renderedFrames,
+            renderedFrames = renderedFrames(),
             bytesLoaded = bytesLoaded,
             videoDecoder = videoDecoder,
             audioDecoder = audioDecoder,
@@ -687,12 +694,11 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
     private var screenOnHeld = false
 
     init {
-        // Un moteur Flutter qui repart — après un plantage du côté Dart, ou une
-        // activité recréée — construit un hôte neuf. Les lecteurs de l'ancien,
-        // eux, sont natifs : ils survivent, et continuent de jouer par-dessus
-        // une interface qui vient de se recharger. Personne d'autre ne peut les
-        // rattraper, puisque plus rien ne les référence.
-        releaseOrphans()
+        // Pas de rattrapage des orphelins ici : tous les moteurs Flutter du
+        // processus construisent un hôte, y compris celui que workmanager
+        // démarre en arrière-plan toutes les quinze minutes. Balayer à la
+        // construction, c'était libérer le lecteur de l'interface en plein
+        // film. Le rattrapage attend une activité (voir [attachActivity]).
         live.add(this)
     }
 
@@ -723,7 +729,15 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
     /// Le drapeau vit sur la fenêtre : une activité recréée en repart sans, il
     /// faut donc le reposer sur la nouvelle — d'où la remise à zéro de
     /// [screenOnHeld], qui est un souvenir de la fenêtre d'avant.
+    ///
+    /// C'est aussi là que se rattrapent les lecteurs orphelins. Un moteur qui
+    /// repart — une activité recréée — construit un hôte neuf, mais les
+    /// lecteurs de l'ancien sont natifs : ils survivent, et continueraient de
+    /// jouer par-dessus une interface qui vient de se recharger. Seul un
+    /// moteur qui reçoit une activité *est* l'interface ; un moteur de fond
+    /// n'en reçoit jamais, et ne peut donc plus rien libérer.
     fun attachActivity(activity: Activity?) {
+        if (activity != null) releaseOrphans(survivor = this, activity = activity)
         this.activity = activity
         screenOnHeld = false
         refreshScreenOn()
@@ -1022,13 +1036,19 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
         /// oublié tient un codec matériel et continue de sortir du son.
         val live = mutableSetOf<PlayerHost>()
 
-        fun releaseOrphans() {
-            if (live.isEmpty()) return
-            // Copiée puis vidée avant de libérer : `releaseAll` se retire
+        /// Libère les lecteurs d'une interface qui n'est plus là.
+        ///
+        /// Un orphelin a des lecteurs et une autre activité que celle qui
+        /// vient d'arriver. Un hôte sans lecteur — celui d'un moteur de fond —
+        /// n'a rien à rendre : il part avec son moteur.
+        fun releaseOrphans(survivor: PlayerHost, activity: Activity) {
+            // Filtrée en copie avant de libérer : `releaseAll` se retire
             // lui-même de la liste, et itérer dessus pendant qu'elle change
             // lèverait.
-            val orphans = live.toList()
-            live.clear()
+            val orphans = live.filter {
+                it !== survivor && it.players.isNotEmpty() && it.activity !== activity
+            }
+            live.removeAll(orphans.toSet())
             orphans.forEach { it.releaseAll() }
         }
     }

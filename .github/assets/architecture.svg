@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 430" width="1280" height="430" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Onyx Architecture &amp; Playback Pipeline</title>
+  <desc id="arch-desc">How Onyx indexes local folders in a lightweight Go + SQLite server and chooses Direct Play, Remux, or Hardware Transcoding per client device.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131617"/>
+      <stop offset="100%" stop-color="#0c0e0f"/>
+    </linearGradient>
+    <linearGradient id="accentCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1c222b"/>
+      <stop offset="100%" stop-color="#14181d"/>
+    </linearGradient>
+    <linearGradient id="nodeCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#181b1d"/>
+      <stop offset="100%" stop-color="#121416"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6f7880"/>
+    </marker>
+    <marker id="arrowAccent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#adc6ff"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="430" rx="20" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="1278.5" height="428.5" rx="19.25" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="48" y="54" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="18" font-weight="600" letter-spacing="-0.2">
+    How Onyx Streams Your Library
+  </text>
+  <text x="48" y="78" fill="#8b9296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5">
+    Every playback starts by picking the lightest path your device can decode natively.
+  </text>
+
+  <!-- Column 1: Sources -->
+  <g transform="translate(48 118)">
+    <rect width="230" height="114" rx="14" fill="url(#nodeCard)" stroke="#ffffff" stroke-opacity="0.10"/>
+    <text x="20" y="34" fill="#adc6ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.9">YOUR STORAGE</text>
+    <text x="20" y="62" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="16" font-weight="600">Local Media Folders</text>
+    <text x="20" y="86" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">Movies &amp; TV shows on NAS,</text>
+    <text x="20" y="102" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">mini-PC or home server</text>
+  </g>
+
+  <g transform="translate(48 258)">
+    <rect width="230" height="114" rx="14" fill="url(#nodeCard)" stroke="#ffffff" stroke-opacity="0.08" stroke-dasharray="4 4"/>
+    <text x="20" y="34" fill="#8b9296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.9">OPTIONAL INTEGRATIONS</text>
+    <text x="20" y="62" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="15.5" font-weight="600">Metadata &amp; Requests</text>
+    <text x="20" y="86" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">TMDB posters &amp; cast</text>
+    <text x="20" y="102" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">Overseerr · Jellyseerr · MediaHub</text>
+  </g>
+
+  <!-- Arrows Col 1 -> Col 2 -->
+  <path d="M 278 175 L 336 175" stroke="#6f7880" stroke-width="1.8" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 278 315 L 336 315" stroke="#6f7880" stroke-width="1.5" stroke-dasharray="4 4" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Column 2: Onyx Server -->
+  <g transform="translate(344 118)">
+    <rect width="276" height="254" rx="16" fill="url(#accentCard)" stroke="#adc6ff" stroke-opacity="0.34" stroke-width="1.5"/>
+    <rect x="20" y="20" width="96" height="24" rx="12" fill="#adc6ff" fill-opacity="0.14"/>
+    <text x="68" y="36" text-anchor="middle" fill="#adc6ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">ONYX SERVER</text>
+
+    <text x="20" y="74" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="18" font-weight="600">Go Binary + SQLite</text>
+    <text x="20" y="96" fill="#a6b0ba" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">Single Docker container, zero external DB</text>
+
+    <g transform="translate(20 118)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">
+      <rect width="236" height="32" rx="8" fill="#111519" stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="12" y="20.5" fill="#d7dce0">File watcher &amp; ffprobe indexer</text>
+
+      <rect y="40" width="236" height="32" rx="8" fill="#111519" stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="12" y="60.5" fill="#d7dce0">Playback planner (Direct vs HLS)</text>
+
+      <rect y="80" width="236" height="32" rx="8" fill="#111519" stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="12" y="100.5" fill="#d7dce0">Accounts, invites, 2FA &amp; sync</text>
+    </g>
+  </g>
+
+  <!-- Arrows Col 2 -> Col 3 (3 paths) -->
+  <path d="M 620 170 L 680 170" stroke="#adc6ff" stroke-width="2" fill="none" marker-end="url(#arrowAccent)"/>
+  <path d="M 620 245 L 680 245" stroke="#6f7880" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 620 320 L 680 320" stroke="#6f7880" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Column 3: Playback tiers -->
+  <g transform="translate(688 118)">
+    <!-- Tier 1: Direct Play -->
+    <rect width="254" height="76" rx="12" fill="#17202b" stroke="#adc6ff" stroke-opacity="0.45" stroke-width="1.4"/>
+    <text x="16" y="26" fill="#adc6ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8">1 · DIRECT PLAY (DEFAULT)</text>
+    <text x="16" y="48" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="600">HTTP Range · Original File</text>
+    <text x="16" y="65" fill="#9ea9b5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12">Instant seek, idle server CPU</text>
+
+    <!-- Tier 2: Remux -->
+    <rect y="89" width="254" height="76" rx="12" fill="url(#nodeCard)" stroke="#ffffff" stroke-opacity="0.10"/>
+    <text x="16" y="115" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">2 · REMUX</text>
+    <text x="16" y="137" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="600">Video Copied Untouched</text>
+    <text x="16" y="154" fill="#8b9296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12">Container or audio adapted only</text>
+
+    <!-- Tier 3: Transcode -->
+    <rect y="178" width="254" height="76" rx="12" fill="url(#nodeCard)" stroke="#ffffff" stroke-opacity="0.10"/>
+    <text x="16" y="204" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">3 · FALLBACK HLS</text>
+    <text x="16" y="226" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="600">Hardware Transcoding</text>
+    <text x="16" y="243" fill="#8b9296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12">NVENC · QSV · VA-API · VideoToolbox</text>
+  </g>
+
+  <!-- Arrows Col 3 -> Col 4 -->
+  <path d="M 942 156 L 998 215" stroke="#adc6ff" stroke-width="1.8" fill="none" marker-end="url(#arrowAccent)"/>
+  <path d="M 942 245 L 998 245" stroke="#6f7880" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 942 334 L 998 275" stroke="#6f7880" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Column 4: Clients -->
+  <g transform="translate(1006 118)">
+    <rect width="226" height="254" rx="16" fill="url(#nodeCard)" stroke="#ffffff" stroke-opacity="0.11"/>
+    <text x="20" y="34" fill="#adc6ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.9">NATIVE CLIENTS</text>
+    <text x="20" y="62" fill="#e8e6e4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="17" font-weight="600">Onyx App</text>
+    <text x="20" y="83" fill="#9aa0a4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">One Flutter codebase</text>
+
+    <g transform="translate(20 104)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5">
+      <text x="0" y="18" fill="#e8e6e4" font-weight="600">Windows · macOS</text>
+      <text x="0" y="35" fill="#8b9296">mpv / AetherEngine</text>
+
+      <text x="0" y="66" fill="#e8e6e4" font-weight="600">Android &amp; Android TV</text>
+      <text x="0" y="83" fill="#8b9296">ExoPlayer · D-Pad 10-ft UI</text>
+
+      <text x="0" y="114" fill="#e8e6e4" font-weight="600">iOS · iPadOS · Apple TV</text>
+      <text x="0" y="131" fill="#8b9296">AetherEngine · Web &amp; LG TV</text>
+    </g>
+  </g>
+</svg>

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Ligne de base des optimisations RAM/CPU : sans chiffres d'avant, aucun gain
-  ne se prouve. Le script lance (ou rejoint) `app.exe`, puis échantillonne
+  ne se prouve. Le script lance (ou rejoint) `Onyx.exe`, puis échantillonne
   chaque seconde la mémoire privée (ce que l'app a vraiment alloué, ce que
   Windows ne peut pas reprendre sans la tuer), l'ensemble de travail (ce qui
   est en RAM physique à l'instant) et la part de CPU de toute la machine,
@@ -27,17 +27,17 @@
   automatique.
 
 .EXAMPLE
-  .\scripts\perf\measure-windows.ps1 -Exe app\build\windows\x64\runner\Release\app.exe -Label avant
+  .\scripts\perf\measure-windows.ps1 -Exe app\build\windows\x64\runner\Release\Onyx.exe -Label avant
 
 .EXAMPLE
   .\scripts\perf\measure-windows.ps1 -Attach -Guided -Label apres -Baseline perf-out\avant\summary.csv
 #>
 [CmdletBinding()]
 param(
-  # Chemin de app.exe à lancer. Sans -Exe, -Attach rejoint un app.exe déjà ouvert.
+  # Chemin d'Onyx.exe à lancer. Sans -Exe, -Attach rejoint un Onyx.exe déjà ouvert.
   [string]$Exe,
   [switch]$Attach,
-  [string]$ProcessName = 'app',
+  [string]$ProcessName = 'Onyx',
   # Nom de la série, utilisé pour le dossier de sortie.
   [string]$Label = (Get-Date -Format 'yyyyMMdd-HHmmss'),
   [string]$OutDir = 'perf-out',
@@ -88,7 +88,7 @@ function Get-OnyxProcess {
     $script:launched = $true
     return $p
   }
-  if (-not $Attach) { throw 'Donner -Exe <chemin de app.exe> ou -Attach.' }
+  if (-not $Attach) { throw 'Donner -Exe <chemin d'Onyx.exe> ou -Attach.' }
   $found = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue)
   if ($found.Count -eq 0) { throw "Aucun processus '$ProcessName' ouvert." }
   if ($found.Count -gt 1) { throw "Plusieurs '$ProcessName' ouverts : en garder un seul." }

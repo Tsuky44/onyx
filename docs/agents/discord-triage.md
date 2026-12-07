@@ -40,7 +40,7 @@ node scripts/discord/inbox.mjs
 
 La sortie est un JSON :
 
-- `forums` : les posts d'`aide`, `bugs` et `suggestions` où le dernier mot n'est pas au bot, avec tous leurs messages.
+- `forums` : les posts d'`aide`, `bugs`, `suggestions` (FR) et `help`, `bug-reports`, `feature-requests` (EN) où le dernier mot n'est pas au bot, avec tous leurs messages.
 - `channels` : les messages des salons de discussion depuis la dernière tournée, avec leur contexte. `botAlreadyReplied` dit si le bot a déjà répondu à ce message.
 - `generatedAt` : à garder pour l'étape 5.
 - `teamChannelId` : le salon privé de l'équipe, pour le compte rendu.
@@ -90,12 +90,12 @@ node scripts/discord/reply.mjs --channel <threadId ou channelId> --file <fichier
 ```
 
 - Dans un salon de discussion, ajoute `--reply-to <id du message>` pour répondre au bon message.
-- Dans un post de forum, `--channel` est le `threadId`. Ajoute `--tag "Corrigé"` ou `--tag "Besoin d'infos"` selon le tableau.
+- Dans un post de forum, `--channel` est le `threadId`. Ajoute `--tag "Corrigé"` / `"Besoin d'infos"` (forums FR) ou `--tag "Fixed"` / `"Need info"` (forums EN) selon le tableau.
 - Le script ajoute lui-même la signature « Réponse automatique » et refuse un message de plus de 2000 caractères.
 
 Le ton :
 
-- En français, au tutoiement, court. La réponse d'abord, l'explication ensuite si elle sert.
+- Dans la langue du salon (français au tutoiement dans les salons FR ; anglais direct et naturel dans les salons EN ; langue du message dans les salons communs). Court : la réponse d'abord, l'explication ensuite si elle sert.
 - Donne la source quand elle aide : la version qui corrige, le chemin dans les réglages de l'app. Les numéros d'ADR et les noms de fichiers n'intéressent qu'un contributeur : garde-les pour `développement`.
 - Aucune date ni promesse sur une fonction à venir. Rien sur les prix au-delà de ce que dit le `README.md`.
 - Onyx est en « source disponible », jamais « open source ».

@@ -27,6 +27,9 @@ abstract interface class WatchPartyPlayer {
   /// reconstruction de session. C'est ce qui fait attendre les autres.
   bool get isLoading;
 
+  /// Pourquoi [isLoading], en clair : ce que le journal dit d'une attente.
+  String get loadingReason;
+
   /// Sa position est en transit (chargement, recherche qui se pose) : la
   /// comparer à la séance ferait corriger à contretemps.
   bool get isBusy;
@@ -104,6 +107,10 @@ class WatchPartySession extends ChangeNotifier {
   static const double _nudgeGain = 0.2;
   static const double _maxNudge = 0.08;
 
+  /// Après que le serveur a cessé d'attendre cet appareil (`lagging`), le
+  /// temps pendant lequel il ne redemande pas qu'on l'attende.
+  static const Duration _lagQuiet = Duration(seconds: 60);
+
   /// Délai minimal entre deux recherches automatiques, le temps qu'une
   /// recherche — parfois une reconstruction de session HLS — se pose.
   static const Duration _seekCooldown = Duration(seconds: 2);
@@ -158,6 +165,12 @@ class WatchPartySession extends ChangeNotifier {
   /// envoi perdu. Sans nouvel essai, un « je charge » perdu dans une coupure
   /// réseau n'était jamais redit : les autres continuaient sans attendre.
   Duration? _loadingRetryAt;
+
+  /// Pas de nouvelle attente demandée avant cet instant : le serveur vient de
+  /// cesser d'attendre cet appareil. Sans ce répit, un téléphone qui décroche
+  /// sans cesse (Galaxy S21, 2026-12-06) se redisait « en chargement » à
+  /// chaque hoquet, et l'hôte restait des minutes sur « En attente de… ».
+  Duration? _loadingQuietUntil;
 
   /// Des gestes locaux partis et pas encore confirmés. Tant qu'il y en a, la
   /// séance connue ici est en retard sur l'écran : la recaler dessus
@@ -325,7 +338,16 @@ class WatchPartySession extends ChangeNotifier {
       // partir ensemble.
       if (player.isReady && now - _loadingSince! < _loadingGrace) return;
       _loadingReported = true;
-      unawaited(_sendLoading(true, player.position));
+      final quietUntil = _loadingQuietUntil;
+      if (quietUntil != null && now < quietUntil) {
+        // Ce chargement-ci ne sera pas signalé du tout, même passé le répit :
+        // les autres continuent sans cet appareil, qui les rattrapera.
+        debugPrint('WatchParty: chargement non signalé '
+            '(${player.loadingReason}) — la séance vient de cesser de '
+            'nous attendre');
+        return;
+      }
+      unawaited(_sendLoading(true, player.position, player.loadingReason));
     } else {
       _loadingSince = null;
       _loadingReported = false;
@@ -333,7 +355,8 @@ class WatchPartySession extends ChangeNotifier {
     }
   }
 
-  Future<void> _sendLoading(bool loading, Duration? position) async {
+  Future<void> _sendLoading(bool loading, Duration? position,
+      [String? reason]) async {
     _loadingInFlight = true;
     final sent = _now;
     try {
@@ -347,7 +370,8 @@ class WatchPartySession extends ChangeNotifier {
       );
       _loadingRetryAt = null;
       debugPrint(loading
-          ? 'WatchParty: chargement signalé à ${position?.inSeconds}s'
+          ? 'WatchParty: chargement signalé à ${position?.inSeconds}s '
+              '($reason)'
           : 'WatchParty: de nouveau prêt');
       _acceptTimed(json, sent);
     } on DioException catch (e) {
@@ -450,17 +474,44 @@ class WatchPartySession extends ChangeNotifier {
     // ancien des deux ne doit pas défaire le plus récent.
     if (next.version < _snapshot.version) return;
     final changed = next.version > _snapshot.version;
+    _logWaiting(_snapshot, next);
     _snapshot = next;
     if (_localMediaChange != null &&
         next.mediaId == _localMediaChange!.mediaId) {
       _localMediaChange = null;
     }
     if (changed) {
+      _noteOwnLag(next.lastAction);
       _announce(next.lastAction);
       _reportLoading();
       _reconcile();
     }
     notifyListeners();
+  }
+
+  /// Qui la séance attend, au journal, à chaque fois que ça change : un
+  /// appareil figé par l'attente des autres ne laissait aucune trace.
+  void _logWaiting(WatchPartySnapshot before, WatchPartySnapshot after) {
+    if (before.waitingForYou == after.waitingForYou &&
+        listEquals(before.waitingFor, after.waitingFor)) {
+      return;
+    }
+    final who = [
+      ...after.waitingFor,
+      if (after.waitingForYou) 'cet appareil',
+    ];
+    debugPrint('WatchParty: attente — '
+        '${who.isEmpty ? 'personne' : who.join(', ')}');
+  }
+
+  /// Le serveur a cessé d'attendre cet appareil : il ne redemande pas qu'on
+  /// l'attende avant [_lagQuiet].
+  void _noteOwnLag(WatchPartyAction? action) {
+    if (action == null || action.version <= _announcedVersion) return;
+    if (action.kind != 'lagging' || !action.byYou) return;
+    _loadingQuietUntil = _now + _lagQuiet;
+    debugPrint('WatchParty: la séance a cessé d’attendre cet appareil — '
+        'pas de nouvelle attente avant ${_lagQuiet.inSeconds} s');
   }
 
   void _announce(WatchPartyAction? action) {
@@ -526,6 +577,9 @@ class WatchPartySession extends ChangeNotifier {
     final wantPlaying =
         snap.playing && snap.waitingFor.isEmpty && !readyButHeld;
     if (player.isPlaying != wantPlaying) {
+      debugPrint('WatchParty: lecture '
+          '${wantPlaying ? 'relancée' : 'mise en pause'} par la séance '
+          '(${_heldBecause(snap, readyButHeld)})');
       unawaited(player.applyPlaying(wantPlaying));
     }
 
@@ -572,6 +626,15 @@ class WatchPartySession extends ChangeNotifier {
       _rateFactor = factor;
       unawaited(player.applyRateFactor(factor));
     }
+  }
+
+  static String _heldBecause(WatchPartySnapshot snap, bool readyButHeld) {
+    if (!snap.playing) return 'séance en pause';
+    if (snap.waitingFor.isNotEmpty) {
+      return 'attend ${snap.waitingFor.join(', ')}';
+    }
+    if (readyButHeld) return 'prêt, attend que la séance reparte';
+    return 'séance en lecture';
   }
 
   /// Chaque recalage par recherche, au journal : treize minutes de recalages

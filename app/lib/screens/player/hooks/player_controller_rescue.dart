@@ -4,23 +4,47 @@ part of 'use_player_controller.dart';
 /// l'attente sont dans [PlaybackRescue] ; ici, seulement ce que fait chaque
 /// échelon.
 extension PlayerControllerRescue on PlayerController {
-  PlaybackRescue _newRescue() => PlaybackRescue(
-        waiting: () => isBuffering,
-        // Avant la première image, c'est le délai de démarrage qui veille.
-        busy: () =>
-            !hasFirstFrame ||
-            isSwitchingQuality ||
-            _hlsSwapInFlight ||
-            (_cuts?.isRecovering ?? false),
-        positionSeconds: () => position.inSeconds,
-        alive: () => !_disposed,
-        run: _runRescue,
-        advancing: _shouldAdvance,
-        positionMs: () => position.inMilliseconds,
-        onFrozen: (seconds) => ClientLog.error(
-            'Player: lecture figée à ${seconds}s sans tampon — le moteur se '
-            'dit en lecture (${currentQuality ?? 'Direct Play'}), la position '
-            'ne bouge plus'),
+  PlaybackRescue _newRescue() {
+    final trace = StallTrace(
+      wanted: () => wantsPlay && hasFirstFrame && AppForeground.isVisible,
+      positionMs: () => position.inMilliseconds,
+      engine: _engineState,
+    );
+    final frames = LiveFrameProbe(
+      session: () => session,
+      visible: () => AppForeground.isVisible,
+    );
+    return PlaybackRescue(
+      waiting: () => isBuffering,
+      // Avant la première image, c'est le délai de démarrage qui veille.
+      busy: () =>
+          !hasFirstFrame ||
+          isSwitchingQuality ||
+          _hlsSwapInFlight ||
+          (_cuts?.isRecovering ?? false),
+      positionSeconds: () => position.inSeconds,
+      alive: () => !_disposed,
+      run: _runRescue,
+      advancing: _shouldAdvance,
+      positionMs: () => position.inMilliseconds,
+      frames: frames.read,
+      onSample: trace.sample,
+      onFrozen: (seconds) => ClientLog.error(
+          'Player: lecture figée à ${seconds}s sans tampon — le moteur se '
+          'dit en lecture (${currentQuality ?? 'Direct Play'}), '
+          '${(_rescue?.isFrozenUnderRunningClock ?? false) ? 'la position avance mais aucune image ne s’affiche' : 'la position ne bouge plus'}'),
+    );
+  }
+
+  /// L'état du moteur en clair, pour [StallTrace] : ce qu'il dit de lui-même,
+  /// et non ce qu'on lui a demandé.
+  String _engineState() => StallTrace.describeEngine(
+        playing: session.isPlaying,
+        buffering: session.isBuffering,
+        reopening: isSwitchingQuality,
+        frozen: isPlaybackFrozen,
+        ahead: session.bufferedAhead,
+        source: currentQuality ?? 'Direct Play',
       );
 
   /// La lecture se dit en cours mais ne défile plus. La séance partagée la
