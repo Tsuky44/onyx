@@ -23,7 +23,7 @@ Pendant la tâche, suis la règle « travail silencieux, récap final » du `CLA
    Un changement de contrat d'API touche les deux côtés : charge server.md et app.md, puis fais évoluer le modèle Go et le modèle Dart dans le même changement.
 3. **Implémenter** en suivant la référence et les règles transverses ci-dessous.
 4. **Vérifier.** La CI (`.github/workflows/ci.yml`) lance `go vet`, `go test -race`, `flutter analyze` et `flutter test`, et bloque la publication d'une image ou d'une version s'ils sont rouges. Elle ne passe qu'après le push : vérifie en local avant.
-   - Serveur, dans `server/` : `gofmt -l .` ne doit rien afficher, puis `go vet ./...` et `go test ./...`.
+   - Serveur, dans `server/` : `"$(go env GOROOT)/bin/gofmt" -l .` ne doit rien afficher, puis `go vet ./...` et `go test ./...`. Pas le `gofmt` du PATH : s'il est plus ancien que le Go de `go.mod`, il aligne autrement les tables (`i18n/en.go`) et la CI, qui prend le Go de `go.mod`, refuse ce qu'il a validé (deux releases échouées le 2026-12-07).
    - App, dans `app/` : `flutter analyze` sans nouveau problème dans les fichiers touchés, puis `flutter test` (d'abord le fichier ciblé, ensuite la suite complète).
    - UI : regarde l'écran tourner (skill `run`) en largeur téléphone et en largeur desktop, et au D-pad si l'écran est atteignable sur TV.
 
