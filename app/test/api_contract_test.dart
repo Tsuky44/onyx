@@ -472,6 +472,7 @@ void main() {
     expect(answer.serverOnly, isTrue);
     expect(answer.notOnServer, isPositive);
     expect(answer.unresolved, isPositive);
+    expect(answer.alreadySeen, isPositive);
     expect(answer.remaining, isPositive);
     final title = answer.titles.single;
     expect(title.tmdbId, isPositive);

@@ -17,5 +17,6 @@
   "server_only": true,
   "not_on_server": 4,
   "unresolved": 5,
-  "remaining": 6
+  "already_seen": 6,
+  "remaining": 7
 }
