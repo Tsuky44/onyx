@@ -131,6 +131,17 @@ Ce que l'étude du code a montré depuis :
   exécuté hors téléphone.
   `pubspec.lock` est à régénérer par un `flutter pub get` (pas de Flutter sur le poste où ceci a
   été écrit).
+- Sur iOS, le SDK Google Cast (`SRGSSR/google-cast-sdk`) est épinglé en 4.8.4 dans les deux
+  `Package.resolved` de `app/ios/`. `flutter_chrome_cast` 1.5.0 se déclare pour iOS 15 et demande
+  le SDK « à partir de 4.8.4 » ; sans épingle, Xcode prend la 4.8.6, qui exige iOS 16, et refuse
+  de compiler (« The package product 'GoogleCast' requires minimum platform version 16.0 […] but
+  this target supports 15.0 », release du 2026-12-08). L'épingle saute le jour où le plugin se
+  déclare pour iOS 16.
+- Sur Android, l'app et ses modules compilent contre l'API 37 (`compileSdk = 37` dans
+  `app/android/app/build.gradle.kts`, même valeur forcée dans `app/android/build.gradle.kts`), et
+  non plus contre le 36 par défaut de Flutter 3.50 : `permission_handler_android` 14, tiré par le
+  paquet Cast, lit des symboles de l'API 37 et ne compilait pas (release du 2026-12-08).
+  `targetSdk` ne change pas.
 - Épinglé par `server/playbackauth/cast_test.go`, `server/handlers/playback_tickets_test.go`,
   `app/test/cast_playback_test.dart`, `cast_seek_test.dart` et `cast_sheet_test.dart`.
 

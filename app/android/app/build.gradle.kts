@@ -41,7 +41,12 @@ val storeBuild = dartDefines["STORE_BUILD"] == "true"
 
 android {
     namespace = "com.tsuky.onyx"
-    compileSdk = flutter.compileSdkVersion
+    // 37 et non `flutter.compileSdkVersion` (36 avec Flutter 3.50) :
+    // permission_handler_android 14 exige l'API 37 pour compiler, chez lui et
+    // chez l'app qui l'embarque. Ne change que les API visibles à la
+    // compilation ; `targetSdk`, lui, ne bouge pas. Même valeur que le
+    // forçage des modules dans ../build.gradle.kts.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

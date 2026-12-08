@@ -222,7 +222,9 @@ dependencies:
   # Sous 2.0 : la 2.0.0 n'applique plus le plugin Kotlin de Gradle, et
   # android/gradle.properties garde `android.builtInKotlin=false` (le piège
   # de mobile_scanner 7.4.1 plus haut). Plancher 1.5.0 : `startDiscovery`
-  # en balayage actif sur Android.
+  # en balayage actif sur Android. Sur iOS, son SDK Google Cast reste épinglé
+  # en 4.8.4 dans ios/**/Package.resolved : la 4.8.6 exige iOS 16 alors que le
+  # plugin se déclare pour iOS 15, et Xcode refuse de compiler.
   flutter_chrome_cast: '>=1.5.0 <2.0.0'
 
 # Les bibliothèques natives de media_kit, avec un FFmpeg complet. Les versions
