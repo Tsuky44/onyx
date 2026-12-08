@@ -13,6 +13,8 @@ import 'package:onyx/widgets/global/media_countdown.dart';
 import 'package:onyx/widgets/global/poster_card.dart';
 import 'package:provider/provider.dart';
 
+import 'support/notice_bench.dart';
+
 /// Un serveur qui rend le calendrier de la maquette, sans réseau. Les dates
 /// partent du 27 novembre 2026.
 class _CalendarServer extends ApiClient {
@@ -160,6 +162,8 @@ Widget _wrap(
 }
 
 void main() {
+  setUp(NoticeBench.reset);
+
   testWidgets('mobile (< 700 px) affiche l’Agenda, filtre et gère les suivis',
       (tester) async {
     final provider = await _loadedProvider();
@@ -190,7 +194,7 @@ void main() {
 
     await tester.tap(find.text('Ne plus suivre').first);
     await tester.pumpAndSettle();
-    expect(find.text('Retirée du calendrier'), findsOneWidget);
+    expect(NoticeBench.message, 'Retirée du calendrier');
   });
 
   testWidgets(
@@ -411,7 +415,7 @@ void main() {
     await tester.tap(find.text('Suivre'));
     await tester.pump();
     expect(find.text('Suivie'), findsOneWidget);
-    expect(find.text('Ajoutée au calendrier'), findsOneWidget);
+    expect(NoticeBench.message, 'Ajoutée au calendrier');
 
     await tester.tap(find.text('Voir dans le calendrier'));
     await tester.pump();

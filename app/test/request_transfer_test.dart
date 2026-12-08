@@ -16,6 +16,8 @@ import 'package:onyx/services/api_client.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
+
 /// Le suivi par release : ce que MediaHub lit chez sorraa de chaque release
 /// arrive jusqu'à la fiche, sur le parcours demandé, téléchargement, import,
 /// disponible.
@@ -97,6 +99,7 @@ Future<_Api> _pumpPanel(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(NoticeBench.reset);
 
   test('le suivi lit chaque release telle que MediaHub l’écrit', () {
     final progress = _example();
@@ -413,7 +416,7 @@ void main() {
       await tester.tap(find.text('Relancer l’import'));
       await tester.pump();
       expect(api.retried, [812]);
-      expect(find.text('Import relancé.'), findsOneWidget);
+      expect(NoticeBench.message, 'Import relancé.');
     });
 
     testWidgets('les autres comptes n’ont pas le bouton', (tester) async {

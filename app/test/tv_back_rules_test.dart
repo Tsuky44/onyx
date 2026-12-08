@@ -6,6 +6,7 @@ import 'package:onyx/tv/nav/tv_back.dart';
 import 'package:onyx/tv/nav/tv_focusable.dart';
 import 'package:onyx/tv/nav/tv_nav_engine.dart';
 
+import 'support/notice_bench.dart';
 import 'support/tv_nav_harness.dart';
 
 /// « État → effet du Retour », par plateforme et par voie (ADR-0110, phase 5).
@@ -340,6 +341,7 @@ class _Bench {
 }
 
 void main() {
+  setUp(NoticeBench.reset);
   var now = Duration.zero;
   setUp(() {
     now = Duration.zero;
@@ -388,7 +390,7 @@ void main() {
           expect(bench.systemPops, 0);
         case _Effect.toSystem:
           expect(nav.focusedLabel, before, reason: 'rien n’a bougé dans l’app');
-          expect(find.byType(SnackBar), findsNothing,
+          expect(NoticeBench.message, isNull,
               reason: 'pas de « appuyez de nouveau » : Menu n’est pas retenu');
           if (c.way != _Way.key) expect(bench.systemPops, 1);
           if (keyHandled != null) expect(keyHandled, isFalse);
@@ -443,8 +445,7 @@ void main() {
           .requestFocus();
       await TvNavHarness.settle(tester);
       await nav.back();
-      expect(find.text('Appuyez de nouveau sur Retour pour quitter'),
-          findsOneWidget);
+      expect(NoticeBench.message, 'Appuyez de nouveau sur Retour pour quitter');
     });
   });
 }

@@ -10,6 +10,7 @@ import '../../navigation/playback_launcher.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/home_provider.dart';
 import '../../screens/remote/tv_remote_screen.dart';
+import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
 import '../../theme/app_motion.dart';
 import '../../utils/on_screen.dart';
@@ -466,7 +467,6 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
   Future<void> _control(RemoteSession session, RemotePlayback play) async {
     final api = Provider.of<AuthProvider>(context, listen: false).apiClient;
     final navigator = Navigator.of(context, rootNavigator: true);
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final name = play.session.deviceName;
     try {
       final tvs = (await api.listRemoteDevices())
@@ -482,11 +482,11 @@ class _RemotePlaybackBannerState extends State<RemotePlaybackBanner>
       await session.connect(tv);
       unawaited(openTvRemote(navigator, session: session));
     } on RemoteSessionException catch (e) {
-      messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+      Notices.confirm(e.message, error: true);
     } catch (e) {
       debugPrint('RemotePlaybackBanner: piloter $name: $e');
-      messenger?.showSnackBar(SnackBar(
-          content: Text(tr('La connexion n’a pas abouti. Réessayez.'))));
+      Notices.confirm(tr('La connexion n’a pas abouti. Réessayez.'),
+          error: true);
     }
   }
 

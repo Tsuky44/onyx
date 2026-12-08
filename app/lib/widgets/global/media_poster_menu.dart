@@ -12,6 +12,7 @@ import '../../providers/library_provider.dart';
 import '../../providers/watch_lists_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/download_manager.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_icons.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/format.dart';
@@ -248,7 +249,6 @@ class _MediaPosterMenuRun {
     _Action action,
     Future<HomeMediaItem?>? resume,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final library = context.read<LibraryProvider>();
     final home = context.read<HomeProvider>();
     try {
@@ -278,12 +278,10 @@ class _MediaPosterMenuRun {
           if (_isShow) {
             final changed = await library.setShowWatched(media.id, target);
             final plural = changed > 1 ? 's' : '';
-            messenger.showSnackBar(SnackBar(
-              content: Text(target
-                  ? tr('{0} épisode{1} marqué{2} vu{3}',
-                      [changed, plural, plural, plural])
-                  : tr('Série marquée non vue')),
-            ));
+            Notices.confirm(target
+                ? tr('{0} épisode{1} marqué{2} vu{3}',
+                    [changed, plural, plural, plural])
+                : tr('Série marquée non vue'));
           } else {
             await library.setMediaWatched(media.id, target);
           }
@@ -292,9 +290,7 @@ class _MediaPosterMenuRun {
           _download?.value();
       }
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('Action impossible : {0}', [e]))),
-      );
+      Notices.confirm(tr('Action impossible : {0}', [e]), error: true);
     }
   }
 }

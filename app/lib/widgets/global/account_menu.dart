@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/retro_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
 import '../../screens/retro/home/retro_ring.dart';
 import '../../screens/retro/retro_screen.dart';
@@ -118,10 +119,8 @@ class _AccountMenuState extends State<AccountMenu> {
         if (account.id == auth.activeServer?.id) return;
         final ok = await auth.switchServer(account.id);
         if (ok || !mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(auth.errorMessage ?? tr('Bascule impossible.')),
-          backgroundColor: AppColors.error,
-        ));
+        Notices.confirm(auth.errorMessage ?? tr('Bascule impossible.'),
+            error: true);
       case AccountMenuAction.addProfile:
         final server = auth.activeServer;
         if (server != null) await addUserAndSwitch(navigator, auth, server);

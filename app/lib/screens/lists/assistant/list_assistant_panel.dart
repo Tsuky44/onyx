@@ -5,6 +5,7 @@ import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
 import '../../../providers/media_requests_provider.dart';
 import '../../../providers/watch_lists_provider.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
@@ -12,7 +13,6 @@ import '../../../theme/app_type.dart';
 import '../../../widgets/global/assistant/assistant_chat.dart';
 import '../../../widgets/global/assistant/assistant_countdown.dart';
 import '../../../widgets/global/assistant/assistant_wait.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import '../../requests/request_availability.dart';
 import 'list_assistant_proposal.dart';
 import 'list_assistant_session.dart';
@@ -117,12 +117,12 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
 
   Future<void> _apply(AssistantProposal proposal) async {
     final error = await _session.apply(proposal);
-    if (error != null && mounted) showOnyxToast(context, error, error: true);
+    if (error != null && mounted) Notices.confirm(error, error: true);
   }
 
   Future<void> _undo(AssistantProposal proposal) async {
     final error = await _session.undo(proposal);
-    if (error != null && mounted) showOnyxToast(context, error, error: true);
+    if (error != null && mounted) Notices.confirm(error, error: true);
   }
 
   /// Demande les films que l'ajout a mis dans la liste sans que le serveur
@@ -143,8 +143,7 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
     if (!mounted) return;
     if (sent > 0) _session.markRequested(proposal);
     final failed = titles.length - sent;
-    showOnyxToast(
-      context,
+    Notices.confirm(
       failed == 0
           ? trPlural(sent, '{0} film demandé', '{0} films demandés')
           : trPlural(failed, '{0} demande a échoué', '{0} demandes ont échoué'),

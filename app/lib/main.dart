@@ -26,6 +26,8 @@ import 'services/downloads/download_keep_alive.dart';
 import 'services/dns_warmup.dart';
 import 'services/download_preferences.dart';
 import 'services/network_status.dart';
+import 'services/notices/notice_anchor.dart';
+import 'services/notices/notices.dart';
 import 'services/new_episodes/new_episode_alerts.dart';
 import 'services/notifications/onyx_notifications.dart';
 import 'services/server_reachability.dart';
@@ -78,6 +80,7 @@ import 'theme/lite_mode.dart';
 import 'desktop_window.dart';
 import 'widgets/global/lite_mode_suggestion.dart';
 import 'widgets/global/middle_click_autoscroll.dart';
+import 'widgets/global/notices/notice_layer.dart';
 import 'widgets/global/smooth_wheel_scroll.dart';
 import 'widgets/global/resume_preview/hover_preview_preference.dart';
 import 'l10n/app_language.dart';
@@ -136,10 +139,6 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Les messages qui ne viennent d'aucun écran : la télé pilotée perdue.
-final GlobalKey<ScaffoldMessengerState> rootMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
-
 /// The mouse's back side button does what the system back does: close the
 /// dialog, the player or the page on top.
 ///
@@ -154,6 +153,13 @@ void _handleMouseBackButton(PointerDownEvent event) {
     return;
   }
   rootNavigatorKey.currentState?.maybePop();
+}
+
+/// Chaque appui de l'app, avant qu'un widget ne le prenne : la réponse à un
+/// geste naît de là où il a eu lieu (voir [NoticeAnchor]).
+void _handlePointerDown(PointerDownEvent event) {
+  NoticeAnchor.notePointer(event.position);
+  _handleMouseBackButton(event);
 }
 
 Future<void> _configureSystemUi() async {
@@ -336,8 +342,11 @@ void main() async {
   // lectures y partent.
   final remoteSession = RemoteSession.install(authProvider);
   installTvPlayback(remoteSession);
-  remoteSession.messages.listen((message) => rootMessengerKey.currentState
-      ?.showSnackBar(SnackBar(content: Text(message))));
+  // Une perte de la télé arrive sans geste : elle va dans la cloche (ADR
+  // 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+  remoteSession.messages.listen(
+      (message) => Notices.announce(message, tone: NoticeTone.warning));
+  NoticeAnchor.watchFocus();
 
   // Les réglages de lecture suivent le compte (ADR-0043) : dès qu'on sait qui
   // est connecté, et sur quel serveur, l'appareil s'aligne sur lui. La clé ne
@@ -350,6 +359,9 @@ void main() async {
         : null;
     if (account == playbackPreferencesAccount) return;
     playbackPreferencesAccount = account;
+    // La cloche suit le compte, comme les réglages de lecture : deux
+    // personnes d'un foyer se succèdent sur la même télé.
+    unawaited(NoticeCenter.instance.useAccount(account));
     if (account == null) {
       PlaybackPreferencesStorage.unbindAccount();
     } else {
@@ -571,7 +583,6 @@ class OnyxApp extends StatelessWidget {
                   dpad: dpad,
                   child: MaterialApp(
                     navigatorKey: rootNavigatorKey,
-                    scaffoldMessengerKey: rootMessengerKey,
                     title: 'Onyx',
                     debugShowCheckedModeBanner: false,
                     // Les textes de Material dans la langue de l'app ; une
@@ -646,19 +657,29 @@ class OnyxApp extends StatelessWidget {
                           child: BackgroundMotionGate(
                         child: Listener(
                           behavior: HitTestBehavior.translucent,
-                          onPointerDown: _handleMouseBackButton,
-                          child: Column(
+                          onPointerDown: _handlePointerDown,
+                          // Les messages au-dessus de toutes les routes,
+                          // dialogues compris (ADR
+                          // 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+                          child: Stack(
+                            fit: StackFit.expand,
                             children: [
-                              if (useDesktopCaptionBar)
-                                const DesktopCaptionSlot(),
-                              Expanded(
-                                child: CaptionBarPeek(
-                                  child: ColoredBox(
-                                    color: AppColors.background,
-                                    child: child ?? const SizedBox.shrink(),
+                              Column(
+                                children: [
+                                  if (useDesktopCaptionBar)
+                                    const DesktopCaptionSlot(),
+                                  Expanded(
+                                    child: CaptionBarPeek(
+                                      child: ColoredBox(
+                                        color: AppColors.background,
+                                        child:
+                                            child ?? const SizedBox.shrink(),
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
+                              const Positioned.fill(child: NoticeLayer()),
                             ],
                           ),
                         ),

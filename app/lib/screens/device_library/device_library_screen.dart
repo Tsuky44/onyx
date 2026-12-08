@@ -7,6 +7,7 @@ import '../../l10n/tr.dart';
 import '../../models/device_video.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../services/device_library/device_library.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -64,16 +65,6 @@ class _DeviceLibraryScreenState extends State<DeviceLibraryScreen>
     if (mounted) setState(() {});
   }
 
-  void _toast(String message, {bool error = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? AppColors.error : null,
-      ),
-    );
-  }
-
   Future<void> _addFolder() async {
     final String? path;
     try {
@@ -81,12 +72,13 @@ class _DeviceLibraryScreenState extends State<DeviceLibraryScreen>
         dialogTitle: tr('Choisir un dossier de vidéos'),
       );
     } catch (e) {
-      _toast(tr('Le sélecteur de dossier n’a pas pu s’ouvrir.'), error: true);
+      Notices.confirm(tr('Le sélecteur de dossier n’a pas pu s’ouvrir.'),
+          error: true);
       return;
     }
     if (path == null) return;
     if (!await _library.addFolder(path)) {
-      _toast(
+      Notices.confirm(
         tr('Ce dossier n’est pas lisible : autorisez l’accès aux vidéos.'),
         error: true,
       );
@@ -103,7 +95,8 @@ class _DeviceLibraryScreenState extends State<DeviceLibraryScreen>
         ],
       );
     } catch (e) {
-      _toast(tr('Le sélecteur de fichiers n’a pas pu s’ouvrir.'), error: true);
+      Notices.confirm(tr('Le sélecteur de fichiers n’a pas pu s’ouvrir.'),
+          error: true);
       return;
     }
     final paths = [
@@ -113,7 +106,7 @@ class _DeviceLibraryScreenState extends State<DeviceLibraryScreen>
     if (paths.isEmpty) return;
     final count = await _library.importFiles(paths);
     if (count == 0) {
-      _toast(tr('Aucune vidéo n’a pu être importée.'), error: true);
+      Notices.confirm(tr('Aucune vidéo n’a pu être importée.'), error: true);
     }
   }
 

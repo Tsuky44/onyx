@@ -5,6 +5,7 @@ import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../services/api_client.dart';
 import '../../services/client_log.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -48,7 +49,6 @@ class PosterPickerSheet extends StatefulWidget {
     required ApiClient api,
     required Media media,
   }) async {
-    final messenger = ScaffoldMessenger.of(context);
     // Une grille d'affiches ne tient pas dans un panneau collé à un bouton :
     // sur grand écran, un panneau centré (ADR-0131).
     final choice = await showAdaptivePanel<_PosterChoice>(
@@ -64,17 +64,14 @@ class PosterPickerSheet extends StatefulWidget {
           await api.setMediaPoster(media.id, poster.url),
         _DefaultPoster() => await api.resetMediaPoster(media.id),
       };
-      messenger.showSnackBar(SnackBar(
-        content: Text(choice is _DefaultPoster
-            ? tr('Affiche par défaut rétablie')
-            : tr('Affiche mise à jour')),
-      ));
+      Notices.confirm(choice is _DefaultPoster
+          ? tr('Affiche par défaut rétablie')
+          : tr('Affiche mise à jour'));
       return updated;
     } catch (e) {
       ClientLog.error('Affiche de ${media.id} : $e');
-      messenger.showSnackBar(SnackBar(
-        content: Text(tr('Impossible d’enregistrer l’affiche. Réessayez.')),
-      ));
+      Notices.confirm(tr('Impossible d’enregistrer l’affiche. Réessayez.'),
+          error: true);
       return null;
     }
   }

@@ -5,8 +5,8 @@ import 'package:provider/provider.dart';
 import '../../l10n/tr.dart';
 import '../../models/server_account.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../services/server_registry.dart';
-import '../../theme/app_colors.dart';
 
 /// Les autres comptes de cet appareil qu'on peut lier à [account] : sur un
 /// autre serveur, et pas déjà liés.
@@ -111,22 +111,16 @@ Future<List<SuggestedServerOption>> loadSuggestedServers(ApiClient api) async {
 /// Lie deux comptes et dit où en est le lien.
 Future<void> linkAndReport(
     BuildContext context, String fromId, String toId) async {
-  final messenger = ScaffoldMessenger.of(context);
   final api = context.read<ApiClient>();
   try {
     final link = await api.linkAccounts(fromId, toId);
-    messenger.showSnackBar(SnackBar(
-      content: Text(link.isActive
-          ? tr('Comptes liés. Les serveurs se transmettent désormais votre '
-              'progression.')
-          : tr('Lien demandé. Il sera actif dès que les administrateurs des '
-              'deux serveurs l’auront accepté.')),
-    ));
+    Notices.confirm(link.isActive
+        ? tr('Comptes liés. Les serveurs se transmettent désormais votre '
+            'progression.')
+        : tr('Lien demandé. Il sera actif dès que les administrateurs des '
+            'deux serveurs l’auront accepté.'));
   } catch (e) {
-    messenger.showSnackBar(SnackBar(
-      content: Text(serverErrorText(e)),
-      backgroundColor: AppColors.error,
-    ));
+    Notices.confirm(serverErrorText(e), error: true);
   }
 }
 

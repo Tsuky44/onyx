@@ -9,6 +9,7 @@ import '../models/models.dart';
 import '../screens/library/movie_detail_screen.dart';
 import '../screens/library/show_detail_screen.dart';
 import '../services/api_client.dart';
+import '../services/notices/notices.dart';
 
 /// Le lien `onyx://play?tmdbId=ID&type=movie|tv` : « Lire sur Onyx » depuis
 /// MediaHub (ADR-0091).
@@ -55,14 +56,13 @@ abstract final class PlayLink {
 
   /// La fiche à ouvrir avec la lecture lancée, oubliée aussitôt. Null quand
   /// rien n'attend, ou que la bibliothèque n'a pas le titre (dit à l'écran).
-  static Future<Route<void>?> takeRoute(
-      ApiClient api, ScaffoldMessengerState? messenger) async {
+  static Future<Route<void>?> takeRoute(ApiClient api) async {
     final target = pending.value;
     pending.value = null;
     if (target == null) return null;
     final (type, tmdbId) = target;
     final route = await routeForTmdb(api, type, tmdbId);
-    if (route == null) notFound(messenger);
+    if (route == null) notFound();
     return route;
   }
 
@@ -83,10 +83,8 @@ abstract final class PlayLink {
   }
 
   /// Dit à l'écran que la lecture n'a pas pu être lancée.
-  static void notFound(ScaffoldMessengerState? messenger) {
-    messenger?.showSnackBar(
-      SnackBar(content: Text(tr('Ce titre n’est pas dans ta bibliothèque'))),
-    );
+  static void notFound() {
+    Notices.confirm(tr('Ce titre n’est pas dans ta bibliothèque'), error: true);
   }
 
   /// La fiche de [id], qui lance la lecture dès qu'elle sait quoi lire. Avec

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/server_account.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../services/server_registry.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_type.dart';
@@ -72,10 +73,8 @@ class _UserChoiceScreenState extends State<UserChoiceScreen> {
       Navigator.of(context).pop();
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(auth.errorMessage ?? tr('Bascule impossible.')),
-      backgroundColor: AppColors.error,
-    ));
+    Notices.confirm(auth.errorMessage ?? tr('Bascule impossible.'),
+        error: true);
   }
 
   Future<void> _editAvatar(ServerAccount account) async {

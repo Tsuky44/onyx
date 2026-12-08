@@ -10,6 +10,7 @@ import '../../../models/watch_list.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/watch_lists_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/notices/notices.dart';
 import '../../../services/unavailable_titles_search.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
@@ -19,7 +20,6 @@ import '../../../utils/responsive.dart';
 import '../../../widgets/global/adaptive_panel.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/onyx_menu.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import '../../player/widgets/onyx/onyx_capsule_button.dart';
 import '../../requests/request_availability.dart';
 import '../../requests/widgets/request_search_field.dart';
@@ -166,8 +166,8 @@ class _ListAddPanelState extends State<ListAddPanel> {
     } catch (error) {
       debugPrint('ListAddPanel: add refused: $error');
       if (mounted) {
-        showOnyxToast(
-            context, listErrorText(error, tr('Impossible d’ajouter ce titre.')),
+        Notices.confirm(
+            listErrorText(error, tr('Impossible d’ajouter ce titre.')),
             error: true);
       }
     } finally {
@@ -185,7 +185,7 @@ class _ListAddPanelState extends State<ListAddPanel> {
     } catch (error) {
       debugPrint('ListAddPanel: removal refused: $error');
       if (mounted) {
-        showOnyxToast(context,
+        Notices.confirm(
             listErrorText(error, tr('Impossible de retirer ce titre.')),
             error: true);
       }

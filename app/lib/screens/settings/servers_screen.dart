@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_deferred_keyboard.dart';
 import '../../utils/on_screen.dart';
@@ -85,15 +86,13 @@ class _ServersScreenState extends State<ServersScreen> with OnScreenState {
     await auth.refreshAccessRequests();
     _checking = false;
     if (!mounted || auth.pendingAccessRequests.length == before) return;
-    _toast(tr('Une demande d’accès a reçu une réponse.'));
+    // Le sondage, pas un geste : la réponse va dans la cloche.
+    Notices.announce(tr('Une demande d’accès a reçu une réponse.'));
   }
 
   void _toast(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: error ? AppColors.error : null,
-    ));
+    Notices.confirm(message, error: error);
   }
 
   Future<void> _switchTo(ServerAccount account) async {

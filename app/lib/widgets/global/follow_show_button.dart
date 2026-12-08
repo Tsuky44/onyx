@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../../l10n/tr.dart';
 import '../../models/media.dart';
 import '../../providers/calendar_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_icons.dart';
 import 'detail_hero.dart';
-import 'onyx_toast.dart';
 
 /// Pilule « + Suivre / ✓ Suivie » sur la fiche d'une série (variante 1 de la
 /// maquette). Pilote l'état en mémoire dans [CalendarProvider] en attendant le
@@ -39,11 +39,11 @@ class FollowShowButton extends StatelessWidget {
           nextAirDate: nextAirDate,
           nextCaption: nextAirCaption,
         );
-        showOnyxToast(
-          context,
+        Notices.confirm(
           nowFollowed
               ? tr('Ajoutée au calendrier')
               : tr('Retirée du calendrier'),
+          anchor: context,
         );
       },
     );

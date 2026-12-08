@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/tr.dart';
 import '../../models/watch_list.dart';
 import '../../providers/watch_lists_provider.dart';
-import '../../widgets/global/onyx_toast.dart';
+import '../../services/notices/notices.dart';
 import 'list_detail_view.dart';
 import 'widgets/list_section_dialogs.dart';
 
@@ -34,8 +34,7 @@ class ListSectionActions {
   void _fail(Object error, String what, String fallback) {
     debugPrint('ListSectionActions: $what failed: $error');
     if (_state.mounted) {
-      showOnyxToast(_state.context, listErrorText(error, fallback),
-          error: true);
+      Notices.confirm(listErrorText(error, fallback), error: true);
     }
   }
 
@@ -161,8 +160,7 @@ class ListSectionActions {
       return false;
     }
     if (!_state.mounted) return true;
-    showOnyxToast(
-      _state.context,
+    Notices.confirm(
       name == null
           ? trPlural(items.length, '{0} titre sorti de sa catégorie',
               '{0} titres sortis de leur catégorie')

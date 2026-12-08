@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_focus.dart';
 import '../../tv/tv_mode.dart';
@@ -160,9 +161,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Action impossible : {0}', [e]))),
-      );
+      Notices.confirm(tr('Action impossible : {0}', [e]), error: true);
     }
   }
 

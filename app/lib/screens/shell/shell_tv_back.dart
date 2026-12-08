@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/tr.dart';
+import '../../services/notices/notices.dart';
 import '../../tv/nav/onyx_dpad.dart' show TvNavScope;
 import '../../tv/nav/tv_back.dart';
 import '../../tv/tv_deferred_keyboard.dart';
@@ -87,12 +88,8 @@ class _ShellTvBackState extends State<ShellTvBack> {
       return;
     }
     _exitArmedAt = now;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(tr('Appuyez de nouveau sur Retour pour quitter')),
-        duration: _exitWindow,
-      ));
+    Notices.confirm(tr('Appuyez de nouveau sur Retour pour quitter'),
+        tone: NoticeTone.info, duration: _exitWindow);
   }
 
   @override

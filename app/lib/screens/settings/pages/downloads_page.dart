@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../services/download_manager.dart';
 import '../../../services/download_preferences.dart';
 import '../../../services/network_status.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/app_platform.dart';
@@ -132,14 +133,11 @@ class DownloadsPage extends StatelessWidget {
 
   Future<void> _deleteWatched(BuildContext context) async {
     final manager = context.read<DownloadManager>();
-    final messenger = ScaffoldMessenger.of(context);
     final deleted = await manager.deleteWatched();
-    messenger.showSnackBar(SnackBar(
-      content: Text(deleted == 0
-          ? tr('Aucun média vu à retirer')
-          : tr('{0} média{1}',
-              [deleted, deleted > 1 ? tr('s supprimés') : tr(' supprimé')])),
-    ));
+    Notices.confirm(deleted == 0
+        ? tr('Aucun média vu à retirer')
+        : tr('{0} média{1}',
+            [deleted, deleted > 1 ? tr('s supprimés') : tr(' supprimé')]));
   }
 }
 

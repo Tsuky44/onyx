@@ -25,6 +25,7 @@ import 'package:onyx/widgets/global/onyx_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
 import 'test_doubles.dart';
 
 /// Une liste se range par catégories et dans un ordre choisi à la main, et son
@@ -217,6 +218,7 @@ String _layout(WatchListDetail detail) => [
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(NoticeBench.reset);
 
   group('ranger sous les catégories', () {
     const sections = [
@@ -995,7 +997,7 @@ void main() {
 
       expect(server.requests,
           ['PUT /api/lists/2/items {"section_id":11,"item_ids":[5]}']);
-      expect(find.text('1 titre rangé dans « Phase 2 »'), findsOneWidget);
+      expect(NoticeBench.message, '1 titre rangé dans « Phase 2 »');
     });
 
     testWidgets('la sélection range plusieurs titres dans l’ordre de la liste',

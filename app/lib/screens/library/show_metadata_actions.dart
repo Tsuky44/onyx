@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../widgets/global/metadata_fix_sheet.dart';
 import 'release_folder_hint.dart';
 import '../../widgets/global/onyx_dialog.dart';
@@ -78,22 +79,16 @@ Future<void> redetectShowMetadata(
   );
   if (!confirmed || !context.mounted) return;
 
-  final messenger = ScaffoldMessenger.of(context);
   try {
     final updated = await api.redetectMediaMetadata(show.id);
     if (!context.mounted) return;
     await onUpdated(updated);
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Détection automatique terminée'))),
-    );
+    Notices.confirm(tr('Détection automatique terminée'));
   } catch (_) {
     if (!context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          tr('Détection impossible — essayez le choix manuel TMDB'),
-        ),
-      ),
+    Notices.confirm(
+      tr('Détection impossible — essayez le choix manuel TMDB'),
+      error: true,
     );
   }
 }
@@ -118,7 +113,6 @@ Future<void> rematchShowMetadata(
   );
   if (choice == null || !context.mounted) return;
 
-  final messenger = ScaffoldMessenger.of(context);
   try {
     final updated = await api.rematchMediaMetadata(
       show.id,
@@ -126,13 +120,9 @@ Future<void> rematchShowMetadata(
     );
     if (!context.mounted) return;
     await onUpdated(updated);
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Fiche série mise à jour'))),
-    );
+    Notices.confirm(tr('Fiche série mise à jour'));
   } catch (_) {
     if (!context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Impossible de mettre à jour la fiche'))),
-    );
+    Notices.confirm(tr('Impossible de mettre à jour la fiche'), error: true);
   }
 }

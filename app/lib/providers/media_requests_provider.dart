@@ -8,6 +8,7 @@ import '../models/request_catalog_filters.dart';
 import '../models/request_progress.dart';
 import '../models/request_release.dart';
 import '../services/api_client.dart';
+import '../services/notices/request_arrivals.dart';
 import '../l10n/tr.dart';
 
 class MediaRequestsProvider extends ChangeNotifier {
@@ -278,6 +279,7 @@ class MediaRequestsProvider extends ChangeNotifier {
       // d'elles est en route : sans changement, rien n'est à redessiner.
       final shown = _shownOf(requests);
       final changed = shown != _mineShown;
+      if (changed) announceRequestArrivals(_mine, requests);
       _mine = requests;
       _mineShown = shown;
       if (changed) notifyListeners();

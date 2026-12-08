@@ -8,6 +8,7 @@ import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/retro_provider.dart';
 import '../../services/hero_series_preview.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
@@ -104,9 +105,8 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted || _homeProvider == null) return;
     final completion = _homeProvider!.consumeCompletion();
     if (completion != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(completion.message)),
-      );
+      // Un travail de fond fini tout seul : la cloche en garde la trace.
+      Notices.announce(completion.message, tone: NoticeTone.success);
       if (completion.refreshesLibrary) {
         final library = Provider.of<LibraryProvider>(context, listen: false);
         library.loadShows();

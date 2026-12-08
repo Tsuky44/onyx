@@ -492,6 +492,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Tous les titres': 'All titles',
   'Tout cocher': 'Select all',
   'Tout décocher': 'Clear all',
+  'Ta demande est arrivée sur le serveur.':
+      'Your request has arrived on the server.',
   'Tout effacer': 'Clear all',
   'Toutes les dates': 'All dates',
   'Toutes les durées': 'Any runtime',
@@ -1186,6 +1188,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Un épisode vient de sortir pour une série que vous suivez.':
       'An episode has just been released for a series you follow.',
   'Notifications': 'Notifications',
+  'Notifications, {0} non lues': 'Notifications, {0} unread',
   'Une notification quand un épisode sort pour une série que vous suivez, sur tous vos serveurs. L’appareil les interroge de temps en temps, même app fermée.':
       'A notification when an episode is released for a series you follow, on all your servers. The device checks them from time to time, even with the app closed.',
   'Les notifications d’Onyx sont bloquées dans les réglages du système.':
@@ -1397,6 +1400,7 @@ const Map<String, String> kEnglish = <String, String>{
       'Nothing is downloaded unless you ask for it.',
   'Rien n’a été gardé de ce serveur : reconnectez-vous.':
       'Nothing was kept from this server: please sign in again.',
+  'Rien de nouveau pour l’instant.': 'Nothing new for now.',
   'Rien pour l’instant : l’historique se remplit à chaque lecture.':
       'Nothing yet: the history fills up with each playback.',
   'Rien pour l’instant. Reproduisez le problème, puis revenez ici.':
@@ -1815,6 +1819,10 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} en attente': '{0} waiting',
   '{0} erreur{1} sur {2} ligne{3}.': '{0} error{1} in {2} line{3}.',
   '{0} est connecté à votre compte.': '{0} is connected to your account.',
+  '{0} est disponible': '{0} is available',
+  '{0} nouvelles notifications': '{0} new notifications',
+  '{0} notifications pendant ta lecture':
+      '{0} notifications while you were watching',
   '{0} fiche{1} à vérifier': '{0} item{1} to review',
   '{0} films · {1} séries · {2} épisodes':
       '{0} movies · {1} TV shows · {2} episodes',

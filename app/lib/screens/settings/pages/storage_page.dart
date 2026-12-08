@@ -6,12 +6,12 @@ import 'package:provider/provider.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/storage_admin.dart';
 import '../../../services/api_client.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../tv/tv_mode.dart';
 import '../../../tv/tv_touchpad_pace.dart';
 import '../../../widgets/global/onyx_dialog.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import '../storage/storage_browser.dart';
 import '../storage/storage_bulk_delete.dart';
 import '../storage/storage_bulk_sheet.dart';
@@ -189,7 +189,6 @@ class _AccountStorageState extends State<_AccountStorage> {
   }
 
   Future<void> _deleteOne(StorageItem item) async {
-    final messenger = ScaffoldMessenger.of(context);
     final report = await confirmStorageDelete(
       context,
       item: item,
@@ -201,9 +200,7 @@ class _AccountStorageState extends State<_AccountStorage> {
     );
     if (report == null) return;
     _forget(item.id);
-    if (messenger.mounted) {
-      showOnyxToastOn(messenger, storageDeletedText(report));
-    }
+    Notices.confirm(storageDeletedText(report));
   }
 
   Future<void> _deleteSelection() async {
@@ -212,7 +209,7 @@ class _AccountStorageState extends State<_AccountStorage> {
     // Le bouton est déjà grisé : ceci vaut pour qui arriverait autrement.
     final blocked = _browser.selectionBlock;
     if (blocked != null) {
-      showOnyxToast(context, blocked, error: true);
+      Notices.confirm(blocked, error: true);
       return;
     }
     await showStorageBulkDelete(

@@ -14,6 +14,8 @@ import 'package:onyx/widgets/global/onyx_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
+
 /// « Mes demandes » montre ce que le compte a demandé et où ça en est, en
 /// lots rendus par le serveur depuis MediaHub ou OnyxHub (ADR-0073, ADR-0089).
 
@@ -70,6 +72,7 @@ const _moderator = RequestAccess(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(NoticeBench.reset);
 
   test('lit une demande au format d’OnyxHub', () {
     final request = MyRequest.fromJson({
@@ -820,7 +823,7 @@ void main() {
       expect(api.withdrawn.single, [40, 41]);
       // Ce n'est pas une décision de modération.
       expect(api.moderated, isEmpty);
-      expect(find.text('Demande supprimée.'), findsOneWidget);
+      expect(NoticeBench.message, 'Demande supprimée.');
     });
 
     // Sur un bureau, la liste repartait de son début à chaque suppression :

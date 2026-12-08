@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../services/download_manager.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
@@ -127,7 +128,6 @@ class DownloadsHeader extends StatelessWidget {
 
   Future<void> _deleteWatched(BuildContext context, int count) async {
     final manager = context.read<DownloadManager>();
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showOnyxConfirm(
       context,
       title: tr('Supprimer les médias vus ?'),
@@ -142,10 +142,8 @@ class DownloadsHeader extends StatelessWidget {
     );
     if (!confirmed) return;
     final deleted = await manager.deleteWatched();
-    messenger.showSnackBar(SnackBar(
-      content: Text(trPlural(
-          deleted, '{0} élément supprimé', '{0} éléments supprimés')),
-    ));
+    Notices.confirm(
+        trPlural(deleted, '{0} élément supprimé', '{0} éléments supprimés'));
   }
 }
 

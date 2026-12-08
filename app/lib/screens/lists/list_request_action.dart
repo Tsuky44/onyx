@@ -5,11 +5,11 @@ import '../../l10n/tr.dart';
 import '../../models/watch_list.dart';
 import '../../models/watch_list_request.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 import '../../widgets/global/onyx_dialog.dart';
-import '../../widgets/global/onyx_toast.dart';
 import 'list_section_actions.dart' show listErrorText;
 
 /// « Demander les titres… » d'une liste (ADR
@@ -29,33 +29,32 @@ Future<void> requestListTitles(
   final scope = await _askScope(context, list, items.length, missing);
   if (scope == null || !context.mounted) return;
   final api = context.read<ApiClient>();
-  final messenger = ScaffoldMessenger.of(context);
   final sending =
       scope == WatchListRequestScope.missing ? missing : items.length;
   // Une longue liste prend du temps : le compte sait que c'est parti, et peut
-  // quitter l'écran, le récapitulatif viendra en bandeau.
-  showOnyxToastOn(
-    messenger,
+  // quitter l'écran, le récapitulatif ira alors dans la cloche.
+  final waiting = Notices.confirm(
     trPlural(sending, 'Demande de {0} titre en cours…',
         'Demande de {0} titres en cours…'),
+    tone: NoticeTone.info,
     duration: const Duration(minutes: 5),
   );
   WatchListRequestResult result;
   try {
     result = await api.requestWatchList(list.id, scope);
   } catch (e) {
+    Notices.dismiss(waiting);
     debugPrint('requestListTitles: $e');
-    showOnyxToastOn(
-      messenger,
+    Notices.confirm(
       listErrorText(e, tr('Les demandes n’ont pas pu partir. Réessayez.')),
       error: true,
     );
     return;
   }
-  messenger.hideCurrentSnackBar();
+  Notices.dismiss(waiting);
   if (!context.mounted) {
-    showOnyxToastOn(messenger, listRequestSummary(result),
-        error: result.failed > 0);
+    Notices.announce(listRequestSummary(result),
+        tone: result.failed > 0 ? NoticeTone.error : NoticeTone.success);
     return;
   }
   await showOnyxDialog<void>(

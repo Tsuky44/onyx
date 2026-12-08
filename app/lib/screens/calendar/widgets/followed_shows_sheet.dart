@@ -4,12 +4,12 @@ import 'package:provider/provider.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/calendar.dart';
 import '../../../providers/calendar_provider.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/global/empty_state.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import 'calendar_shared.dart';
 
 /// Ouvre le panneau « Gérer les séries suivies » en feuille sur mobile ou en
@@ -116,7 +116,7 @@ class _FollowedShowsContent extends StatelessWidget {
                     show: shows[index],
                     onRemove: () {
                       calendar.unfollowById(shows[index].id);
-                      showOnyxToast(context, tr('Retirée du calendrier'));
+                      Notices.confirm(tr('Retirée du calendrier'));
                     },
                   ),
                 ),

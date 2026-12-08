@@ -11,6 +11,7 @@ import '../../models/models.dart' show CastMember, MediaType;
 import '../../navigation/catalog_navigation.dart';
 import '../../navigation/play_link.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../providers/media_requests_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/nav/tv_region.dart';
@@ -273,8 +274,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           .read<MediaRequestsProvider>()
           .request(details, seasons: seasons);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr('Demande envoyée.'))));
+      Notices.confirm(tr('Demande envoyée.'));
       // La fiche se relit sur place : l'état « demandé » et la carte de suivi
       // y entrent sans repasser par l'écran d'attente. `_retry` la vidait
       // puis la reconstruisait, d'où la saccade et le retour en haut. Le
@@ -291,8 +291,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
         final message = data is Map && data['error'] is String
             ? data['error'] as String
             : tr('Impossible d’envoyer la demande.');
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        Notices.confirm(message, error: true);
         setState(() => _submitting = false);
       }
     }
@@ -305,7 +304,6 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     if (_launching) return;
     final api = context.read<ApiClient>();
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final type = details.mediaType == RequestMediaType.tv
         ? MediaType.show
         : MediaType.movie;
@@ -314,7 +312,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     if (!mounted) return;
     setState(() => _launching = false);
     if (route == null) {
-      PlayLink.notFound(messenger);
+      PlayLink.notFound();
       return;
     }
     unawaited(navigator.push(route));
@@ -325,8 +323,8 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
         'https://www.youtube.com/watch?v=${Uri.encodeQueryComponent(key)}';
     if (await openExternalUrl(url)) return;
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Ouvrez la bande-annonce : {0}', [url]))));
+      Notices.confirm(tr('Ouvrez la bande-annonce : {0}', [url]),
+          tone: NoticeTone.info);
     }
   }
 

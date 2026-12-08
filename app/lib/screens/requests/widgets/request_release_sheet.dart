@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/request_release.dart';
 import '../../../providers/media_requests_provider.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
@@ -110,7 +111,6 @@ class _RequestReleaseSheetState extends State<RequestReleaseSheet> {
   Future<void> _send(RequestRelease release) async {
     if (_sending != null || _sent.contains(release.id)) return;
     setState(() => _sending = release.id);
-    final messenger = ScaffoldMessenger.of(context);
     String message;
     try {
       await context
@@ -122,7 +122,8 @@ class _RequestReleaseSheetState extends State<RequestReleaseSheet> {
       message = _messageFor(error, tr('Impossible d’envoyer la release.'));
     }
     if (mounted) setState(() => _sending = null);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    // Seul un envoi réussi entre dans `_sent` : sinon, c'est un échec.
+    Notices.confirm(message, error: !_sent.contains(release.id));
   }
 
   /// Le message du compagnon quand il en donne un (en français, prêt à

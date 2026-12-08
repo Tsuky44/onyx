@@ -5,13 +5,13 @@ import 'package:provider/provider.dart';
 import '../../l10n/tr.dart';
 import '../../models/watch_list.dart';
 import '../../providers/watch_lists_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
 import 'adaptive_panel.dart';
 import 'add_to_list_panel_body.dart';
 import 'empty_state.dart';
-import 'onyx_toast.dart';
 import 'watch_list_editor_dialog.dart';
 
 /// Ouvre la feuille « Ajouter à une liste » pour [title] (ADR-0070).
@@ -76,7 +76,6 @@ class _AddToListSheetState extends State<AddToListSheet> {
   Future<void> _toggle(WatchList list) async {
     if (_pending.contains(list.id)) return;
     final provider = context.read<WatchListsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
     final wasIn = list.contains;
     _pending.add(list.id);
     // Coché ou décoché tout de suite ; -1 tient la place de l'élément que le
@@ -93,7 +92,7 @@ class _AddToListSheetState extends State<AddToListSheet> {
     } catch (e) {
       debugPrint('AddToListSheet: toggle ${list.id} failed: $e');
       if (mounted) _replace(list);
-      showOnyxToastOn(messenger, _errorText(e), error: true);
+      Notices.confirm(_errorText(e), error: true);
     } finally {
       _pending.remove(list.id);
     }
@@ -103,7 +102,6 @@ class _AddToListSheetState extends State<AddToListSheet> {
     final draft = await showWatchListEditor(context);
     if (draft == null || !mounted) return;
     final provider = context.read<WatchListsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final created = await provider.createList(
         name: draft.name,
@@ -132,7 +130,7 @@ class _AddToListSheetState extends State<AddToListSheet> {
       });
     } catch (e) {
       debugPrint('AddToListSheet: create failed: $e');
-      showOnyxToastOn(messenger, _errorText(e), error: true);
+      Notices.confirm(_errorText(e), error: true);
     }
   }
 

@@ -147,6 +147,12 @@ abstract final class AppIcons {
   static const IconData update =
       IconData(0xe028, fontFamily: _regular); // arrowCircleDown
 
+  // Les notifications : la cloche de la barre du haut, et le ton d'alerte
+  // d'un message (ADR 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+  static const IconData bell = IconData(0xe0ce, fontFamily: _regular); // bell
+  static const IconData warning =
+      IconData(0xe4e0, fontFamily: _regular); // warning
+
   // Fiches, personnes, métadonnées.
   static const IconData person = IconData(0xe4c2, fontFamily: _regular); // user
   static const IconData birthday =

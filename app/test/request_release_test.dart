@@ -11,6 +11,8 @@ import 'package:onyx/theme/app_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
+
 /// La recherche interactive des demandes (ADR-0098) : choisir soi-même la
 /// release d'une saison ou d'un épisode, quand le compagnon l'accorde.
 
@@ -135,6 +137,7 @@ Future<void> _pumpSheet(WidgetTester tester, _Api api) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(NoticeBench.reset);
 
   group('RequestRelease', () {
     test('lit une release de MediaHub, avec ses champs absents', () {
@@ -387,7 +390,7 @@ void main() {
       await tester.tap(find.byTooltip('Télécharger cette release'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Impossible d’envoyer la release.'), findsOneWidget);
+      expect(NoticeBench.message, 'Impossible d’envoyer la release.');
       expect(find.byTooltip('Télécharger cette release'), findsOneWidget);
     });
 

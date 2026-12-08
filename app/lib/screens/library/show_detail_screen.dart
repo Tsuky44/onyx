@@ -10,6 +10,7 @@ import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/media_details_cache.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/nav/tv_region.dart';
 import '../../tv/tv_mode.dart';
@@ -226,14 +227,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
     try {
       await library.requestSeasons(show: _show, seasonNumbers: seasonNumbers);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Demande envoyée.'))),
-      );
+      Notices.confirm(tr('Demande envoyée.'));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Impossible d’envoyer la demande.'))),
-      );
+      Notices.confirm(tr('Impossible d’envoyer la demande.'), error: true);
     } finally {
       if (mounted) setState(() => _requesting = false);
     }

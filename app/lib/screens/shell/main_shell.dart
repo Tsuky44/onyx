@@ -248,8 +248,7 @@ class _MainShellState extends State<MainShell> {
   Future<void> _openPlayLink() async {
     if (PlayLink.pending.value == null) return;
     final api = context.read<ApiClient>();
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final route = await PlayLink.takeRoute(api, messenger);
+    final route = await PlayLink.takeRoute(api);
     if (route == null || !mounted) return;
     // Une fiche ou un lecteur déjà ouvert cède la place au titre demandé.
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);

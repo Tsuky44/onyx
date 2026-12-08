@@ -8,6 +8,7 @@ import '../../models/models.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import '../../theme/app_icons.dart';
 import 'version_picker.dart';
@@ -85,7 +86,6 @@ Future<bool> setEpisodeWatched(
 ) async {
   final library = Provider.of<LibraryProvider>(context, listen: false);
   final home = Provider.of<HomeProvider>(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
   try {
     await library.setMediaWatched(episode.media.id, watched);
     await home.loadHome(silent: true);
@@ -94,9 +94,7 @@ Future<bool> setEpisodeWatched(
     await library.loadShows(silent: true);
     return true;
   } catch (_) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Impossible de mettre à jour le statut'))),
-    );
+    Notices.confirm(tr('Impossible de mettre à jour le statut'), error: true);
     return false;
   }
 }
@@ -113,7 +111,6 @@ Future<bool> setSeasonEpisodesWatched(
 ) async {
   final library = Provider.of<LibraryProvider>(context, listen: false);
   final home = Provider.of<HomeProvider>(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
   try {
     final changed = await library.setMediasWatched([
       for (final episode in episodes) episode.media.id,
@@ -121,25 +118,19 @@ Future<bool> setSeasonEpisodesWatched(
     await home.loadHome(silent: true);
     await library.loadShows(silent: true);
     final plural = changed > 1 ? 's' : '';
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          watched
-              ? tr('{0} épisode{1} marqué{2} vu{3}', [
-                  changed,
-                  plural,
-                  plural,
-                  plural,
-                ])
-              : tr('Saison marquée non vue'),
-        ),
-      ),
+    Notices.confirm(
+      watched
+          ? tr('{0} épisode{1} marqué{2} vu{3}', [
+              changed,
+              plural,
+              plural,
+              plural,
+            ])
+          : tr('Saison marquée non vue'),
     );
     return true;
   } catch (_) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Impossible de mettre à jour la saison'))),
-    );
+    Notices.confirm(tr('Impossible de mettre à jour la saison'), error: true);
     return false;
   }
 }
@@ -179,30 +170,23 @@ Future<bool> setShowEpisodesWatched(
   if (!confirmed || !context.mounted) return false;
   final library = Provider.of<LibraryProvider>(context, listen: false);
   final home = Provider.of<HomeProvider>(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
   try {
     final changed = await library.setShowWatched(show.id, watched);
     await home.loadHome(silent: true);
     final plural = changed > 1 ? 's' : '';
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          watched
-              ? tr('{0} épisode{1} marqué{2} vu{3}', [
-                  changed,
-                  plural,
-                  plural,
-                  plural,
-                ])
-              : tr('Série marquée non vue'),
-        ),
-      ),
+    Notices.confirm(
+      watched
+          ? tr('{0} épisode{1} marqué{2} vu{3}', [
+              changed,
+              plural,
+              plural,
+              plural,
+            ])
+          : tr('Série marquée non vue'),
     );
     return true;
   } catch (_) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Impossible de mettre à jour la série'))),
-    );
+    Notices.confirm(tr('Impossible de mettre à jour la série'), error: true);
     return false;
   }
 }

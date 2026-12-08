@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../navigation/playback_launcher.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../services/watch_party.dart';
 import '../../tv/tv_deferred_keyboard.dart';
 import '../../theme/app_type.dart';
@@ -36,12 +37,8 @@ Future<void> openJoinedWatchParty(
     // Le média de la séance n'est pas lisible sur ce compte : inutile d'y
     // rester, on ne pourrait rien y voir.
     await session.leave();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr('Ce média n’est pas disponible sur votre compte.')),
-      ),
-    );
+    Notices.confirm(tr('Ce média n’est pas disponible sur votre compte.'),
+        error: true);
     return;
   }
   // Le lecteur se recale à sa première image : partir d'ici suffit.

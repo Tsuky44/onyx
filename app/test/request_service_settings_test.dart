@@ -11,6 +11,7 @@ import 'package:onyx/services/api_client.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
 import 'test_doubles.dart';
 
 /// Le service de demandes se choisit dans Paramètres → Services : MediaHub,
@@ -125,6 +126,7 @@ Future<void> _typeKey(WidgetTester tester, String label, String key) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(NoticeBench.reset);
 
   test('une valeur inconnue ou absente se lit MediaHub', () {
     expect(RequestService.parse('jellyseerr'), RequestService.jellyseerr);
@@ -183,7 +185,7 @@ void main() {
       'mediahub_api_key': 'cle-jellyseerr',
       'request_service': 'jellyseerr',
     });
-    expect(find.text('Jellyseerr enregistré.'), findsOneWidget);
+    expect(NoticeBench.message, 'Jellyseerr enregistré.');
     expect(tester.widget<SettingsSegmentButton>(_chip('Jellyseerr')).selected, isTrue);
   });
 
