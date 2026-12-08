@@ -17,6 +17,7 @@ import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/media_details_cache.dart';
 import 'package:provider/provider.dart';
 
+import 'support/notice_bench.dart';
 import 'support/storage_bench.dart';
 
 // La page du gestionnaire de stockage : ce que l'on voit et ce qui part.
@@ -29,6 +30,7 @@ const _tablet = Size(800, 900);
 
 void main() {
   setUp(MediaDetailsCache.clear);
+  setUp(NoticeBench.reset);
 
   Future<StorageFakeApi> pump(
     WidgetTester tester, {
@@ -467,12 +469,7 @@ void main() {
       await tester.tap(deleteOf('Alien'));
       await tester.pump();
       expect(find.byType(StorageDeleteDialog), findsNothing);
-      expect(
-        find.descendant(
-            of: find.byType(SnackBar),
-            matching: find.text('Léa regarde ce contenu en ce moment')),
-        findsOneWidget,
-      );
+      expect(NoticeBench.message, 'Léa regarde ce contenu en ce moment');
       await tester.pumpAndSettle();
       expect(api.deletes, isEmpty);
     });
@@ -545,11 +542,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(shownTitles(tester), isNot(contains('Alien')));
-      expect(
-        find.descendant(
-            of: find.byType(SnackBar), matching: find.textContaining('libérés')),
-        findsOneWidget,
-      );
+      expect(NoticeBench.message, contains('libérés'));
       await tester.pumpAndSettle();
     });
 
@@ -720,8 +713,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
       expect(api.deletes, [(1, true)], reason: 'les suivants ne partent pas');
-      expect(find.text('Suppression interrompue : 1 sur 3 supprimés.'),
-          findsOneWidget);
+      expect(NoticeBench.message, 'Suppression interrompue : 1 sur 3 supprimés.');
       await tester.pumpAndSettle();
     });
 

@@ -10,9 +10,9 @@ import '../../../models/models.dart';
 import '../../../models/storage_admin.dart';
 import '../../../services/api_client.dart';
 import '../../../services/media_details_cache.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import '../widgets/settings_ui.dart'
     show BannerTone, SettingsBanner, SettingsLoading, settingsErrorText;
 import 'storage_delete_dialog.dart';
@@ -142,7 +142,6 @@ class StorageDetailViewState extends State<StorageDetailView> {
   Future<void> _delete({StorageSeason? season}) async {
     // Pris avant d'attendre : le volet peut se démonter pendant la suppression
     // (fenêtre rétrécie), et ce qui est supprimé doit quitter la liste.
-    final messenger = ScaffoldMessenger.of(context);
     final onDeleted = widget.onDeleted;
     final onSeasonDeleted = widget.onSeasonDeleted;
     final report = await confirmStorageDelete(
@@ -156,9 +155,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
       onFailed: widget.onFailed,
     );
     if (report == null) return;
-    if (messenger.mounted) {
-      showOnyxToastOn(messenger, storageDeletedText(report));
-    }
+    Notices.confirm(storageDeletedText(report));
     if (season == null) {
       onDeleted();
       return;

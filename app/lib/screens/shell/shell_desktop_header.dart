@@ -24,6 +24,7 @@ import '../../widgets/global/window_caption_buttons.dart';
 import 'desktop_header_search.dart';
 import 'shell_indexer_status.dart';
 import 'shell_tabs.dart';
+import '../../widgets/global/notices/notice_bell.dart';
 
 /// L'en-tête de verre des grands écrans : la marque, les onglets, la
 /// recherche et le compte.
@@ -156,6 +157,7 @@ class ShellDesktopHeader extends StatelessWidget {
             const RemotePlaybackDockButton(),
             const RemoteTvButton(),
             const AppDownloadButton(),
+            const NoticeBell(),
             AccountMenu(authProvider: authProvider),
             if (useDesktopCaptionBar) const _WindowControlsCluster(),
           ],

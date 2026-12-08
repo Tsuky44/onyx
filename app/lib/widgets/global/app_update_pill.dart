@@ -276,6 +276,12 @@ class _Arrival extends StatelessWidget {
 
 /// Le bleu qui remplit la forme de gauche à droite. Son bord est arrondi et
 /// respire tant qu'il avance ; pleine ou vide, la forme n'a plus de bord.
+///
+/// C'est l'accent en dégradé (« Comète », choisie sur prototype) : presque
+/// éteint à gauche, lumineux vers le front. Le dégradé s'étire avec la
+/// marée, si bien que le point le plus clair est toujours là où on lit
+/// l'avancement. Même à son plus clair, le texte posé dessus garde plus de
+/// 6:1 de contraste.
 class _TidePainter extends CustomPainter {
   _TidePainter({required this.level, required this.alive})
       : super(repaint: alive);
@@ -286,24 +292,34 @@ class _TidePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (level <= 0) return;
-    final paint = Paint()..color = AppColors.updateTide;
     if (level >= 1) {
-      canvas.drawRect(Offset.zero & size, paint);
+      final full = Offset.zero & size;
+      canvas.drawRect(full, _paintOver(full));
       return;
     }
     final breath =
         alive.isAnimating ? 3 * math.sin(alive.value * 2 * math.pi * 3) : 0.0;
     final edge = math.max(0.0, level * size.width + breath);
+    if (edge <= 0) return;
     final round = Radius.circular(math.min(size.height / 2, edge));
+    final tide = Rect.fromLTWH(0, 0, edge, size.height);
     canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        Rect.fromLTWH(0, 0, edge, size.height),
-        topRight: round,
-        bottomRight: round,
-      ),
-      paint,
+      RRect.fromRectAndCorners(tide, topRight: round, bottomRight: round),
+      _paintOver(tide),
     );
   }
+
+  /// Le dégradé tendu sur [tide] : sa queue à gauche, sa tête au front.
+  Paint _paintOver(Rect tide) => Paint()
+    ..shader = LinearGradient(
+      colors: [
+        AppColors.accent.withValues(alpha: _tail),
+        AppColors.accent.withValues(alpha: _head),
+      ],
+    ).createShader(tide);
+
+  static const _tail = 0.08;
+  static const _head = 0.6;
 
   @override
   bool shouldRepaint(_TidePainter oldDelegate) => oldDelegate.level != level;

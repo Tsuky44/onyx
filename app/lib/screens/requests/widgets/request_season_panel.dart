@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../models/media_request.dart';
 import '../../../models/request_release.dart';
 import '../../../providers/media_requests_provider.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
@@ -137,18 +138,12 @@ class _RequestSeasonPanelState extends State<RequestSeasonPanel>
         seasons: [widget.season.number],
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr('Demande envoyée pour la saison {0}.', [widget.season.number]),
-          ),
-        ),
+      Notices.confirm(
+        tr('Demande envoyée pour la saison {0}.', [widget.season.number]),
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Impossible d’envoyer la demande.'))),
-      );
+      Notices.confirm(tr('Impossible d’envoyer la demande.'), error: true);
     } finally {
       if (mounted) setState(() => _requesting = false);
     }

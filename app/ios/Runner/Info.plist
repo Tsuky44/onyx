@@ -54,6 +54,8 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_http._tcp</string>
+		<string>_googlecast._tcp</string>
+		<string>_CC1AD845._googlecast._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera is used to scan the QR code shown on your TV to pair it.</string>
@@ -62,7 +64,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>Onyx reads the phone's tilt to flip the video when you turn the phone over.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Onyx looks for your media server on the local network and reads your files from it.</string>
+	<string>Onyx looks for your media server and for Chromecast devices on the local network, to read your files and play them on your TV.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

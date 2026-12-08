@@ -11,6 +11,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../tv/tv_deferred_keyboard.dart';
+import '../../widgets/global/assistant/assistant_countdown.dart';
+import '../../widgets/global/assistant/assistant_wait.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../utils/app_platform.dart';
 import '../requests/assistant/recommend_session.dart';
@@ -61,6 +63,11 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   late final RecommendSession _assistant =
       RecommendSession(context.read<ApiClient>());
 
+  /// Le champ et la demande qui attend son tour : elle y revient, s'y
+  /// retouche, et le champ se vide quand elle part seule (ADR
+  /// 2026-12-08-fytroz-l-assistant-attend-son-tour).
+  late final AssistantDraftSync _draft;
+
   /// Garde le champ en vie quand l'infobulle change de forme. Ouverte, la
   /// recherche vide le message de l'infobulle : [Tooltip] rend alors son
   /// enfant seul, sans son habillage, et sans clé le champ était démonté puis
@@ -84,6 +91,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     _focusNode.addListener(_onFocusChanged);
     DesktopSearchHotkey.register(this);
     _assistant.addListener(_onAssistantChanged);
+    _draft = AssistantDraftSync(wait: _assistant.wait, controller: _controller);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
     });
@@ -97,6 +105,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     _controller.dispose();
     _selection.dispose();
     _recents?.dispose();
+    _draft.dispose();
     _assistant
       ..removeListener(_onAssistantChanged)
       ..dispose();
@@ -220,6 +229,9 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   }
 
   void _reset() {
+    // Le champ se vide en refermant : la demande qui attendait n'a plus où
+    // se retoucher, elle ne part pas.
+    _assistant.wait.cancel();
     _controller.clear();
     context.read<SearchProvider>().clear();
     _selection.restart();
@@ -266,6 +278,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   /// Il repart vide, une recherche n'est pas une demande.
   void _toggleAssistant() {
     final search = context.read<SearchProvider>();
+    _assistant.wait.cancel();
     _controller.clear();
     search
       ..setQuery('')
@@ -279,7 +292,14 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     if (!_isOpen) return;
     if (_assistantMode) {
       final question = _controller.text.trim();
-      if (question.isEmpty || _assistant.thinking || _assistant.spent) return;
+      // Pendant le décompte, Entrée ne fait rien : la demande retouchée
+      // partira seule.
+      if (question.isEmpty ||
+          _assistant.thinking ||
+          _assistant.spent ||
+          _assistant.wait.active) {
+        return;
+      }
       _controller.clear();
       _assistant.ask(question);
       setState(() {});
@@ -358,12 +378,44 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
               leadingIcon: assistant ? AppIcons.isNew : null,
               maxLength: assistant ? RecommendSession.maxQuestionLength : null,
               trailing: open && _assistant.access.available
-                  ? _AssistantToggle(active: assistant, onTap: _toggleAssistant)
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (assistant)
+                          _Countdown(
+                            wait: _assistant.wait,
+                            size: GlassSearchInput.heightFor(large: false) - 8,
+                          ),
+                        _AssistantToggle(
+                            active: assistant, onTap: _toggleAssistant),
+                      ],
+                    )
                   : null,
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Le décompte au bout du champ, le temps qu'une demande attend son tour.
+class _Countdown extends StatelessWidget {
+  const _Countdown({required this.wait, required this.size});
+
+  final AssistantWait wait;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: wait,
+      builder: (context, _) => wait.active
+          ? Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: AssistantCountdownRing(wait: wait, size: size),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

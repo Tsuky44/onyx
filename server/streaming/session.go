@@ -147,6 +147,9 @@ type TranscodeSession struct {
 	speedRatio    float64
 	// suggestion est l'état de suggested_quality (suggest_quality.go).
 	suggestion suggestionState
+	// edge tient le rythme qui garde la playlist vivante une fois l'avance
+	// prise (session_live_edge.go).
+	edge liveEdge
 }
 
 // SessionHealth est ce qu'une session dit de son encodeur.
@@ -297,7 +300,7 @@ func (s *TranscodeSession) throttle() {
 			produced := s.countVideoSegments()
 			s.purgeBehind()
 
-			s.throttleStep(produced)
+			s.throttleStepWith(produced, s.videoDurations(), time.Now())
 			s.afterTick(time.Now(), produced)
 		}
 	}
@@ -308,21 +311,29 @@ func (s *TranscodeSession) throttle() {
 // a lu « pas gelé » relancerait, une fois le gel posé, la session qu'on vient
 // d'arrêter.
 func (s *TranscodeSession) throttleStep(produced int) {
+	s.throttleStepWith(produced, nil, time.Now())
+}
+
+// throttleStepWith est throttleStep avec les durées des segments que la
+// playlist annonce : une fois l'avance prise, un lecteur qui relit la playlist
+// voit les segments dévoilés au rythme de la lecture, et FFmpeg garde sa
+// réserve au-delà de ce qu'il voit (session_live_edge.go).
+func (s *TranscodeSession) throttleStepWith(produced int, durations []float64, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.frozen {
 		return
 	}
-	bufferAhead := (produced - 1) - s.lastRequestedSegment
+	run := s.edge.encoderRuns(now, produced, durations, s.lastRequestedSegment)
 	switch {
-	case bufferAhead >= segmentsAhead && !s.paused:
+	case !run && !s.paused:
 		s.signal(syscall.SIGSTOP)
 		s.paused = true
 		if s.burstSpeed == 0 {
-			s.burstSpeed = s.speedLocked(produced, time.Now())
-			s.pausedAt, s.pausedProduced = time.Now(), produced
+			s.burstSpeed = s.speedLocked(produced, now)
+			s.pausedAt, s.pausedProduced = now, produced
 		}
-	case bufferAhead < segmentsAhead && s.paused:
+	case run && s.paused:
 		s.signal(syscall.SIGCONT)
 		s.paused = false
 	}

@@ -158,6 +158,9 @@ func TestAPIContract(t *testing.T) {
 	watchList.Items[0].MediaType = string(models.TypeShow)
 	watchListItem := filled[models.WatchListItem]()
 	watchListItem.MediaType = string(models.TypeMovie)
+	watchListRequest := filled[models.WatchListRequestResult]()
+	watchListRequest.Items[0].MediaType = string(models.TypeShow)
+	watchListRequest.Items[0].Outcome = models.ListRequestFailed
 
 	// Le calendrier « À venir » : ses énumérations prennent des valeurs que
 	// l'app connaît (calendar.Kind, calendar.Source, episode_type,
@@ -247,9 +250,11 @@ func TestAPIContract(t *testing.T) {
 		"watch_list_section":    filled[models.WatchListSection](),
 		"watch_list_batch":      filled[models.WatchListBatch](),
 		"watch_list_seasons":    filled[models.WatchListSeasons](),
+		"watch_list_request":    watchListRequest,
 		"list_assistant":        assistantAnswer,
 		"list_assistant_access": filled[models.ListAssistantAccess](),
 		"list_assistant_test":   assistantTest,
+		"list_assistant_status": filled[models.ListAssistantStatus](),
 		"recommendations":       recommendations,
 		"requests_mine":         myRequests,
 		"requests_progress":     requestProgress,

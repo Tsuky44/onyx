@@ -430,6 +430,10 @@ func (h *Handler) handleServeFile(w http.ResponseWriter, r *http.Request, sessio
 	if idx, isSeg := parseVideoSegmentIndex(filename); isSeg && !warming {
 		session.NoteSegment(idx)
 		h.manager.Claim(session)
+	} else if isVariantPlaylist(filename) && !warming {
+		// Un lecteur à l'écoute : sa playlist ne doit plus se figer
+		// (session_live_edge.go).
+		session.NotePlaylistPoll()
 	} else {
 		session.Touch()
 	}
@@ -504,7 +508,11 @@ func (h *Handler) handleServeFile(w http.ResponseWriter, r *http.Request, sessio
 			http.Error(w, "playlist unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		playlist, err := ProtectPlaylist(StartAtBeginning(string(data)), r.URL.Query().Get("ticket"))
+		body := string(data)
+		if !warming {
+			body = session.LiveEdgePlaylist(body)
+		}
+		playlist, err := ProtectPlaylist(StartAtBeginning(body), r.URL.Query().Get("ticket"))
 		if err != nil {
 			http.Error(w, "invalid playlist", http.StatusInternalServerError)
 			return

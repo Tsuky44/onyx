@@ -68,8 +68,8 @@ func TestListAssistant(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
 		return
 	}
-	stored := config.ListAssistantSettings()
-	providerID := stored.Provider
+	settings := config.ListAssistantSettings()
+	providerID := config.LegacyListAssistantProvider(settings.Services)
 	if req.Provider != nil {
 		providerID = *req.Provider
 	}
@@ -78,12 +78,10 @@ func TestListAssistant(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		writeJSONError(w, http.StatusBadRequest, "Fournisseur de l'assistant inconnu")
 		return
 	}
-	// La clé enregistrée appartient au fournisseur enregistré : elle ne part
-	// jamais chez un autre, et aucune ne part chez un service sans clé.
-	key, model := "", ""
-	if providerID == stored.Provider {
-		key, model = stored.APIKey, stored.Model
-	}
+	// Chaque service a sa clé : celle d'un autre n'est jamais lue ici, et
+	// aucune ne part chez un service sans clé.
+	stored, _ := settings.Service(providerID)
+	key, model := stored.APIKey, stored.Model
 	if req.APIKey != nil && strings.TrimSpace(*req.APIKey) != "" {
 		key = *req.APIKey
 	}
@@ -122,7 +120,17 @@ func checkListAssistant(ctx context.Context, lang string, client listassistant.C
 	}
 	// Une vraie réponse, d'un mot : la liste des modèles ne prouve ni la clé
 	// (OpenRouter la rend sans elle) ni que le modèle répond à ce compte.
-	if _, err := client.Complete(ctx, []listassistant.Message{{Role: "user", Content: "Réponds par le seul mot : OK"}}, false); err != nil {
+	// Elle compte au quota du service comme une demande, et son issue met à
+	// jour son état en direct : un test réussi lève le repos d'une clé
+	// refusée (ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
+	if err := listAssistantUsage().CountProvider(client.Provider.ID); err != nil {
+		log.Printf("TestListAssistant: %v", err)
+	}
+	_, err := client.Complete(ctx, []listassistant.Message{{Role: "user", Content: "Réponds par le seul mot : OK"}}, false)
+	if ctx.Err() == nil {
+		listAssistantHealth.Record(client, err)
+	}
+	if err != nil {
 		return failedListAssistantTest(lang, client.Provider, result, err)
 	}
 	result.OK = true

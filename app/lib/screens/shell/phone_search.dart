@@ -8,6 +8,8 @@ import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_type.dart';
 import '../../tv/tv_deferred_keyboard.dart';
+import '../../widgets/global/assistant/assistant_countdown.dart';
+import '../../widgets/global/assistant/assistant_wait.dart';
 import '../requests/assistant/recommend_session.dart';
 import '../search/phone/phone_search_screen.dart';
 import '../search/recent_searches.dart';
@@ -31,7 +33,12 @@ import '../search/recent_searches.dart';
 /// 2026-12-07-fytroz-la-recherche-a-un-mode-assistant) : la bulle devient le
 /// champ de la conversation, que la page montre à la place des résultats.
 class PhoneSearchSession extends ChangeNotifier {
-  PhoneSearchSession({required this.navigatorKey, this.assistant});
+  PhoneSearchSession({required this.navigatorKey, this.assistant}) {
+    final session = assistant;
+    if (session != null) {
+      _draft = AssistantDraftSync(wait: session.wait, controller: controller);
+    }
+  }
 
   /// La conversation avec l'assistant, null là où la recherche n'en a pas
   /// (un test qui ne s'y intéresse pas). La session la garde tant qu'elle
@@ -44,6 +51,11 @@ class PhoneSearchSession extends ChangeNotifier {
 
   final TextEditingController controller = TextEditingController();
   final FocusNode focusNode = FocusNode(debugLabel: 'phone-search');
+
+  /// La bulle et la demande qui attend son tour : elle y revient, s'y
+  /// retouche, et la bulle se vide quand elle part seule (ADR
+  /// 2026-12-08-fytroz-l-assistant-attend-son-tour).
+  AssistantDraftSync? _draft;
 
   /// Le temps que la bulle met à prendre toute la largeur. Le clavier monte
   /// ensuite, au rythme du système.
@@ -61,6 +73,7 @@ class PhoneSearchSession extends ChangeNotifier {
   void toggleAssistant() {
     if (assistant == null) return;
     _assistantMode = !_assistantMode;
+    assistant?.wait.cancel();
     controller.clear();
     notifyListeners();
   }
@@ -70,7 +83,8 @@ class PhoneSearchSession extends ChangeNotifier {
     final session = assistant;
     final question = controller.text.trim();
     if (session == null || question.isEmpty) return;
-    if (session.thinking || session.spent) return;
+    // Pendant le décompte, la demande retouchée partira seule.
+    if (session.thinking || session.spent || session.wait.active) return;
     controller.clear();
     session.ask(question);
   }
@@ -182,6 +196,8 @@ class PhoneSearchSession extends ChangeNotifier {
     _open = false;
     _covered = false;
     _assistantMode = false;
+    // La bulle se vide en refermant : la demande qui attendait ne part pas.
+    assistant?.wait.cancel();
     focusNode.unfocus();
     controller.clear();
     notifyListeners();
@@ -190,6 +206,7 @@ class PhoneSearchSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _draft?.dispose();
     controller.dispose();
     focusNode.dispose();
     _recents?.dispose();
@@ -244,7 +261,8 @@ class PhoneSearchField extends StatelessWidget {
     // L'étoile apparaît quand le serveur a répondu, et la bulle change de
     // rôle quand on la touche.
     return ListenableBuilder(
-      listenable: Listenable.merge([session, session.assistant]),
+      listenable: Listenable.merge(
+          [session, session.assistant, session.assistant?.wait]),
       builder: (context, _) => _row(context),
     );
   }
@@ -303,6 +321,12 @@ class PhoneSearchField extends StatelessWidget {
             ),
           ),
         ),
+        if (assistant && (session.assistant?.wait.active ?? false))
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: AssistantCountdownRing(
+                wait: session.assistant!.wait, size: 40),
+          ),
         if (offered)
           Padding(
             padding: const EdgeInsets.only(left: 6),

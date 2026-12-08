@@ -211,6 +211,19 @@ dependencies:
   # décision 14). Windows et Linux enregistrent l'image à la place. Ne déclare
   # pas tvOS : flutter-tvos ne l'embarque pas.
   share_plus: ^13.3.1
+  # La diffusion vers un Chromecast depuis le téléphone (ADR
+  # 2026-12-08-fytroz-diffusion-cast-et-airplay) : le SDK Google Cast
+  # d'Android et d'iOS, derrière une API Dart. Le récepteur est celui de
+  # Google par défaut ; le flux, une session HLS du serveur. Ne déclare
+  # qu'Android et iOS : l'Apple TV n'en embarque rien. Il tire
+  # permission_handler, qui a du code natif pour Windows et le web, jamais
+  # appelé là. Son Dart importe `dart:io` : il n'est importé que derrière un
+  # import conditionnel (services/cast/google_cast_backend.dart).
+  # Sous 2.0 : la 2.0.0 n'applique plus le plugin Kotlin de Gradle, et
+  # android/gradle.properties garde `android.builtInKotlin=false` (le piège
+  # de mobile_scanner 7.4.1 plus haut). Plancher 1.5.0 : `startDiscovery`
+  # en balayage actif sur Android.
+  flutter_chrome_cast: '>=1.5.0 <2.0.0'
 
 # Les bibliothèques natives de media_kit, avec un FFmpeg complet. Les versions
 # publiées embarquent un FFmpeg réduit à une liste blanche de décodeurs sans

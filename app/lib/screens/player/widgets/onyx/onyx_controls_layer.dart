@@ -129,6 +129,10 @@ class OnyxControlsLayer extends StatelessWidget {
   /// et sans compte à qui envoyer.
   final VoidCallback? onSendToDevice;
 
+  /// Diffuser sur un téléviseur sans Onyx (Chromecast, AirPlay). Null hors
+  /// téléphone et tablette.
+  final VoidCallback? onCast;
+
   // --- Conditional --------------------------------------------------------
 
   /// Series only — null on a movie or at the end of a season.
@@ -286,6 +290,7 @@ class OnyxControlsLayer extends StatelessWidget {
     this.onTogglePictureInPicture,
     this.onLockScreen,
     this.onSendToDevice,
+    this.onCast,
     this.timelineAnchorKey,
     this.onScrubbingChanged,
     this.onScrubStepBack,

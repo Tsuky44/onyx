@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -191,6 +192,15 @@ func fetchMediaHubAvailability(tmdbID int, mediaType string, client *http.Client
 	return availability
 }
 
+// titleAvailability : fetchMediaHubAvailability, et si un compagnon réglé
+// n'a pas répondu. Sans cette nuance, la fiche lisait « inconnu » à chaque
+// MediaHub lent (« Client.Timeout exceeded ») : l'app perdait le statut d'un
+// titre demandé et retirait sa carte de suivi.
+func titleAvailability(tmdbID int, mediaType string, client *http.Client) (availability *mediaHubAvailability, unreachable bool) {
+	availability = fetchMediaHubAvailability(tmdbID, mediaType, client)
+	return availability, availability == nil && mediaHubClient(client).Configured()
+}
+
 func mediaHubAccountOrFail(w http.ResponseWriter, userID int) (mediahub.Account, bool) {
 	account, err := mediaHubAccount(userID)
 	if err != nil {
@@ -221,7 +231,11 @@ func writeMediaHubFailure(w http.ResponseWriter, where string, err error) {
 	case errors.Is(err, mediahub.ErrUnsupported):
 		writeMediaHubError(w, http.StatusNotImplemented, "Le compagnon de demandes de ce serveur ne le permet pas")
 	default:
-		log.Printf("%s: %v", where, err)
+		// L'app a lâché la requête (fiche quittée, sondage remplacé) : rien
+		// n'est en panne, et personne ne lira la réponse.
+		if !errors.Is(err, context.Canceled) {
+			log.Printf("%s: %v", where, err)
+		}
 		writeMediaHubError(w, statusDependencyFailed, "{0} ne répond pas", companionLabel())
 	}
 }

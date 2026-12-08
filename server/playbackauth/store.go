@@ -37,8 +37,12 @@ type Ticket struct {
 	ExpiresAt    time.Time
 	LastActivity time.Time
 	// ttl est ce qu'un renouvellement redonne : TTL pour une lecture,
-	// DownloadTTL pour un téléchargement.
+	// DownloadTTL pour un téléchargement, CastIdle pour une diffusion.
 	ttl time.Duration
+	// sliding : chaque requête de flux repousse l'échéance, sans jamais
+	// dépasser notAfter. Seule une diffusion l'a (voir cast.go).
+	sliding  bool
+	notAfter time.Time
 }
 
 func (t Ticket) lifetime() time.Duration {
@@ -120,6 +124,9 @@ func (s *Store) Validate(token string, mediaID int) (Ticket, bool) {
 		return Ticket{}, false
 	}
 	ticket.LastActivity = now
+	if ticket.sliding {
+		ticket.ExpiresAt = ticket.capped(now.Add(ticket.lifetime()))
+	}
 	s.tickets[key] = ticket
 	return ticket, true
 }
@@ -134,7 +141,7 @@ func (s *Store) Renew(token string, userID int) (Ticket, error) {
 	if !ok || userID <= 0 || ticket.UserID != userID || !now.Before(ticket.ExpiresAt) {
 		return Ticket{}, ErrDenied
 	}
-	ticket.ExpiresAt = now.Add(ticket.lifetime())
+	ticket.ExpiresAt = ticket.capped(now.Add(ticket.lifetime()))
 	ticket.LastActivity = now
 	s.tickets[key] = ticket
 	s.generation.Add(1)
@@ -235,7 +242,7 @@ func (w *GuardWriter) stillValid() bool {
 	if !ok {
 		return false
 	}
-	w.validUntil = ticket.ExpiresAt
+	w.validUntil = ticket.trustUntil(w.Store.now())
 	w.generation = generation
 	return true
 }
@@ -274,7 +281,7 @@ func Protect(w http.ResponseWriter, r *http.Request, store *Store, mediaID int) 
 		Store:          store,
 		Token:          token,
 		MediaID:        mediaID,
-		validUntil:     ticket.ExpiresAt,
+		validUntil:     ticket.trustUntil(store.now()),
 		generation:     generation,
 	}, true
 }

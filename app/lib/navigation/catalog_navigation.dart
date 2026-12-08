@@ -6,6 +6,7 @@ import '../screens/requests/request_availability.dart';
 import '../screens/library/collection_screen.dart';
 import '../screens/library/person_detail_screen.dart';
 import '../screens/requests/request_detail_launch.dart';
+import '../services/notices/notices.dart';
 import '../utils/poster_url.dart';
 import 'detail_flight.dart';
 import '../l10n/tr.dart';
@@ -51,11 +52,11 @@ void openCatalogItem(BuildContext cardContext, CatalogItem item) {
 /// it falls back to telling the user the title is absent.
 void _openRequestFor(BuildContext context, CatalogItem item) {
   if (!canRequestMedia(context) || item.tmdbId <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr('« {0} » n’est pas dans ta bibliothèque', [item.title])),
-        duration: const Duration(seconds: 2),
-      ),
+    Notices.confirm(
+      tr('« {0} » n’est pas dans ta bibliothèque', [item.title]),
+      anchor: context,
+      tone: NoticeTone.info,
+      duration: const Duration(seconds: 2),
     );
     return;
   }

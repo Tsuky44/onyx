@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
 import '../../../services/api_client.dart';
+import '../../../widgets/global/assistant/assistant_wait.dart';
 import '../../lists/list_section_actions.dart' show listErrorText;
 
 /// Un tour de la conversation avec l'assistant des demandes.
@@ -46,6 +47,10 @@ class RecommendSession extends ChangeNotifier {
   bool _thinking = false;
   String? _error;
   bool _disposed = false;
+
+  /// La demande qui attend que le service puisse répondre : elle part seule
+  /// au bout du décompte (ADR 2026-12-08-fytroz-l-assistant-attend-son-tour).
+  late final AssistantWait wait = AssistantWait(onDue: ask);
 
   /// Les réponses reçues : chacune dit ce qu'il reste au compte, plus
   /// sûrement qu'une relecture de l'accès partie avant elle.
@@ -111,6 +116,12 @@ class RecommendSession extends ChangeNotifier {
   Future<void> ask(String text) async {
     final question = text.trim();
     if (question.isEmpty || _thinking) return;
+    // Le service n'accepte rien avant la fin du décompte : la demande
+    // retouchée prend la place de celle qui attend.
+    if (wait.active) {
+      wait.edit(question);
+      return;
+    }
     // Une demande restée sans réponse cède la place à la nouvelle : le
     // serveur attend que les tours alternent.
     if (_error != null && _turns.lastOrNull is RecommendQuestion) {
@@ -122,7 +133,8 @@ class RecommendSession extends ChangeNotifier {
 
   /// Repose la dernière demande, restée sans réponse.
   Future<void> retry() async {
-    if (_thinking || _turns.lastOrNull is! RecommendQuestion) return;
+    if (_thinking || wait.active) return;
+    if (_turns.lastOrNull is! RecommendQuestion) return;
     await _send();
   }
 
@@ -148,8 +160,17 @@ class RecommendSession extends ChangeNotifier {
       }
     } catch (error) {
       debugPrint('RecommendSession: no answer: $error');
-      _error = listErrorText(
-          error, tr('L’assistant n’a pas répondu. Réessayez dans un instant.'));
+      final retryAfter = assistantRetryAfter(error);
+      final last = _turns.lastOrNull;
+      if (retryAfter != null && last is RecommendQuestion && !_disposed) {
+        // Trop tôt pour le service : la demande quitte la conversation et
+        // attend dans le champ, où elle se retouche jusqu'à son départ.
+        _turns.removeLast();
+        wait.start(last.text, retryAfter);
+      } else {
+        _error = listErrorText(error,
+            tr('L’assistant n’a pas répondu. Réessayez dans un instant.'));
+      }
     } finally {
       _thinking = false;
       _notify();
@@ -179,6 +200,7 @@ class RecommendSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    wait.dispose();
     super.dispose();
   }
 }

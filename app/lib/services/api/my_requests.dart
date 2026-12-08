@@ -74,6 +74,10 @@ mixin _MyRequestEndpoints {
   /// Le téléchargement et l'import du titre, lus chez MediaHub. Un serveur ou
   /// un compagnon qui n'a pas la route rend `null`, comme « rien en cours » :
   /// le suivi est un plus, l'écran ne s'en passe pas.
+  ///
+  /// Une panne passagère (MediaHub lent ou injoignable, réseau, délai
+  /// dépassé) lève son erreur : rendue `null`, elle effaçait la carte d'une
+  /// release en route au premier sondage raté.
   Future<RequestProgress?> getRequestProgress(
     int tmdbId,
     RequestMediaType mediaType,
@@ -84,12 +88,15 @@ mixin _MyRequestEndpoints {
       final progress = RequestProgress.fromJson(
           Map<String, dynamic>.from(response.data as Map));
       return progress.isEmpty ? null : progress;
-    } on DioException {
-      // Pas de suivi (MediaHub muet, route absente, droit refusé) : l'écran
-      // n'affiche simplement pas le cadre.
-      return null;
+    } on DioException catch (error) {
+      if (_noRequestTracking.contains(error.response?.statusCode)) return null;
+      rethrow;
     }
   }
+
+  /// Ce qui dit qu'il n'y aura pas de suivi : droit refusé, route absente,
+  /// compagnon qui ne sait pas faire, pas de compagnon.
+  static const Set<int> _noRequestTracking = {403, 404, 501, 503};
 
   /// Approuve, refuse ou supprime les lignes d'un lot. Lève l'erreur de
   /// MediaHub (403, 409…), que l'écran affiche.

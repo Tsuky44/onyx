@@ -203,6 +203,9 @@ func main() {
 	// Le test de l'assistant de liste fait appeler au serveur un fournisseur de
 	// modèles avec une clé saisie : manage_settings, comme l'écriture de la clé.
 	router.POST("/api/settings/list-assistant/test", handlers.RequirePermission(models.PermManageSettings, handlers.TestListAssistant))
+	// L'état en direct des services de l'assistant : qui répond, qui se
+	// repose. Rien de secret, mais c'est la page des réglages : manage_settings.
+	router.GET("/api/settings/list-assistant/status", handlers.RequirePermission(models.PermManageSettings, handlers.GetListAssistantStatus))
 
 	// L'assistant du premier lancement (ADR-0164) : où en est l'installation,
 	// et « c'est terminé ». Elles ne montrent que des booléens et des
@@ -268,6 +271,11 @@ func main() {
 	router.POST("/api/lists/:id/assistant", handlers.RequireAuth(handlers.AskListAssistant))
 	router.POST("/api/lists/:id/batch", handlers.RequireAuth(handlers.AddWatchListBatch))
 	router.POST("/api/lists/:id/batch/undo", handlers.RequireAuth(handlers.UndoWatchListBatch))
+	// Demander d'un coup les titres d'une liste (ADR
+	// 2026-12-08-fytroz-demander-une-liste-d-un-coup) : même droit que demander
+	// un titre du catalogue, sur une liste que le compte voit. Le compagnon juge
+	// encore chaque demande.
+	router.POST("/api/lists/:id/request", handlers.RequirePermission(models.PermRequestMedia, handlers.RequestWatchListTitles))
 
 	// Réglages de lecture du compte (saut d'intro, langue audio), partagés par
 	// tous ses appareils. Chacun ne lit et n'écrit que les siens. Voir ADR-0043.

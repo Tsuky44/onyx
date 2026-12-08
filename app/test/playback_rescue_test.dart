@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:onyx/screens/player/playback/playback_rescue.dart';
+import 'package:onyx/screens/player/playback/playback_session.dart';
 
 /// Une minuterie que le test déclenche lui-même.
 class _ManualTimer implements Timer {
@@ -189,6 +190,29 @@ void main() {
     player.rescue.noteFailure(1200, undecodable: true);
     await pumpEventQueue();
     expect(player.ran, [(RescueStep.transcode, 1200)]);
+  });
+
+  test(
+      'une session HLS lâchée en cours de lecture se rouvre au lieu de '
+      'finir sur l’écran d’échec', () async {
+    // AVPlayer rapporte en `unsupported` la playlist qui ne grossit plus
+    // (Apple TV, 2026-12-08) : la source est transcodée, elle se lisait.
+    const failure = PlaybackFailure(
+        PlaybackFailureKind.unsupported, 'nativeItemFailed (-12888)');
+    expect(failure.undecodable(transcoded: true), isFalse);
+    expect(failure.undecodable(transcoded: false), isTrue);
+    expect(
+        const PlaybackFailure(PlaybackFailureKind.unknown, '')
+            .undecodable(transcoded: false),
+        isFalse);
+
+    final player = _Player()
+      ..position = 6728
+      ..skipped.add(RescueStep.transcode);
+    player.rescue
+        .noteFailure(6728, undecodable: failure.undecodable(transcoded: true));
+    await pumpEventQueue();
+    expect(player.ran, [(RescueStep.reopen, 6728)]);
   });
 
   test('un lecteur démonté ne rattrape plus rien', () async {

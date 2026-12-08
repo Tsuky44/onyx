@@ -6,6 +6,7 @@ import '../../l10n/tr.dart';
 import '../../models/my_request.dart';
 import '../../models/request_service.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -238,7 +239,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     }
     if (!mounted) return;
     final api = context.read<ApiClient>();
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _moderating = request.requestIds.first);
     try {
       // Dans « Les miennes », supprimer est retirer sa propre demande : pas
@@ -248,19 +248,19 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       } else {
         await api.moderateRequests(request.requestIds, action, reason: reason);
       }
-      messenger.showSnackBar(SnackBar(
-          content: Text(switch (action) {
+      Notices.confirm(switch (action) {
         RequestModeration.approve => tr('Demande approuvée.'),
         RequestModeration.decline => tr('Demande refusée.'),
         RequestModeration.delete => tr('Demande supprimée.'),
-      })));
+      });
       widget.onChanged?.call();
       await _reloadInPlace();
     } catch (error) {
       debugPrint('MyRequestsScreen: modération refusée ($error)');
-      messenger.showSnackBar(SnackBar(
-          content: Text(_errorText(
-              error, tr('Le service de demandes n’a pas pris la décision.')))));
+      Notices.confirm(
+          _errorText(
+              error, tr('Le service de demandes n’a pas pris la décision.')),
+          error: true);
     } finally {
       if (mounted) setState(() => _moderating = null);
     }

@@ -10,6 +10,7 @@ import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/media_details_cache.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/nav/tv_region.dart';
 import '../../tv/tv_mode.dart';
@@ -179,9 +180,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
     final resume = await resumeRequest ?? lp.cachedResume(showId);
     if (!mounted || showId != _show.id) return;
 
-    final season =
-        (_seasonPickedByUser ? _resolveSelectedSeason(lp.seasons) : null) ??
-            openingSeason(lp.seasons, resume, wanted: widget.season);
+    final season = (_seasonPickedByUser
+            ? resolveShowSeason(lp.seasons, _selectedSeason)
+            : null) ??
+        openingSeason(lp.seasons, resume, wanted: widget.season);
     setState(() {
       _resumeEpisode =
           resume != null && resume.hasEpisode ? resume.episode : null;
@@ -225,14 +227,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
     try {
       await library.requestSeasons(show: _show, seasonNumbers: seasonNumbers);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Demande envoyée.'))),
-      );
+      Notices.confirm(tr('Demande envoyée.'));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Impossible d’envoyer la demande.'))),
-      );
+      Notices.confirm(tr('Impossible d’envoyer la demande.'), error: true);
     } finally {
       if (mounted) setState(() => _requesting = false);
     }
@@ -258,7 +256,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
   Future<void> _onSeasonChanged(Media season) async {
     final library = Provider.of<LibraryProvider>(context, listen: false);
     if (!_seasonFolded &&
-        identical(season, _resolveSelectedSeason(library.seasons))) {
+        identical(
+            season, resolveShowSeason(library.seasons, _selectedSeason))) {
       setState(() => _seasonFolded = true);
       return;
     }
@@ -288,16 +287,30 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
         ));
   }
 
-  /// Toute la saison d'un coup : voir [setSeasonEpisodesWatched].
-  Future<void> _setSeasonWatched(
-      List<HomeMediaItem> episodes, bool watched) async {
-    if (_updatingSeasonWatched || episodes.isEmpty) return;
+  /// Toute la saison d'un coup : voir [setSeasonEpisodesWatched]. Une saison
+  /// entière cochée déplace la reprise ailleurs, souvent dans la saison
+  /// suivante : c'est au serveur de dire où.
+  Future<void> _setSeasonWatched(List<HomeMediaItem> episodes, bool watched) =>
+      episodes.isEmpty
+          ? Future.value()
+          : _markInBatch(
+              () => setSeasonEpisodesWatched(context, episodes, watched),
+              _refreshResumeEpisode);
+
+  /// Toute la série d'un coup : voir [setShowEpisodesWatched]. Les bulles de
+  /// chaque saison, la reprise et la liste d'épisodes changent : la page
+  /// entière se relit.
+  Future<void> _setShowWatched(bool watched) => _markInBatch(
+      () => setShowEpisodesWatched(context, _show, watched), _loadShowData);
+
+  /// Un lot coché d'un coup ([run]), sans que les relectures de fond ne s'en
+  /// mêlent (voir [onProgressChanged]) ; [reload] relit ce qu'il a déplacé.
+  Future<void> _markInBatch(
+      Future<bool> Function() run, Future<void> Function() reload) async {
+    if (_updatingSeasonWatched) return;
     setState(() => _updatingSeasonWatched = true);
     try {
-      final ok = await setSeasonEpisodesWatched(context, episodes, watched);
-      // Une saison entière cochée déplace la reprise ailleurs — souvent dans
-      // la saison suivante : c'est au serveur de dire où.
-      if (ok && mounted) await _refreshResumeEpisode();
+      if (await run() && mounted) await reload();
     } finally {
       if (mounted) setState(() => _updatingSeasonWatched = false);
     }
@@ -391,25 +404,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
     );
   }
 
-  Media? _resolveSelectedSeason(List<Media> seasons) {
-    final selected = _selectedSeason;
-    if (selected == null || seasons.isEmpty) return null;
-    for (final s in seasons) {
-      if (identical(s, selected) || s.id == selected.id && s.id > 0) {
-        return s;
-      }
-      if (s.effectiveSeasonNumber != null &&
-          s.effectiveSeasonNumber == selected.effectiveSeasonNumber) {
-        return s;
-      }
-    }
-    return selected;
-  }
-
   @override
   Widget build(BuildContext context) {
     final lp = Provider.of<LibraryProvider>(context);
-    final selectedSeason = _resolveSelectedSeason(lp.seasons);
+    final selectedSeason = resolveShowSeason(lp.seasons, _selectedSeason);
     final resumeEp = _resumeEpisode != null && _resumeEpisode!.isAvailable
         ? _resumeEpisode
         : null;
@@ -548,6 +546,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen>
                     seasonNumber: _playerSeasonNumber,
                     seasonBusy: _updatingSeasonWatched,
                     onSetSeasonWatched: _setSeasonWatched,
+                    seasons: lp.seasons,
+                    onSetShowWatched: _setShowWatched,
                     onRedetect: _autoRedetect,
                     onPickOnTmdb: _rematch,
                     onChangePoster: _changePoster,

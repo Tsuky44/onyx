@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/media_poster.dart';
@@ -104,7 +105,6 @@ class _MediaReviewScreenState extends State<MediaReviewScreen> {
   }) async {
     if (_workingId != null) return;
     setState(() => _workingId = item.id);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final updated = await action();
       if (!mounted) return;
@@ -118,10 +118,10 @@ class _MediaReviewScreenState extends State<MediaReviewScreen> {
           _items = _items.where((current) => current.id != item.id).toList();
         }
       });
-      messenger.showSnackBar(SnackBar(content: Text(success)));
+      Notices.confirm(success);
     } catch (_) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failure)));
+      Notices.confirm(failure, error: true);
     } finally {
       if (mounted) setState(() => _workingId = null);
     }

@@ -9,7 +9,7 @@ import '../../navigation/detail_flight.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_client.dart';
-import '../../widgets/global/onyx_toast.dart';
+import '../../services/notices/notices.dart';
 import '../library/movie_detail_screen.dart';
 import '../library/season_detail_screen.dart';
 import '../requests/request_detail_launch.dart';
@@ -65,7 +65,8 @@ Future<void> openCalendarEntry(
       measureCard: false,
     );
   }
-  showOnyxToast(context, tr('{0} · {1}', [entry.title, entry.subtitle]));
+  Notices.confirm(tr('{0} · {1}', [entry.title, entry.subtitle]),
+      tone: NoticeTone.info);
   return Future.value();
 }
 

@@ -305,10 +305,10 @@ List<_Setting> _settings(Permissions p) {
           tr('Message aux utilisateurs'), 'annonce banniere publier'),
       _s(
           SettingsSections.listAssistant,
-          tr('Assistant de liste'),
+          tr('Assistant IA'),
           tr('Activer l’assistant de liste'),
-          'ia ai assistant liste groq gemini openrouter cle api key quota '
-          'limite'),
+          'ia ai assistant liste groq gemini openrouter pollinations cle api '
+          'key quota limite classement relais'),
     ],
     if (p.manageLibrary) ...[
       _s(SettingsSections.library, tr('Analyse'),

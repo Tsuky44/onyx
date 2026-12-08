@@ -6,6 +6,7 @@ import '../../models/watch_list.dart';
 import '../../providers/watch_lists_provider.dart';
 import '../../screens/settings/widgets/settings_ui.dart'
     show UserAvatar, settingsErrorText;
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -16,7 +17,6 @@ import 'adaptive_panel.dart';
 import 'empty_state.dart';
 import 'list_visibility_choice.dart';
 import 'onyx_menu_panel.dart' show OnyxMenuHairline;
-import 'onyx_toast.dart';
 import 'watch_list_access_control.dart';
 
 /// Ouvre « Partager » pour une liste du compte (ADR-0127, ADR-0129,
@@ -100,7 +100,7 @@ class _WatchListMembersSheetState extends State<WatchListMembersSheet> {
   }
 
   void _showError(Object e, String fallback) {
-    showOnyxToast(context, settingsErrorText(e, fallback), error: true);
+    Notices.confirm(settingsErrorText(e, fallback), error: true);
   }
 
   Future<void> _setAccess(WatchListMember person, WatchListAccess access) async {

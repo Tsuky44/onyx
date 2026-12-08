@@ -5,13 +5,14 @@ import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
 import '../../../providers/media_requests_provider.dart';
 import '../../../providers/watch_lists_provider.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import '../../../widgets/global/assistant/assistant_chat.dart';
-import '../../../widgets/global/onyx_toast.dart';
-import '../../player/widgets/onyx/onyx_capsule_button.dart';
+import '../../../widgets/global/assistant/assistant_countdown.dart';
+import '../../../widgets/global/assistant/assistant_wait.dart';
 import '../../requests/request_availability.dart';
 import 'list_assistant_proposal.dart';
 import 'list_assistant_session.dart';
@@ -21,19 +22,24 @@ import 'list_assistant_session.dart';
 /// (ADR 2026-12-07-fytroz-un-assistant-compose-une-liste).
 ///
 /// Il ne travaille que sur cette liste et n'y écrit rien de lui-même. Le même
-/// panneau se pose à droite de la liste sur grand écran et en feuille sur
-/// téléphone : c'est [ListAssistantHost] qui choisit.
+/// panneau prend tout l'écran sur grand écran et une feuille de toute la
+/// hauteur sur téléphone : c'est [ListAssistantHost] qui choisit (ADR
+/// 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran).
 class ListAssistantPanel extends StatefulWidget {
   const ListAssistantPanel({
     super.key,
     required this.session,
     required this.listName,
     required this.onClose,
+    this.fullScreen = false,
   });
 
   final ListAssistantSession session;
   final String listName;
   final VoidCallback onClose;
+
+  /// Vrai pour la page entière du grand écran : l'en-tête prend ses marges.
+  final bool fullScreen;
 
   @override
   State<ListAssistantPanel> createState() => _ListAssistantPanelState();
@@ -42,16 +48,23 @@ class ListAssistantPanel extends StatefulWidget {
 class _ListAssistantPanelState extends State<ListAssistantPanel> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  late final AssistantDraftSync _draft;
   int _seenTurns = 0;
   bool _seenThinking = false;
+  bool _seenWaiting = false;
 
   ListAssistantSession get _session => widget.session;
 
   @override
   void initState() {
     super.initState();
+    // Une demande qui attendait déjà son tour revient dans le champ.
+    if (_session.wait.active) _input.text = _session.wait.text;
+    _draft = AssistantDraftSync(wait: _session.wait, controller: _input);
     _session.addListener(_onSession);
+    _session.wait.addListener(_onSession);
     _seenTurns = _session.turns.length;
+    _seenWaiting = _session.wait.active;
     // Ce qu'il reste au compte a pu changer depuis l'ouverture de la liste.
     context.read<WatchListsProvider>().refreshAssistant();
     WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd(jump: true));
@@ -60,19 +73,27 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
   @override
   void dispose() {
     _session.removeListener(_onSession);
+    _session.wait.removeListener(_onSession);
+    _draft.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Une demande posée ou une réponse arrivée : la conversation descend
-  /// jusqu'à elle. Une case cochée ne déplace rien.
+  /// Une demande posée, mise en attente ou une réponse arrivée : la
+  /// conversation descend jusqu'à elle. Une case cochée ne déplace rien.
   void _onSession() {
     final turns = _session.turns.length;
     final thinking = _session.thinking;
-    if (turns == _seenTurns && thinking == _seenThinking) return;
+    final waiting = _session.wait.active;
+    if (turns == _seenTurns &&
+        thinking == _seenThinking &&
+        waiting == _seenWaiting) {
+      return;
+    }
     _seenTurns = turns;
     _seenThinking = thinking;
+    _seenWaiting = waiting;
     WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd());
   }
 
@@ -89,19 +110,19 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
 
   void _send([String? text]) {
     final question = (text ?? _input.text).trim();
-    if (question.isEmpty || _session.thinking) return;
+    if (question.isEmpty || _session.thinking || _session.wait.active) return;
     _input.clear();
     _session.ask(question);
   }
 
   Future<void> _apply(AssistantProposal proposal) async {
     final error = await _session.apply(proposal);
-    if (error != null && mounted) showOnyxToast(context, error, error: true);
+    if (error != null && mounted) Notices.confirm(error, error: true);
   }
 
   Future<void> _undo(AssistantProposal proposal) async {
     final error = await _session.undo(proposal);
-    if (error != null && mounted) showOnyxToast(context, error, error: true);
+    if (error != null && mounted) Notices.confirm(error, error: true);
   }
 
   /// Demande les films que l'ajout a mis dans la liste sans que le serveur
@@ -122,8 +143,7 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
     if (!mounted) return;
     if (sent > 0) _session.markRequested(proposal);
     final failed = titles.length - sent;
-    showOnyxToast(
-      context,
+    Notices.confirm(
       failed == 0
           ? trPlural(sent, '{0} film demandé', '{0} films demandés')
           : trPlural(failed, '{0} demande a échoué', '{0} demandes ont échoué'),
@@ -143,44 +163,72 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(listName: widget.listName, onClose: widget.onClose),
-            const Divider(height: 1, color: AppColors.border),
+            _Header(
+              listName: widget.listName,
+              onClose: widget.onClose,
+              wide: widget.fullScreen,
+            ),
             Expanded(
               child: ListView(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 children: [
                   if (turns.isEmpty)
-                    _Welcome(onPick: spent ? null : _send)
+                    AssistantColumn(
+                      child: AssistantWelcome(
+                        title: tr('Que mettre dans « {0} » ?',
+                            [widget.listName]),
+                        text: tr('Décris la liste que tu veux : une saga dans '
+                            'l’ordre, un réalisateur, un thème. Je propose les '
+                            'titres, rangés par catégorie, et tu gardes ceux '
+                            'que tu veux.'),
+                        ideas: [
+                          tr('Tous les films Marvel dans l’ordre de sortie'),
+                          tr('Les films du Studio Ghibli, par année'),
+                          tr('Dix séries de science-fiction à ne pas manquer'),
+                        ],
+                        onPick: spent ? null : _send,
+                      ),
+                    )
                   else
                     for (final turn in turns)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: switch (turn) {
-                          AssistantQuestion(:final text) =>
-                            AssistantQuestionBubble(text: text),
-                          AssistantProposal() => _Answer(
-                              proposal: turn,
-                              current: _session.isCurrent(turn),
-                              onToggle: (title) => _session.toggle(turn, title),
-                              onSelectAll: (selected) =>
-                                  _session.selectAll(turn, selected: selected),
-                              onApply: () => _apply(turn),
-                              onUndo: () => _undo(turn),
-                              onRequest:
-                                  canRequest ? () => _request(turn) : null,
-                            ),
-                        },
+                      AssistantColumn(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: switch (turn) {
+                            AssistantQuestion(:final text) =>
+                              AssistantQuestionBubble(text: text),
+                            AssistantProposal() => _Answer(
+                                proposal: turn,
+                                current: _session.isCurrent(turn),
+                                onToggle: (title) =>
+                                    _session.toggle(turn, title),
+                                onSelectAll: (selected) => _session
+                                    .selectAll(turn, selected: selected),
+                                onApply: () => _apply(turn),
+                                onUndo: () => _undo(turn),
+                                onRequest:
+                                    canRequest ? () => _request(turn) : null,
+                              ),
+                          },
+                        ),
                       ),
-                  if (_session.thinking) const AssistantThinking(),
+                  if (_session.thinking)
+                    const AssistantColumn(child: AssistantThinking()),
+                  AssistantColumn(child: AssistantWaiting(wait: _session.wait)),
                   if (_session.error != null)
-                    AssistantFailure(
-                        message: _session.error!, onRetry: _session.retry),
+                    AssistantColumn(
+                      child: AssistantFailure(
+                          message: _session.error!, onRetry: _session.retry),
+                    ),
                 ],
               ),
             ),
             AssistantComposer(
               controller: _input,
+              wait: _session.wait,
               enabled: !_session.thinking && !spent,
               onSend: _send,
               hint: tr('Décris ce que tu veux dans cette liste'),
@@ -206,19 +254,37 @@ class _ListAssistantPanelState extends State<ListAssistantPanel> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.listName, required this.onClose});
+  const _Header({
+    required this.listName,
+    required this.onClose,
+    required this.wide,
+  });
 
   final String listName;
   final VoidCallback onClose;
 
+  /// La page entière du grand écran : des marges de page.
+  final bool wide;
+
   @override
   Widget build(BuildContext context) {
+    final side = wide ? 40.0 : 16.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
+      padding: EdgeInsets.fromLTRB(side, wide ? 22 : 14, side - 8, 10),
       child: Row(
         children: [
-          const Icon(AppIcons.isNew, size: 20, color: AppColors.accentMuted),
-          const SizedBox(width: 12),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.surfaceElevated,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Icon(AppIcons.isNew,
+                size: 18, color: AppColors.accentMuted),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,7 +292,7 @@ class _Header extends StatelessWidget {
                 Text(
                   tr('Assistant de liste'),
                   style: const TextStyle(
-                    fontSize: AppType.callout,
+                    fontSize: AppType.headline,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
@@ -247,56 +313,11 @@ class _Header extends StatelessWidget {
           IconButton(
             onPressed: onClose,
             tooltip: tr('Fermer'),
-            iconSize: 18,
+            iconSize: 20,
             icon: const Icon(AppIcons.close),
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Ce que le panneau dit avant la première demande : ce que l'assistant fait,
-/// et quelques demandes toutes prêtes.
-class _Welcome extends StatelessWidget {
-  const _Welcome({required this.onPick});
-
-  /// Null quand le compte n'a plus de demande aujourd'hui.
-  final ValueChanged<String>? onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final ideas = [
-      tr('Tous les films Marvel dans l’ordre de sortie'),
-      tr('Les films du Studio Ghibli, par année'),
-      tr('Dix séries de science-fiction à ne pas manquer'),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          tr('Décris la liste que tu veux : une saga dans l’ordre, un '
-              'réalisateur, un thème. Je propose les titres, rangés par '
-              'catégorie, et tu gardes ceux que tu veux.'),
-          style: const TextStyle(
-            fontSize: AppType.body,
-            height: 1.45,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final idea in ideas)
-              OnyxCapsuleButton(
-                label: idea,
-                onPressed: onPick == null ? null : () => onPick!(idea),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
@@ -329,17 +350,12 @@ class _Answer extends StatelessWidget {
       children: [
         if (reply.isNotEmpty || empty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: AssistantReplyText(
               reply.isNotEmpty
                   ? reply
                   : tr('Je n’ai trouvé aucun titre à proposer pour cette '
                       'demande.'),
-              style: const TextStyle(
-                fontSize: AppType.body,
-                height: 1.45,
-                color: AppColors.textPrimary,
-              ),
             ),
           ),
         ListAssistantProposalCard(

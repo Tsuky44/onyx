@@ -7,6 +7,7 @@ import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../screens/remote/remote_control_screen.dart';
+import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
 import 'remote_device_info.dart';
 
@@ -38,52 +39,41 @@ Future<bool> playOnConnectedTv(
   final device = session.device;
   final mediaId = playbackMediaId(request.media);
   if (device == null || mediaId == null) return false;
-  final messenger = ScaffoldMessenger.maybeOf(context);
   final navigator = Navigator.of(context, rootNavigator: true);
   final name = remoteDeviceName(device);
   if (isDeviceVideoId(mediaId)) {
-    messenger?.showSnackBar(SnackBar(
-      content: Text(tr('Cette vidéo n’existe que sur cet appareil : elle '
-          'se lit ici.')),
-    ));
+    Notices.confirm(tr('Cette vidéo n’existe que sur cet appareil : elle '
+        'se lit ici.'));
     return false;
   }
   try {
     await session.play(mediaId, resumeAtSeconds: request.resumeAtSeconds);
   } on RemoteSessionException catch (e) {
-    messenger?.showSnackBar(SnackBar(
-      content: Text(e.message),
-      // Une action garde le message à l'écran jusqu'à ce qu'on la touche :
-      // il couvrait la barre d'onglets, puis le mini-lecteur.
-      persist: false,
+    Notices.confirm(
+      e.message,
+      error: true,
       duration: const Duration(seconds: 6),
-      action: SnackBarAction(
-        label: tr('Lire ici'),
-        onPressed: () => PlaybackLauncher.playHere(
-          navigator,
-          request.media,
-          seasonNumber: request.seasonNumber,
-          resumeAtSeconds: request.resumeAtSeconds,
-        ),
+      actionLabel: tr('Lire ici'),
+      onAction: () => PlaybackLauncher.playHere(
+        navigator,
+        request.media,
+        seasonNumber: request.seasonNumber,
+        resumeAtSeconds: request.resumeAtSeconds,
       ),
-    ));
+    );
     return true;
   }
   unawaited(HapticFeedback.lightImpact());
   final api = session.api;
-  messenger?.showSnackBar(SnackBar(
-    content: Text(tr('Lecture sur {0}', [name])),
-    // Sans cela, l'action le garde à l'écran, par-dessus le mini-lecteur
-    // qui mène déjà à la télécommande.
-    persist: false,
+  final remote = api == null || !navigator.mounted
+      ? null
+      : () => openRemoteControl(navigator,
+          api: api, device: device, expectedMediaId: mediaId);
+  Notices.confirm(
+    tr('Lecture sur {0}', [name]),
     duration: const Duration(seconds: 4),
-    action: api == null || !navigator.mounted
-        ? null
-        : SnackBarAction(
-            label: tr('Télécommande'),
-            onPressed: () => openRemoteControl(navigator,
-                api: api, device: device, expectedMediaId: mediaId),
-          ),
-  ));
+    actionLabel: remote == null ? null : tr('Télécommande'),
+    onAction: remote,
+  );
   return true;
 }

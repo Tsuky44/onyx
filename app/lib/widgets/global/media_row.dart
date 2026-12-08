@@ -9,6 +9,7 @@ import 'continue_watching_card.dart';
 import 'media_card.dart';
 import 'poster_card.dart';
 import 'poster_launch_route.dart';
+import 'poster_rail_clip.dart';
 import '../../theme/app_icons.dart';
 import '../../l10n/tr.dart';
 
@@ -114,57 +115,60 @@ class MediaRow extends StatelessWidget {
           id: 'home/$title',
           child: SizedBox(
             height: rowHeight,
-            child: ListView.builder(
-              // Borné à un écran de part et d'autre (la valeur d'`AppLayout`,
-              // qui précharge les affiches) : chaque flèche de dpad parcourt
-              // toutes les cartes construites (constat C5, 1,7 à 4,3 ms au
-              // simulateur jusqu'à 120 cartes).
-              scrollCacheExtent: AppLayout.imageCacheExtent(context),
-              scrollDirection: Axis.horizontal,
-              // Sur téléviseur, l'ombre de l'affiche soulevée déborde de la
-              // rangée : découpée à son bord, elle s'arrêtait net.
-              clipBehavior: isTv ? Clip.none : Clip.hardEdge,
-              padding: EdgeInsets.only(
-                left: horizontalPadding,
-                right: horizontalPadding,
-                top: room.top,
-                bottom: room.bottom,
-              ),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return Padding(
-                  // Une carte, un média (constat C7) : voir [TvRegion.itemKey].
-                  key: TvRegion.itemKey(context, _mediaIdOf(item)),
-                  padding: EdgeInsets.only(
-                      right: index < items.length - 1 ? gap : 0),
-                  child: isContinueWatching
-                      ? ContinueWatchingCard(
-                          item: item as HomeMediaItem,
-                          autofocus: autofocusFirstItem && index == 0,
-                          onTap: (origin) => onContinueWatchingPlay != null
-                              ? onContinueWatchingPlay!(item, origin)
-                              : onItemTap?.call(item),
-                          onTitleTap: onContinueWatchingTitleTap != null
-                              ? (origin) =>
-                                  onContinueWatchingTitleTap!(item, origin)
-                              : null,
-                          onMarkAsWatched: onContinueWatchingMarkWatched,
-                          onRemoveFromRow: onContinueWatchingRemove,
-                        )
-                      : SizedBox(
-                          width: cardWidth,
-                          child: MediaCard(
-                            media: item as Media,
-                            compact: true,
+            child: PosterRailClip(
+              child: ListView.builder(
+                // Borné à un écran de part et d'autre (la valeur
+                // d'`AppLayout`, qui précharge les affiches) : chaque flèche
+                // de dpad parcourt toutes les cartes construites (constat C5,
+                // 1,7 à 4,3 ms au simulateur jusqu'à 120 cartes).
+                scrollCacheExtent: AppLayout.imageCacheExtent(context),
+                scrollDirection: Axis.horizontal,
+                // Le bord est celui de [PosterRailClip] : l'affiche soulevée
+                // et son ombre débordent en hauteur.
+                clipBehavior: Clip.none,
+                padding: EdgeInsets.only(
+                  left: horizontalPadding,
+                  right: horizontalPadding,
+                  top: room.top,
+                  bottom: room.bottom,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return Padding(
+                    // Une carte, un média (constat C7) : voir
+                    // [TvRegion.itemKey].
+                    key: TvRegion.itemKey(context, _mediaIdOf(item)),
+                    padding: EdgeInsets.only(
+                        right: index < items.length - 1 ? gap : 0),
+                    child: isContinueWatching
+                        ? ContinueWatchingCard(
+                            item: item as HomeMediaItem,
                             autofocus: autofocusFirstItem && index == 0,
-                            onTap: onItemTap == null
-                                ? null
-                                : () => onItemTap!(item),
+                            onTap: (origin) => onContinueWatchingPlay != null
+                                ? onContinueWatchingPlay!(item, origin)
+                                : onItemTap?.call(item),
+                            onTitleTap: onContinueWatchingTitleTap != null
+                                ? (origin) =>
+                                    onContinueWatchingTitleTap!(item, origin)
+                                : null,
+                            onMarkAsWatched: onContinueWatchingMarkWatched,
+                            onRemoveFromRow: onContinueWatchingRemove,
+                          )
+                        : SizedBox(
+                            width: cardWidth,
+                            child: MediaCard(
+                              media: item as Media,
+                              compact: true,
+                              autofocus: autofocusFirstItem && index == 0,
+                              onTap: onItemTap == null
+                                  ? null
+                                  : () => onItemTap!(item),
+                            ),
                           ),
-                        ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),

@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../../l10n/tr.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../services/server_registry.dart';
-import '../../theme/app_colors.dart';
 import 'user_choice_screen.dart';
 import 'widgets/profile_pin_dialog.dart';
 
@@ -23,7 +23,6 @@ import 'widgets/profile_pin_dialog.dart';
 Future<bool> switchToAccount(
     BuildContext context, ServerAccount account) async {
   final auth = context.read<AuthProvider>();
-  final messenger = ScaffoldMessenger.maybeOf(context);
   final previous = auth.activeServer;
   if (previous?.id == account.id) return true;
   if (account.profileLocked && !await askProfilePin(context, account)) {
@@ -31,26 +30,20 @@ Future<bool> switchToAccount(
   }
   final ok = await auth.switchServer(account.id);
   if (!ok) {
-    messenger?.showSnackBar(SnackBar(
-      content: Text(auth.errorMessage ?? tr('Bascule impossible.')),
-      backgroundColor: AppColors.error,
-    ));
+    Notices.confirm(auth.errorMessage ?? tr('Bascule impossible.'),
+        error: true);
     return false;
   }
   final changedServer =
       previous != null && !ServerRegistry.sameServer(previous, account);
   if (changedServer) {
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(tr('Vous êtes sur {0}.', [account.displayName])),
-        action: SnackBarAction(
-          label: tr('Revenir'),
-          // On en vient : sa session était ouverte, son code n'a pas à être
-          // redemandé.
-          onPressed: () => auth.switchServer(previous.id),
-        ),
-      ));
+    Notices.confirm(
+      tr('Vous êtes sur {0}.', [account.displayName]),
+      actionLabel: tr('Revenir'),
+      // On en vient : sa session était ouverte, son code n'a pas à être
+      // redemandé.
+      onAction: () => auth.switchServer(previous.id),
+    );
   }
   return true;
 }

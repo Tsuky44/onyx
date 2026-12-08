@@ -1,7 +1,8 @@
 # ADR-0023 — L'encodeur matériel est proposé, pas supposé
 
 > Précisé par `2026-11-27-fytroz-image-nvidia.md` : NVENC demande l'image `-nvidia`, le FFmpeg
-> d'Alpine ne l'a pas.
+> d'Alpine ne l'a pas. Puis par `2026-12-08-fytroz-nvidia-dans-l-image-de-tout-le-monde.md` :
+> l'image amd64 de tous les tags porte NVENC.
 
 - **Statut :** accepté. La sélection, les quatre encodeurs et le repli sont en place ; le défaut ne
   change pas. VAAPI ajouté le 2026-10-13 (voir « VAAPI ») : ses commandes sont testées. Première

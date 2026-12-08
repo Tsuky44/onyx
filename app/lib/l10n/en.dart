@@ -492,6 +492,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Tous les titres': 'All titles',
   'Tout cocher': 'Select all',
   'Tout décocher': 'Clear all',
+  'Ta demande est arrivée sur le serveur.':
+      'Your request has arrived on the server.',
   'Tout effacer': 'Clear all',
   'Toutes les dates': 'All dates',
   'Toutes les durées': 'Any runtime',
@@ -1186,6 +1188,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Un épisode vient de sortir pour une série que vous suivez.':
       'An episode has just been released for a series you follow.',
   'Notifications': 'Notifications',
+  'Notifications, {0} non lues': 'Notifications, {0} unread',
   'Une notification quand un épisode sort pour une série que vous suivez, sur tous vos serveurs. L’appareil les interroge de temps en temps, même app fermée.':
       'A notification when an episode is released for a series you follow, on all your servers. The device checks them from time to time, even with the app closed.',
   'Les notifications d’Onyx sont bloquées dans les réglages du système.':
@@ -1397,6 +1400,7 @@ const Map<String, String> kEnglish = <String, String>{
       'Nothing is downloaded unless you ask for it.',
   'Rien n’a été gardé de ce serveur : reconnectez-vous.':
       'Nothing was kept from this server: please sign in again.',
+  'Rien de nouveau pour l’instant.': 'Nothing new for now.',
   'Rien pour l’instant : l’historique se remplit à chaque lecture.':
       'Nothing yet: the history fills up with each playback.',
   'Rien pour l’instant. Reproduisez le problème, puis revenez ici.':
@@ -1815,6 +1819,10 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} en attente': '{0} waiting',
   '{0} erreur{1} sur {2} ligne{3}.': '{0} error{1} in {2} line{3}.',
   '{0} est connecté à votre compte.': '{0} is connected to your account.',
+  '{0} est disponible': '{0} is available',
+  '{0} nouvelles notifications': '{0} new notifications',
+  '{0} notifications pendant ta lecture':
+      '{0} notifications while you were watching',
   '{0} fiche{1} à vérifier': '{0} item{1} to review',
   '{0} films · {1} séries · {2} épisodes':
       '{0} movies · {1} TV shows · {2} episodes',
@@ -2408,6 +2416,19 @@ const Map<String, String> kEnglish = <String, String>{
   'Marquer la saison {0} comme vue': 'Mark season {0} as watched',
   'Marquer la saison comme non vue': 'Mark season as unwatched',
   'Marquer la saison {0} comme non vue': 'Mark season {0} as unwatched',
+  'Marquer la série': 'Mark series',
+  'Marquer la série comme vue': 'Mark series as watched',
+  'Marquer la série comme non vue': 'Mark series as unwatched',
+  'Marquer toute la série comme vue ?': 'Mark the whole series as watched?',
+  'Marquer toute la série comme non vue ?':
+      'Mark the whole series as unwatched?',
+  'Tous les épisodes de « {0} » présents sur le serveur passent en vus, reprises en cours comprises.':
+      'Every episode of "{0}" on the server becomes watched, including the ones in progress.',
+  'Tous les épisodes de « {0} » repartent de zéro : leur progression et les reprises en cours sont effacées.':
+      'Every episode of "{0}" starts over: its progress and the episodes in progress are cleared.',
+  'Tout marquer vu': 'Mark all watched',
+  'Tout marquer non vu': 'Mark all unwatched',
+  'Impossible de mettre à jour la série': 'Could not update the series',
   'Retirer la saison de l’appareil': 'Remove season from this device',
   'Retirer la saison {0} de l’appareil': 'Remove season {0} from this device',
   'Téléchargée · {0}': 'Downloaded · {0}',
@@ -2495,6 +2516,31 @@ const Map<String, String> kEnglish = <String, String>{
   'Partager…': 'Share…',
   'Sélectionner des titres': 'Select titles',
   'Retirer les titres vus': 'Remove watched titles',
+  // Demander d'un coup les titres d'une liste.
+  'Demander les titres…': 'Request titles…',
+  'Demander les titres de « {0} »': 'Request the titles of “{0}”',
+  '{0} titre, déjà sur le serveur.': '{0} title, already on the server.',
+  '{0} titres, tous déjà sur le serveur.':
+      '{0} titles, all already on the server.',
+  '{0} absent du serveur': '{0} not on the server',
+  '{0} absents du serveur': '{0} not on the server',
+  'Tout demander': 'Request all',
+  'Seulement les non disponibles': 'Only the unavailable ones',
+  'Demande de {0} titre en cours…': 'Requesting {0} title…',
+  'Demande de {0} titres en cours…': 'Requesting {0} titles…',
+  'Les demandes n’ont pas pu partir. Réessayez.':
+      'The requests couldn’t be sent. Try again.',
+  '{0} demandé': '{0} requested',
+  '{0} demandés': '{0} requested',
+  '{0} déjà demandé': '{0} already requested',
+  '{0} déjà demandés': '{0} already requested',
+  '{0} échec': '{0} failed',
+  '{0} échecs': '{0} failed',
+  'Aucun titre à demander': 'No title to request',
+  'Demandes envoyées': 'Requests sent',
+  'Aucune demande envoyée': 'No request sent',
+  'et {0} autre': 'and {0} more',
+  'et {0} autres': 'and {0} more',
   'Supprimer la liste': 'Delete list',
   'Ouvrir la fiche': 'Open details',
   'Voir dans le catalogue': 'View in the catalog',
@@ -3911,10 +3957,10 @@ const Map<String, String> kEnglish = <String, String>{
       'This server is too old for the list assistant. Update it.',
   'Activer l’assistant de liste':
       'Enable the list assistant',
-  'Le bouton « Assistant » n’apparaît ni dans les listes ni dans les Demandes.':
-      'The “Assistant” button appears neither in lists nor in Requests.',
-  'Le bouton « Assistant » apparaît dans les listes et dans les Demandes.':
-      'The “Assistant” button appears in lists and in Requests.',
+  'Le bouton « Assistant » n’apparaît ni dans les listes ni dans la recherche.':
+      'The “Assistant” button appears neither in lists nor in search.',
+  'Le bouton « Assistant » apparaît dans les listes et dans la recherche.':
+      'The “Assistant” button appears in lists and in search.',
   'Il manque encore une clé enregistrée : le bouton reste caché.':
       'A saved key is still missing: the button stays hidden.',
   'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Changer de service efface la clé du précédent.':
@@ -3967,8 +4013,6 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} other idea left out: the server doesn’t have it.',
   '{0} autres idées écartées : le serveur ne les a pas.':
       '{0} other ideas left out: the server doesn’t have them.',
-  'Dis ce que tu as envie de regarder': 'Say what you feel like watching',
-  'Recommande quoi regarder': 'Recommends what to watch',
   'Sur le serveur uniquement': 'On the server only',
   'Tenir compte de ce que j’ai regardé': 'Take what I’ve watched into account',
   'Les derniers titres que tu as terminés sont joints à la demande, sans ton nom.':
@@ -4031,4 +4075,112 @@ const Map<String, String> kEnglish = <String, String>{
   'En ligne · {0} ms': 'Online · {0} ms',
   'Serveurs · {0}': 'Servers · {0}',
   'En attente d’un administrateur': 'Waiting for an administrator',
+  // L'assistant attend son tour, plein écran (ADR
+  // 2026-12-08-fytroz-l-assistant-attend-son-tour,
+  // 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran).
+  'Annuler l’envoi automatique': 'Cancel automatic sending',
+  'Envoi automatique dans {0} seconde': 'Sending automatically in {0} second',
+  'Envoi automatique dans {0} secondes':
+      'Sending automatically in {0} seconds',
+  'Le service sans clé espace ses réponses : ta demande part seule dans {0} seconde. Tu peux la retoucher dans le champ d’ici là.':
+      'The keyless service spaces out its answers: your request goes out by itself in {0} second. You can edit it in the field until then.',
+  'Le service sans clé espace ses réponses : ta demande part seule dans {0} secondes. Tu peux la retoucher dans le champ d’ici là.':
+      'The keyless service spaces out its answers: your request goes out by itself in {0} seconds. You can edit it in the field until then.',
+  'Que veux-tu regarder ?': 'What do you feel like watching?',
+  'Que mettre dans « {0} » ?': 'What should go in “{0}”?',
+  'Diffuser sur un téléviseur': 'Cast to a TV',
+  'Diffusion en cours sur {0}': 'Casting to {0}',
+  'Diffuser sur…': 'Cast to…',
+  'Le téléviseur lit lui-même : ce téléphone devient la télécommande.': 'The TV plays it by itself: this phone becomes the remote.',
+  'Chromecast': 'Chromecast',
+  'AirPlay': 'AirPlay',
+  'Recherche des téléviseurs…': 'Looking for TVs…',
+  'Aucun Chromecast trouvé. Vérifiez qu’il est allumé et sur le même Wi-Fi que ce téléphone.': 'No Chromecast found. Check that it is on and on the same Wi-Fi as this phone.',
+  'La diffusion sur {0} n’a pas démarré. Vérifiez que le téléviseur est allumé et sur le même réseau que le serveur, puis réessayez.': 'Casting to {0} did not start. Check that the TV is on and on the same network as the server, then try again.',
+  'Choisir un écran AirPlay': 'Choose an AirPlay screen',
+  'Ce bouton change d’écran AirPlay.': 'This button switches AirPlay screens.',
+  'Choisissez d’abord une Apple TV avec ce bouton : elle apparaîtra ici.': 'First pick an Apple TV with this button: it will show up here.',
+  'Diffusion': 'Casting',
+  'La diffusion est terminée.': 'Casting has ended.',
+  'Préparation sur le téléviseur…': 'Getting the TV ready…',
+  'Mise en mémoire tampon…': 'Buffering…',
+  'Le téléviseur n’arrive pas à lire ce flux. Vérifiez qu’il joint le serveur à la même adresse que ce téléphone.': 'The TV cannot play this stream. Check that it reaches the server at the same address as this phone.',
+  'Lecture terminée.': 'Playback finished.',
+  'Arrêter la diffusion': 'Stop casting',
+  'Éteint':
+      'Off',
+  'À régler':
+      'Needs setup',
+  'Assistant IA':
+      'AI assistant',
+  'On décrit ce qu’on veut, une liste à composer ou quoi regarder, et l’assistant propose les titres. Plusieurs services peuvent lui répondre : classez-les, le suivant prend le relais quand le premier atteint son quota.':
+      'You describe what you want, a list to build or something to watch, and the assistant suggests the titles. Several services can answer it: rank them, and the next one takes over when the first reaches its quota.',
+  'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Un administrateur peut toujours ouvrir l’assistant ; chacun ne l’utilise que dans les listes qu’il peut remplir.':
+      'What leaves the server: the typed request; for a list, its name, its categories and its titles; for a recommendation, titles from the library and, if the account leaves it ticked, the last titles it finished. Never account names or files. An administrator can always open the assistant; everyone only uses it in the lists they can fill.',
+  'Les services sont essayés dans cet ordre. Quand l’un atteint son quota, le suivant prend le relais ; le premier revient dès que son quota se libère.':
+      'Services are tried in this order. When one reaches its quota, the next takes over; the first comes back as soon as its quota frees up.',
+  'Ce serveur n’utilise qu’un service à la fois. Mettez-le à jour pour en classer plusieurs et les enchaîner.':
+      'This server only uses one service at a time. Update it to rank several and chain them.',
+  'Ce que le serveur règle pour tous ses comptes : les services et API d’un côté, les comptes et l’administration de l’autre.':
+      'What the server sets for all its accounts: services and APIs on one side, accounts and administration on the other.',
+  'Services et API':
+      'Services and APIs',
+  'Comptes et administration':
+      'Accounts and administration',
+  'Services, assistant, sécurité, journaux, message à tous, serveurs liés':
+      'Services, assistant, security, logs, message to everyone, linked servers',
+  'Glisser pour reclasser':
+      'Drag to reorder',
+  'Utiliser ce service':
+      'Use this service',
+  'Monter dans le classement':
+      'Move up in the ranking',
+  'Descendre dans le classement':
+      'Move down in the ranking',
+  'Service principal':
+      'Main service',
+  'Aucun service ne peut répondre : réglez-en un ci-dessous, ou rallumez celui qui répond sans clé.':
+      'No service can answer: set one up below, or turn the keyless one back on.',
+  'Relais, dans l’ordre · glissez la poignée pour reclasser':
+      'Fallbacks, in order · drag the handle to reorder',
+  'Relais, dans l’ordre':
+      'Fallbacks, in order',
+  'Sans clé ou éteints, donc ignorés':
+      'No key or turned off, so skipped',
+  'Rétablir l’ordre conseillé':
+      'Restore the recommended order',
+  'Sans clé':
+      'No key',
+  'Modèle à choisir':
+      'Model to choose',
+  'Clé gratuite à créer':
+      'Free key to create',
+  'En service':
+      'In use',
+  'Quota atteint · reprise dans {0}':
+      'Quota reached · back in {0}',
+  'Pause entre deux réponses · {0}':
+      'Pause between two answers · {0}',
+  'Clé refusée':
+      'Key rejected',
+  'Modèle refusé':
+      'Model rejected',
+  'Injoignable · nouvel essai dans {0}':
+      'Unreachable · retrying in {0}',
+  'Depuis toujours':
+      'All time',
+  'Dernière réponse':
+      'Last answer',
+  'aucune depuis le démarrage':
+      'none since startup',
+  'Réponses par modèle':
+      'Answers per model',
+  '{0} réponse':
+      '{0} answer',
+  '{0} réponses':
+      '{0} answers',
+  '{0} demande':
+      '{0} request',
+  '{0} demandes':
+      '{0} requests',
 };

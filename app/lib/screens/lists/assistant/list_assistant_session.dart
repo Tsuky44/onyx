@@ -4,6 +4,7 @@ import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
 import '../../../models/watch_list.dart';
 import '../../../providers/watch_lists_provider.dart';
+import '../../../widgets/global/assistant/assistant_wait.dart';
 import '../list_section_actions.dart' show listErrorText;
 
 /// Un tour de la conversation avec l'assistant de liste.
@@ -79,6 +80,10 @@ class ListAssistantSession extends ChangeNotifier {
   /// Les tours que le serveur relit ; les plus anciens tombent.
   static const int _maxHistory = 12;
 
+  /// La demande qui attend que le service puisse répondre : elle part seule
+  /// au bout du décompte (ADR 2026-12-08-fytroz-l-assistant-attend-son-tour).
+  late final AssistantWait wait = AssistantWait(onDue: ask);
+
   final List<AssistantTurn> _turns = [];
   bool _thinking = false;
   String? _error;
@@ -100,6 +105,12 @@ class ListAssistantSession extends ChangeNotifier {
   Future<void> ask(String text) async {
     final question = text.trim();
     if (question.isEmpty || _thinking) return;
+    // Le service n'accepte rien avant la fin du décompte : la demande
+    // retouchée prend la place de celle qui attend.
+    if (wait.active) {
+      wait.edit(question);
+      return;
+    }
     // Une demande restée sans réponse cède la place à la nouvelle : le
     // serveur attend que les tours alternent.
     if (_error != null && _turns.lastOrNull is AssistantQuestion) {
@@ -111,7 +122,8 @@ class ListAssistantSession extends ChangeNotifier {
 
   /// Repose la dernière demande, restée sans réponse.
   Future<void> retry() async {
-    if (_thinking || _turns.lastOrNull is! AssistantQuestion) return;
+    if (_thinking || wait.active) return;
+    if (_turns.lastOrNull is! AssistantQuestion) return;
     await _send();
   }
 
@@ -127,8 +139,17 @@ class ListAssistantSession extends ChangeNotifier {
       provider.noteAssistantRemaining(answer.remaining);
     } catch (error) {
       debugPrint('ListAssistantSession: no answer: $error');
-      _error = listErrorText(
-          error, tr('L’assistant n’a pas répondu. Réessayez dans un instant.'));
+      final retryAfter = assistantRetryAfter(error);
+      final last = _turns.lastOrNull;
+      if (retryAfter != null && last is AssistantQuestion && !_disposed) {
+        // Trop tôt pour le service : la demande quitte la conversation et
+        // attend dans le champ, où elle se retouche jusqu'à son départ.
+        _turns.removeLast();
+        wait.start(last.text, retryAfter);
+      } else {
+        _error = listErrorText(error,
+            tr('L’assistant n’a pas répondu. Réessayez dans un instant.'));
+      }
     } finally {
       _thinking = false;
       _notify();
@@ -233,6 +254,7 @@ class ListAssistantSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    wait.dispose();
     super.dispose();
   }
 }

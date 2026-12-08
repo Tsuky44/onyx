@@ -7,6 +7,7 @@ import '../../models/profile_avatar.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_error_text.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_type.dart';
@@ -62,10 +63,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
         _busy = false;
         _pending = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_errorText(e)),
-        backgroundColor: AppColors.error,
-      ));
+      Notices.confirm(_errorText(e), error: true);
     }
   }
 
@@ -96,10 +94,7 @@ class _AvatarPickerScreenState extends State<AvatarPickerScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: AppColors.error,
-    ));
+    Notices.confirm(message, error: true);
   }
 
   @override

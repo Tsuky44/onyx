@@ -7,6 +7,7 @@ import '../../../l10n/tr.dart';
 import '../../../models/server_account.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/notices/notices.dart';
 import '../../../services/server_status_board.dart';
 import '../../../theme/app_colors.dart';
 import '../../../tv/tv_mode.dart';
@@ -86,8 +87,8 @@ class _ServersCenterState extends State<ServersCenter> with OnScreenState {
     await auth.refreshAccessRequests();
     _checking = false;
     if (!mounted || auth.pendingAccessRequests.length == before) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Une demande d’accès a reçu une réponse.'))));
+    // Le sondage, pas un geste : la réponse va dans la cloche.
+    Notices.announce(tr('Une demande d’accès a reçu une réponse.'));
   }
 
   Future<void> _openPage(ServerAccount server) => Navigator.of(context).push(

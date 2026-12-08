@@ -141,4 +141,7 @@ func TestDownloadPurposeIssuesLongTicket(t *testing.T) {
 	if got := lifetime(`{"media_id":3,"purpose":"download"}`); got <= playbackauth.TTL || got > playbackauth.DownloadTTL {
 		t.Fatalf("download ticket lifetime = %v", got)
 	}
+	if got := lifetime(`{"media_id":3,"purpose":"cast"}`); got <= playbackauth.TTL || got > playbackauth.CastIdle {
+		t.Fatalf("cast ticket lifetime = %v", got)
+	}
 }

@@ -13,6 +13,8 @@ import 'package:onyx/screens/settings/servers/servers_center_screen.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/server_status_board.dart';
 
+import 'support/notice_bench.dart';
+
 /// Le centre des serveurs : la liste des serveurs de l'appareil et la fiche
 /// de chacun, qui remplacent la grille « Quel serveur ? » et la liste des
 /// paramètres.
@@ -60,6 +62,7 @@ void main() {
       (call) async => null,
     );
     ServerStatusBoard.shared = _board();
+    NoticeBench.reset();
   });
   tearDown(() => ServerStatusBoard.shared = appBoard);
 
@@ -144,9 +147,11 @@ void main() {
     await settleSwitch(tester, auth);
 
     expect(auth.activeServer?.url, 'http://paul.local');
-    expect(find.text('Vous êtes sur paul.local.'), findsOneWidget);
+    // La bulle de Notices : un banc sans NoticeLayer la lit au service.
+    expect(NoticeBench.message, 'Vous êtes sur paul.local.');
+    expect(NoticeBench.shown?.actionLabel, 'Revenir');
 
-    await tester.tap(find.text('Revenir'));
+    NoticeBench.shown!.onAction!();
     await settleSwitch(tester, auth);
     expect(auth.activeServer?.username, 'mathis');
   });

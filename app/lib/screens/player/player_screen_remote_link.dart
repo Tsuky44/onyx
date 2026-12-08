@@ -39,6 +39,41 @@ extension _PlayerRemoteLink on _PlayerScreenState {
         expectedMediaId: result.sent ? mediaId : null);
   }
 
+  bool get _canCast => _apiClient != null && PlayerCast.offered(_info.media.id);
+
+  /// Passe ce film sur un téléviseur sans Onyx (Chromecast, AirPlay), à la
+  /// seconde où il en est, avec la piste audio et les sous-titres en cours.
+  Future<void> _castToTv() async {
+    final api = _apiClient;
+    if (api == null) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final media = _remoteMediaInfo();
+    final controller = _playerController;
+    _controlsTimer?.cancel();
+    final started = await PlayerCast.pick(
+      context,
+      api: api,
+      id: media.id,
+      title: media.title,
+      showTitle: media.showTitle,
+      posterUrl: media.posterUrl,
+      duration: controller.duration,
+      position: () => controller.position,
+      audioIndex: controller.selectedAudioIndex,
+      subtitleLang: controller.selectedSubtitleLang,
+    );
+    if (!mounted || _isLeaving) return;
+    if (!started) {
+      _hideControlsWithDelay();
+      return;
+    }
+    // Le téléviseur lit : ce lecteur n'a plus rien à jouer, la télécommande
+    // le remplace.
+    _pauseByChoice();
+    await _leavePlayer();
+    if (navigator.mounted) PlayerCast.openRemote(navigator);
+  }
+
   /// Les ordres d'un autre appareil du compte arrivent à ce lecteur.
   PlayerRemoteControl _createRemoteControl() => PlayerRemoteControl(
         mediaId: () => _info.media.id,

@@ -305,7 +305,7 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 	// choisi, et les saisons se construisent ensuite dans cet ordre, dès la
 	// première ouverture de la fiche (ADR
 	// 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub).
-	availability := fetchMediaHubAvailability(tmdbID, mtStr, mediaHubHTTPClient)
+	availability, companionUnreachable := titleAvailability(tmdbID, mtStr, mediaHubHTTPClient)
 
 	var seasons []requestSeasonInfo
 	var nextEpisodeAir, lastEpisodeAir *models.EpisodeAirRef
@@ -430,42 +430,46 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		// Resendable : le titre est demandé mais n'est jamais parti chez le
 		// gestionnaire ; la fiche propose alors de le redemander.
 		Resendable bool `json:"resendable,omitempty"`
+		// CompanionUnreachable : MediaHub est réglé mais n'a pas répondu ; le
+		// statut ne dit alors que la bibliothèque, et l'app garde le sien.
+		CompanionUnreachable bool `json:"companionUnreachable,omitempty"`
 	}{
-		Waiting:          waiting,
-		Resendable:       resendable(requestState, status),
-		ID:               tmdbID,
-		MediaType:        mtStr,
-		Title:            details.Title,
-		OriginalTitle:    details.OriginalTitle,
-		Tagline:          details.Tagline,
-		Overview:         details.Overview,
-		PosterPath:       extractPath(details.PosterURL),
-		BackdropPath:     extractPath(details.BackdropURL),
-		LogoPath:         extractPath(details.LogoURL),
-		ReleaseDate:      details.ReleaseDate,
-		Rating:           details.VoteAverage,
-		Runtime:          details.Runtime,
-		Genres:           details.Genres,
-		Studios:          details.Studios,
-		Countries:        details.Countries,
-		OriginalLanguage: details.OriginalLang,
-		TMDBStatus:       details.Status,
-		Status:           status,
-		Director:         details.Director,
-		Writers:          details.Writers,
-		Editors:          details.Editors,
-		Keywords:         details.Keywords,
-		TrailerKey:       details.TrailerKey,
-		Budget:           details.Budget,
-		Revenue:          details.Revenue,
-		Cast:             cast,
-		Seasons:          seasons,
-		NumberOfSeasons:  details.NumberOfSeasons,
-		NumberOfEpisodes: details.NumberOfEpisodes,
-		NextEpisodeToAir: nextEpisodeAir,
-		LastEpisodeToAir: lastEpisodeAir,
-		Recommendations:  mapRelatedForRequest(details.Recommendations, mtStr),
-		Similar:          mapRelatedForRequest(details.Similar, mtStr),
+		CompanionUnreachable: companionUnreachable,
+		Waiting:              waiting,
+		Resendable:           resendable(requestState, status),
+		ID:                   tmdbID,
+		MediaType:            mtStr,
+		Title:                details.Title,
+		OriginalTitle:        details.OriginalTitle,
+		Tagline:              details.Tagline,
+		Overview:             details.Overview,
+		PosterPath:           extractPath(details.PosterURL),
+		BackdropPath:         extractPath(details.BackdropURL),
+		LogoPath:             extractPath(details.LogoURL),
+		ReleaseDate:          details.ReleaseDate,
+		Rating:               details.VoteAverage,
+		Runtime:              details.Runtime,
+		Genres:               details.Genres,
+		Studios:              details.Studios,
+		Countries:            details.Countries,
+		OriginalLanguage:     details.OriginalLang,
+		TMDBStatus:           details.Status,
+		Status:               status,
+		Director:             details.Director,
+		Writers:              details.Writers,
+		Editors:              details.Editors,
+		Keywords:             details.Keywords,
+		TrailerKey:           details.TrailerKey,
+		Budget:               details.Budget,
+		Revenue:              details.Revenue,
+		Cast:                 cast,
+		Seasons:              seasons,
+		NumberOfSeasons:      details.NumberOfSeasons,
+		NumberOfEpisodes:     details.NumberOfEpisodes,
+		NextEpisodeToAir:     nextEpisodeAir,
+		LastEpisodeToAir:     lastEpisodeAir,
+		Recommendations:      mapRelatedForRequest(details.Recommendations, mtStr),
+		Similar:              mapRelatedForRequest(details.Similar, mtStr),
 	})
 }
 

@@ -13,6 +13,7 @@ import '../../utils/poster_url.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/poster_card.dart';
 import '../../widgets/global/poster_card_details.dart';
+import '../../widgets/global/poster_rail_clip.dart';
 import '../calendar/calendar_entry_launch.dart';
 import '../calendar/widgets/calendar_shared.dart';
 
@@ -92,36 +93,38 @@ class HomeCalendarRow extends StatelessWidget {
             id: 'home/this-week',
             child: SizedBox(
               height: rowHeight,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                scrollCacheExtent: AppLayout.imageCacheExtent(context),
-                // Sur téléviseur, l'ombre de l'affiche soulevée déborde de la
-                // rangée : découpée à son bord, elle s'arrêtait net.
-                clipBehavior: isTv ? Clip.none : Clip.hardEdge,
-                padding: EdgeInsets.only(
-                  left: pad,
-                  right: pad,
-                  top: room.top,
-                  bottom: room.bottom,
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final entry = items[index];
-                  return Padding(
-                    key: TvRegion.itemKey(context, entry.id),
-                    padding: EdgeInsets.only(
-                      right: index == items.length - 1 ? 0 : gap,
-                    ),
-                    child: SizedBox(
-                      width: cardWidth,
-                      child: _HomeCalendarCard(
-                        entry: entry,
-                        today: calendar.today,
-                        serverBaseUrl: calendar.apiClient.baseUrl,
+              child: PosterRailClip(
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  scrollCacheExtent: AppLayout.imageCacheExtent(context),
+                  // Le bord est celui de [PosterRailClip] : l'affiche soulevée
+                  // et son ombre débordent en hauteur.
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.only(
+                    left: pad,
+                    right: pad,
+                    top: room.top,
+                    bottom: room.bottom,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final entry = items[index];
+                    return Padding(
+                      key: TvRegion.itemKey(context, entry.id),
+                      padding: EdgeInsets.only(
+                        right: index == items.length - 1 ? 0 : gap,
                       ),
-                    ),
-                  );
-                },
+                      child: SizedBox(
+                        width: cardWidth,
+                        child: _HomeCalendarCard(
+                          entry: entry,
+                          today: calendar.today,
+                          serverBaseUrl: calendar.apiClient.baseUrl,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),

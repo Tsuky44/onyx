@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../services/download_manager.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_icons.dart';
 import 'bulk_download_delete.dart';
 import 'metered_download_dialog.dart';
@@ -63,7 +64,6 @@ class SeasonDownloadTarget {
   }
 
   Future<void> cancelShow(BuildContext context, DownloadManager manager) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showOnyxConfirm(
       context,
       title: tr('Annuler les téléchargements ?'),
@@ -81,16 +81,12 @@ class SeasonDownloadTarget {
 
     final cancelled = await manager.cancelShow(showId);
     if (cancelled == 0) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          tr('{0} téléchargement{1} annulé{2}', [
-            cancelled,
-            cancelled > 1 ? 's' : '',
-            cancelled > 1 ? 's' : '',
-          ]),
-        ),
-      ),
+    Notices.confirm(
+      tr('{0} téléchargement{1} annulé{2}', [
+        cancelled,
+        cancelled > 1 ? 's' : '',
+        cancelled > 1 ? 's' : '',
+      ]),
     );
   }
 

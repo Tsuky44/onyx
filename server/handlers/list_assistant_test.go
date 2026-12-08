@@ -9,9 +9,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"project-player/server/config"
 	"project-player/server/database"
+	"project-player/server/listassistant"
 	"project-player/server/models"
 )
 
@@ -28,6 +30,22 @@ type assistantWorld struct {
 	provider func(path, body string) (int, string)
 	// retryAfter : l'en-tête Retry-After des réponses du fournisseur.
 	retryAfter string
+	// now : l'heure de l'état des services (listAssistantHealth), que le test
+	// avance pour finir un repos sans l'attendre.
+	now time.Time
+}
+
+// wait fait passer le temps pour l'état des services.
+func (w *assistantWorld) wait(d time.Duration) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.now = w.now.Add(d)
+}
+
+func (w *assistantWorld) clock() time.Time {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.now
 }
 
 func (w *assistantWorld) sent() []string {
@@ -60,9 +78,12 @@ func setupAssistant(t *testing.T) *assistantWorld {
 			return 200, `{"data":[{"id":"openai/gpt-oss-120b"},{"id":"whisper-large-v3"}]}`
 		}
 		return 200, assistantCompletion(marvelDraft)
-	}}
-	previousClient, previousTMDB := listAssistantClient, listAssistantTMDBClient
-	t.Cleanup(func() { listAssistantClient, listAssistantTMDBClient = previousClient, previousTMDB })
+	}, now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	previousClient, previousTMDB, previousHealth := listAssistantClient, listAssistantTMDBClient, listAssistantHealth
+	t.Cleanup(func() {
+		listAssistantClient, listAssistantTMDBClient, listAssistantHealth = previousClient, previousTMDB, previousHealth
+	})
+	listAssistantHealth = listassistant.NewHealthClock(world.clock)
 	listAssistantClient = &http.Client{Transport: tmdbRoundTrip(func(r *http.Request) (*http.Response, error) {
 		body := ""
 		if r.Body != nil {
@@ -102,12 +123,21 @@ func setupAssistant(t *testing.T) *assistantWorld {
 	return world
 }
 
+// enableAssistant règle Groq seul, par les champs d'une app d'avant le
+// classement : Pollinations, qui prendrait le relais, est éteint, et chaque test
+// voit la réponse d'un seul service.
 func enableAssistant(t *testing.T, more config.UpdateRequest) {
 	t.Helper()
 	on, provider, key, model := true, "groq", assistantSecretKey, "openai/gpt-oss-120b"
 	more.ListAssistantEnabled, more.ListAssistantProvider = &on, &provider
 	more.ListAssistantAPIKey, more.ListAssistantModel = &key, &model
 	if _, err := config.ApplyUpdate(more); err != nil {
+		t.Fatalf("réglage de l'assistant : %v", err)
+	}
+	off := false
+	if _, err := config.ApplyUpdate(config.UpdateRequest{ListAssistantServices: &[]config.ListAssistantServiceUpdate{
+		{Provider: "groq"}, {Provider: "pollinations", Enabled: &off},
+	}}); err != nil {
 		t.Fatalf("réglage de l'assistant : %v", err)
 	}
 }
@@ -263,6 +293,8 @@ func TestTheDailyLimitStopsAnAccountAndAProviderFailureCostsNothing(t *testing.T
 		if access := assistantAccess(t, alice); access.Remaining != 1 {
 			t.Fatalf("une panne du fournisseur a compté une demande : %+v", access)
 		}
+		// Chaque panne met Groq au repos : le cas suivant attend qu'il finisse.
+		world.wait(time.Hour)
 	}
 
 	world.provider = answers
@@ -354,16 +386,27 @@ func TestASavedKeyNeverGoesToAnotherProvider(t *testing.T) {
 		t.Fatalf("la clé de Groq est partie ailleurs : %v", world.hosts)
 	}
 
+	// Une app d'avant le classement qui choisit un autre fournisseur le fait
+	// passer en tête, sans clé : celle de Groq reste à Groq, et lui seul la
+	// reçoit (ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
 	other := "openrouter"
 	snapshot, err := config.ApplyUpdate(config.UpdateRequest{ListAssistantProvider: &other})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.ListAssistantAPIKeySet || snapshot.ListAssistantModel != "" || snapshot.ListAssistantProvider != "openrouter" {
-		t.Fatalf("après changement de fournisseur = %+v : la clé et le modèle de l'ancien partent", snapshot)
+	first, groq := snapshot.ListAssistantServices[0], snapshot.ListAssistantServices[1]
+	if first.Provider != "openrouter" || first.APIKeySet || first.Model != "" ||
+		groq.Provider != "groq" || !groq.APIKeySet || groq.Model != "openai/gpt-oss-120b" {
+		t.Fatalf("après changement de fournisseur = %+v", snapshot.ListAssistantServices)
+	}
+	off := false
+	if _, err := config.ApplyUpdate(config.UpdateRequest{ListAssistantServices: &[]config.ListAssistantServiceUpdate{
+		{Provider: "groq", Enabled: &off}, {Provider: "pollinations", Enabled: &off},
+	}}); err != nil {
+		t.Fatal(err)
 	}
 	if config.ListAssistantSettings().Ready() {
-		t.Fatal("un assistant sans clé se dit prêt")
+		t.Fatal("un assistant sans service prêt se dit prêt")
 	}
 
 	rec := httptest.NewRecorder()
@@ -421,15 +464,32 @@ func TestWithNothingSetTheAssistantAnswersThroughTheKeylessService(t *testing.T)
 		t.Fatalf("le test sans clé a fait %d requêtes, veut 1", got)
 	}
 
+	// Juste après une réponse, le serveur ne lui envoie rien : le service
+	// espace ses réponses de 45 secondes et compterait la demande refusée.
+	before = len(world.sent())
+	rec = askAssistant(t, alice, list.ID, askMarvel)
+	if rec.Code != statusDependencyFailed || !strings.Contains(rec.Body.String(), "45 secondes") || len(world.sent()) != before {
+		t.Fatalf("pendant l'espacement : HTTP %d %s, %d requêtes", rec.Code, rec.Body.String(), len(world.sent())-before)
+	}
+	world.wait(46 * time.Second)
+
 	world.provider = func(string, string) (int, string) { return http.StatusPaymentRequired, `{"error":"x"}` }
 	world.retryAfter = "31"
 	rec = askAssistant(t, alice, list.ID, askMarvel)
 	if rec.Code != statusDependencyFailed || !strings.Contains(rec.Body.String(), "31 secondes") {
 		t.Fatalf("espacement : HTTP %d %s, veut 424 et le délai", rec.Code, rec.Body.String())
 	}
+	// Le délai en nombre : l'app décompte puis renvoie seule la demande.
+	var wait struct {
+		RetryAfter int `json:"retry_after"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wait); err != nil || wait.RetryAfter != 31 || rec.Header().Get("Retry-After") != "31" {
+		t.Fatalf("espacement sans délai lisible : %s, Retry-After %q", rec.Body.String(), rec.Header().Get("Retry-After"))
+	}
 	if access := assistantAccess(t, alice); access.Remaining != 19 {
 		t.Fatalf("une demande refusée par le service a compté : %+v", access)
 	}
+	world.wait(32 * time.Second)
 	world.retryAfter = "30000"
 	if rec = askAssistant(t, alice, list.ID, askMarvel); !strings.Contains(rec.Body.String(), "limite pour ce serveur") {
 		t.Fatalf("limite du jour : %s", rec.Body.String())
@@ -437,6 +497,7 @@ func TestWithNothingSetTheAssistantAnswersThroughTheKeylessService(t *testing.T)
 	if result := runAssistantTest(t, `{"provider":"pollinations"}`); result.OK || result.Reason != assistantReasonQuota {
 		t.Fatalf("test à la limite = %+v", result)
 	}
+	world.wait(30001 * time.Second)
 	world.provider = func(string, string) (int, string) { return http.StatusUnauthorized, `{}` }
 	if rec = askAssistant(t, alice, list.ID, askMarvel); !strings.Contains(rec.Body.String(), "service avec clé") {
 		t.Fatalf("accès libre fermé : %s", rec.Body.String())

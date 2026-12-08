@@ -13,7 +13,6 @@ import 'package:onyx/screens/requests/assistant/recommend_panel.dart';
 import 'package:onyx/screens/requests/assistant/recommend_results.dart';
 import 'package:onyx/screens/requests/assistant/recommend_session.dart';
 import 'package:onyx/screens/requests/requests_screen.dart';
-import 'package:onyx/screens/requests/widgets/request_filters_side_panel.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -299,7 +298,7 @@ void main() {
     });
   });
 
-  group('le volet', () {
+  group('la conversation', () {
     Future<(List<String>, RecommendSession)> pump(
       WidgetTester tester, {
       Size size = const Size(440, 900),
@@ -317,15 +316,15 @@ void main() {
       await tester.runAsync(session.refreshAccess);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: RecommendPanel(
+          body: RecommendConversation(
             session: session,
             canRequest: true,
             onOpen: (_, __) {},
-            onClose: () {},
+            quota: true,
           ),
         ),
       ));
-      // Le volet relit l'accès en s'ouvrant : on laisse la réponse revenir.
+      // La conversation relit l'accès en s'ouvrant : on laisse la réponse revenir.
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 500));
@@ -342,7 +341,6 @@ void main() {
 
     testWidgets('une idée toute prête part d’un geste', (tester) async {
       final (requests, _) = await pump(tester);
-      expect(find.text('Recommande quoi regarder'), findsOneWidget);
       expect(
           find.textContaining('20 demandes restantes aujourd’hui'),
           findsOneWidget);
@@ -410,9 +408,9 @@ void main() {
     // Un lecteur d'écran lit le nom d'une cible, pas son icône (ADR-0054).
     for (final (name, size) in [
       ('sur un téléphone', const Size(390, 844)),
-      ('dans le volet d’un grand écran', const Size(440, 900)),
+      ('sur un grand écran', const Size(440, 900)),
     ]) {
-      testWidgets('le volet nomme chaque cible, $name', (tester) async {
+      testWidgets('la conversation nomme chaque cible, $name', (tester) async {
         final handle = tester.ensureSemantics();
         final (_, session) = await pump(tester, size: size);
         session.ask('de la SF');
@@ -427,8 +425,6 @@ void main() {
   group('dans l’onglet Demandes', () {
     Future<List<String>> pump(
       WidgetTester tester, {
-      bool open = true,
-      bool capable = true,
       Size size = const Size(1400, 900),
     }) async {
       tester.view
@@ -436,7 +432,7 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final requests = <String>[];
-      final api = _server(requests, open: open, capable: capable);
+      final api = _server(requests);
       await tester.pumpWidget(MultiProvider(
         providers: [
           Provider<ApiClient>.value(value: api),
@@ -453,7 +449,7 @@ void main() {
           ),
         ),
       ));
-      // L'accès à l'assistant se demande au serveur, hors du temps simulé.
+      // Le catalogue se charge hors du temps simulé.
       await tester.pump();
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)));
@@ -461,41 +457,20 @@ void main() {
       return requests;
     }
 
-    final button = find.byTooltip('Assistant : que regarder ?');
-
-    testWidgets('le bouton pose le volet à côté du catalogue', (tester) async {
-      await pump(tester);
-      expect(button, findsOneWidget);
-
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(find.byType(RecommendPanel), findsOneWidget);
-      expect(find.text('Matrix'), findsOneWidget,
-          reason: 'le catalogue reste visible à côté du volet');
-
-      await tester.tap(find.byTooltip('Fermer'));
-      await tester.pumpAndSettle();
-      expect(find.byType(RecommendPanel), findsNothing);
-    });
-
-    testWidgets('sur téléphone, il s’ouvre en feuille', (tester) async {
-      await pump(tester, size: const Size(390, 844));
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(find.byType(RecommendPanel), findsOneWidget);
-      expect(find.byType(RequestFiltersSidePanel), findsNothing);
-    });
-
-    testWidgets('fermé au compte, le bouton n’existe pas', (tester) async {
-      await pump(tester, open: false);
-      expect(button, findsNothing);
-    });
-
-    testWidgets('sur un serveur qui ne recommande pas, non plus',
+    // L'assistant ne vit plus que dans la recherche et les listes (ADR
+    // 2026-12-08-fytroz-l-assistant-quitte-les-demandes).
+    testWidgets('ouvert au compte, l’onglet n’a pas de bouton d’assistant',
         (tester) async {
-      final requests = await pump(tester, capable: false);
-      expect(button, findsNothing);
-      expect(requests, isNot(contains('GET /api/list-assistant')));
+      final requests = await pump(tester);
+      expect(find.text('Matrix'), findsOneWidget);
+      expect(find.byTooltip('Assistant : que regarder ?'), findsNothing);
+      expect(requests, isNot(contains('GET /api/list-assistant')),
+          reason: 'l’onglet ne demande plus l’accès à l’assistant');
+    });
+
+    testWidgets('sur téléphone non plus', (tester) async {
+      await pump(tester, size: const Size(390, 844));
+      expect(find.byTooltip('Assistant : que regarder ?'), findsNothing);
     });
   });
 }

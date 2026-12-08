@@ -1,3 +1,4 @@
+import 'list_assistant_services.dart';
 import 'media_request.dart';
 import 'tmdb_image_url.dart';
 import 'watch_list.dart';
@@ -89,6 +90,10 @@ class ListAssistantTitle {
       : null;
 
   String? get posterUrl => tmdbImageUrl(posterPath, 'w185');
+
+  /// L'affiche des grandes cartes de l'assistant plein écran : `w185` y
+  /// paraît floue dès 200 points de large.
+  String? get largePosterUrl => tmdbImageUrl(posterPath, 'w342');
 
   ListableTitle toListable() => ListableTitle.proposed(
         title: title,
@@ -328,6 +333,8 @@ class ListAssistantSettings {
     this.audience = ListAssistantAudience.all,
     this.users = const [],
     this.dailyLimit = 20,
+    this.services = const [],
+    this.ranked = false,
   });
 
   factory ListAssistantSettings.fromJson(Map<String, dynamic> json) =>
@@ -346,16 +353,16 @@ class ListAssistantSettings {
             if (v is num) v.toInt(),
         ],
         dailyLimit: (json['list_assistant_daily_limit'] as num?)?.toInt() ?? 20,
+        services: ListAssistantService.listFromSettings(json),
+        ranked: json['list_assistant_services'] is List,
       );
 
   final bool enabled;
   final ListAssistantProvider provider;
   final bool apiKeySet;
 
-  /// Vrai quand il ne manque rien pour répondre : rien chez un service sans
-  /// clé, une clé et un modèle chez les autres.
-  bool get serviceReady =>
-      provider.keyless || (apiKeySet && model.isNotEmpty);
+  /// Vrai quand au moins un service allumé peut répondre.
+  bool get serviceReady => services.any((s) => s.enabled && s.configured);
 
   final String? apiKeyHint;
   final String model;
@@ -364,6 +371,14 @@ class ListAssistantSettings {
   /// Les comptes choisis, quand [audience] vaut [ListAssistantAudience.picked].
   final List<int> users;
   final int dailyLimit;
+
+  /// Tous les services, du meilleur au dernier recours (ADR
+  /// 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
+  final List<ListAssistantService> services;
+
+  /// Faux pour un serveur d'avant le classement : il n'a qu'un service, réglé
+  /// par les champs list_assistant_provider, _api_key et _model.
+  final bool ranked;
 }
 
 /// Pourquoi le test de l'assistant a réussi ou échoué.

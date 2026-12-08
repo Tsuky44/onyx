@@ -16,6 +16,7 @@ import '../../widgets/global/remote_playback_header_button.dart';
 import '../../widgets/global/tv_tab_bar.dart';
 import 'shell_indexer_status.dart';
 import 'shell_tabs.dart';
+import '../../widgets/global/notices/notice_bell.dart';
 
 /// L'en-tête d'un téléviseur : la marque à gauche, la pilule des onglets au
 /// centre (la recherche l'ouvre, à gauche d'Accueil), le compte à droite
@@ -61,7 +62,7 @@ class ShellTvHeader extends StatelessWidget {
 
   /// La place gardée de chaque côté de la pilule, pour qu'elle reste au
   /// centre quelle que soit la largeur de ce qui l'entoure.
-  static const double _sideWidth = 230;
+  static const double _sideWidth = 272;
 
   Widget _tab(String tab, String label) => TvTabBarItem(
         label: label,
@@ -160,6 +161,7 @@ class ShellTvHeader extends StatelessWidget {
                     const RemotePlaybackHeaderButton(),
                     ShellIndexerStatus(homeProvider: homeProvider),
                     const AppDownloadButton(),
+                    const NoticeBell(),
                     AccountMenu(authProvider: authProvider),
                   ],
                 ),

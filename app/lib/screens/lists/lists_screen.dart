@@ -8,6 +8,7 @@ import '../../desktop_window.dart';
 import '../../l10n/tr.dart';
 import '../../models/watch_list.dart';
 import '../../providers/watch_lists_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -16,7 +17,6 @@ import '../../utils/responsive.dart';
 import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../player/widgets/onyx/onyx_capsule_button.dart';
-import '../../widgets/global/onyx_toast.dart';
 import '../../widgets/global/watch_list_editor_dialog.dart';
 import 'list_detail_screen.dart';
 import 'lists_overview_wide.dart';
@@ -59,7 +59,6 @@ class _ListsScreenState extends State<ListsScreen> {
 
   static Future<void> _create(BuildContext context) async {
     final provider = context.read<WatchListsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
     final draft = await showWatchListEditor(context);
     if (draft == null) return;
     try {
@@ -72,8 +71,7 @@ class _ListsScreenState extends State<ListsScreen> {
     } catch (e) {
       debugPrint('ListsScreen: create failed: $e');
       final data = e is DioException ? e.response?.data : null;
-      showOnyxToastOn(
-        messenger,
+      Notices.confirm(
         data is Map && data['error'] != null
             ? data['error'].toString()
             : tr('La liste n’a pas pu être créée. Réessayez.'),

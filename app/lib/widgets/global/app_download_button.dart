@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/app_download.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../services/update_checker.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_platform.dart';
@@ -81,9 +82,7 @@ class _AppDownloadButtonState extends State<AppDownloadButton> {
     final opened = await openExternalUrl(url);
     if (!mounted || opened) return;
     // Mobile has no way to hand a URL off, so show it for the user to copy.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('Téléchargement disponible ici : {0}', [url]))),
-    );
+    Notices.confirm(tr('Téléchargement disponible ici : {0}', [url]));
   }
 
   @override

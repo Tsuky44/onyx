@@ -343,9 +343,7 @@ extension _PlayerStartup on _PlayerScreenState {
           isFinished: false, clientUpdatedAt: DateTime.now().toUtc())
           .catchError((Object _) => false));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('Lecture reprise sur {0}.', [relay.account.displayName])),
-      ));
+      Notices.confirm(tr('Lecture reprise sur {0}.', [relay.account.displayName]));
       _replaceWithPlayer(PlayerScreen(media: relay.media,
         inheritedPreferences: preferences, initialDisplayMode: _chosenDisplayMode,
         seasonNumber: widget.seasonNumber, resumeAtSeconds: position,

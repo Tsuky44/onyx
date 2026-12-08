@@ -5,8 +5,8 @@ import '../../../l10n/tr.dart';
 import '../../../models/server_account.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/notices/notices.dart';
 import '../../../services/server_registry.dart';
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../tv/tv_deferred_keyboard.dart';
 import '../../../widgets/global/onyx_dialog.dart';
@@ -30,10 +30,7 @@ class ServerActions {
 
   void _toast(String message, {bool error = false}) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: error ? AppColors.error : null,
-    ));
+    Notices.confirm(message, error: error);
   }
 
   /// Un texte à saisir dans une fenêtre, ou nul si on l'a fermée.

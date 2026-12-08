@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/storage_admin.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/format.dart';
 import '../../../widgets/global/onyx_dialog.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import '../widgets/settings_ui.dart' show BannerTone, SettingsBanner;
 import 'storage_target.dart';
 import 'storage_task_route.dart';
@@ -45,18 +45,16 @@ Future<StorageDeleteReport?> confirmStorageDelete(
 }) {
   // Les boutons sont déjà grisés : ceci vaut pour qui arriverait autrement.
   if (blocked != null) {
-    showOnyxToast(context, blocked, error: true);
+    Notices.confirm(blocked, error: true);
     return Future.value();
   }
   // Une saison n'est protégée que par ses propres épisodes, et la liste ne sait
   // pas laquelle est regardée : c'est le serveur qui le dit.
   if (season == null && item.isPlaying) {
-    showOnyxToast(context, storagePlayingText(item), error: true);
+    Notices.confirm(storagePlayingText(item), error: true);
     return Future.value();
   }
   final gate = StorageTaskGate();
-  // Celui de l'app : il reste quand l'écran est parti.
-  final messenger = ScaffoldMessenger.of(context);
   final answer = Completer<StorageDeleteReport?>();
   void settle([StorageDeleteReport? report]) {
     if (!answer.isCompleted) answer.complete(report);
@@ -75,9 +73,7 @@ Future<StorageDeleteReport?> confirmStorageDelete(
       onDeleted: settle,
       onFailed: onFailed,
       onFailedUnseen: (error) {
-        if (messenger.mounted) {
-          showOnyxToastOn(messenger, storageDeleteError(error), error: true);
-        }
+        Notices.confirm(storageDeleteError(error), error: true);
         settle();
       },
     ),

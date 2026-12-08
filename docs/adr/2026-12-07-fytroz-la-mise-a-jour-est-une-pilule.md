@@ -5,8 +5,7 @@
   les tests de l'app et par des captures de chaque état. Pas encore vu sur un appareil.
 - **Date :** 2026-12-07
 - **Portée :** `app/lib/widgets/global/app_update_dialog.dart`,
-  `app/lib/widgets/global/app_update_pill.dart`, `app/lib/utils/download_speed.dart`,
-  `app/lib/theme/app_colors.dart` (`updateTide`).
+  `app/lib/widgets/global/app_update_pill.dart`, `app/lib/utils/download_speed.dart`.
 - **Amende :** l'ADR `2026-12-03-tsuky-mise-a-jour-depuis-github` (la mise à jour s'annonce par un
   dialogue) et l'ADR-0128 pour ce seul cas : hors téléviseur, la mise à jour ne passe plus par le
   cadre de dialogue commun.
@@ -30,8 +29,11 @@ combien de temps il restait.
    rond au redémarrage. Un seul widget de dessin (`AppUpdatePill`) qui ne connaît ni le réseau ni
    l'installateur ; la logique reste dans `_AppUpdateDialog`.
 3. **La marée dit l'avancement.** Le fond de la pilule se remplit de gauche à droite avec la
-   progression, puis se vide pendant le décompte avant redémarrage. Sa couleur (`AppColors.updateTide`)
-   est un bleu plus profond que l'accent, pour que le texte clair reste lisible dessus.
+   progression, puis se vide pendant le décompte avant redémarrage. Sa couleur est l'accent de
+   l'app en dégradé (« Comète », choisie par l'utilisateur parmi douze teintes de la palette) :
+   8 % à gauche, 60 % au front, tendu sur la largeur de la marée. Le front est toujours le point
+   le plus clair, et le texte clair posé dessus garde plus de 6:1 de contraste. Le premier bleu,
+   un aplat hors palette (`#0A63C9`), a été écarté : « elle est pas top ».
 4. **Sous « Téléchargement… », le débit.** La ligne dit la vitesse, ce qui est arrivé sur le total
    et le temps restant (« 4 Mo/s · 26 Mo sur 61 Mo · 9 s »). `DownloadSpeedMeter` mesure par
    fenêtres d'une demi-seconde et lisse, pour que le chiffre ne saute pas à chaque paquet ; tant

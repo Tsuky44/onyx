@@ -24,8 +24,14 @@ mixin _PlaybackEndpoints {
   /// [forDownload] demande un ticket d'échéance longue : sur iPhone, un
   /// téléchargement continue écran verrouillé sans que l'app puisse le
   /// renouveler (ADR-0040). Un serveur qui ne connaît pas `purpose` l'ignore.
+  ///
+  /// [forCast] demande un ticket de diffusion : un téléviseur lit avec lui, et
+  /// chacune de ses requêtes le prolonge, téléphone endormi (ADR
+  /// 2026-12-08-fytroz-diffusion-cast-et-airplay). Un serveur plus ancien
+  /// répond par un ticket de lecture, que le téléphone renouvelle tant qu'il
+  /// est éveillé.
   Future<PlaybackAccess> openPlaybackAccess(int mediaId,
-      {bool forDownload = false}) async {
+      {bool forDownload = false, bool forCast = false}) async {
     if (!_configLoaded) await _loadConfig();
     final scope = _PlaybackRequestScope(baseUrl, _token);
     Options scoped(String method) => Options(
@@ -38,6 +44,7 @@ mixin _PlaybackEndpoints {
           data: {
             'media_id': mediaId,
             if (forDownload) 'purpose': 'download',
+            if (forCast && !forDownload) 'purpose': 'cast',
           },
           options: scoped('POST'));
     } on DioException catch (error) {
@@ -183,6 +190,8 @@ mixin _PlaybackEndpoints {
     int burnSubtitleIndex = -1,
     PlaybackAccess? access,
     bool standby = false,
+    Map<String, String>? capabilities,
+    bool purge = true,
   }) async {
     final stopwatch = Stopwatch()..start();
     final response = await _dio.post(
@@ -196,8 +205,9 @@ mixin _PlaybackEndpoints {
         // the chosen one into the video. -1 means none.
         "burnsub": burnSubtitleIndex,
         // Ce client rouvre une session pour reculer au-delà de ce qu'elle a
-        // gardé (retain_seconds) : le serveur peut effacer le reste.
-        "purge": 1,
+        // gardé (retain_seconds) : le serveur peut effacer le reste. Un
+        // téléviseur en diffusion recule seul, dans la playlist : il garde tout.
+        if (purge) "purge": 1,
         // Une session préparée à côté de celle qui est lue : le serveur ne
         // remplace rien tant que son premier segment n'est pas demandé.
         if (standby) "standby": 1,
@@ -205,7 +215,10 @@ mixin _PlaybackEndpoints {
         // What this device can decode and play back. Without it the server
         // assumes the weakest client it has ever had to serve — H.264 8-bit and
         // stereo AAC — and re-encodes a file this one could have taken as it is.
-        ...PlaybackCapabilitiesResolver.current.toQueryParameters(),
+        // [capabilities] replaces them when another device decodes: a
+        // television the phone casts to (services/cast/cast_profile.dart).
+        ...(capabilities ??
+            PlaybackCapabilitiesResolver.current.toQueryParameters()),
       },
     );
     stopwatch.stop();

@@ -292,6 +292,22 @@ mixin _WatchListEndpoints {
     await _dio.post('/api/lists/$listId/batch/undo', data: batch.toJson());
   }
 
+  /// Demande d'un coup les titres de la liste [listId] ([scope] : tous, ou ce
+  /// que le serveur n'a pas). Le serveur parle au compagnon titre par titre,
+  /// quatre à la fois : une longue liste prend quelques minutes, d'où le délai.
+  Future<WatchListRequestResult> requestWatchList(
+      int listId, WatchListRequestScope scope) async {
+    final response = await _dio.post(
+      '/api/lists/$listId/request',
+      data: {'scope': scope.wire},
+      options: Options(extra: const {
+        ApiClient.receiveTimeoutKey: Duration(minutes: 5),
+      }),
+    );
+    return WatchListRequestResult.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
   static List<WatchListMember> _readMembers(Object? data) => (data
               as List<dynamic>? ??
           const [])

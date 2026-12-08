@@ -39,6 +39,22 @@ Media? openingSeason(
       orElse: () => seasons.first);
 }
 
+/// [selected] retrouvé dans [seasons] fraîchement relues : par identité, par
+/// id, puis par numéro (une saison virtuelle a l'id 0).
+Media? resolveShowSeason(List<Media> seasons, Media? selected) {
+  if (selected == null || seasons.isEmpty) return null;
+  for (final s in seasons) {
+    if (identical(s, selected) || s.id == selected.id && s.id > 0) {
+      return s;
+    }
+    if (s.effectiveSeasonNumber != null &&
+        s.effectiveSeasonNumber == selected.effectiveSeasonNumber) {
+      return s;
+    }
+  }
+  return selected;
+}
+
 /// L'épisode que la fiche lance d'elle-même : celui à reprendre, sinon le
 /// premier qui se lit. Venue pour une saison ([season], dont [episodes] sont
 /// les épisodes), elle ne reprend que dans cette saison : sinon son premier

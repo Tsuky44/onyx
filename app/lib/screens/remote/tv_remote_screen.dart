@@ -11,6 +11,7 @@ import '../../models/remote_state.dart';
 import '../../navigation/detail_flight.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../navigation/shell_navigator.dart';
+import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -133,9 +134,6 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
     setState(() {});
   }
 
-  void _say(String message) => ScaffoldMessenger.maybeOf(context)
-      ?.showSnackBar(SnackBar(content: Text(message)));
-
   /// Un ordre, avec un léger retour haptique. Faux s'il n'est pas parti.
   Future<bool> _send(
     RemoteAction action, {
@@ -157,7 +155,7 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
           accept: accept);
       return true;
     } on RemoteSessionException catch (e) {
-      if (mounted) _say(e.message);
+      if (mounted) Notices.confirm(e.message, error: true);
       return false;
     }
   }
@@ -194,7 +192,9 @@ class _TvRemoteScreenState extends State<TvRemoteScreen>
       );
     } catch (e) {
       debugPrint('TvRemote: fiche ${info.id}: $e');
-      if (mounted) _say(tr('Impossible d’ouvrir la fiche.'));
+      if (mounted) {
+        Notices.confirm(tr('Impossible d’ouvrir la fiche.'), error: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

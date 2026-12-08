@@ -12,6 +12,7 @@ import '../settings/add_server_screen.dart';
 import 'widgets/server_choice_card.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../services/server_reachability.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_type.dart';
@@ -88,12 +89,7 @@ class _ServerChoiceScreenState extends State<ServerChoiceScreen>
 
   void _toast(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? AppColors.error : null,
-      ),
-    );
+    Notices.confirm(message, error: error);
   }
 
   Future<void> _retry() async {

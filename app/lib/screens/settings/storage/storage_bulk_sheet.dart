@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/storage_admin.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/format.dart';
-import '../../../widgets/global/onyx_toast.dart';
 import 'storage_bulk_delete.dart';
 import 'storage_bulk_row.dart';
 import 'storage_delete_dialog.dart';
@@ -35,9 +35,6 @@ Future<void> showStorageBulkDelete(
   required VoidCallback onFinished,
 }) {
   final gate = StorageTaskGate();
-  // Celui de l'app, et non celui de la page : si l'écran est refermé de force
-  // pendant la suppression, il reste pour dire où elle s'est arrêtée.
-  final messenger = ScaffoldMessenger.of(context);
   return showStorageSheet<void>(
     context,
     gate: gate,
@@ -49,7 +46,6 @@ Future<void> showStorageBulkDelete(
       delete: delete,
       onDeleted: onDeleted,
       onFinished: onFinished,
-      messenger: messenger,
     ),
   );
 }
@@ -67,7 +63,6 @@ class StorageBulkSheet extends StatefulWidget {
     required this.delete,
     required this.onDeleted,
     required this.onFinished,
-    required this.messenger,
   });
 
   final StorageTaskGate gate;
@@ -80,7 +75,6 @@ class StorageBulkSheet extends StatefulWidget {
   final StorageBulkAction delete;
   final void Function(StorageItem item) onDeleted;
   final VoidCallback onFinished;
-  final ScaffoldMessengerState messenger;
 
   @override
   State<StorageBulkSheet> createState() => _StorageBulkSheetState();
@@ -132,11 +126,10 @@ class _StorageBulkSheetState extends State<StorageBulkSheet> {
       if (_scroll.hasClients) _scroll.jumpTo(0);
       return;
     }
-    final messenger = widget.messenger;
-    if (!messenger.mounted) return;
+    // Le volet a été refermé de force : le message dit où la suppression
+    // s'est arrêtée.
     final complete = _bulk.succeeded == _bulk.total;
-    showOnyxToastOn(
-      messenger,
+    Notices.confirm(
       complete
           ? trPlural(_bulk.succeeded, '{0} média supprimé',
               '{0} médias supprimés')

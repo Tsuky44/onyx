@@ -161,6 +161,20 @@ mixin _LibraryAdminEndpoints {
         Map<String, dynamic>.from(response.data as Map));
   }
 
+  /// L'état en direct des services de l'assistant, dans l'ordre du
+  /// classement (ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
+  /// Null pour un serveur d'avant le classement, qui n'a pas cette route.
+  Future<ListAssistantStatus?> getListAssistantStatus() async {
+    try {
+      final response = await _dio.get('/api/settings/list-assistant/status');
+      return ListAssistantStatus.fromJson(
+          Map<String, dynamic>.from(response.data as Map));
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<ServerSettings> updateServerSettings({
     String? mediaHubUrl,
     String? mediaHubApiKey,
@@ -182,6 +196,7 @@ mixin _LibraryAdminEndpoints {
     ListAssistantAudience? listAssistantAudience,
     List<int>? listAssistantUsers,
     int? listAssistantDailyLimit,
+    List<ListAssistantServiceUpdate>? listAssistantServices,
   }) async {
     final response = await _dio.put('/api/settings', data: {
       if (mediaHubUrl != null) 'mediahub_url': mediaHubUrl,
@@ -213,6 +228,10 @@ mixin _LibraryAdminEndpoints {
         'list_assistant_users': listAssistantUsers,
       if (listAssistantDailyLimit != null)
         'list_assistant_daily_limit': listAssistantDailyLimit,
+      if (listAssistantServices != null)
+        'list_assistant_services': [
+          for (final s in listAssistantServices) s.toJson(),
+        ],
     });
     return ServerSettings.fromJson(response.data as Map<String, dynamic>);
   }

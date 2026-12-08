@@ -12,6 +12,7 @@ import '../../models/otp.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../services/server_discovery.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_mode.dart';
@@ -158,10 +159,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _discovering = false);
 
     if (found == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('Aucun serveur Onyx trouvé sur ce réseau.')),
-        ),
+      Notices.confirm(
+        tr('Aucun serveur Onyx trouvé sur ce réseau.'),
+        tone: NoticeTone.warning,
       );
       return;
     }
@@ -310,10 +310,7 @@ class _LoginScreenState extends State<LoginScreen> {
           inviteToken: _inviteToken(),
         );
         if (success && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(tr('Inscription réussie ! Connectez-vous.'))),
-          );
+          Notices.confirm(tr('Inscription réussie ! Connectez-vous.'));
           setState(() {
             _mode = _LoginMode.signIn;
             _inviteController.clear();
@@ -333,19 +330,12 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!mounted) return;
           setState(() => _mode = _LoginMode.signIn);
           _startPollingIfPending();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                  tr('Demande envoyée. Vous serez connecté dès qu’elle sera '
-                      'acceptée.')),
-            ),
-          );
+          Notices.confirm(
+              tr('Demande envoyée. Vous serez connecté dès qu’elle sera '
+                  'acceptée.'));
         } catch (e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(_requestErrorText(e)),
-            backgroundColor: AppColors.error,
-          ));
+          Notices.confirm(_requestErrorText(e), error: true);
         }
 
       case _LoginMode.signIn:

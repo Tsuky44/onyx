@@ -205,3 +205,37 @@ type WatchListSeason struct {
 type WatchListSeasons struct {
 	Seasons []WatchListSeason `json:"seasons"`
 }
+
+// Ce qu'une demande groupée a fait d'un titre d'une liste.
+const (
+	// ListRequestRequested : la demande est partie chez le compagnon.
+	ListRequestRequested = "requested"
+	// ListRequestAlready : le titre était déjà demandé.
+	ListRequestAlready = "already_requested"
+	// ListRequestAvailable : le titre est déjà là, rien n'est parti.
+	ListRequestAvailable = "available"
+	// ListRequestFailed : la demande n'a pas pu partir ; Error dit pourquoi.
+	ListRequestFailed = "failed"
+)
+
+// WatchListRequestResult est le récapitulatif d'une demande groupée des titres
+// d'une liste (POST /api/lists/:id/request) : les comptes par issue, puis
+// l'issue de chaque titre dans l'ordre de la liste.
+type WatchListRequestResult struct {
+	Requested        int                       `json:"requested"`
+	AlreadyRequested int                       `json:"already_requested"`
+	Available        int                       `json:"available"`
+	Failed           int                       `json:"failed"`
+	Items            []WatchListRequestOutcome `json:"items"`
+}
+
+// WatchListRequestOutcome est l'issue d'un titre : une des valeurs
+// ListRequest*, et pour un échec le message à montrer.
+type WatchListRequestOutcome struct {
+	ItemID    int    `json:"item_id"`
+	MediaType string `json:"media_type"`
+	TMDBID    int    `json:"tmdb_id"`
+	Title     string `json:"title"`
+	Outcome   string `json:"outcome"`
+	Error     string `json:"error,omitempty"`
+}

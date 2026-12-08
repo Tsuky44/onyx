@@ -9,12 +9,15 @@ import 'package:onyx/navigation/playback_launcher.dart';
 import 'package:onyx/models/remote_state.dart';
 import 'package:onyx/models/server_capabilities.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/services/notices/notices.dart';
 import 'package:onyx/services/remote_session.dart';
 import 'package:onyx/theme/app_icons.dart';
 import 'package:onyx/widgets/global/device_picker.dart';
 import 'package:onyx/widgets/global/remote_device_info.dart';
 import 'package:onyx/widgets/global/remote_tv_picker.dart';
 import 'package:onyx/widgets/global/remote_tv_playback.dart';
+
+import 'support/notice_bench.dart';
 
 /// Le téléphone et la télé qu'il pilote (docs/telecommande-telephone.md,
 /// 3.3). Les tests tournent dans `testWidgets` pour son horloge factice.
@@ -133,6 +136,8 @@ RemoteStateUpdate _update(int version,
     );
 
 void main() {
+  setUp(NoticeBench.reset);
+
   late _Api api;
   late _Memory memory;
   late String? account;
@@ -350,8 +355,8 @@ void main() {
       await tester.pump();
       expect(handled, isTrue);
       expect(api.sent, ['4 play 7 90']);
-      expect(find.text('Lecture sur Salon'), findsOneWidget);
-      expect(find.text('Télécommande'), findsOneWidget);
+      expect(NoticeBench.message, 'Lecture sur Salon');
+      expect(NoticeBench.shown?.actionLabel, 'Télécommande');
     });
 
     testWidgets('le message s’efface seul, malgré son action', (tester) async {
@@ -360,23 +365,20 @@ void main() {
       final context = await mount(tester);
       session.accountChanged();
       await session.connect(_salon);
+      // La bulle vit le temps qu'on lui donne, action ou non : la couche le
+      // tient (test/notice_layer_test.dart).
       await playOnConnectedTv(context, session, PlaybackRequest(media(7)));
       await tester.pump();
-      expect(find.text('Lecture sur Salon'), findsOneWidget);
-      // L'attente ne court qu'une fois le message entré.
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Lecture sur Salon'), findsNothing);
+      expect(NoticeBench.message, 'Lecture sur Salon');
+      expect(NoticeCenter.instance.confirmation?.duration,
+          const Duration(seconds: 4));
 
       api.sendStatus = 409;
       await playOnConnectedTv(context, session, PlaybackRequest(media(7)));
       await tester.pump();
-      expect(find.text('Lire ici'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(seconds: 7));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Lire ici'), findsNothing);
+      expect(NoticeBench.shown?.actionLabel, 'Lire ici');
+      expect(NoticeCenter.instance.confirmation?.duration,
+          const Duration(seconds: 6));
     });
 
     testWidgets('une vidéo de l’appareil reste ici', (tester) async {
@@ -400,8 +402,8 @@ void main() {
           await playOnConnectedTv(context, session, PlaybackRequest(media(7)));
       await tester.pump();
       expect(handled, isTrue);
-      expect(find.text('Onyx n’est plus ouvert sur Salon.'), findsOneWidget);
-      expect(find.text('Lire ici'), findsOneWidget);
+      expect(NoticeBench.message, 'Onyx n’est plus ouvert sur Salon.');
+      expect(NoticeBench.shown?.actionLabel, 'Lire ici');
     });
 
     testWidgets('sans télé connectée, la lecture reste ici', (tester) async {

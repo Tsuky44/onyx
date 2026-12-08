@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/retro.dart';
 import '../../../services/client_log.dart';
+import '../../../services/notices/notices.dart';
 import 'retro_share.dart';
 
 /// Partage l'image de récap depuis un écran, avec ce qu'il faut dire : le
@@ -15,7 +16,6 @@ Future<void> shareRetroImage(
   required String name,
   Rect? origin,
 }) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
   final view = View.of(context);
   try {
     final path = await RetroShare.share(
@@ -25,15 +25,12 @@ Future<void> shareRetroImage(
       origin: origin,
     );
     if (path != null) {
-      messenger?.showSnackBar(SnackBar(
-        content: Text(tr('Image enregistrée : {0}', [path])),
-      ));
+      Notices.confirm(tr('Image enregistrée : {0}', [path]));
     }
   } catch (error) {
     ClientLog.error('Rétro : image de récap impossible — $error');
-    messenger?.showSnackBar(SnackBar(
-      content: Text(tr(
-          'Impossible de préparer l’image du Rétro. Réessaie dans un instant.')),
-    ));
+    Notices.confirm(
+        tr('Impossible de préparer l’image du Rétro. Réessaie dans un instant.'),
+        error: true);
   }
 }

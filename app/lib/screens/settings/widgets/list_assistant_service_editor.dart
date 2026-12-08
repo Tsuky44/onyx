@@ -1,0 +1,213 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/tr.dart';
+import '../../../models/list_assistant.dart';
+import '../../../models/list_assistant_services.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/app_type.dart';
+import 'integration_fields.dart';
+import 'settings_ui.dart';
+
+/// Le réglage d'un service de l'assistant : sa clé, son modèle, et le test
+/// qui dit si le service répond (ADR
+/// 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
+///
+/// Chaque service garde sa clé : régler celui-ci ne touche à aucun autre.
+/// « Enregistrer » teste d'abord, parce que c'est le service qui dit quels
+/// modèles il sert ; une clé qu'il refuse reste dans le champ, à corriger.
+class ListAssistantServiceEditor extends StatefulWidget {
+  const ListAssistantServiceEditor({
+    super.key,
+    required this.service,
+    required this.busy,
+    required this.onTest,
+    required this.onSave,
+    required this.onClearKey,
+  });
+
+  final ListAssistantService service;
+
+  /// Vrai pendant qu'un autre réglage de la carte s'enregistre.
+  final bool busy;
+
+  /// Interroge le service avec la clé du champ, ou celle du serveur quand il
+  /// est vide. Null quand le test n'a pas pu se faire (déjà dit à l'écran).
+  final Future<ListAssistantTest?> Function(String apiKey, String model) onTest;
+
+  /// Enregistre la clé (null : celle du serveur reste) et le modèle retenu.
+  final Future<bool> Function(String? apiKey, String model) onSave;
+  final Future<void> Function() onClearKey;
+
+  @override
+  State<ListAssistantServiceEditor> createState() =>
+      _ListAssistantServiceEditorState();
+}
+
+class _ListAssistantServiceEditorState
+    extends State<ListAssistantServiceEditor> {
+  final _key = TextEditingController();
+
+  late String _model = widget.service.model;
+  late List<String> _models = [
+    if (widget.service.model.isNotEmpty) widget.service.model,
+  ];
+  ListAssistantTest? _result;
+  bool _testing = false;
+  bool _saving = false;
+
+  @override
+  void didUpdateWidget(ListAssistantServiceEditor old) {
+    super.didUpdateWidget(old);
+    final model = widget.service.model;
+    if (model != old.service.model && model.isNotEmpty) {
+      _model = model;
+      if (!_models.contains(model)) _models = [model, ..._models];
+    }
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<ListAssistantTest?> _test() async {
+    setState(() {
+      _testing = true;
+      _result = null;
+    });
+    final result = await widget.onTest(_key.text.trim(), _model);
+    if (!mounted) return result;
+    setState(() {
+      _testing = false;
+      if (result == null) return;
+      _result = result;
+      if (result.models.isNotEmpty) _models = result.models;
+      if (result.model.isNotEmpty) _model = result.model;
+    });
+    return result;
+  }
+
+  Future<void> _save() async {
+    final result = await _test();
+    if (result == null || !result.ok || !mounted) return;
+    setState(() => _saving = true);
+    final key = _key.text.trim();
+    final saved = await widget.onSave(key.isEmpty ? null : key, _model);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (saved) _key.clear();
+    });
+  }
+
+  Future<void> _clearKey() async {
+    await widget.onClearKey();
+    if (mounted) setState(() => _result = null);
+  }
+
+  String _note(ListAssistantProvider provider) => switch (provider) {
+        ListAssistantProvider.pollinations => tr('Sans clé ni compte : rien '
+            'à régler. Service communautaire, sans garantie : une réponse '
+            'toutes les 45 secondes et 100 par jour pour tout le serveur, 70 '
+            'titres au plus par proposition. Un service avec clé n’a pas ces '
+            'limites.'),
+        ListAssistantProvider.groq => tr('Gratuit, sans carte bancaire, avec '
+            'un quota par jour. Le plus simple à régler.'),
+        ListAssistantProvider.gemini => tr('Palier gratuit de Google. Dans '
+            'l’Espace économique européen, en Suisse et au Royaume-Uni, ses '
+            'conditions réservent aux offres payantes une app ouverte à '
+            'd’autres personnes.'),
+        ListAssistantProvider.openRouter => tr('Passe par les modèles '
+            'gratuits d’OpenRouter, avec un quota par jour.'),
+      };
+
+  String _resultText(ListAssistantTest result) {
+    if (result.message.isNotEmpty) return result.message;
+    return switch (result.reason) {
+      ListAssistantTestReason.ok => tr('Le service répond avec cette clé.'),
+      ListAssistantTestReason.noKey => tr('Collez d’abord une clé à tester.'),
+      ListAssistantTestReason.invalidKey => tr('Le service refuse cette clé.'),
+      ListAssistantTestReason.quota =>
+        tr('Le quota de cette clé est épuisé pour le moment.'),
+      ListAssistantTestReason.noModel =>
+        tr('Le service ne propose aucun modèle utilisable avec cette clé.'),
+      ListAssistantTestReason.unreachable =>
+        tr('Le serveur n’arrive pas à joindre le service.'),
+      ListAssistantTestReason.needsKey =>
+        tr('Ce service ne répond plus sans clé.'),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = widget.service;
+    final provider = service.provider;
+    final keysPage = provider.keysPage;
+    final result = _result;
+    final working = widget.busy || _testing || _saving;
+    const note = TextStyle(
+      fontSize: AppType.subhead,
+      height: 1.4,
+      color: AppColors.textSecondary,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(_note(provider), style: note),
+        if (keysPage != null) ...[
+          const SizedBox(height: 6),
+          SelectableText(tr('Créer une clé : {0}', [keysPage]), style: note),
+          const SizedBox(height: 14),
+          IntegrationKeyField(
+            controller: _key,
+            label: tr('Clé d’API'),
+            configured: service.apiKeySet,
+            hint: service.apiKeyHint,
+          ),
+        ],
+        if (_models.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DropdownMenu<String>(
+            key: ValueKey('${provider.wire}:${_models.length}'),
+            initialSelection: _models.contains(_model) ? _model : null,
+            label: Text(tr('Modèle')),
+            leadingIcon: const Icon(Icons.memory_rounded),
+            expandedInsets: EdgeInsets.zero,
+            onSelected: (value) {
+              if (value != null) setState(() => _model = value);
+            },
+            dropdownMenuEntries: [
+              for (final model in _models)
+                DropdownMenuEntry(value: model, label: model),
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+        if (result != null)
+          SettingsBanner(
+            _resultText(result),
+            tone: result.ok ? BannerTone.success : BannerTone.error,
+          ),
+        if (provider.keyless)
+          // Ni clé ni modèle à enregistrer : seule sa réponse se teste, et le
+          // service compte chaque test comme une demande.
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton(
+              onPressed: working ? null : _test,
+              child: Text(_testing ? tr('Test…') : tr('Tester')),
+            ),
+          )
+        else
+          IntegrationActions(
+            saving: working,
+            testing: _testing,
+            onTest: _test,
+            onSave: _save,
+            onClear: service.apiKeySet ? _clearKey : null,
+          ),
+      ],
+    );
+  }
+}

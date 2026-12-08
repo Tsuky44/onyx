@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/tr.dart';
 import '../../models/watch_party_invite.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../services/watch_party.dart';
 import '../../services/watch_party_invites.dart';
 import '../../theme/app_motion.dart';
@@ -80,7 +81,6 @@ class _WatchPartyInviteBannerState extends State<WatchPartyInviteBanner>
     if (inbox == null || _joining) return;
     final shared = Provider.of<AuthProvider>(context, listen: false).apiClient;
     final accountId = shared.accountId;
-    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _joining = true);
     try {
       // Le même compte que celui sur lequel le lecteur s'ouvrira.
@@ -100,8 +100,7 @@ class _WatchPartyInviteBannerState extends State<WatchPartyInviteBanner>
     } catch (e) {
       if (!mounted) return;
       setState(() => _joining = false);
-      messenger
-          ?.showSnackBar(SnackBar(content: Text(watchPartyInviteFailure(e))));
+      Notices.confirm(watchPartyInviteFailure(e), error: true);
     }
   }
 

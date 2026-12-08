@@ -5,6 +5,7 @@ import '../../models/otp.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../services/server_registry.dart';
 import '../../services/server_discovery.dart';
 import '../../theme/app_colors.dart';
@@ -102,13 +103,15 @@ class _AddServerScreenState extends State<AddServerScreen> {
       _discovering = false;
       if (address != null) _serverController.text = address;
     });
-    if (found == null) _snack(tr('Aucun serveur Onyx trouvé sur ce réseau.'));
+    if (found == null) {
+      _snack(tr('Aucun serveur Onyx trouvé sur ce réseau.'),
+          tone: NoticeTone.warning);
+    }
   }
 
-  void _snack(String message) {
+  void _snack(String message, {NoticeTone? tone}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    Notices.confirm(message, tone: tone);
   }
 
   Future<void> _submit() async {

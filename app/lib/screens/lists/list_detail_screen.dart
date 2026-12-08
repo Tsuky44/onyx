@@ -11,6 +11,7 @@ import '../../navigation/play_link.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/watch_lists_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../tv/nav/tv_back.dart';
@@ -19,7 +20,6 @@ import '../../utils/responsive.dart';
 import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import '../../widgets/global/onyx_menu.dart';
-import '../../widgets/global/onyx_toast.dart';
 import '../../widgets/global/overlay_back_button.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../widgets/global/poster_grid_zoom_region.dart';
@@ -32,6 +32,7 @@ import 'assistant/list_assistant_host.dart';
 import 'hooks/list_organize_session.dart';
 import 'list_detail_view.dart';
 import 'list_order_store.dart';
+import 'list_request_action.dart';
 import 'list_section_actions.dart';
 import 'widgets/list_detail_actions.dart';
 import 'widgets/list_detail_header.dart';
@@ -134,8 +135,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   static String _errorText(Object error, String fallback) =>
       listErrorText(error, fallback);
 
-  void _showError(String message) =>
-      showOnyxToast(context, message, error: true);
+  void _showError(String message) => Notices.confirm(message, error: true);
 
   void _setSelecting(bool on) => setState(() {
         _selecting = on;
@@ -199,9 +199,9 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       // Ce que le serveur n'a pas s'ouvre là où on peut le demander.
       await openRequestDetail(cardContext, item.toRequestItem());
     } else {
-      showOnyxToast(
-          context,
+      Notices.confirm(
           tr('« {0} » n’est pas encore sur le serveur', [item.fullTitle]),
+          anchor: cardContext,
           error: true);
       return;
     }
@@ -250,10 +250,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   void _closeIfGone() {
     final list = _provider.detail(widget.listId)?.list;
     if (!mounted || list == null || list.isReadable) return;
-    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    showOnyxToastOn(
-      messenger,
+    Notices.confirm(
       tr('« {0} » est maintenant privée : vous ne la voyez plus.',
           [list.displayName]),
     );
@@ -330,7 +328,6 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   /// confirmation qui bloque, un retrait qu'on regrette se défait.
   Future<void> _remove(List<WatchListItem> items) async {
     if (items.isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
     final provider = _provider;
     final listId = widget.listId;
     if (_selecting) _setSelecting(false);
@@ -340,8 +337,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       _showError(tr('Certains titres n’ont pas pu être retirés.'));
     }
     if (result.done.isEmpty) return;
-    showOnyxToastOn(
-      messenger,
+    Notices.confirm(
       result.done.length == 1
           ? tr('« {0} » retiré de la liste', [result.done.first.title])
           : trPlural(
@@ -358,7 +354,6 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       {required bool move, required BuildContext anchor}) async {
     if (items.isEmpty) return;
     final provider = _provider;
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final choice = await showListTargetPicker(
       context,
@@ -402,8 +397,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         : trPlural(result.done.length, '{0} titre copié vers « {1} »',
             '{0} titres copiés vers « {1} »', [target.displayName]);
     final opened = target;
-    showOnyxToastOn(
-      messenger,
+    Notices.confirm(
       message,
       actionLabel: tr('Ouvrir'),
       onAction: () => navigator.push(MaterialPageRoute(
@@ -424,6 +418,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         _setOrganizing(true);
       case ListAction.select:
         _setSelecting(true);
+      case ListAction.request:
+        requestListTitles(context, list: list, items: items);
       case ListAction.removeWatched:
         _remove([
           for (final i in items)
@@ -593,6 +589,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     hasItems: items.isNotEmpty,
                     watchedCount: items.where((i) => i.watched).length,
                     canOrganize: canArrange && !TvMode.isTv,
+                    canRequest: canRequestMedia(context),
+                    toRequestCount: items.where((i) => !i.isOnServer).length,
                   ),
                   onMenu: (a) => _onListAction(a, list, items, members),
                   onPlayNext: list.nextItem == null

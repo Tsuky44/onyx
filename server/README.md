@@ -555,6 +555,11 @@ capacité `watch_lists` sur `/api/ping`.
 * `PUT /api/lists/:id/sections/:section` — `{ "name": "…" }` renomme la catégorie.
 * `DELETE /api/lists/:id/sections/:section` — supprime la catégorie ; ses titres restent dans la
   liste, hors catégorie.
+* `POST /api/lists/:id/request` — `{ "scope": "all"|"missing" }` demande au compagnon les titres
+  d'une liste que le compte voit (droit `request_media`) : tous, ou seulement ceux que le serveur
+  n'a pas. Rend `{ "requested", "already_requested", "available", "failed", "items": [{ "item_id",
+  "media_type", "tmdb_id", "title", "outcome", "error" }] }` dans l'ordre de la liste ; `503` sans
+  compagnon (ADR `2026-12-08-fytroz-demander-une-liste-d-un-coup`).
 * `GET /api/list-people` — les autres comptes du serveur `[{ "id", "username", "avatar" }]`,
   ceux qu'on peut inviter (ADR-0127).
 * `PUT /api/lists/:id/members/:user` — invite un compte à une liste `custom` du propriétaire,
@@ -628,16 +633,28 @@ fois les titres cochés, qui écrit.
   "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable"|"needs_key", "message", "models":
   ["…"], "model" }` : les modèles que le service sert avec cette clé, et celui que le serveur
   retient. Pour `pollinations`, ni clé ni modèle : le test est une seule demande, `models` est
-  vide, et `needs_key` dit que le service a fermé son accès sans clé.
+  vide, et `needs_key` dit que le service a fermé son accès sans clé. Le test compte dans les
+  demandes du jour du service et met à jour son état en direct.
+* `GET /api/settings/list-assistant/status` (`manage_settings`) — l'état en direct des services,
+  dans l'ordre du classement (ADR `2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services`) :
+  `{ "enabled", "active": "groq", "services": [{ "provider", "state":
+  "active"|"ready"|"resting"|"no_key"|"disabled", "reason": "quota"|"spacing"|"refused"|"model"|"unreachable",
+  "retry_after_seconds", "requests_today", "answers_total", "models": [{ "model", "answers" }],
+  "last_answer_at" }] }`. `answers_total` et `models` : les réponses depuis toujours, par modèle
+  (migration 43). Ne coûte aucune demande.
 
 Réglages, dans `GET/PUT /api/settings` (`manage_settings`) : `list_assistant_enabled`,
-`list_assistant_provider` (`pollinations` par défaut, sans clé ni modèle ; `groq`, `gemini` ou
-`openrouter` avec une clé), `list_assistant_api_key` (jamais
-renvoyée : `list_assistant_api_key_set` et `list_assistant_api_key_hint` à la place ;
-`clear_list_assistant_api_key` l'efface), `list_assistant_model`, `list_assistant_audience`
-(`all`, `admins` ou `picked`), `list_assistant_users` (les comptes choisis) et
-`list_assistant_daily_limit` (1 à 500 demandes par personne et par jour, 20 par défaut).
-Changer de `list_assistant_provider` efface la clé et le modèle du précédent. Seuls sortent du
+`list_assistant_services`, le classement du meilleur au dernier recours. En lecture :
+`[{ "provider", "enabled", "keyless", "api_key_set", "api_key_hint", "model" }]`, chaque service
+connu une fois (`groq`, `gemini`, `openrouter`, `pollinations` par défaut). En écriture :
+`[{ "provider", "enabled", "api_key", "clear_api_key", "model" }]`, dans le nouvel ordre ; un
+champ absent garde sa valeur, un service absent suit dans son ordre d'avant. Chaque demande part
+chez le premier service prêt qui ne se repose pas ; à son quota, le suivant prend le relais.
+Puis `list_assistant_audience` (`all`, `admins` ou `picked`), `list_assistant_users` (les comptes
+choisis) et `list_assistant_daily_limit` (1 à 500 demandes par personne et par jour, 20 par
+défaut). Les champs d'avant le classement (`list_assistant_provider`, `list_assistant_api_key`,
+`clear_list_assistant_api_key`, `list_assistant_model`) restent lus et rendus pour le premier
+service prêt : écrits, ils règlent ce service et le font passer en tête. Seuls sortent du
 serveur, vers le service choisi : la conversation, le nom de la liste, ses catégories et ses
 titres.
 
@@ -884,7 +901,7 @@ Exige `manage_library`. Détails : `docs/adr/0068-affiche-choisie-parmi-tmdb-et-
 * **Configuration :**
   * `ONYX_DEV_LINE_KBPS` : **développement seulement.** Bride tous les flux vidéo (Direct Play et segments HLS) à ce débit, pour reproduire une ligne lente ; `0` démarre libre. Quand la variable est définie, `PUT /api/dev/line?kbps=N` (administrateur) change le débit pendant une lecture. Voir ADR-0056.
   * **Profil matériel.** Le serveur mesure sa machine et se règle seul : aucune variable n'est nécessaire, celles qui suivent sont des **forçages**, prioritaires sur la mesure. Au premier démarrage (puis à chaque changement de processeur, de quota, de circuit passé au conteneur, de FFmpeg, de version du serveur ou d'un forçage), il essaie libx264 et chaque encodeur du circuit, la chaîne VAAPI et les périphériques Vulkan, puis chiffre chaque étape (décodage, mise à l'échelle, tone mapping, encodage) en quelques secondes, en priorité basse et jamais pendant une session. Le résultat est écrit dans `capacity-profile.json`, à côté de la base : les démarrages suivants ne relancent aucun essai. Tant que la mesure n'a pas fini, le serveur se comporte comme avant elle. Ensuite, chaque session reçoit sa recette (encodeur, preset, chaîne de filtres, threads) : la meilleure image qui tient 1,5× la lecture, et, faute de marge, celle qui épargne la ressource la plus rare. Le journal dit `Streaming: profil matériel prêt …` puis, à chaque session, `HLS start: media N: recette …`. Supprimer le fichier relance la mesure. Voir l'ADR `2026-11-25-tsuky-profil-materiel-et-planificateur` et `docs/transcodage-adaptatif.md`.
-  * `VIDEO_ENCODER` : force l'encodeur H.264. Non défini : la mesure choisit, session par session, entre libx264 et les encodeurs du circuit qui tournent. `libx264` garde le processeur ; `auto` prend le premier encodeur matériel qui encode réellement une image au démarrage (`h264_videotoolbox`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`) ; un nom précis le force. Tout échec retombe sur `libx264` et le journal le dit, et libx264 reste le repli de ce que l'encodeur forcé ne sait pas faire (un Dolby Vision profil 5 avec `h264_vaapi`). Sous Docker, le circuit d'un processeur Intel ou AMD demande en plus `devices: - /dev/dri:/dev/dri`. Une carte NVIDIA demande l'image `-nvidia` (`ghcr.io/tsuky44/onyx-server:latest-nvidia`), qui règle déjà `auto`, le NVIDIA Container Toolkit sur l'hôte avec un pilote 570 ou plus récent, et `runtime: nvidia` dans le compose (`--runtime=nvidia` sur Unraid) ; l'image Alpine n'a pas NVENC. Voir ADR-0023 et l'ADR `2026-11-27-fytroz-image-nvidia`.
+  * `VIDEO_ENCODER` : force l'encodeur H.264. Non défini : la mesure choisit, session par session, entre libx264 et les encodeurs du circuit qui tournent. `libx264` garde le processeur ; `auto` prend le premier encodeur matériel qui encode réellement une image au démarrage (`h264_videotoolbox`, `h264_nvenc`, `h264_qsv`, `h264_vaapi`) ; un nom précis le force. Tout échec retombe sur `libx264` et le journal le dit, et libx264 reste le repli de ce que l'encodeur forcé ne sait pas faire (un Dolby Vision profil 5 avec `h264_vaapi`). Sous Docker, le circuit d'un processeur Intel ou AMD demande en plus `devices: - /dev/dri:/dev/dri`. Une carte NVIDIA demande le NVIDIA Container Toolkit sur l'hôte avec un pilote 570 ou plus récent, et `runtime: nvidia` dans le compose (`--runtime=nvidia` sur Unraid) : l'image amd64 de tous les tags (`latest`, `beta`…) embarque le FFmpeg de BtbN avec NVENC, et la mesure prend la carte sans variable. L'image arm64 (Alpine) n'a pas NVENC. Les tags `-nvidia` restent publiés, en alias de la même image. Voir ADR-0023, l'ADR `2026-11-27-fytroz-image-nvidia` et l'ADR `2026-12-08-fytroz-nvidia-dans-l-image-de-tout-le-monde`.
   * `VAAPI_DEVICE` : le nœud de rendu donné à VAAPI (`/dev/dri/renderD128` par défaut).
   * `VULKAN_DEVICE` : force le périphérique Vulkan de libplacebo (tone mapping Dolby Vision profil 5). Non défini : le serveur essaie chaque périphérique et garde le plus rapide, circuit vidéo ou rendu logiciel ; le journal dit `Streaming: libplacebo renders on …`. Un index ou un morceau de nom le force, `llvmpipe` revient au rendu logiciel. Voir l'ADR `2026-11-25-fytroz-libplacebo-prend-le-peripherique-vulkan-le-plus-rapide`.
   * `HARDWARE_FILTERS` : `off` force les filtres logiciels. Non défini : quand un encodeur VAAPI ou NVENC tourne et que l'essai a vu la chaîne fonctionner, le décodage et la mise à l'échelle peuvent rester sur le circuit vidéo, si la recette de la session la prend ; le journal dit `Streaming: hardware filters on (vaapi)` ou `(cuda)`, ou pourquoi ils sont restés logiciels. Une session qui meurt avec cette chaîne avant son premier segment la retire, aussi du profil. Voir l'ADR `2026-11-25-fytroz-la-chaine-vaapi-ne-ramene-plus-le-4k-en-memoire`.

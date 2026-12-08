@@ -108,6 +108,14 @@ abstract final class AppIcons {
   // Envoyer un média sur un autre appareil du compte.
   static const IconData sendToDevice =
       IconData(0xe404, fontFamily: _regular); // screencast
+  // Diffuser sur un téléviseur sans Onyx (Chromecast, AirPlay) ; plein quand
+  // une diffusion est en cours.
+  static const IconData cast =
+      IconData(0xe0f2, fontFamily: _regular); // broadcast
+  static const IconData castActive =
+      IconData(0xe0f2, fontFamily: _fill); // broadcast
+  static const IconData airplay =
+      IconData(0xe004, fontFamily: _regular); // airplay
   static const IconData television =
       IconData(0xe754, fontFamily: _regular); // television
   static const IconData computer =
@@ -146,6 +154,12 @@ abstract final class AppIcons {
       IconData(0xec54, fontFamily: _regular); // broom
   static const IconData update =
       IconData(0xe028, fontFamily: _regular); // arrowCircleDown
+
+  // Les notifications : la cloche de la barre du haut, et le ton d'alerte
+  // d'un message (ADR 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+  static const IconData bell = IconData(0xe0ce, fontFamily: _regular); // bell
+  static const IconData warning =
+      IconData(0xe4e0, fontFamily: _regular); // warning
 
   // Fiches, personnes, métadonnées.
   static const IconData person = IconData(0xe4c2, fontFamily: _regular); // user

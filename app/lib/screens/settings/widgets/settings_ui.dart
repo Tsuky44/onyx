@@ -2,6 +2,7 @@ import 'package:dio/dio.dart' show DioException;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../models/server_activity.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
 import '../../../l10n/locale_formats.dart';
@@ -544,17 +545,14 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
+/// La réponse d'un réglage, par le service des messages : une bulle née du
+/// geste (ADR 2026-12-08-fytroz-notifications-ancrees-et-cloche).
 void showSettingsSnack(
   BuildContext context,
   String message, {
   bool error = false,
 }) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(message),
-      backgroundColor: error ? AppColors.error : null,
-    ),
-  );
+  Notices.confirm(message, anchor: context, error: error);
 }
 
 /// Le message du serveur quand il en donne un, sinon [fallback].

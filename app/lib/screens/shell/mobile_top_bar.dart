@@ -12,6 +12,7 @@ import '../../widgets/global/remote_tv_button.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/onyx_mark.dart';
 import '../../widgets/global/onyx_wordmark.dart';
+import '../../widgets/global/notices/notice_bell.dart';
 
 /// La barre du haut du téléphone, la même sur chaque onglet (ADR-0144) : la
 /// marque (elle ramène à l'accueil) et le compte, posés sans verre sur le noir
@@ -87,6 +88,7 @@ class MobileTopBar extends StatelessWidget {
                     ),
                   const RemoteTvButton(),
                   const AppDownloadButton(),
+                  const NoticeBell(),
                   const SizedBox(width: 4),
                   AccountMenu(authProvider: authProvider, plain: true),
                 ],

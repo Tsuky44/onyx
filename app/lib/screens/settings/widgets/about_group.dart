@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../services/client_identity.dart';
+import '../../../services/notices/notices.dart';
 import '../../../utils/external_url.dart';
 import '../legal_document_screen.dart';
 import 'settings_ui.dart';
@@ -49,28 +50,20 @@ class AboutGroup extends StatelessWidget {
   }
 
   Future<void> _copyDiagnostic(BuildContext context) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final summary = diagnosticSummary(context);
     await Clipboard.setData(ClipboardData(text: summary));
     if (!context.mounted) return;
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          tr('Diagnostic copié (aucune adresse ni identifiant inclus).'),
-        ),
-      ),
+    Notices.confirm(
+      tr('Diagnostic copié (aucune adresse ni identifiant inclus).'),
     );
   }
 
   Future<void> _openLink(BuildContext context, String url) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final opened = await openExternalUrl(url);
     if (opened || !context.mounted) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!context.mounted) return;
-    messenger?.showSnackBar(
-      SnackBar(content: Text(tr('Lien copié : {0}', [url]))),
-    );
+    Notices.confirm(tr('Lien copié : {0}', [url]));
   }
 
   @override

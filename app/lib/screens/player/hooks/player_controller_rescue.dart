@@ -70,7 +70,7 @@ extension PlayerControllerRescue on PlayerController {
     _rescueFailure = failure;
     _rescue?.noteFailure(
       position.inSeconds,
-      undecodable: failure.kind == PlaybackFailureKind.unsupported,
+      undecodable: failure.undecodable(transcoded: currentQuality != null),
     );
   }
 

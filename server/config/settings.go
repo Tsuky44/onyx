@@ -250,7 +250,12 @@ type PublicSettings struct {
 	PlaybackStatsEnabled bool   `json:"playback_stats_enabled"`
 	OTPPolicy            string `json:"otp_policy"`
 	// L'assistant de liste (config/list_assistant.go).
-	ListAssistantEnabled    bool   `json:"list_assistant_enabled"`
+	ListAssistantEnabled bool `json:"list_assistant_enabled"`
+	// ListAssistantServices : les services, du meilleur au dernier recours
+	// (list_assistant_services.go).
+	ListAssistantServices []ListAssistantServiceView `json:"list_assistant_services"`
+	// Provider, APIKeySet, APIKeyHint et Model : ce qu'une app d'avant le
+	// classement lit comme « le » service (LegacyListAssistantProvider).
 	ListAssistantProvider   string `json:"list_assistant_provider"`
 	ListAssistantAPIKeySet  bool   `json:"list_assistant_api_key_set"`
 	ListAssistantAPIKeyHint string `json:"list_assistant_api_key_hint,omitempty"`
@@ -278,12 +283,14 @@ func Snapshot() PublicSettings {
 	tmdbKey := TMDBAPIKey()
 	fanartKey := FanartAPIKey()
 	assistant := ListAssistantSettings()
+	legacy, _ := assistant.Service(LegacyListAssistantProvider(assistant.Services))
 	return PublicSettings{
 		ListAssistantEnabled:    assistant.Enabled,
-		ListAssistantProvider:   assistant.Provider,
-		ListAssistantAPIKeySet:  assistant.APIKey != "",
-		ListAssistantAPIKeyHint: maskSecret(assistant.APIKey),
-		ListAssistantModel:      assistant.Model,
+		ListAssistantServices:   listAssistantServiceViews(assistant.Services),
+		ListAssistantProvider:   legacy.Provider,
+		ListAssistantAPIKeySet:  legacy.APIKey != "",
+		ListAssistantAPIKeyHint: maskSecret(legacy.APIKey),
+		ListAssistantModel:      legacy.Model,
 		ListAssistantAudience:   assistant.Audience,
 		ListAssistantUsers:      assistant.Users,
 		ListAssistantDailyLimit: assistant.DailyLimit,
@@ -320,16 +327,18 @@ type UpdateRequest struct {
 	// OTPPolicy : une des valeurs d'otp.Policy. Le handler refuse les autres
 	// avant d'arriver ici.
 	OTPPolicy *string `json:"otp_policy"`
-	// L'assistant de liste. Changer de fournisseur sans donner de clé efface
-	// celle de l'ancien (applyListAssistant).
-	ListAssistantEnabled     *bool   `json:"list_assistant_enabled"`
-	ListAssistantProvider    *string `json:"list_assistant_provider"`
-	ListAssistantAPIKey      *string `json:"list_assistant_api_key"`
-	ClearListAssistantAPIKey bool    `json:"clear_list_assistant_api_key"`
-	ListAssistantModel       *string `json:"list_assistant_model"`
-	ListAssistantAudience    *string `json:"list_assistant_audience"`
-	ListAssistantUsers       *[]int  `json:"list_assistant_users"`
-	ListAssistantDailyLimit  *int    `json:"list_assistant_daily_limit"`
+	// L'assistant de liste. ListAssistantServices range et règle les services
+	// (applyListAssistantServices) ; Provider, APIKey et Model sont ceux d'une
+	// app d'avant le classement (legacyListAssistantUpdate).
+	ListAssistantEnabled     *bool                         `json:"list_assistant_enabled"`
+	ListAssistantServices    *[]ListAssistantServiceUpdate `json:"list_assistant_services"`
+	ListAssistantProvider    *string                       `json:"list_assistant_provider"`
+	ListAssistantAPIKey      *string                       `json:"list_assistant_api_key"`
+	ClearListAssistantAPIKey bool                          `json:"clear_list_assistant_api_key"`
+	ListAssistantModel       *string                       `json:"list_assistant_model"`
+	ListAssistantAudience    *string                       `json:"list_assistant_audience"`
+	ListAssistantUsers       *[]int                        `json:"list_assistant_users"`
+	ListAssistantDailyLimit  *int                          `json:"list_assistant_daily_limit"`
 }
 
 // ApplyUpdate persists partial updates and returns the new public snapshot.

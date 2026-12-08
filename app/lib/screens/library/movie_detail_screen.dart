@@ -10,6 +10,7 @@ import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../services/media_details_cache.dart';
 import '../../services/media_tracks_cache.dart';
+import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/nav/tv_region.dart';
 import '../../tv/tv_mode.dart';
@@ -28,6 +29,9 @@ import '../../widgets/global/media_technical_section.dart';
 import '../../widgets/global/metadata_fix_sheet.dart';
 import '../../widgets/global/poster_picker_sheet.dart';
 import '../../widgets/global/share_media_button.dart';
+import '../../services/cast/cast_playback.dart' show CastMedia;
+import '../../services/cast/cast_support.dart';
+import '../../widgets/global/cast_button.dart';
 import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/watched_action_button.dart';
 import 'movie_more_button.dart';
@@ -255,9 +259,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
       });
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Impossible de mettre à jour le statut'))),
-        );
+        Notices.confirm(tr('Impossible de mettre à jour le statut'),
+            error: true);
       }
     } finally {
       if (mounted) setState(() => _loadingWatched = false);
@@ -291,7 +294,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
     if (choice == null || !mounted) return;
 
     final home = Provider.of<HomeProvider>(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final updated =
           await api.rematchMediaMetadata(_media.id, tmdbId: choice.tmdbId);
@@ -306,14 +308,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
       });
       await _loadDetails(forceRefresh: true);
       await home.loadHome(silent: true);
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('Fiche mise à jour'))),
-      );
+      Notices.confirm(tr('Fiche mise à jour'));
     } catch (_) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('Impossible de mettre à jour la fiche'))),
-      );
+      Notices.confirm(tr('Impossible de mettre à jour la fiche'), error: true);
     }
   }
 
@@ -434,6 +432,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                                   ? Duration(seconds: _currentPosition)
                                   : null,
                             ),
+                            if (CastSupport.canCast(_playbackMedia.id))
+                              CastButton(
+                                media: CastMedia(
+                                  id: _playbackMedia.id,
+                                  title: _playbackMedia.title,
+                                  posterUrl: _playbackMedia.posterUrl,
+                                  durationSeconds: _playbackMedia.duration,
+                                ),
+                                resumeAt: _hasProgress
+                                    ? Duration(seconds: _currentPosition)
+                                    : null,
+                              ),
                             MediaDownloadButton(
                                 item: _playbackItem, statusOnly: true),
                           ]

@@ -4,6 +4,8 @@ import 'package:onyx/models/models.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/widgets/global/poster_picker_sheet.dart';
 
+import 'support/notice_bench.dart';
+
 /// Le choix d'affiche (ADR-0068) : ce que la feuille montre, et ce qu'elle
 /// demande au serveur d'enregistrer.
 class _PosterApi extends ApiClient {
@@ -83,6 +85,8 @@ Future<void> _pump(
 }
 
 void main() {
+  setUp(NoticeBench.reset);
+
   testWidgets('l’affiche actuelle est marquée, et un choix est enregistré',
       (tester) async {
     final api = _PosterApi(_offer());
@@ -102,7 +106,7 @@ void main() {
 
     expect(api.saved, _fanart);
     expect(result?.posterUrl, _fanart);
-    expect(find.text('Affiche mise à jour'), findsOneWidget);
+    expect(NoticeBench.message, 'Affiche mise à jour');
   });
 
   testWidgets('une affiche choisie à la main peut revenir à celle de TMDB',

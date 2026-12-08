@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/offline_download.dart';
 import '../../services/download_manager.dart';
+import '../../services/notices/notices.dart';
 import '../../utils/format.dart';
 import '../../l10n/tr.dart';
 import 'onyx_dialog.dart';
@@ -22,7 +23,6 @@ Future<void> confirmDeleteDownloads(
 }) async {
   if (entries.isEmpty) return;
   final manager = context.read<DownloadManager>();
-  final messenger = ScaffoldMessenger.of(context);
   final count = entries.length;
   final bytes = entries.fold<int>(0, (sum, e) => sum + e.bytesReceived);
   final unsynced = entries.any((e) => e.needsSync);
@@ -43,14 +43,10 @@ Future<void> confirmDeleteDownloads(
 
   final deleted = await manager.deleteAll([for (final e in entries) e.mediaId]);
   if (deleted == 0) return;
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(
-        tr('{0} élément{1}', [
-          deleted,
-          deleted > 1 ? tr('s supprimés') : tr(' supprimé'),
-        ]),
-      ),
-    ),
+  Notices.confirm(
+    tr('{0} élément{1}', [
+      deleted,
+      deleted > 1 ? tr('s supprimés') : tr(' supprimé'),
+    ]),
   );
 }

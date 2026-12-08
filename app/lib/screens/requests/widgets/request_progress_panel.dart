@@ -8,6 +8,7 @@ import '../../../models/media_request.dart';
 import '../../../models/request_progress.dart';
 import '../../../models/request_transfer.dart';
 import '../../../providers/media_requests_provider.dart';
+import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
@@ -217,9 +218,16 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     RequestProgress? progress;
     try {
       progress = await provider.loadProgress(widget.tmdbId, widget.mediaType);
-    } finally {
+    } catch (error) {
+      // MediaHub n'a pas répondu (lent, injoignable) : la carte garde ce
+      // qu'elle montrait, et le sondage suivant réessaie. Une lecture ratée
+      // ne dit pas que plus rien n'est en route.
+      debugPrint('RequestProgressPanel: suivi illisible ($error)');
       _busy = false;
+      if (mounted) _schedule();
+      return;
     }
+    _busy = false;
     if (!mounted) return;
     // Un import à relancer : les droits du compte disent s'il peut le faire.
     if (_canRetry == null && (progress?.transfers.any(_retryable) ?? false)) {
@@ -365,12 +373,10 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
   Future<void> _retryImport(RequestTransfer transfer) async {
     if (_retrying != null) return;
     final provider = context.read<MediaRequestsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _retrying = transfer.id);
     try {
       await provider.retryImport(transfer.id);
-      messenger
-          .showSnackBar(SnackBar(content: Text(tr('Import relancé.'))));
+      Notices.confirm(tr('Import relancé.'));
       // La fiche a pu être quittée pendant l'appel : plus rien à relire.
       if (mounted) unawaited(_refresh());
     } catch (error) {
@@ -380,7 +386,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
       final message = data is Map && data['error'] is String
           ? data['error'] as String
           : tr('L’import n’a pas pu être relancé.');
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      Notices.confirm(message, error: true);
     } finally {
       if (mounted) setState(() => _retrying = null);
     }

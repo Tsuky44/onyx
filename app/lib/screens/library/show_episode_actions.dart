@@ -8,6 +8,7 @@ import '../../models/models.dart';
 import '../../navigation/playback_launcher.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
+import '../../services/notices/notices.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import '../../theme/app_icons.dart';
 import 'version_picker.dart';
@@ -85,7 +86,6 @@ Future<bool> setEpisodeWatched(
 ) async {
   final library = Provider.of<LibraryProvider>(context, listen: false);
   final home = Provider.of<HomeProvider>(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
   try {
     await library.setMediaWatched(episode.media.id, watched);
     await home.loadHome(silent: true);
@@ -94,9 +94,7 @@ Future<bool> setEpisodeWatched(
     await library.loadShows(silent: true);
     return true;
   } catch (_) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Impossible de mettre à jour le statut'))),
-    );
+    Notices.confirm(tr('Impossible de mettre à jour le statut'), error: true);
     return false;
   }
 }
@@ -113,7 +111,6 @@ Future<bool> setSeasonEpisodesWatched(
 ) async {
   final library = Provider.of<LibraryProvider>(context, listen: false);
   final home = Provider.of<HomeProvider>(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
   try {
     final changed = await library.setMediasWatched([
       for (final episode in episodes) episode.media.id,
@@ -121,25 +118,75 @@ Future<bool> setSeasonEpisodesWatched(
     await home.loadHome(silent: true);
     await library.loadShows(silent: true);
     final plural = changed > 1 ? 's' : '';
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          watched
-              ? tr('{0} épisode{1} marqué{2} vu{3}', [
-                  changed,
-                  plural,
-                  plural,
-                  plural,
-                ])
-              : tr('Saison marquée non vue'),
-        ),
-      ),
+    Notices.confirm(
+      watched
+          ? tr('{0} épisode{1} marqué{2} vu{3}', [
+              changed,
+              plural,
+              plural,
+              plural,
+            ])
+          : tr('Saison marquée non vue'),
     );
     return true;
   } catch (_) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr('Impossible de mettre à jour la saison'))),
+    Notices.confirm(tr('Impossible de mettre à jour la saison'), error: true);
+    return false;
+  }
+}
+
+/// Toute la série d'un coup, toutes saisons confondues, après confirmation :
+/// le geste solde ou efface d'un appui la progression de dizaines d'épisodes,
+/// reprises en cours comprises.
+///
+/// Le lot passe par [LibraryProvider.setShowWatched], le même que « Marquer
+/// comme vue » au dos d'une affiche. Faux si l'utilisateur renonce ou en cas
+/// d'échec, déjà dit à l'écran.
+Future<bool> setShowEpisodesWatched(
+  BuildContext context,
+  Media show,
+  bool watched,
+) async {
+  final confirmed = await showOnyxConfirm(
+    context,
+    title: watched
+        ? tr('Marquer toute la série comme vue ?')
+        : tr('Marquer toute la série comme non vue ?'),
+    message: watched
+        ? tr(
+            'Tous les épisodes de « {0} » présents sur le serveur passent en '
+            'vus, reprises en cours comprises.',
+            [show.title],
+          )
+        : tr(
+            'Tous les épisodes de « {0} » repartent de zéro : leur '
+            'progression et les reprises en cours sont effacées.',
+            [show.title],
+          ),
+    confirmLabel: watched ? tr('Tout marquer vu') : tr('Tout marquer non vu'),
+    destructive: !watched,
+    icon: watched ? AppIcons.watchedFilled : AppIcons.watched,
+  );
+  if (!confirmed || !context.mounted) return false;
+  final library = Provider.of<LibraryProvider>(context, listen: false);
+  final home = Provider.of<HomeProvider>(context, listen: false);
+  try {
+    final changed = await library.setShowWatched(show.id, watched);
+    await home.loadHome(silent: true);
+    final plural = changed > 1 ? 's' : '';
+    Notices.confirm(
+      watched
+          ? tr('{0} épisode{1} marqué{2} vu{3}', [
+              changed,
+              plural,
+              plural,
+              plural,
+            ])
+          : tr('Série marquée non vue'),
     );
+    return true;
+  } catch (_) {
+    Notices.confirm(tr('Impossible de mettre à jour la série'), error: true);
     return false;
   }
 }

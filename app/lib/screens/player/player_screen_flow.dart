@@ -410,9 +410,7 @@ extension _PlayerFlow on _PlayerScreenState {
       _episodeNav?.markNextSeasonRequested();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Impossible d’envoyer la demande.'))),
-        );
+        Notices.confirm(tr('Impossible d’envoyer la demande.'), error: true);
       }
     } finally {
       if (mounted) _update(() => _requestingNextSeason = false);

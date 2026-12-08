@@ -4,6 +4,7 @@ import '../../l10n/tr.dart';
 import '../../models/remote_control.dart';
 import '../../screens/remote/remote_control_screen.dart';
 import '../../services/api_client.dart';
+import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -81,12 +82,9 @@ class _RemoteTvPickerState extends State<RemoteTvPicker> {
     try {
       await _session.connect(device);
       if (!mounted) return null;
-      final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop();
-      messenger?.showSnackBar(SnackBar(
-        content: Text(tr('Les lectures se lancent maintenant sur {0}.',
-            [remoteDeviceName(device)])),
-      ));
+      Notices.confirm(tr('Les lectures se lancent maintenant sur {0}.',
+          [remoteDeviceName(device)]));
       return null;
     } on RemoteSessionException catch (e) {
       return e.message;

@@ -203,7 +203,7 @@ class SharedLinkApiClient extends ApiClient {
 
   @override
   Future<PlaybackAccess> openPlaybackAccess(int mediaId,
-      {bool forDownload = false}) async {
+      {bool forDownload = false, bool forCast = false}) async {
     // Le premier ticket est celui de l'ouverture. Un lecteur qui en redemande
     // un (reprise après une coupure), ou qui passe à un autre épisode du lien,
     // rouvre le lien avec le même mot de passe : c'est le serveur qui vérifie

@@ -15,14 +15,11 @@ import '../../widgets/global/app_network_image.dart';
 import '../../widgets/global/drop_entrance.dart';
 import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/filter_panel/onyx_filter_dock.dart';
-import '../../widgets/global/filter_panel/onyx_filter_panel.dart';
 import '../../widgets/global/live_refresh.dart';
 import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../widgets/global/staggered_entrance.dart';
 import '../../services/api_client.dart';
-import 'assistant/recommend_session.dart';
-import 'assistant/requests_assistant.dart';
 import 'hooks/filter_bar_watch.dart';
 import 'my_requests_screen.dart';
 import 'request_detail_screen.dart';
@@ -89,18 +86,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
   /// Le serveur relaie les demandes du compte chez OnyxHub (ADR-0073).
   bool _hasMyRequests = false;
 
-  /// La conversation avec l'assistant qui recommande quoi regarder : elle
-  /// dit aussi s'il est ouvert au compte (ADR
-  /// 2026-12-07-fytroz-l-assistant-recommande-quoi-regarder).
-  late final RecommendSession _assistant;
-
-  /// Le volet de l'assistant, posé à droite sur grand écran.
-  bool _assistantOpen = false;
-
-  /// La largeur du volet ouvert en dernier : celui qui se referme la garde
-  /// le temps de s'effacer.
-  double _sidePanelWidth = OnyxFilterPanel.width;
-
   static const _searchDebounceDuration = Duration(milliseconds: 400);
 
   /// Largeur d'une cellule de la grille et densité de l'écran, relevées au
@@ -120,30 +105,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
     _filterBar.addListener(_onFilterBarChanged);
     _provider = context.read<MediaRequestsProvider>();
     _provider.onPagePrefetched = _warmPosters;
-    _assistant = RecommendSession(context.read<ApiClient>());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncDraftFromProvider(_provider);
       _provider.load();
       _checkMyRequests();
-      // Chercher et décrire demandent un clavier : un téléviseur n'a pas
-      // d'assistant, comme pour les listes.
-      if (!TvMode.isTv) _assistant.refreshAccess();
-    });
-  }
-
-  /// Ouvre l'assistant, ou le referme s'il est déjà posé à côté de la page :
-  /// une feuille sur téléphone, un volet ailleurs, à la place de celui des
-  /// filtres.
-  void _toggleAssistant() {
-    if (AppLayout.isCompact(context)) {
-      RequestsAssistant.showSheet(context, _assistant);
-      return;
-    }
-    setState(() {
-      _assistantOpen = !_assistantOpen;
-      if (!_assistantOpen) return;
-      _filtersPanelOpen = false;
-      _sidePanelWidth = RequestsAssistant.panelWidth;
     });
   }
 
@@ -191,7 +156,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
     _mineSearchController.dispose();
     _scrollController.dispose();
     _filterBar.dispose();
-    _assistant.dispose();
     super.dispose();
   }
 
@@ -284,11 +248,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
   /// [_onFiltersChanged] que les capsules.
   void _openFilters() {
     if (!AppLayout.isCompact(context)) {
-      setState(() {
-        _filtersPanelOpen = true;
-        _assistantOpen = false;
-        _sidePanelWidth = OnyxFilterPanel.width;
-      });
+      setState(() => _filtersPanelOpen = true);
       return;
     }
     RequestFiltersBottomSheet.show(
@@ -338,32 +298,14 @@ class _RequestsScreenState extends State<RequestsScreen> {
         onViewChanged: _showView,
         showViews: _hasMyRequests,
         inFlight: provider.inFlight.length,
-        search: _withAssistantButton(_view == RequestsView.mine
+        search: _view == RequestsView.mine
             ? RequestSearchField(
                 key: const ValueKey('mine-search'),
                 controller: _mineSearchController,
                 hint: tr('Rechercher dans les demandes…'),
                 onChanged: () => setState(() {}),
               )
-            : _buildSearchField()),
-      );
-
-  /// La recherche, suivie du bouton de l'assistant quand il est ouvert au
-  /// compte.
-  Widget _withAssistantButton(Widget search) => ListenableBuilder(
-        listenable: _assistant,
-        builder: (context, _) => !_assistant.access.available
-            ? search
-            : Row(
-                children: [
-                  Expanded(child: search),
-                  const SizedBox(width: 8),
-                  RequestsAssistantButton(
-                    active: _assistantOpen && !AppLayout.isCompact(context),
-                    onPressed: _toggleAssistant,
-                  ),
-                ],
-              ),
+            : _buildSearchField(),
       );
 
   /// Tout ce qui restreint la grille sur une barre : le type, les capsules
@@ -460,28 +402,26 @@ class _RequestsScreenState extends State<RequestsScreen> {
     if (_view == RequestsView.mine) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        body: _withSidePanel(
-            filters: false,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 12 sous le sélecteur de vue : les boutons du compte ne se
-                // collent plus à lui.
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      horizontalPadding, topInset, horizontalPadding, 12),
-                  child: _buildHeader(provider),
-                ),
-                Expanded(
-                  child: MyRequestsScreen(
-                    embedded: true,
-                    query: _mineSearchController.text,
-                    sent: provider.sent,
-                    onChanged: _provider.refreshMine,
-                  ),
-                ),
-              ],
-            )),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 12 sous le sélecteur de vue : les boutons du compte ne se
+            // collent plus à lui.
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  horizontalPadding, topInset, horizontalPadding, 12),
+              child: _buildHeader(provider),
+            ),
+            Expanded(
+              child: MyRequestsScreen(
+                embedded: true,
+                query: _mineSearchController.text,
+                sent: provider.sent,
+                onChanged: _provider.refreshMine,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -513,15 +453,14 @@ class _RequestsScreenState extends State<RequestsScreen> {
       floatingActionButton: tv
           ? null
           : DropEntrance(
-              shown: compact ||
-                  (!_filterBar.inView && !_filtersPanelOpen && !_assistantOpen),
+              shown: compact || (!_filterBar.inView && !_filtersPanelOpen),
               child: RequestFiltersFab(
                 activeCount:
                     RequestFiltersBottomSheet.activeCount(_draftFilters),
                 onPressed: _openFilters,
               ),
             ),
-      body: _withSidePanel(PosterGridZoomRegion(
+      body: _withFiltersPanel(PosterGridZoomRegion(
         // Hors téléviseur, l'en-tête reste en haut pendant le défilement :
         // la page commence sous la barre du shell ([topInset]) au lieu de
         // passer dessous, comme le calendrier, pour que l'en-tête épinglé
@@ -712,31 +651,23 @@ class _RequestsScreenState extends State<RequestsScreen> {
     ];
   }
 
-  /// Le volet posé à droite de la page : l'assistant, ou les filtres du
-  /// catalogue ([filters]) ; un seul à la fois ([OnyxFilterDock] décide s'il
-  /// resserre la page ou passe par-dessus).
-  Widget _withSidePanel(Widget page, {bool filters = true}) {
+  /// Le panneau latéral des filtres posé à droite de la page
+  /// ([OnyxFilterDock] décide s'il la resserre ou passe par-dessus).
+  Widget _withFiltersPanel(Widget page) {
     if (TvMode.isTv || AppLayout.isCompact(context)) return page;
-    void close() => setState(() {
-          _filtersPanelOpen = false;
-          _assistantOpen = false;
-        });
+    void close() => setState(() => _filtersPanelOpen = false);
     return OnyxFilterDock(
       top: shellTabTopInset(context, embedded: widget.embedded),
       onDismiss: close,
       page: page,
-      width: _sidePanelWidth,
-      panel: _assistantOpen
-          ? RequestsAssistant.panel(context,
-              session: _assistant, onClose: close)
-          : filters && _filtersPanelOpen
-              ? RequestFiltersSidePanel(
-                  filters: _draftFilters,
-                  mediaType: _draftType,
-                  onChanged: _onFiltersChanged,
-                  onClose: close,
-                )
-              : null,
+      panel: _filtersPanelOpen
+          ? RequestFiltersSidePanel(
+              filters: _draftFilters,
+              mediaType: _draftType,
+              onChanged: _onFiltersChanged,
+              onClose: close,
+            )
+          : null,
     );
   }
 }

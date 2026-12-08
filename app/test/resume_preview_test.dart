@@ -20,7 +20,7 @@ class _NoPreviewsApi extends ApiClient {
 
   @override
   Future<PlaybackAccess> openPlaybackAccess(int mediaId,
-      {bool forDownload = false}) async {
+      {bool forDownload = false, bool forCast = false}) async {
     ticketRequests++;
     throw StateError('pas de ticket dans ce test');
   }

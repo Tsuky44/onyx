@@ -423,6 +423,18 @@ void main() {
     expect(season.episodeCount, isPositive);
     expect(season.onServer, isTrue);
 
+    final asked =
+        WatchListRequestResult.fromJson(_contract('watch_list_request'));
+    expect(asked.requested, isPositive);
+    expect(asked.alreadyRequested, isPositive);
+    expect(asked.available, isPositive);
+    expect(asked.failed, isPositive);
+    final outcome = asked.items.single;
+    expect(outcome.itemId, isPositive);
+    expect(outcome.title, 'title-value');
+    expect(outcome.outcome, WatchListRequestOutcomeKind.failed);
+    expect(outcome.error, 'error-value');
+
     final tested =
         ListAssistantTest.fromJson(_contract('list_assistant_test'));
     expect(tested.ok, isTrue);
@@ -430,6 +442,21 @@ void main() {
     expect(tested.message, 'message-value');
     expect(tested.models, ['models-value']);
     expect(tested.model, 'model-value');
+
+    // L'état en direct des services (ADR
+    // 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services). Les
+    // énumérations et la date du générateur ne sont pas de vraies valeurs :
+    // seuls les champs qui se lisent tels quels sont contrôlés.
+    final status =
+        ListAssistantStatus.fromJson(_contract('list_assistant_status'));
+    expect(status.enabled, isTrue);
+    expect(status.active, isNotNull);
+    final service = status.services.single;
+    expect(service.retryAfter, const Duration(seconds: 1));
+    expect(service.requestsToday, 2);
+    expect(service.answersTotal, 3);
+    expect(service.models.single.model, 'model-value');
+    expect(service.models.single.answers, 4);
   });
 
   test('assistant des demandes : capacité et recommandations', () {

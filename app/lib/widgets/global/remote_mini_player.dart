@@ -7,6 +7,7 @@ import '../../l10n/tr.dart';
 import '../../models/remote_control.dart';
 import '../../models/remote_state.dart';
 import '../../screens/remote/tv_remote_screen.dart';
+import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -110,8 +111,7 @@ class _RemoteMiniPlayerState extends State<RemoteMiniPlayer>
           .send(paused ? RemoteAction.resume : RemoteAction.pause);
     } on RemoteSessionException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(e.message)));
+      Notices.confirm(e.message, error: true);
     }
   }
 
