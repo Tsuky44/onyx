@@ -3911,10 +3911,10 @@ const Map<String, String> kEnglish = <String, String>{
       'This server is too old for the list assistant. Update it.',
   'Activer l’assistant de liste':
       'Enable the list assistant',
-  'Le bouton « Assistant » n’apparaît ni dans les listes ni dans les Demandes.':
-      'The “Assistant” button appears neither in lists nor in Requests.',
-  'Le bouton « Assistant » apparaît dans les listes et dans les Demandes.':
-      'The “Assistant” button appears in lists and in Requests.',
+  'Le bouton « Assistant » n’apparaît ni dans les listes ni dans la recherche.':
+      'The “Assistant” button appears neither in lists nor in search.',
+  'Le bouton « Assistant » apparaît dans les listes et dans la recherche.':
+      'The “Assistant” button appears in lists and in search.',
   'Il manque encore une clé enregistrée : le bouton reste caché.':
       'A saved key is still missing: the button stays hidden.',
   'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Changer de service efface la clé du précédent.':
@@ -3967,8 +3967,6 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} other idea left out: the server doesn’t have it.',
   '{0} autres idées écartées : le serveur ne les a pas.':
       '{0} other ideas left out: the server doesn’t have them.',
-  'Dis ce que tu as envie de regarder': 'Say what you feel like watching',
-  'Recommande quoi regarder': 'Recommends what to watch',
   'Sur le serveur uniquement': 'On the server only',
   'Tenir compte de ce que j’ai regardé': 'Take what I’ve watched into account',
   'Les derniers titres que tu as terminés sont joints à la demande, sans ton nom.':

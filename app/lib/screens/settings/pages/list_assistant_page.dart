@@ -270,10 +270,10 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
                 title: tr('Activer l’assistant de liste'),
                 subtitle: !settings.enabled
                     ? tr('Le bouton « Assistant » n’apparaît ni dans les '
-                        'listes ni dans les Demandes.')
+                        'listes ni dans la recherche.')
                     : settings.serviceReady
                         ? tr('Le bouton « Assistant » apparaît dans les '
-                            'listes et dans les Demandes.')
+                            'listes et dans la recherche.')
                         : tr('Il manque encore une clé enregistrée : le '
                             'bouton reste caché.'),
                 value: settings.enabled,

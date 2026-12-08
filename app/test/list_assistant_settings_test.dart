@@ -191,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.puts.single, {'list_assistant_enabled': true});
     expect(find.text(
-            'Le bouton « Assistant » apparaît dans les listes et dans les Demandes.'),
+            'Le bouton « Assistant » apparaît dans les listes et dans la recherche.'),
         findsOneWidget);
   });
 

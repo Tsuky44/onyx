@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import '../../../widgets/global/assistant/assistant_chat.dart';
@@ -11,109 +10,10 @@ import '../../player/widgets/onyx/onyx_capsule_button.dart';
 import 'recommend_results.dart';
 import 'recommend_session.dart';
 
-/// L'assistant de l'onglet Demandes : on lui dit ce qu'on a envie de
-/// regarder, il recommande des titres vérifiés dans le catalogue, et l'on
-/// ouvre ceux qui tentent (ADR
-/// 2026-12-07-fytroz-l-assistant-recommande-quoi-regarder).
-///
-/// Le même panneau se pose à droite du catalogue sur grand écran et en
-/// feuille sur téléphone : c'est l'écran des demandes qui choisit. La
-/// recherche, elle, pose [RecommendConversation] seule sous sa propre barre.
-class RecommendPanel extends StatefulWidget {
-  const RecommendPanel({
-    super.key,
-    required this.session,
-    required this.canRequest,
-    required this.onOpen,
-    required this.onClose,
-  });
-
-  final RecommendSession session;
-
-  /// Le compte peut demander un titre que le serveur n'a pas.
-  final bool canRequest;
-
-  /// Ouvre un titre recommandé, depuis le contexte de sa rangée.
-  final void Function(BuildContext context, ListAssistantTitle title) onOpen;
-  final VoidCallback onClose;
-
-  /// Ce qu'il reste au compte aujourd'hui, ou pourquoi il ne peut plus rien
-  /// demander : la ligne sous le champ.
-  static String quotaLine(RecommendSession session) {
-    if (session.spent) {
-      return tr('Limite du jour atteinte. Elle se remet à zéro demain.');
-    }
-    final access = session.access;
-    if (!access.available) {
-      return tr('Les titres sont vérifiés dans le catalogue avant d’être '
-          'proposés.');
-    }
-    return trPlural(
-      access.remaining,
-      '{0} demande restante aujourd’hui · les titres sont vérifiés dans le '
-          'catalogue.',
-      '{0} demandes restantes aujourd’hui · les titres sont vérifiés dans le '
-          'catalogue.',
-    );
-  }
-
-  @override
-  State<RecommendPanel> createState() => _RecommendPanelState();
-}
-
-class _RecommendPanelState extends State<RecommendPanel> {
-  final _input = TextEditingController();
-
-  RecommendSession get _session => widget.session;
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
-  void _send() {
-    final question = _input.text.trim();
-    if (question.isEmpty || _session.thinking) return;
-    _input.clear();
-    _session.ask(question);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _session,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Header(onClose: widget.onClose),
-          const Divider(height: 1, color: AppColors.border),
-          Expanded(
-            child: RecommendConversation(
-              session: _session,
-              canRequest: widget.canRequest,
-              onOpen: widget.onOpen,
-            ),
-          ),
-          AssistantComposer(
-            controller: _input,
-            enabled: !_session.thinking && !_session.spent,
-            onSend: _send,
-            hint: tr('Dis ce que tu as envie de regarder'),
-            maxLength: RecommendSession.maxQuestionLength,
-            note: RecommendPanel.quotaLine(_session),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// La conversation avec l'assistant, sans champ : ses deux réglages, ce
 /// qu'il dit avant la première demande, puis les demandes et ses réponses.
 ///
-/// Le champ est à celui qui la pose : le compositeur de [RecommendPanel]
-/// dans les Demandes, la barre de recherche elle-même dans la recherche (ADR
+/// Le champ est à celui qui la pose : la barre de recherche elle-même (ADR
 /// 2026-12-07-fytroz-la-recherche-a-un-mode-assistant), qui affiche alors
 /// [quota] sous la conversation puisqu'elle n'a pas de ligne sous son champ.
 class RecommendConversation extends StatefulWidget {
@@ -140,6 +40,26 @@ class RecommendConversation extends StatefulWidget {
   /// Ce que le bas de l'écran recouvre (la bulle de recherche du téléphone) :
   /// la dernière réponse s'arrête au-dessus.
   final double bottomInset;
+
+  /// Ce qu'il reste au compte aujourd'hui, ou pourquoi il ne peut plus rien
+  /// demander : la ligne qui finit la conversation ([quota]).
+  static String quotaLine(RecommendSession session) {
+    if (session.spent) {
+      return tr('Limite du jour atteinte. Elle se remet à zéro demain.');
+    }
+    final access = session.access;
+    if (!access.available) {
+      return tr('Les titres sont vérifiés dans le catalogue avant d’être '
+          'proposés.');
+    }
+    return trPlural(
+      access.remaining,
+      '{0} demande restante aujourd’hui · les titres sont vérifiés dans le '
+          'catalogue.',
+      '{0} demandes restantes aujourd’hui · les titres sont vérifiés dans le '
+          'catalogue.',
+    );
+  }
 
   @override
   State<RecommendConversation> createState() => _RecommendConversationState();
@@ -234,7 +154,7 @@ class _RecommendConversationState extends State<RecommendConversation> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        RecommendPanel.quotaLine(_session),
+                        RecommendConversation.quotaLine(_session),
                         style: const TextStyle(
                           fontSize: AppType.caption,
                           color: AppColors.textMuted,
@@ -247,56 +167,6 @@ class _RecommendConversationState extends State<RecommendConversation> {
           ],
         );
       },
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
-      child: Row(
-        children: [
-          const Icon(AppIcons.isNew, size: 20, color: AppColors.accentMuted),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Assistant'),
-                  style: const TextStyle(
-                    fontSize: AppType.callout,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tr('Recommande quoi regarder'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: AppType.footnote,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: onClose,
-            tooltip: tr('Fermer'),
-            iconSize: 18,
-            icon: const Icon(AppIcons.close),
-          ),
-        ],
-      ),
     );
   }
 }
