@@ -26,9 +26,8 @@ import 'services/downloads/download_keep_alive.dart';
 import 'services/dns_warmup.dart';
 import 'services/download_preferences.dart';
 import 'services/network_status.dart';
-import 'services/notices/notice_anchor.dart';
-import 'services/notices/notices.dart';
 import 'services/new_episodes/new_episode_alerts.dart';
+import 'services/notices/notices.dart';
 import 'services/notifications/onyx_notifications.dart';
 import 'services/server_reachability.dart';
 import 'providers/auth_provider.dart';
@@ -80,7 +79,7 @@ import 'theme/lite_mode.dart';
 import 'desktop_window.dart';
 import 'widgets/global/lite_mode_suggestion.dart';
 import 'widgets/global/middle_click_autoscroll.dart';
-import 'widgets/global/notices/notice_layer.dart';
+import 'widgets/global/notices/notice_root.dart';
 import 'widgets/global/smooth_wheel_scroll.dart';
 import 'widgets/global/resume_preview/hover_preview_preference.dart';
 import 'l10n/app_language.dart';
@@ -153,13 +152,6 @@ void _handleMouseBackButton(PointerDownEvent event) {
     return;
   }
   rootNavigatorKey.currentState?.maybePop();
-}
-
-/// Chaque appui de l'app, avant qu'un widget ne le prenne : la réponse à un
-/// geste naît de là où il a eu lieu (voir [NoticeAnchor]).
-void _handlePointerDown(PointerDownEvent event) {
-  NoticeAnchor.notePointer(event.position);
-  _handleMouseBackButton(event);
 }
 
 Future<void> _configureSystemUi() async {
@@ -342,11 +334,7 @@ void main() async {
   // lectures y partent.
   final remoteSession = RemoteSession.install(authProvider);
   installTvPlayback(remoteSession);
-  // Une perte de la télé arrive sans geste : elle va dans la cloche (ADR
-  // 2026-12-08-fytroz-notifications-ancrees-et-cloche).
-  remoteSession.messages.listen(
-      (message) => Notices.announce(message, tone: NoticeTone.warning));
-  NoticeAnchor.watchFocus();
+  installNotices(remoteMessages: remoteSession.messages);
 
   // Les réglages de lecture suivent le compte (ADR-0043) : dès qu'on sait qui
   // est connecté, et sur quel serveur, l'appareil s'aligne sur lui. La clé ne
@@ -657,30 +645,22 @@ class OnyxApp extends StatelessWidget {
                           child: BackgroundMotionGate(
                         child: Listener(
                           behavior: HitTestBehavior.translucent,
-                          onPointerDown: _handlePointerDown,
-                          // Les messages au-dessus de toutes les routes,
-                          // dialogues compris (ADR
-                          // 2026-12-08-fytroz-notifications-ancrees-et-cloche).
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Column(
-                                children: [
-                                  if (useDesktopCaptionBar)
-                                    const DesktopCaptionSlot(),
-                                  Expanded(
-                                    child: CaptionBarPeek(
-                                      child: ColoredBox(
-                                        color: AppColors.background,
-                                        child:
-                                            child ?? const SizedBox.shrink(),
-                                      ),
+                          onPointerDown: _handleMouseBackButton,
+                          child: NoticeRoot(
+                            child: Column(
+                              children: [
+                                if (useDesktopCaptionBar)
+                                  const DesktopCaptionSlot(),
+                                Expanded(
+                                  child: CaptionBarPeek(
+                                    child: ColoredBox(
+                                      color: AppColors.background,
+                                      child: child ?? const SizedBox.shrink(),
                                     ),
                                   ),
-                                ],
-                              ),
-                              const Positioned.fill(child: NoticeLayer()),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ));

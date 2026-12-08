@@ -6,7 +6,7 @@
   tranche. Pas encore vu sur un appareil.
 - **Date :** 2026-12-08
 - **Portée :** `app/lib/services/notices/`, `app/lib/widgets/global/notices/`,
-  `app/lib/main.dart` (la couche et le suivi des appuis), les trois en-têtes de la coquille
+  `app/lib/main.dart` (qui pose `NoticeRoot`, `widgets/global/notices/notice_root.dart`), les trois en-têtes de la coquille
   (`shell_desktop_header.dart`, `mobile_top_bar.dart`, `shell_tv_header.dart`),
   `app/lib/widgets/global/onyx_toast.dart`, `showSettingsSnack`, et chaque écran qui montrait un
   `SnackBar`.
