@@ -28,45 +28,63 @@ func RefreshShowEpisodeOrder(showTMDBID int) {
 }
 
 func refreshShowEpisodeOrder(showTMDBID int) error {
+	episodes, err := showEpisodes(showTMDBID)
+	if err != nil {
+		return err
+	}
+	reenrichEpisodes(showTMDBID, episodes)
+	return nil
+}
+
+// showEpisode est un épisode indexé d'une série, numéroté comme son fichier ;
+// matched dit s'il a trouvé sa fiche TMDB.
+type showEpisode struct {
+	id, season, number int
+	matched            bool
+}
+
+// showEpisodes rend les épisodes indexés des séries de cet identifiant TMDB
+// dont la saison et le numéro se lisent.
+func showEpisodes(showTMDBID int) ([]showEpisode, error) {
 	rows, err := database.DB.Query(`
 		SELECT ep.id, COALESCE(ep.file_path, ''), ep.title, season.title,
-		       COALESCE(ep.season_number, 0), COALESCE(ep.episode_number, 0)
+		       COALESCE(ep.season_number, 0), COALESCE(ep.episode_number, 0),
+		       COALESCE(ep.tmdb_id, 0)
 		FROM medias ep
 		JOIN medias season ON ep.parent_id = season.id AND season.type = 'season'
 		JOIN medias show_m ON season.parent_id = show_m.id AND show_m.type = 'show'
 		WHERE ep.type = 'episode' AND show_m.tmdb_id = ?`, showTMDBID)
 	if err != nil {
-		return fmt.Errorf("épisodes: %w", err)
+		return nil, fmt.Errorf("épisodes: %w", err)
 	}
-	type episode struct {
-		id, season, number int
-	}
-	var episodes []episode
+	defer rows.Close()
+	var episodes []showEpisode
 	for rows.Next() {
-		var id, storedSeason, storedEpisode int
+		var id, storedSeason, storedEpisode, episodeTMDBID int
 		var filePath, title, seasonTitle string
-		if err := rows.Scan(&id, &filePath, &title, &seasonTitle, &storedSeason, &storedEpisode); err != nil {
-			rows.Close()
-			return fmt.Errorf("lecture d'un épisode: %w", err)
+		if err := rows.Scan(&id, &filePath, &title, &seasonTitle, &storedSeason, &storedEpisode, &episodeTMDBID); err != nil {
+			return nil, fmt.Errorf("lecture d'un épisode: %w", err)
 		}
 		season, number := resolveEpisodeNumbers(filePath, title, seasonTitle, storedSeason, storedEpisode)
 		if season > 0 && number > 0 {
-			episodes = append(episodes, episode{id, season, number})
+			episodes = append(episodes, showEpisode{id, season, number, episodeTMDBID > 0})
 		}
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return fmt.Errorf("lecture des épisodes: %w", err)
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("lecture des épisodes: %w", err)
 	}
+	return episodes, nil
+}
 
+// reenrichEpisodes relit chez TMDB les épisodes donnés, dans l'ordre que la
+// série suit maintenant.
+func reenrichEpisodes(showTMDBID int, episodes []showEpisode) {
 	for _, ep := range episodes {
 		if err := reenrichEpisode(ep.id, showTMDBID, ep.season, ep.number); err != nil {
 			log.Printf("TMDB: ordre des épisodes de tv %d, épisode %d: %v", showTMDBID, ep.id, err)
 		}
 		time.Sleep(120 * time.Millisecond)
 	}
-	return nil
 }
 
 // reenrichEpisode est enrichEpisodeFromTMDB qui remplace aussi la date et

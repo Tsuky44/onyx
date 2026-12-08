@@ -36,6 +36,12 @@ const SourceManager = "manager"
 // 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub).
 const SourceMediaHub = "mediahub"
 
+// SourceFiles : l'ordre vient du rangement des fichiers de la bibliothèque
+// (deduce.go). Il passe avant les deux autres : un fichier S02E05 de Blue Box
+// est rangé ainsi, quoi que MediaHub ou le gestionnaire annoncent ensuite
+// (ADR 2026-12-08-tsuky-la-bibliotheque-suit-le-rangement-des-fichiers).
+const SourceFiles = "files"
+
 // Entry place un épisode : sa place dans le groupe, et son numéro de
 // diffusion TMDB.
 type Entry struct {
@@ -108,20 +114,26 @@ func (m Mapping) IsAired() bool { return len(m.toAired) == 0 }
 
 // Set enregistre l'ordre d'une série ; un groupe vide la remet dans l'ordre
 // de diffusion. changed dit si l'ordre a changé, pour que l'appelant relise
-// les épisodes.
+// les épisodes. Un ordre que les fichiers ont donné (SourceFiles) ne cède
+// qu'à un autre ordre des fichiers ; la diffusion qu'ils donnent reste alors
+// une ligne, sinon la prochaine annonce remettrait le groupe.
 func Set(tmdbID int, groupID, source string) (changed bool, err error) {
 	if tmdbID <= 0 || database.DB == nil {
 		return false, nil
 	}
 	groupID = strings.TrimSpace(groupID)
-	current, err := groupIDOf(tmdbID)
+	current, err := rowOf(tmdbID)
 	if err != nil {
 		return false, err
 	}
-	if current == groupID {
+	if current.found && current.source == SourceFiles && source != SourceFiles {
+		// Les fichiers ont tranché : une annonce ne les contredit pas.
 		return false, nil
 	}
-	if groupID == "" {
+	if current.groupID == groupID {
+		return false, nil
+	}
+	if groupID == "" && source != SourceFiles {
 		_, err = database.DB.Exec(`DELETE FROM show_episode_orders WHERE tmdb_id = ?`, tmdbID)
 	} else {
 		_, err = database.DB.Exec(`
@@ -148,15 +160,30 @@ func StoredGroup(tmdbID int) (string, error) {
 }
 
 func groupIDOf(tmdbID int) (string, error) {
-	var groupID string
-	err := database.DB.QueryRow(`SELECT group_id FROM show_episode_orders WHERE tmdb_id = ?`, tmdbID).Scan(&groupID)
+	row, err := rowOf(tmdbID)
+	return row.groupID, err
+}
+
+// storedRow est la ligne d'une série dans show_episode_orders. Une ligne
+// à groupe vide n'existe que pour SourceFiles : des fichiers rangés dans la
+// diffusion, qu'aucune annonce ne doit remettre dans un groupe.
+type storedRow struct {
+	groupID, source string
+	found           bool
+}
+
+func rowOf(tmdbID int) (storedRow, error) {
+	var row storedRow
+	err := database.DB.QueryRow(`SELECT group_id, source FROM show_episode_orders WHERE tmdb_id = ?`, tmdbID).
+		Scan(&row.groupID, &row.source)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return storedRow{}, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("lecture de l'ordre des épisodes de tv %d: %w", tmdbID, err)
+		return storedRow{}, fmt.Errorf("lecture de l'ordre des épisodes de tv %d: %w", tmdbID, err)
 	}
-	return groupID, nil
+	row.found = true
+	return row, nil
 }
 
 // For rend l'ordre que suit une série. Sans groupe, ou si TMDB ne le donne
@@ -254,16 +281,26 @@ var fetchGroup = func(groupID string) ([]Entry, error) {
 }
 
 func mappingOf(groupID string) Mapping {
+	m, err := loadMapping(groupID)
+	if err != nil {
+		// TMDB injoignable : l'ordre de diffusion le temps qu'il revienne,
+		// sans mettre l'échec en cache.
+		return Mapping{}
+	}
+	return m
+}
+
+// loadMapping lit un groupe, en cache ou chez TMDB ; l'échec n'est pas mis en
+// cache.
+func loadMapping(groupID string) (Mapping, error) {
 	entries, ok := groupCache.Get(groupID)
 	if !ok {
 		var err error
 		entries, err = fetchGroup(groupID)
 		if err != nil {
-			// TMDB injoignable : l'ordre de diffusion le temps qu'il revienne,
-			// sans mettre l'échec en cache.
-			return Mapping{}
+			return Mapping{}, err
 		}
 		groupCache.Put(groupID, entries)
 	}
-	return NewMapping(groupID, entries)
+	return NewMapping(groupID, entries), nil
 }
