@@ -103,19 +103,12 @@ func applyMediaHubEvent(event mediahub.Event) error {
 
 // applyAnnouncedEpisodeOrder retient l'ordre d'épisodes que le gestionnaire
 // annonce pour une série (ADR 2026-12-07-tsuky-ordre-des-episodes-d-une-serie).
-// Il nomme les fichiers : son ordre fait foi. Quand il change, les épisodes
-// déjà indexés se relisent chez TMDB dans le nouvel ordre.
+// Il nomme les fichiers dans le découpage que MediaHub a choisi, que la
+// disponibilité redit aussi (applyMediaHubEpisodeOrder) : le webhook n'est plus
+// le seul à l'apporter (ADR 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub).
 func applyAnnouncedEpisodeOrder(data mediahub.ImportedData) {
 	if data.EpisodeGroupID == nil || data.MediaType != "tv" || data.TMDBID <= 0 {
 		return
 	}
-	changed, err := episodeorder.Set(data.TMDBID, *data.EpisodeGroupID, episodeorder.SourceManager)
-	if err != nil {
-		log.Printf("MediaHubEvents: %v", err)
-		return
-	}
-	if changed {
-		log.Printf("MediaHubEvents: tv %d suit maintenant l'ordre d'épisodes %q", data.TMDBID, *data.EpisodeGroupID)
-		indexer.RefreshShowEpisodeOrder(data.TMDBID)
-	}
+	rememberEpisodeOrder(data.TMDBID, *data.EpisodeGroupID, episodeorder.SourceManager, "MediaHubEvents")
 }

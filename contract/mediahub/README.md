@@ -10,12 +10,14 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | Fichier | Qui l'écrit → qui le lit | Route |
 |---|---|---|
 | `ping.json` | MediaHub → Onyx | `GET /ping` (test de liaison, dialecte, droits du compte) |
-| `availability.json` | MediaHub → Onyx | `GET /availability/:tmdbId?type=` |
+| `availability.json` | MediaHub → Onyx | `GET /availability/:tmdbId?type=`. Pour une série, `episodeOrder` dit le découpage des saisons que MediaHub a choisi : `{"groupId": "", "name": null, "seasons": []}` pour l'ordre de diffusion TMDB, `null` pour un film. Absent chez un MediaHub plus ancien : Onyx garde alors l'ordre qu'il connaît |
+| `availability_episode_order.json` | MediaHub → Onyx | la même route pour une série découpée par un groupe d'épisodes TMDB (Blue Box, groupe « Seasons », 25 + 12). `seasons[]` y est numérotée dans ce groupe. Onyx retient `groupId` à chaque lecture (ADR 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub) |
 | `availability_not_sent.json` | MediaHub → Onyx | la même route pour un titre demandé que le gestionnaire ne suit pas : `pending`, sa raison, et `requestState` (titre et saisons). Absent d'un MediaHub plus ancien |
 | `requests_list_not_sent.json` | MediaHub → Onyx | `GET /requests` pour la même demande : `waiting` dit la même raison que la fiche |
 | `availability_batch_request.json` | Onyx → MediaHub | `POST /availability` |
 | `availability_batch.json` | MediaHub → Onyx | réponse de la précédente |
-| `request_create.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /requests` |
+| `request_create.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /requests`, série dans l'ordre de diffusion ou film : le corps part tel que l'app l'a écrit |
+| `request_create_episode_group.json` | app Onyx → MediaHub (relayé par Onyx) | la même route pour une série qui suit un groupe d'épisodes : Onyx ajoute `episodeGroupId`, l'ordre dans lequel la fiche a numéroté les `seasons` |
 | `request_create_response.json` | MediaHub → app Onyx (relayé) | réponse de la précédente |
 | `requests_list.json` | MediaHub → Onyx | `GET /requests?scope=mine\|all` |
 | `requests_list_downloading.json` | MediaHub → Onyx | la même route pendant un téléchargement suivi par sorraa : `progress` et `transfer` (l'étape en cours du titre, son état, son avancement) |

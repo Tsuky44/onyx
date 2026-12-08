@@ -5,6 +5,7 @@
   "waiting": null,
   "expectedReleaseDate": null,
   "requestState": null,
+  "episodeOrder": { "groupId": "", "name": null, "seasons": [] },
   "seasons": [
     { "seasonNumber": 1, "status": "available", "available": true, "totalEpisodes": 10, "requestState": null },
     { "seasonNumber": 2, "status": "processing", "available": false, "totalEpisodes": 8, "requestState": null }

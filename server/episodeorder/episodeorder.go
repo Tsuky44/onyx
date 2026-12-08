@@ -30,6 +30,12 @@ import (
 // fichiers sont les siens.
 const SourceManager = "manager"
 
+// SourceMediaHub : l'ordre vient de la disponibilité que MediaHub rend
+// (episodeOrder). MediaHub choisit le découpage des saisons et sorraa nomme
+// les fichiers dans ce découpage ; il est relu à chaque disponibilité (ADR
+// 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub).
+const SourceMediaHub = "mediahub"
+
 // Entry place un épisode : sa place dans le groupe, et son numéro de
 // diffusion TMDB.
 type Entry struct {
@@ -104,7 +110,7 @@ func (m Mapping) IsAired() bool { return len(m.toAired) == 0 }
 // de diffusion. changed dit si l'ordre a changé, pour que l'appelant relise
 // les épisodes.
 func Set(tmdbID int, groupID, source string) (changed bool, err error) {
-	if tmdbID <= 0 {
+	if tmdbID <= 0 || database.DB == nil {
 		return false, nil
 	}
 	groupID = strings.TrimSpace(groupID)
@@ -129,6 +135,16 @@ func Set(tmdbID int, groupID, source string) (changed bool, err error) {
 		return false, fmt.Errorf("ordre des épisodes de tv %d: %w", tmdbID, err)
 	}
 	return true, nil
+}
+
+// StoredGroup rend le groupe enregistré pour une série, sans demander quoi
+// que ce soit à TMDB ; "" pour l'ordre de diffusion. C'est l'ordre dans
+// lequel la fiche numérote les saisons, celui qu'une demande annonce.
+func StoredGroup(tmdbID int) (string, error) {
+	if tmdbID <= 0 || database.DB == nil {
+		return "", nil
+	}
+	return groupIDOf(tmdbID)
 }
 
 func groupIDOf(tmdbID int) (string, error) {

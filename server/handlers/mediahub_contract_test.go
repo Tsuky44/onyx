@@ -122,6 +122,11 @@ func TestMediaHubContractAvailabilityKeepsSeasonsAndTheReasonToWait(t *testing.T
 	if got == nil || got.Status != "partial" || len(got.Seasons) != 2 || got.Seasons[1].Status != "processing" || got.Seasons[0].TotalEpisodes != 10 {
 		t.Fatalf("disponibilité lue = %+v", got)
 	}
+	// L'ordre de diffusion se dit par un groupe vide, pas par l'absence du
+	// champ (mediahub_episode_order_test.go).
+	if got.EpisodeOrder == nil || got.EpisodeOrder.GroupID != "" || got.EpisodeOrder.Seasons == nil {
+		t.Errorf("ordre d'épisodes lu = %+v", got.EpisodeOrder)
+	}
 }
 
 func TestMediaHubContractCatalogPageGoesOutInOneBatch(t *testing.T) {

@@ -296,103 +296,21 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		return
 	}
 
-	type seasonInfo struct {
-		Number       int    `json:"number"`
-		Name         string `json:"name"`
-		EpisodeCount int    `json:"episodeCount"`
-		PosterPath   string `json:"posterPath,omitempty"`
-		AirDate      string `json:"airDate,omitempty"`
-		Overview     string `json:"overview,omitempty"`
-		Status       string `json:"status"`
-
-		// AvailableEpisodes : les épisodes que la bibliothèque détient, pour
-		// dire combien il en reste à venir.
-		AvailableEpisodes int `json:"availableEpisodes,omitempty"`
-
-		// WatchedEpisodes : ceux que le compte a finis (watchedRequestEpisodes).
-		WatchedEpisodes int `json:"watchedEpisodes,omitempty"`
-
-		// Requested : MediaHub suit déjà la saison (demandée, en cours, en
-		// partie là). Le statut final peut dire « partielle » sans que rien
-		// reste à demander : une saison qui sort, dont les épisodes à venir
-		// arrivent d'eux-mêmes.
-		Requested bool `json:"requested,omitempty"`
-
-		// Resendable : la saison est demandée mais n'est jamais partie chez le
-		// gestionnaire ; la redemander l'y envoie.
-		Resendable bool `json:"resendable,omitempty"`
-
-		requestState mediahub.RequestState
+	mtStr := "movie"
+	if mediaType == models.TypeShow {
+		mtStr = "tv"
 	}
 
-	// Fetch seasons for TV shows
-	var seasons []seasonInfo
-	var nextEpisodeAir *models.EpisodeAirRef
-	var lastEpisodeAir *models.EpisodeAirRef
+	// La disponibilité d'abord : elle dit l'ordre d'épisodes que MediaHub a
+	// choisi, et les saisons se construisent ensuite dans cet ordre, dès la
+	// première ouverture de la fiche (ADR
+	// 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub).
+	availability := fetchMediaHubAvailability(tmdbID, mtStr, mediaHubHTTPClient)
+
+	var seasons []requestSeasonInfo
+	var nextEpisodeAir, lastEpisodeAir *models.EpisodeAirRef
 	if mediaType == models.TypeShow {
-		lang := languageOf(r).tmdbLocale()
-		client := httpx.Catalog
-		url := fmt.Sprintf("/tv/%d?language=%s", tmdbID, lang)
-		resp, err := tmdb.Get(client, url)
-		if err == nil {
-			defer resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				var tvResp struct {
-					NextEpisodeToAir *struct {
-						AirDate       string `json:"air_date"`
-						EpisodeNumber int    `json:"episode_number"`
-						SeasonNumber  int    `json:"season_number"`
-					} `json:"next_episode_to_air"`
-					LastEpisodeToAir *struct {
-						AirDate       string `json:"air_date"`
-						EpisodeNumber int    `json:"episode_number"`
-						SeasonNumber  int    `json:"season_number"`
-					} `json:"last_episode_to_air"`
-					Seasons []struct {
-						SeasonNumber int     `json:"season_number"`
-						Name         string  `json:"name"`
-						Overview     string  `json:"overview"`
-						EpisodeCount int     `json:"episode_count"`
-						PosterPath   *string `json:"poster_path"`
-						AirDate      string  `json:"air_date"`
-					} `json:"seasons"`
-				}
-				if json.NewDecoder(resp.Body).Decode(&tvResp) == nil {
-					if tvResp.NextEpisodeToAir != nil && tvResp.NextEpisodeToAir.AirDate != "" {
-						nextEpisodeAir = &models.EpisodeAirRef{
-							AirDate:       tvResp.NextEpisodeToAir.AirDate,
-							EpisodeNumber: tvResp.NextEpisodeToAir.EpisodeNumber,
-							SeasonNumber:  tvResp.NextEpisodeToAir.SeasonNumber,
-						}
-					}
-					if tvResp.LastEpisodeToAir != nil && tvResp.LastEpisodeToAir.AirDate != "" {
-						lastEpisodeAir = &models.EpisodeAirRef{
-							AirDate:       tvResp.LastEpisodeToAir.AirDate,
-							EpisodeNumber: tvResp.LastEpisodeToAir.EpisodeNumber,
-							SeasonNumber:  tvResp.LastEpisodeToAir.SeasonNumber,
-						}
-					}
-					for _, s := range tvResp.Seasons {
-						if s.SeasonNumber <= 0 {
-							continue
-						}
-						poster := ""
-						if s.PosterPath != nil {
-							poster = *s.PosterPath
-						}
-						seasons = append(seasons, seasonInfo{
-							Number:       s.SeasonNumber,
-							Name:         s.Name,
-							EpisodeCount: s.EpisodeCount,
-							PosterPath:   poster,
-							AirDate:      s.AirDate,
-							Overview:     strings.TrimSpace(s.Overview),
-							Status:       "unknown",
-						})
-					}
-				}
-			}
-		}
+		seasons, nextEpisodeAir, lastEpisodeAir = fetchRequestShowSeasons(tmdbID, languageOf(r))
 	}
 
 	type castMember struct {
@@ -412,16 +330,11 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		})
 	}
 
-	mtStr := "movie"
-	if mediaType == models.TypeShow {
-		mtStr = "tv"
-	}
-
 	// Enrich with MediaHub/Sonarr availability (same logic as MediaHub badges).
 	status := "unknown"
 	var waiting *mediaHubWaiting
 	var requestState mediahub.RequestState
-	if availability := fetchMediaHubAvailability(tmdbID, mtStr, mediaHubHTTPClient); availability != nil {
+	if availability != nil {
 		waiting = explainTitleWaiting(r, mtStr, tmdbID, availability.Waiting, availability.AwaitingRelease)
 		requestState = availability.RequestState
 		if availability.Status != "" {
@@ -506,7 +419,7 @@ func TmdbRequestDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		Budget           int64                 `json:"budget"`
 		Revenue          int64                 `json:"revenue"`
 		Cast             []castMember          `json:"cast"`
-		Seasons          []seasonInfo          `json:"seasons"`
+		Seasons          []requestSeasonInfo   `json:"seasons"`
 		NumberOfSeasons  int                   `json:"numberOfSeasons"`
 		NumberOfEpisodes int                   `json:"numberOfEpisodes"`
 		NextEpisodeToAir *models.EpisodeAirRef `json:"nextEpisodeToAir,omitempty"`
@@ -578,6 +491,14 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 
+	watched := watchedRequestEpisodes(tmdbID, userID)[seasonNum]
+	// Une saison du découpage choisi par MediaHub que TMDB ne connaît pas
+	// telle quelle (ADR 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub).
+	if episodes, ok := requestEpisodesInGroup(tmdbID, seasonNum, languageOf(r), watched); ok {
+		_ = json.NewEncoder(w).Encode(requestSeasonEpisodes{tmdbID, seasonNum, episodes})
+		return
+	}
+
 	lang := languageOf(r).tmdbLocale()
 	client := httpx.Catalog
 	reqURL := fmt.Sprintf(
@@ -616,21 +537,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 
-	type episodeInfo struct {
-		ID          int     `json:"id"`
-		Number      int     `json:"number"`
-		Name        string  `json:"name"`
-		Overview    string  `json:"overview"`
-		StillPath   string  `json:"stillPath,omitempty"`
-		AirDate     string  `json:"airDate,omitempty"`
-		Runtime     int     `json:"runtime,omitempty"`
-		VoteAverage float64 `json:"rating"`
-		// Watched : le compte a fini cet épisode dans la bibliothèque.
-		Watched bool `json:"watched,omitempty"`
-	}
-
-	watched := watchedRequestEpisodes(tmdbID, userID)[seasonNum]
-	episodes := make([]episodeInfo, 0, len(tmdbResp.Episodes))
+	episodes := make([]requestEpisodeInfo, 0, len(tmdbResp.Episodes))
 	for _, ep := range tmdbResp.Episodes {
 		still := ""
 		if ep.StillPath != nil {
@@ -644,7 +551,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		if name == "" {
 			name = fmt.Sprintf("Épisode %d", ep.EpisodeNumber)
 		}
-		episodes = append(episodes, episodeInfo{
+		episodes = append(episodes, requestEpisodeInfo{
 			ID:          ep.ID,
 			Number:      ep.EpisodeNumber,
 			Name:        name,
@@ -657,11 +564,7 @@ func TmdbRequestSeasonEpisodes(w http.ResponseWriter, r *http.Request, ps httpro
 		})
 	}
 
-	_ = json.NewEncoder(w).Encode(struct {
-		TMDBID       int           `json:"tmdbId"`
-		SeasonNumber int           `json:"seasonNumber"`
-		Episodes     []episodeInfo `json:"episodes"`
-	}{tmdbID, seasonNum, episodes})
+	_ = json.NewEncoder(w).Encode(requestSeasonEpisodes{tmdbID, seasonNum, episodes})
 }
 
 func mapRelatedForRequest(items []models.RelatedMedia, fallbackType string) []requestRelatedItem {

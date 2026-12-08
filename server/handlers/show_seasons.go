@@ -155,6 +155,12 @@ func mergeMissingSeasons(showID int, local []showSeasonPayload, lang mediaLangua
 	}
 
 	tmdbID := showTMDBID(showID)
+	// MediaHub d'abord : sa disponibilité dit l'ordre d'épisodes de la série,
+	// que FetchLibraryShowSeasons lit ensuite dans la table, et numérote les
+	// statuts dans ce même ordre (ADR
+	// 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub). Une map nil
+	// veut dire MediaHub injoignable : rien n'est alors proposé à la demande.
+	statuses := mediaHubSeasonStatuses(tmdbID)
 	tmdbSeasons := FetchLibraryShowSeasons(tmdbID, lang)
 	if len(tmdbSeasons) == 0 {
 		// No TMDB match, or TMDB unreachable: local seasons only, unchanged
@@ -169,10 +175,6 @@ func mergeMissingSeasons(showID int, local []showSeasonPayload, lang mediaLangua
 			held[season.SeasonNumber] = true
 		}
 	}
-
-	// A nil map means MediaHub could not be consulted, in which case nothing is
-	// offered as requestable rather than guessing.
-	statuses := mediaHubSeasonStatuses(tmdbID)
 
 	// Une saison présente mais incomplète (série en cours de diffusion, fichiers
 	// manquants) dit elle aussi si la suite est demandée ou reste à demander.

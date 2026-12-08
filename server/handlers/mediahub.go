@@ -86,6 +86,8 @@ func MediaHubRequest(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 	if json.Unmarshal(body, &payload) == nil {
 		invalidateMediaHubStatus(payload.TMDBID)
 	}
+	// Les saisons choisies sont celles que la fiche a affichées.
+	body = withEpisodeGroup(body)
 
 	account, ok := mediaHubAccountOrFail(w, userID)
 	if !ok {
@@ -165,7 +167,9 @@ func MediaHubRequestFeed(w http.ResponseWriter, r *http.Request, _ httprouter.Pa
 }
 
 // fetchMediaHubAvailability rend la disponibilité d'un titre, ou nil quand le
-// compagnon n'est pas réglé ou que l'appel échoue.
+// compagnon n'est pas réglé ou que l'appel échoue. L'ordre d'épisodes qu'elle
+// annonce est retenu au passage : l'appelant qui construit ensuite les saisons
+// les lit déjà dans cet ordre.
 //
 // client selects the timeout budget: pass tmdbFastClient on screens that used
 // to be a local read, mediaHubHTTPClient when the caller can afford to wait.
@@ -183,6 +187,7 @@ func fetchMediaHubAvailability(tmdbID int, mediaType string, client *http.Client
 		}
 		return nil
 	}
+	applyMediaHubEpisodeOrder(tmdbID, mediaType, availability)
 	return availability
 }
 

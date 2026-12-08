@@ -46,6 +46,26 @@ type Availability struct {
 	Waiting         *Waiting             `json:"waiting,omitempty"`
 	RequestState    RequestState         `json:"requestState,omitempty"`
 	Seasons         []SeasonAvailability `json:"seasons"`
+	EpisodeOrder    *EpisodeOrder        `json:"episodeOrder,omitempty"`
+}
+
+// EpisodeOrder est l'ordre d'épisodes d'une série chez MediaHub (ADR
+// 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub). GroupID est
+// un groupe d'épisodes TMDB, "" pour l'ordre de diffusion. Onyx ne retient
+// que GroupID : les saisons d'un groupe se lisent chez TMDB, avec la même
+// règle que sorraa (paquet episodeorder). Les Seasons de la disponibilité
+// sont numérotées dans cet ordre. nil quand MediaHub ne le dit pas : un film
+// (null), ou un MediaHub d'avant ce champ, chez qui l'ordre déjà connu reste.
+type EpisodeOrder struct {
+	GroupID string               `json:"groupId"`
+	Name    *string              `json:"name"`
+	Seasons []EpisodeOrderSeason `json:"seasons"`
+}
+
+// EpisodeOrderSeason est une saison du découpage choisi.
+type EpisodeOrderSeason struct {
+	SeasonNumber int `json:"seasonNumber"`
+	EpisodeCount int `json:"episodeCount"`
 }
 
 // BatchStatus est le statut d'un titre dans un lot de disponibilités.

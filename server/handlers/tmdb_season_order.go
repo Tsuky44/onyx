@@ -11,13 +11,24 @@ import "project-player/server/episodeorder"
 // Sans groupe, ou pour une saison que le groupe ne liste pas, c'est
 // FetchTMDBSeasonEpisodes tel quel.
 func FetchLibrarySeasonEpisodes(tmdbID, seasonNumber int, lang mediaLanguage) []TMDBEpisodeSummary {
+	if episodes, ok := groupSeasonEpisodes(tmdbID, seasonNumber, lang); ok {
+		return episodes
+	}
+	return FetchTMDBSeasonEpisodes(tmdbID, seasonNumber, lang)
+}
+
+// groupSeasonEpisodes rend les épisodes d'une saison du groupe que la série
+// suit, numérotés dans le groupe ; ok est faux quand la série suit l'ordre de
+// diffusion ou que le groupe ne liste pas cette saison, et l'appelant lit
+// alors TMDB tel quel.
+func groupSeasonEpisodes(tmdbID, seasonNumber int, lang mediaLanguage) (episodes []TMDBEpisodeSummary, ok bool) {
 	pairs := episodeorder.For(tmdbID).Season(seasonNumber)
 	if len(pairs) == 0 {
-		return FetchTMDBSeasonEpisodes(tmdbID, seasonNumber, lang)
+		return nil, false
 	}
 	return episodesInGroupSeason(pairs, func(season int) []TMDBEpisodeSummary {
 		return FetchTMDBSeasonEpisodes(tmdbID, season, lang)
-	})
+	}), true
 }
 
 // FetchLibraryShowSeasons rend les saisons d'une série numérotées comme ses

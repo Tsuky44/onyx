@@ -56,6 +56,8 @@ func (s TMDBSeasonSummary) PosterURL() string {
 
 // TMDBEpisodeSummary is one episode as TMDB describes it.
 type TMDBEpisodeSummary struct {
+	// ID est l'identifiant TMDB de l'épisode.
+	ID        int
 	Number    int
 	Name      string
 	Overview  string
@@ -169,6 +171,7 @@ func FetchTMDBSeasonEpisodes(tmdbID, seasonNumber int, lang mediaLanguage) []TMD
 
 	var payload struct {
 		Episodes []struct {
+			ID            int     `json:"id"`
 			Name          string  `json:"name"`
 			Overview      string  `json:"overview"`
 			StillPath     *string `json:"still_path"`
@@ -198,6 +201,7 @@ func FetchTMDBSeasonEpisodes(tmdbID, seasonNumber int, lang mediaLanguage) []TMD
 			name = fmt.Sprintf("Épisode %d", ep.EpisodeNumber)
 		}
 		episodes = append(episodes, TMDBEpisodeSummary{
+			ID:        ep.ID,
 			Number:    ep.EpisodeNumber,
 			Name:      name,
 			Overview:  ep.Overview,

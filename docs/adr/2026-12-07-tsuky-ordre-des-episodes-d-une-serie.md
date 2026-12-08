@@ -2,6 +2,8 @@
 
 - **Statut :** accepté. Couvert par les tests du serveur ; **pas encore regardé tourner sur un
   serveur déployé**, et MediaHub ne relaie pas encore `episodeGroupId` ni les renommages.
+  Complétée par l'ADR 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub : MediaHub
+  choisit le découpage, et Onyx le relit à chaque disponibilité, plus seulement au webhook.
 - **Date :** 2026-12-07
 - **Portée :** nouveau paquet `server/episodeorder`, migration 40 (`show_episode_orders`).
   `indexer/episode_metadata.go` (`fetchTMDBEpisode`), `indexer/translations.go`,
