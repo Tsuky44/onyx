@@ -3995,4 +3995,40 @@ const Map<String, String> kEnglish = <String, String>{
   'Installation dans {0} s': 'Installing in {0} s',
   'Onyx se ferme, s’installe, puis se rouvre.': 'Onyx closes, installs, then reopens.',
   'Redémarrage dans {0} s': 'Restarting in {0} s',
+  // Centre des serveurs et partie serveurs du menu du compte.
+  'Revenir': 'Go back',
+  'Les serveurs Onyx de cet appareil, leur état, et la progression que vos comptes partagent d’un serveur à l’autre.':
+      'The Onyx servers on this device, their status, and the progress your accounts share from one server to another.',
+  'État': 'Status',
+  'Adresse': 'Address',
+  'Ouvrir Onyx sur ce serveur': 'Open Onyx on this server',
+  'S’il ne répond pas, Onyx vous demandera où aller.':
+      'If it does not respond, Onyx will ask you where to go.',
+  'Profils sur cet appareil': 'Profiles on this device',
+  'Le compte reste sur le serveur.': 'The account stays on the server.',
+  'Vous êtes ici': 'You are here',
+  'Ouvert au démarrage': 'Opens at startup',
+  'Aller sur ce serveur': 'Go to this server',
+  'Progression partagée': 'Shared progress',
+  'Ce que vous regardez ici est repris sur les comptes liés, et l’inverse.':
+      'What you watch here carries over to the linked accounts, and the other way round.',
+  'Depuis {0}': 'From {0}',
+  'En attente des administrateurs': 'Waiting for the administrators',
+  'Dissocier': 'Unlink',
+  'Partager avec un autre de mes comptes': 'Share with another of my accounts',
+  'Aucun autre compte à lier': 'No other account to link',
+  'Ajoutez un autre serveur pour partager votre progression avec lui.':
+      'Add another server to share your progress with it.',
+  'Quel profil partage sa progression ?': 'Which profile shares its progress?',
+  'À finir': 'To finish',
+  'Lié à votre compte {0}, pas encore ici':
+      'Linked to your account {0}, not on this device yet',
+  'Ici': 'Here',
+  'Profil actif': 'Active profile',
+  'Vérification…': 'Checking…',
+  'État inconnu': 'Status unknown',
+  'En ligne': 'Online',
+  'En ligne · {0} ms': 'Online · {0} ms',
+  'Serveurs · {0}': 'Servers · {0}',
+  'En attente d’un administrateur': 'Waiting for an administrator',
 };

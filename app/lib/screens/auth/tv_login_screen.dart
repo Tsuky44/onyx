@@ -12,7 +12,7 @@ import '../../theme/app_colors.dart';
 import '../../tv/tv_mode.dart';
 import '../../widgets/global/onyx_mark.dart';
 import '../../widgets/global/onyx_wordmark.dart';
-import '../settings/servers_screen.dart';
+import '../settings/add_server_screen.dart';
 import 'login_screen.dart';
 import 'widgets/closes_on_sign_in.dart';
 import '../../theme/app_type.dart';

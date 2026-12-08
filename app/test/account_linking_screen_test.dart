@@ -8,9 +8,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:onyx/models/server_account.dart';
 import 'package:onyx/providers/auth_provider.dart';
-import 'package:onyx/screens/settings/servers_screen.dart';
+import 'package:onyx/screens/settings/servers/servers_center_screen.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/server_registry.dart';
+import 'package:onyx/services/server_status_board.dart';
 
 import 'test_doubles.dart' show Adapter;
 
@@ -62,9 +63,27 @@ void main() {
             (call) async => null);
   });
 
+  /// Sans réseau : chaque serveur répond.
+  setUp(() => ServerStatusBoard.shared = ServerStatusBoard(
+        probe: (url) async =>
+            ServerStatus(online: true, checkedAt: DateTime(2026)),
+      ));
+
+  Future<void> pumpCenter(
+      WidgetTester tester, ApiClient api, AuthProvider auth) async {
+    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(providers: [
+      Provider<ApiClient>.value(value: api),
+      ChangeNotifierProvider<AuthProvider>.value(value: auth),
+    ], child: const MaterialApp(home: ServersCenterScreen())));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
-      'different usernames can be linked and detached from the servers screen',
-      (tester) async {
+      'different usernames can share progress and be detached from the '
+      'server sheet', (tester) async {
     final registry = ServerRegistry();
     await registry.load();
     final a = await registry.remember(
@@ -73,25 +92,18 @@ void main() {
         url: 'http://b.local', username: 'bob', token: 'b');
     final api = LinkingApi(registry);
     final auth = AuthProvider(api);
-    await tester.pumpWidget(MultiProvider(providers: [
-      Provider<ApiClient>.value(value: api),
-      ChangeNotifierProvider<AuthProvider>.value(value: auth),
-    ], child: const MaterialApp(home: ServersScreen())));
+    await pumpCenter(tester, api, auth);
+    await tester.tap(find.text('a.local').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Options du compte alice'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lier un compte'));
+    await tester.tap(find.text('Partager avec un autre de mes comptes'));
     await tester.pumpAndSettle();
     expect(find.text('Lier alice à un compte'), findsOneWidget);
     await tester.tap(find.text('bob · b.local'));
     await tester.pumpAndSettle();
     expect(registry.linkedAccounts(a.id).map((a) => a.id), contains(b.id));
-    expect(find.textContaining('Lié à bob'), findsOneWidget);
-    expect(
-        find.textContaining('en attente des administrateurs'), findsOneWidget);
-    await tester.tap(find.byTooltip('Options du compte alice'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dissocier ce compte'));
+    expect(find.text('bob sur le serveur b.local'), findsOneWidget);
+    expect(find.text('En attente des administrateurs'), findsOneWidget);
+    await tester.tap(find.byTooltip('Dissocier'));
     await tester.pumpAndSettle();
     expect(registry.linkedAccounts(a.id), hasLength(1));
     expect(tester.takeException(), isNull);
@@ -120,12 +132,8 @@ void main() {
         ),
       ];
     final auth = AuthProvider(api);
-    await tester.pumpWidget(MultiProvider(providers: [
-      Provider<ApiClient>.value(value: api),
-      ChangeNotifierProvider<AuthProvider>.value(value: auth),
-    ], child: const MaterialApp(home: ServersScreen())));
-    await tester.pumpAndSettle();
-    expect(find.text('Vos autres serveurs'), findsOneWidget);
+    await pumpCenter(tester, api, auth);
+    expect(find.text('À finir'), findsOneWidget);
     expect(find.text('Chez Paul'), findsOneWidget);
     await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();

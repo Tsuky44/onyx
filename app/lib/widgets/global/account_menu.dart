@@ -8,8 +8,10 @@ import '../../services/remote_session.dart';
 import '../../screens/retro/home/retro_ring.dart';
 import '../../screens/retro/retro_screen.dart';
 import '../../screens/auth/add_user_flow.dart';
-import '../../screens/auth/server_switcher_screen.dart';
+import '../../screens/auth/switch_account_flow.dart';
 import '../../screens/auth/user_choice_screen.dart';
+import '../../screens/settings/add_server_screen.dart';
+import '../../screens/settings/servers/servers_center_screen.dart';
 import '../../screens/settings/settings_screen.dart';
 import '../../screens/settings/tv_link_scanner_screen.dart';
 import '../../models/profile_avatar.dart';
@@ -98,6 +100,8 @@ class _AccountMenuState extends State<AccountMenu> {
             ? null
             : '${active.displayName} · '
                 '${auth.permissions.isAdmin ? tr('Administrateur') : tr('Membre')}',
+        otherServers: auth.apiClient.servers.otherServers(active),
+        pending: auth.pendingAccessRequests,
         canAddProfile: active != null,
         canLinkDevice: canLinkTv,
         tvLabel: tvLabel,
@@ -115,13 +119,13 @@ class _AccountMenuState extends State<AccountMenu> {
     final navigator = Navigator.of(context, rootNavigator: true);
     switch (choice) {
       case AccountMenuProfile(:final account):
-        if (account.id == auth.activeServer?.id) return;
-        final ok = await auth.switchServer(account.id);
-        if (ok || !mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(auth.errorMessage ?? tr('Bascule impossible.')),
-          backgroundColor: AppColors.error,
-        ));
+        await switchToAccount(context, account);
+      case AccountMenuServer(:final account):
+        await openServer(context, account);
+      case AccountMenuAction.addServer:
+        navigator.push(
+          MaterialPageRoute(builder: (_) => const AddServerScreen()),
+        );
       case AccountMenuAction.addProfile:
         final server = auth.activeServer;
         if (server != null) await addUserAndSwitch(navigator, auth, server);
@@ -132,9 +136,12 @@ class _AccountMenuState extends State<AccountMenu> {
         navigator.push(
           MaterialPageRoute(builder: (_) => const UserChoiceScreen()),
         );
+      // Le centre des serveurs s'ouvre comme les paramètres : sous la barre
+      // d'Onyx sur un écran de bureau, en plein écran ailleurs.
       case AccountMenuAction.manageServers:
-        navigator.push(
-          MaterialPageRoute(builder: (_) => const ServerSwitcherScreen()),
+        final underBar = AppLayout.isWide(context) && !TvScope.of(context);
+        (underBar ? shellNavigatorOf(context) : navigator).push(
+          MaterialPageRoute(builder: (_) => const ServersCenterScreen()),
         );
       case AccountMenuAction.watchParty:
         await showJoinWatchPartyDialog(context, authProvider: auth);

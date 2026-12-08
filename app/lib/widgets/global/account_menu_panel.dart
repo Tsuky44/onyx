@@ -2,37 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/server_account.dart';
+import '../../services/server_status_board.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_type.dart';
 import '../../tv/nav/tv_focusable.dart';
 import '../../tv/nav/tv_region.dart';
+import 'account_menu_choice.dart';
+import 'account_menu_row.dart';
+import 'account_menu_servers.dart';
 import 'profile_disc.dart';
 
-/// Ce que l'on choisit dans le menu du compte.
-sealed class AccountMenuChoice {
-  const AccountMenuChoice();
-}
-
-/// Une personne de la rangée de profils.
-final class AccountMenuProfile extends AccountMenuChoice {
-  const AccountMenuProfile(this.account);
-  final ServerAccount account;
-}
-
-/// Les lignes du menu qui ne portent pas de compte.
-enum AccountMenuAction implements AccountMenuChoice {
-  addProfile,
-  retro,
-  manageProfiles,
-  manageServers,
-  watchParty,
-  controlTv,
-  settings,
-  linkDevice,
-  signOut,
-}
+export 'account_menu_choice.dart';
 
 /// Le contenu du menu du compte : les personnes du serveur en tête, puis les
 /// actions.
@@ -42,6 +24,9 @@ enum AccountMenuAction implements AccountMenuChoice {
 /// pastilles sont maintenant dans le menu, celles de « Qui regarde ? » en
 /// petit. Le focus y remplit une ligne de blanc à l'encre noire, comme les
 /// boutons du lecteur et le dos des affiches.
+///
+/// Sous la rangée, la partie serveurs ([AccountMenuServers]), repliée à
+/// l'ouverture.
 class AccountMenuPanel extends StatelessWidget {
   const AccountMenuPanel({
     super.key,
@@ -51,6 +36,9 @@ class AccountMenuPanel extends StatelessWidget {
     required this.canAddProfile,
     required this.canLinkDevice,
     required this.onChoice,
+    this.otherServers = const [],
+    this.pending = const [],
+    this.statusBoard,
     this.tvLabel,
     this.retroYear,
     this.scale = 1,
@@ -64,8 +52,16 @@ class AccountMenuPanel extends StatelessWidget {
   final List<ServerAccount> profiles;
   final ServerAccount? current;
 
-  /// Le serveur actif et le rôle qu'on y a, sous la rangée.
+  /// Le serveur actif et le rôle qu'on y a : la tête de la partie serveurs.
   final String? serverLabel;
+
+  /// Les autres serveurs de l'appareil, un compte pour chacun, et les
+  /// demandes d'accès sans réponse : le contenu de la partie serveurs.
+  final List<ServerAccount> otherServers;
+  final List<PendingAccessRequest> pending;
+
+  /// Le tableau des états ; celui de l'app quand il est nul.
+  final ServerStatusBoard? statusBoard;
   final bool canAddProfile;
   final bool canLinkDevice;
   final ValueChanged<AccountMenuChoice> onChoice;
@@ -130,74 +126,65 @@ class AccountMenuPanel extends StatelessWidget {
               ),
             ),
           ],
-          if (serverLabel != null) ...[
-            SizedBox(height: 8 * s),
-            Text(
-              serverLabel!,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppColors.textMuted,
-                fontSize: AppType.caption * s,
-              ),
-            ),
-          ],
-          _Hairline(scale: s),
+          AccountMenuHairline(scale: s),
+          AccountMenuServers(
+            active: current,
+            activeLabel: serverLabel,
+            others: otherServers,
+            pending: pending,
+            board: statusBoard,
+            scale: s,
+            onChoice: onChoice,
+          ),
+          AccountMenuHairline(scale: s),
           TvRegion.list(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (retroYear case final year?)
-                  _MenuRow(
+                  AccountMenuRow(
                     icon: AppIcons.isNew,
                     label: tr('Mon Rétro {0}', [year]),
                     scale: s,
                     first: !profileFocused,
                     onSelect: () => onChoice(AccountMenuAction.retro),
                   ),
-                _MenuRow(
+                AccountMenuRow(
                   icon: AppIcons.switchUser,
                   label: tr('Gérer les profils'),
                   scale: s,
                   first: !profileFocused && retroYear == null,
                   onSelect: () => onChoice(AccountMenuAction.manageProfiles),
                 ),
-                _MenuRow(
-                  icon: AppIcons.switchServer,
-                  label: tr('Gérer les serveurs'),
-                  scale: s,
-                  onSelect: () => onChoice(AccountMenuAction.manageServers),
-                ),
-                _MenuRow(
+                AccountMenuRow(
                   icon: AppIcons.watchParty,
                   label: tr('Rejoindre une séance'),
                   scale: s,
                   onSelect: () => onChoice(AccountMenuAction.watchParty),
                 ),
                 if (tvLabel case final label?)
-                  _MenuRow(
+                  AccountMenuRow(
                     icon: AppIcons.devices,
                     label: label,
                     scale: s,
                     onSelect: () => onChoice(AccountMenuAction.controlTv),
                   ),
-                _MenuRow(
+                AccountMenuRow(
                   icon: AppIcons.settings,
                   label: tr('Paramètres'),
                   scale: s,
                   onSelect: () => onChoice(AccountMenuAction.settings),
                 ),
                 if (canLinkDevice)
-                  _MenuRow(
+                  AccountMenuRow(
                     icon: AppIcons.scan,
                     label: tr('Connecter un appareil'),
                     scale: s,
                     onSelect: () => onChoice(AccountMenuAction.linkDevice),
                   ),
-                _Hairline(scale: s),
-                _MenuRow(
+                AccountMenuHairline(scale: s),
+                AccountMenuRow(
                   icon: AppIcons.signOut,
                   label: tr('Se déconnecter'),
                   scale: s,
@@ -211,18 +198,6 @@ class AccountMenuPanel extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Hairline extends StatelessWidget {
-  const _Hairline({required this.scale});
-
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.symmetric(vertical: 8 * scale),
-        child: Container(height: 1, color: AppColors.glassBorder),
-      );
 }
 
 /// La taille d'une pastille de la rangée, avant l'échelle du menu.
@@ -401,115 +376,6 @@ class _ChipFrame extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Une ligne d'action. Le focus et le survol la remplissent de blanc à
-/// l'encre noire ; « Se déconnecter » reste rouge, sur fond rouge pâle.
-class _MenuRow extends StatefulWidget {
-  const _MenuRow({
-    required this.icon,
-    required this.label,
-    required this.scale,
-    required this.onSelect,
-    this.first = false,
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final double scale;
-  final VoidCallback onSelect;
-
-  /// Reçoit le focus à l'ouverture quand la rangée de profils ne le prend
-  /// pas.
-  final bool first;
-  final bool destructive;
-
-  @override
-  State<_MenuRow> createState() => _MenuRowState();
-}
-
-class _MenuRowState extends State<_MenuRow> {
-  bool _focused = false;
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.scale;
-    final lit = _focused || _hovered;
-    final destructive = widget.destructive;
-    final Color background;
-    final Color foreground;
-    if (destructive) {
-      background =
-          lit ? AppColors.error.withValues(alpha: 0.16) : Colors.transparent;
-      foreground = AppColors.error;
-    } else {
-      background = lit ? AppColors.textPrimary : Colors.transparent;
-      foreground = lit ? AppColors.background : AppColors.textPrimary;
-    }
-    final fade = AppMotion.fade(context, AppMotion.micro);
-
-    return Semantics(
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      child: TvFocusable(
-        autofocus: widget.first,
-        entry: widget.first,
-        focusScale: 1.0,
-        showRing: false,
-        borderRadius: BorderRadius.circular(10 * s),
-        onSelect: widget.onSelect,
-        onFocusChange: (focused) {
-          if (_focused != focused) setState(() => _focused = focused);
-        },
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onSelect,
-            child: AnimatedContainer(
-              duration: fade,
-              curve: AppMotion.curve,
-              height: 40 * s,
-              padding: EdgeInsets.symmetric(horizontal: 10 * s),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(10 * s),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    widget.icon,
-                    size: 18 * s,
-                    color: lit || destructive
-                        ? foreground
-                        : AppColors.textSecondary,
-                  ),
-                  SizedBox(width: 12 * s),
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: foreground,
-                        fontSize: AppType.body * s,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

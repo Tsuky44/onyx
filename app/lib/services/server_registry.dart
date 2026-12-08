@@ -501,6 +501,7 @@ class ServerRegistry extends ChangeNotifier {
     final normalized = ServerAccount.normalizeUrl(url);
     if (normalized == account.url) return account;
 
+    final wasActive = _activeId == id;
     final wasPrimary = isPrimary(id);
     final wasDefaultUser = isDefaultUser(id);
     final legacyGroups =
@@ -526,7 +527,10 @@ class ServerRegistry extends ChangeNotifier {
       _legacyLinks.removeWhere((g) => g.any(group.contains));
       _legacyLinks.add({...group..remove(id), moved.id});
     }
-    _activeId = moved.id;
+    // Le compte déplacé ne reprend la place active que s'il l'avait : changer
+    // l'adresse d'un autre serveur (le centre des serveurs le permet pour
+    // chacun) ne doit pas basculer dessus sans le dire.
+    if (wasActive) _activeId = moved.id;
     if (wasPrimary) _primaryId = moved.id;
     if (wasDefaultUser) _defaultUserIds.add(moved.id);
     if (token != null) await _writeToken(moved.id, token);

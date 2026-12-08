@@ -8,7 +8,7 @@ import '../../services/server_registry.dart';
 import '../../tv/nav/tv_region.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/responsive.dart';
-import '../settings/servers_screen.dart';
+import '../settings/add_server_screen.dart';
 import 'widgets/server_choice_card.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';

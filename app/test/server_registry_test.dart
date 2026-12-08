@@ -97,6 +97,26 @@ void main() {
     expect(await registry.tokenFor(again.id), 'nouveau');
   });
 
+  test(
+      'changer l’adresse d’un serveur inactif ne bascule pas dessus, '
+      'et garde son jeton', () async {
+    final registry = ServerRegistry();
+    await registry.load();
+    final paul = await registry.remember(
+        url: 'http://paul.local', username: 'lea', token: 'jeton-paul');
+    final maison = await registry.remember(
+        url: 'http://maison.local', username: 'mathis', token: 'jeton-maison');
+    expect(registry.active?.id, maison.id);
+
+    final moved = await registry.updateUrl(paul.id, 'https://paul.example');
+
+    expect(registry.active?.id, maison.id,
+        reason: 'le centre des serveurs change l’adresse de chacun, sans '
+            'basculer dessus');
+    expect(moved?.url, 'https://paul.example');
+    expect(await registry.tokenFor(moved!.id), 'jeton-paul');
+  });
+
   test('retirer le serveur actif fait passer au suivant', () async {
     final registry = ServerRegistry();
     await registry.load();

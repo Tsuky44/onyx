@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:onyx/models/models.dart';
 import 'package:onyx/models/server_account.dart';
 import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/services/server_status_board.dart';
 import 'package:onyx/widgets/global/account_menu.dart';
 import 'package:onyx/widgets/global/account_menu_panel.dart';
 
@@ -20,6 +23,22 @@ const _mathis = ServerAccount(
     id: 'm', url: 'http://maison.local', username: 'mathis', userId: 1);
 const _lea =
     ServerAccount(id: 'l', url: 'http://maison.local', username: 'lea');
+const _paul = ServerAccount(
+    id: 'p', url: 'http://paul.local', username: 'lea', label: 'Chez Paul');
+
+/// Un tableau d'états sans réseau : Chez Paul répond en 48 ms, le reste
+/// non.
+ServerStatusBoard _board() => ServerStatusBoard(
+      probe: (url) async => url == 'http://paul.local'
+          ? ServerStatus(
+              online: true,
+              checkedAt: DateTime(2026),
+              latency: const Duration(milliseconds: 48),
+            )
+          : ServerStatus(online: false, checkedAt: DateTime(2026)),
+    );
+
+const _servers = 'Serveurs · maison · Membre';
 
 String _as(String user) => 'Regarder en tant que $user';
 
@@ -48,6 +67,8 @@ Widget _panel({
       profiles: const [_mathis, _lea],
       current: _lea,
       serverLabel: 'maison · Membre',
+      otherServers: const [_paul],
+      statusBoard: _board(),
       canAddProfile: true,
       canLinkDevice: canLinkDevice,
       tvLabel: tvLabel,
@@ -108,14 +129,50 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel(_as('mathis')));
       await tester.tap(find.bySemanticsLabel('Ajouter un profil'));
+      await tester.tap(find.bySemanticsLabel(_servers));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Passer sur Chez Paul'));
+      await tester.tap(find.text('Ajouter un serveur'));
       await tester.tap(find.text('Gérer les serveurs'));
       await tester.tap(find.text('Se déconnecter'));
 
-      expect(picked, hasLength(4));
+      expect(picked, hasLength(6));
       expect((picked[0] as AccountMenuProfile).account.id, 'm');
       expect(picked[1], AccountMenuAction.addProfile);
-      expect(picked[2], AccountMenuAction.manageServers);
-      expect(picked[3], AccountMenuAction.signOut);
+      expect((picked[2] as AccountMenuServer).account.id, 'p');
+      expect(picked[3], AccountMenuAction.addServer);
+      expect(picked[4], AccountMenuAction.manageServers);
+      expect(picked[5], AccountMenuAction.signOut);
+    });
+
+    testWidgets(
+        'la partie serveurs est repliée, et se déplie sur les autres serveurs '
+        'et leur état', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Center(child: _panel())));
+
+      expect(find.text('maison · Membre'), findsOneWidget);
+      expect(find.text('Chez Paul'), findsNothing,
+          reason: 'repliée par défaut, pour ne pas allonger le menu');
+      expect(find.text('Gérer les serveurs'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel(_servers));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chez Paul'), findsOneWidget);
+      expect(find.text('En ligne · 48 ms · lea'), findsOneWidget,
+          reason: 'on voit avant de cliquer si le serveur répond');
+      expect(find.text('Gérer les serveurs'), findsOneWidget);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(_servers))
+            .flagsCollection
+            .isExpanded,
+        Tristate.isTrue,
+      );
+
+      await tester.tap(find.bySemanticsLabel(_servers));
+      await tester.pumpAndSettle();
+      expect(find.text('Chez Paul'), findsNothing);
     });
 
     testWidgets('« Connecter un appareil » n’est que là où il y a une caméra',
@@ -282,8 +339,8 @@ void main() {
           (TraversalDirection.left, _as('mathis')),
           (TraversalDirection.right, 'lea, en cours'),
           (TraversalDirection.right, 'Ajouter un profil'),
+          (TraversalDirection.down, _servers),
           (TraversalDirection.down, 'Gérer les profils'),
-          (TraversalDirection.down, 'Gérer les serveurs'),
           (TraversalDirection.down, 'Rejoindre une séance'),
           (TraversalDirection.down, 'Paramètres'),
           (TraversalDirection.down, 'Se déconnecter'),
