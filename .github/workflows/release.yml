@@ -921,6 +921,9 @@ jobs:
       #   release (master) -> latest, vX.Y.Z, vX.Y (+ -nvidia)
       #   beta    (beta)   -> beta,   vX.Y.Z       (+ -nvidia) — ne touche pas :latest
       #   other            -> vX.Y.Z uniquement    (+ -nvidia)
+      # Les -nvidia sont des alias de la meme image : NVENC est dans l'image
+      # amd64 de tous les tags. Voir l'ADR
+      # 2026-12-08-fytroz-nvidia-dans-l-image-de-tout-le-monde.
       - name: Calculer les tags Docker
         id: docker-tags
         env:
@@ -953,11 +956,8 @@ jobs:
             echo "primary=$PRIMARY"
             echo "extra=$EXTRA"
             echo "summary=$SUMMARY"
-            echo "alpine<<EOF"
-            printf '%s\n' "$ALPINE"
-            echo "EOF"
-            echo "nvidia<<EOF"
-            printf '%s\n' "$NVIDIA"
+            echo "tags<<EOF"
+            printf '%s\n%s\n' "$ALPINE" "$NVIDIA"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
@@ -968,6 +968,9 @@ jobs:
         with:
           platforms: arm64
 
+      # amd64 prend l'etape Ubuntu du Dockerfile (FFmpeg de BtbN, NVENC
+      # compris), arm64 l'etape Alpine : le Dockerfile choisit selon
+      # TARGETARCH.
       - name: Build & push de l'image
         uses: docker/build-push-action@v7
         with:
@@ -978,24 +981,9 @@ jobs:
           # il choisit la Release dont il propose les installateurs.
           build-args: |
             VERSION=${{ needs.prepare.outputs.version }}
-          tags: ${{ steps.docker-tags.outputs.alpine }}
+          tags: ${{ steps.docker-tags.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      # La variante NVIDIA (Ubuntu + FFmpeg avec NVENC) : les memes tags,
-      # suffixes -nvidia. Voir l'ADR 2026-11-27-fytroz-image-nvidia.
-      - name: Build & push de l'image NVIDIA
-        uses: docker/build-push-action@v7
-        with:
-          context: ./server
-          target: nvidia
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            VERSION=${{ needs.prepare.outputs.version }}
-          tags: ${{ steps.docker-tags.outputs.nvidia }}
-          cache-from: type=gha,scope=nvidia
-          cache-to: type=gha,mode=max,scope=nvidia
 
       # La Release est l'unique entrepot des installateurs : elle les sert a qui
       # n'a pas encore de serveur, et chaque serveur y prend ceux de sa version.

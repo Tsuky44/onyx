@@ -1,5 +1,9 @@
 # Une image `-nvidia` pour les cartes NVIDIA, et l'image y reste sur la carte
 
+> Contredit en partie par [NVIDIA n'a plus d'image à part](2026-12-08-fytroz-nvidia-dans-l-image-de-tout-le-monde.md) :
+> l'étape Ubuntu est l'image amd64 de tous les tags, `-nvidia` n'est plus qu'un alias, et l'image ne
+> règle plus `VIDEO_ENCODER`.
+
 - **Statut :** accepté, à la demande de l'utilisateur (2026-11-27 : « fais en sorte de prendre en
   compte les cartes graphiques, j'ai une P2200 dans mon serveur »). **Vu au démarrage sur une
   Quadro P2200** le soir même (Unraid, pilote 580.196.07, image `:fytroz`) : `video encoder
