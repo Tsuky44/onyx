@@ -50,6 +50,14 @@ type forbiddenResponse struct {
 	MissingPermissions []string `json:"missing_permissions"`
 }
 
+// L'espacement d'un service d'IA sans clé (writeAssistantWait) : la phrase
+// qu'une app ancienne affiche, et le délai en secondes que l'app attend avant
+// de renvoyer seule la demande.
+type assistantWaitResponse struct {
+	Error      string `json:"error"`
+	RetryAfter int    `json:"retry_after"`
+}
+
 type scanStatusResponse struct {
 	IsScanning            bool                        `json:"is_scanning"`
 	IsBackfillingMetadata bool                        `json:"is_backfilling_metadata"`

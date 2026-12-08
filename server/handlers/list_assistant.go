@@ -335,5 +335,5 @@ func writeAssistantWait(w http.ResponseWriter, wait time.Duration) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Retry-After", strconv.Itoa(seconds))
 	w.WriteHeader(statusDependencyFailed)
-	_ = json.NewEncoder(w).Encode(map[string]any{"error": text, "retry_after": seconds})
+	_ = json.NewEncoder(w).Encode(assistantWaitResponse{Error: text, RetryAfter: seconds})
 }
