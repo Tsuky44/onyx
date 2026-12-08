@@ -54,6 +54,31 @@ type ListAssistantAccess struct {
 	Remaining  int  `json:"remaining"`
 }
 
+// ListAssistantStatus est l'état en direct des services de l'assistant, dans
+// l'ordre du classement (GET /api/settings/list-assistant/status).
+type ListAssistantStatus struct {
+	Enabled bool `json:"enabled"`
+	// Active : le service qui répondrait à la prochaine demande, vide s'il n'y
+	// en a aucun.
+	Active   string                       `json:"active"`
+	Services []ListAssistantServiceStatus `json:"services"`
+}
+
+// ListAssistantServiceStatus est l'état d'un service.
+type ListAssistantServiceStatus struct {
+	Provider string `json:"provider"`
+	// State : "active", "ready", "resting", "no_key" ou "disabled".
+	State string `json:"state"`
+	// Reason, quand il se repose : "quota", "spacing", "refused", "model" ou
+	// "unreachable" (listassistant.Rest*).
+	Reason            string `json:"reason,omitempty"`
+	RetryAfterSeconds int    `json:"retry_after_seconds,omitempty"`
+	RequestsToday     int    `json:"requests_today"`
+	// LastAnswerAt : sa dernière réponse depuis le démarrage du serveur
+	// (RFC 3339), vide s'il n'a pas répondu.
+	LastAnswerAt string `json:"last_answer_at,omitempty"`
+}
+
 // RecommendationAnswer est ce que l'assistant recommande de regarder
 // (POST /api/assistant/recommendations).
 type RecommendationAnswer struct {

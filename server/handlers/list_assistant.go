@@ -120,7 +120,6 @@ func AskListAssistant(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 		writeJSONError(w, http.StatusForbidden, "L'assistant de liste n'est pas ouvert à ce compte")
 		return
 	}
-	provider, _ := listassistant.ParseProvider(settings.Provider)
 	if config.TMDBAPIKey() == "" {
 		// Sans TMDB aucun titre ne se vérifie : rien ne serait proposé.
 		writeJSONError(w, http.StatusServiceUnavailable, "Clé d’API TMDB non configurée")
@@ -150,8 +149,13 @@ func AskListAssistant(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 
 	ctx, cancel := context.WithTimeout(r.Context(), listAssistantTimeout)
 	defer cancel()
-	client := listassistant.Client{HTTP: listAssistantClient, Provider: provider, Key: settings.APIKey, Model: settings.Model}
-	draft, err := client.Propose(ctx, listAssistantBrief(r, detail), history)
+	brief := listAssistantBrief(r, detail)
+	var draft listassistant.Draft
+	provider, err := askListAssistantChain(ctx, settings, func(ctx context.Context, c listassistant.Client) error {
+		var err error
+		draft, err = c.Propose(ctx, brief, history)
+		return err
+	})
 	if err != nil {
 		// Le fournisseur n'a rien donné : la demande n'est pas comptée.
 		if refundErr := usage.Refund(userID); refundErr != nil {

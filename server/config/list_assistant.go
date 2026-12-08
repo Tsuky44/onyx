@@ -5,18 +5,16 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"project-player/server/listassistant"
 )
 
 // Les réglages de l'assistant de liste (ADR
-// 2026-12-07-fytroz-un-assistant-compose-une-liste). La clé du fournisseur est
-// un secret comme celle de TMDB : jamais rendue en clair.
+// 2026-12-07-fytroz-un-assistant-compose-une-liste). Les clés des services sont
+// des secrets comme celle de TMDB : jamais rendues en clair. Les services, leur
+// classement et leurs clés vivent dans list_assistant_services
+// (list_assistant_services.go, ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
 const (
 	KeyListAssistantEnabled    = "list_assistant_enabled"
-	KeyListAssistantProvider   = "list_assistant_provider"
-	KeyListAssistantAPIKey     = "list_assistant_api_key"
-	KeyListAssistantModel      = "list_assistant_model"
+	KeyListAssistantServices   = "list_assistant_services"
 	KeyListAssistantAudience   = "list_assistant_audience"
 	KeyListAssistantUsers      = "list_assistant_users"
 	KeyListAssistantDailyLimit = "list_assistant_daily_limit"
@@ -43,10 +41,9 @@ var ErrInvalidListAssistant = errors.New("invalid list assistant setting")
 
 // ListAssistant est l'état réglé de l'assistant de liste.
 type ListAssistant struct {
-	Enabled    bool
-	Provider   string
-	APIKey     string
-	Model      string
+	Enabled bool
+	// Services : tous les services connus, du meilleur au dernier recours.
+	Services   []ListAssistantService
 	Audience   string
 	Users      []int
 	DailyLimit int
@@ -55,7 +52,7 @@ type ListAssistant struct {
 // ListAssistantSettings lit les réglages de l'assistant.
 func ListAssistantSettings() ListAssistant {
 	a := ListAssistant{
-		Provider:   listassistant.DefaultProvider,
+		Services:   storedListAssistantServices(),
 		Audience:   ListAssistantForAll,
 		Users:      []int{},
 		DailyLimit: listAssistantDefaultLimit,
@@ -63,13 +60,6 @@ func ListAssistantSettings() ListAssistant {
 	if v, ok := getStored(KeyListAssistantEnabled); ok {
 		a.Enabled = v == "true"
 	}
-	if v, ok := getStored(KeyListAssistantProvider); ok {
-		if _, known := listassistant.ParseProvider(v); known {
-			a.Provider = v
-		}
-	}
-	a.APIKey, _ = getStored(KeyListAssistantAPIKey)
-	a.Model, _ = getStored(KeyListAssistantModel)
 	if v, ok := getStored(KeyListAssistantAudience); ok && validListAssistantAudience(v) {
 		a.Audience = v
 	}
@@ -88,17 +78,32 @@ func ListAssistantSettings() ListAssistant {
 	return a
 }
 
-// Keyless dit si le service réglé répond sans clé : il n'y a alors ni clé ni
-// modèle à enregistrer.
-func (a ListAssistant) Keyless() bool {
-	provider, _ := listassistant.ParseProvider(a.Provider)
-	return provider.Keyless()
+// Usable rend les services qui peuvent répondre, dans l'ordre du classement :
+// allumés, et avec une clé et un modèle quand le service en demande.
+func (a ListAssistant) Usable() []ListAssistantService {
+	var out []ListAssistantService
+	for _, s := range a.Services {
+		if s.Usable() {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
-// Ready dit si l'assistant peut répondre : activé, et avec une clé et un
-// modèle quand le service en demande.
+// Service rend le service de ce fournisseur.
+func (a ListAssistant) Service(provider string) (ListAssistantService, bool) {
+	for _, s := range a.Services {
+		if s.Provider == provider {
+			return s, true
+		}
+	}
+	return ListAssistantService{}, false
+}
+
+// Ready dit si l'assistant peut répondre : activé, et avec au moins un service
+// prêt.
 func (a ListAssistant) Ready() bool {
-	return a.Enabled && (a.Keyless() || (a.APIKey != "" && a.Model != ""))
+	return a.Enabled && len(a.Usable()) > 0
 }
 
 // Allows dit si ce compte peut lui parler. administers : le compte administre
@@ -129,10 +134,8 @@ func validListAssistantAudience(v string) bool {
 
 // checkListAssistant refuse une mise à jour invalide avant toute écriture.
 func checkListAssistant(req UpdateRequest) error {
-	if req.ListAssistantProvider != nil {
-		if _, ok := listassistant.ParseProvider(*req.ListAssistantProvider); !ok {
-			return ErrInvalidListAssistant
-		}
+	if err := checkListAssistantServices(req); err != nil {
+		return err
 	}
 	if req.ListAssistantAudience != nil && !validListAssistantAudience(*req.ListAssistantAudience) {
 		return ErrInvalidListAssistant
@@ -151,48 +154,14 @@ func checkListAssistant(req UpdateRequest) error {
 			}
 		}
 	}
-	if req.ListAssistantModel != nil && len(*req.ListAssistantModel) > 200 {
-		return ErrInvalidListAssistant
-	}
 	return nil
 }
 
 // applyListAssistant enregistre les réglages de l'assistant nommés par la
 // mise à jour, déjà validée.
 func applyListAssistant(req UpdateRequest) error {
-	if req.ListAssistantProvider != nil {
-		current := ListAssistantSettings().Provider
-		if err := setStored(KeyListAssistantProvider, *req.ListAssistantProvider); err != nil {
-			return err
-		}
-		// Une clé appartient à son fournisseur : changer de fournisseur sans en
-		// donner une nouvelle enverrait l'ancienne chez un tiers. Elle part,
-		// avec le modèle qui n'existe que chez lui.
-		if *req.ListAssistantProvider != current {
-			if err := setStored(KeyListAssistantAPIKey, ""); err != nil {
-				return err
-			}
-			if err := setStored(KeyListAssistantModel, ""); err != nil {
-				return err
-			}
-		}
-	}
-	if req.ClearListAssistantAPIKey {
-		if err := setStored(KeyListAssistantAPIKey, ""); err != nil {
-			return err
-		}
-	} else if key := req.ListAssistantAPIKey; key != nil && strings.TrimSpace(*key) != "" &&
-		// Un service sans clé n'en garde pas : un secret qui ne sert à rien
-		// n'a pas à dormir dans la base.
-		!ListAssistantSettings().Keyless() {
-		if err := setStored(KeyListAssistantAPIKey, *req.ListAssistantAPIKey); err != nil {
-			return err
-		}
-	}
-	if req.ListAssistantModel != nil {
-		if err := setStored(KeyListAssistantModel, *req.ListAssistantModel); err != nil {
-			return err
-		}
+	if err := applyListAssistantServices(req); err != nil {
+		return err
 	}
 	if req.ListAssistantEnabled != nil {
 		if err := setStored(KeyListAssistantEnabled, strconv.FormatBool(*req.ListAssistantEnabled)); err != nil {

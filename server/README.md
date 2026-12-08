@@ -633,16 +633,26 @@ fois les titres cochés, qui écrit.
   "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable"|"needs_key", "message", "models":
   ["…"], "model" }` : les modèles que le service sert avec cette clé, et celui que le serveur
   retient. Pour `pollinations`, ni clé ni modèle : le test est une seule demande, `models` est
-  vide, et `needs_key` dit que le service a fermé son accès sans clé.
+  vide, et `needs_key` dit que le service a fermé son accès sans clé. Le test compte dans les
+  demandes du jour du service et met à jour son état en direct.
+* `GET /api/settings/list-assistant/status` (`manage_settings`) — l'état en direct des services,
+  dans l'ordre du classement (ADR `2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services`) :
+  `{ "enabled", "active": "groq", "services": [{ "provider", "state":
+  "active"|"ready"|"resting"|"no_key"|"disabled", "reason": "quota"|"spacing"|"refused"|"model"|"unreachable",
+  "retry_after_seconds", "requests_today", "last_answer_at" }] }`. Ne coûte aucune demande.
 
 Réglages, dans `GET/PUT /api/settings` (`manage_settings`) : `list_assistant_enabled`,
-`list_assistant_provider` (`pollinations` par défaut, sans clé ni modèle ; `groq`, `gemini` ou
-`openrouter` avec une clé), `list_assistant_api_key` (jamais
-renvoyée : `list_assistant_api_key_set` et `list_assistant_api_key_hint` à la place ;
-`clear_list_assistant_api_key` l'efface), `list_assistant_model`, `list_assistant_audience`
-(`all`, `admins` ou `picked`), `list_assistant_users` (les comptes choisis) et
-`list_assistant_daily_limit` (1 à 500 demandes par personne et par jour, 20 par défaut).
-Changer de `list_assistant_provider` efface la clé et le modèle du précédent. Seuls sortent du
+`list_assistant_services`, le classement du meilleur au dernier recours. En lecture :
+`[{ "provider", "enabled", "keyless", "api_key_set", "api_key_hint", "model" }]`, chaque service
+connu une fois (`groq`, `gemini`, `openrouter`, `pollinations` par défaut). En écriture :
+`[{ "provider", "enabled", "api_key", "clear_api_key", "model" }]`, dans le nouvel ordre ; un
+champ absent garde sa valeur, un service absent suit dans son ordre d'avant. Chaque demande part
+chez le premier service prêt qui ne se repose pas ; à son quota, le suivant prend le relais.
+Puis `list_assistant_audience` (`all`, `admins` ou `picked`), `list_assistant_users` (les comptes
+choisis) et `list_assistant_daily_limit` (1 à 500 demandes par personne et par jour, 20 par
+défaut). Les champs d'avant le classement (`list_assistant_provider`, `list_assistant_api_key`,
+`clear_list_assistant_api_key`, `list_assistant_model`) restent lus et rendus pour le premier
+service prêt : écrits, ils règlent ce service et le font passer en tête. Seuls sortent du
 serveur, vers le service choisi : la conversation, le nom de la liste, ses catégories et ses
 titres.
 

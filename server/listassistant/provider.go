@@ -44,6 +44,10 @@ type Provider struct {
 	// les messages.
 	maxTitles int
 	maxPrompt int
+	// spacing : l'écart que le service impose entre deux réponses. Une demande
+	// partie plus tôt serait refusée et lui compterait quand même : la chaîne
+	// passe au suivant (Health.Record).
+	spacing time.Duration
 	// preferred : les modèles à proposer d'office, du meilleur au repli. Un nom
 	// de modèle vit quelques mois (celui que tous les guides citaient pour Groq
 	// a été retiré en août 2026) : la liste réelle se lit chez le fournisseur,
@@ -70,6 +74,7 @@ var providers = []Provider{
 		maxTitles: 70,
 		// Sous les 16 000 annoncés : l'enveloppe JSON compte aussi.
 		maxPrompt: 14000,
+		spacing:   45 * time.Second,
 		keep:      func(string) bool { return false },
 	},
 	{
@@ -113,6 +118,18 @@ func without(words ...string) func(string) bool {
 // DefaultProvider est le fournisseur d'un serveur qui n'a rien choisi : celui
 // qui marche sans rien régler.
 const DefaultProvider = "pollinations"
+
+// DefaultOrder est le classement d'un serveur qui n'a rien rangé, du meilleur
+// au dernier recours (ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services) :
+// Groq d'abord, rapide et au quota gratuit le plus large ; Gemini ensuite, qui
+// connaît bien le cinéma mais compte peu de demandes gratuites par jour ;
+// OpenRouter, dont le modèle gratuit change et dont la limite du jour est
+// basse ; Pollinations en dernier, sans clé mais lent à reprendre (45 s) et
+// borné à 70 titres. Un service sans clé réglée est sauté : un serveur neuf ne
+// sert donc que Pollinations.
+func DefaultOrder() []string {
+	return []string{"groq", "gemini", "openrouter", "pollinations"}
+}
 
 // Keyless dit si le service répond sans clé. Il ne laisse alors pas non plus
 // choisir de modèle.

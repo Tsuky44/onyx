@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "active": "active-value",
+  "services": [
+    {
+      "provider": "provider-value",
+      "state": "state-value",
+      "reason": "reason-value",
+      "retry_after_seconds": 1,
+      "requests_today": 2,
+      "last_answer_at": "last_answer_at-value"
+    }
+  ]
+}

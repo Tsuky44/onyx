@@ -254,6 +254,7 @@ func TestAPIContract(t *testing.T) {
 		"list_assistant":        assistantAnswer,
 		"list_assistant_access": filled[models.ListAssistantAccess](),
 		"list_assistant_test":   assistantTest,
+		"list_assistant_status": filled[models.ListAssistantStatus](),
 		"recommendations":       recommendations,
 		"requests_mine":         myRequests,
 		"requests_progress":     requestProgress,

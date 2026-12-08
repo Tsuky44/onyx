@@ -1067,6 +1067,25 @@ var migrations = []migration{
 			`CREATE UNIQUE INDEX IF NOT EXISTS ux_watch_list_items_media ON watch_list_items(list_id, media_id, season_number) WHERE tmdb_id = 0 AND media_id IS NOT NULL;`,
 		},
 	},
+	{
+		id:   42,
+		name: "list assistant services",
+		// Voir l'ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services.
+		// L'assistant ne règle plus un service mais un classement : chaque
+		// service garde sa clé et son modèle (list_assistant_services, en
+		// JSON). Le service, la clé et le modèle d'avant y passent, puis
+		// s'effacent. Les demandes que chaque service a reçues, par jour, sont
+		// comptées à part de celles de chaque compte.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS list_assistant_provider_usage (
+				provider TEXT NOT NULL,
+				day TEXT NOT NULL,
+				requests INTEGER NOT NULL DEFAULT 0,
+				PRIMARY KEY (provider, day)
+			);`,
+		},
+		run: migrateListAssistantServices,
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

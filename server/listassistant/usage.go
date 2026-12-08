@@ -73,3 +73,42 @@ func (u *Usage) Refund(userID int) error {
 	}
 	return nil
 }
+
+// CountProvider compte une demande partie chez un service aujourd'hui, même
+// refusée : c'est ce que son quota compte, et ce que l'administrateur lit à
+// côté de lui.
+func (u *Usage) CountProvider(providerID string) error {
+	day := u.day()
+	if _, err := u.db.Exec(`DELETE FROM list_assistant_provider_usage WHERE day < ?`, day); err != nil {
+		return fmt.Errorf("prune list assistant provider usage: %w", err)
+	}
+	_, err := u.db.Exec(`
+		INSERT INTO list_assistant_provider_usage (provider, day, requests) VALUES (?, ?, 1)
+		ON CONFLICT(provider, day) DO UPDATE SET requests = requests + 1`, providerID, day)
+	if err != nil {
+		return fmt.Errorf("count list assistant provider request: %w", err)
+	}
+	return nil
+}
+
+// ProviderCounts dit combien de demandes chaque service a reçues aujourd'hui.
+func (u *Usage) ProviderCounts() (map[string]int, error) {
+	rows, err := u.db.Query(`SELECT provider, requests FROM list_assistant_provider_usage WHERE day = ?`, u.day())
+	if err != nil {
+		return nil, fmt.Errorf("read list assistant provider usage: %w", err)
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, fmt.Errorf("read list assistant provider usage: %w", err)
+		}
+		counts[id] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read list assistant provider usage: %w", err)
+	}
+	return counts, nil
+}
