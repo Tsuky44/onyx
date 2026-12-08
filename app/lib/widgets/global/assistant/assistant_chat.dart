@@ -6,10 +6,31 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../tv/tv_deferred_keyboard.dart';
+import '../../../tv/tv_mode.dart';
 
 /// Les pièces d'une conversation avec l'assistant, communes à celui des
 /// listes et à celui des demandes : la bulle d'une demande, l'attente,
 /// l'échec qui se retente et le champ où l'on écrit.
+
+/// Un texte de la conversation : une demande, une réponse, un échec. Il se
+/// sélectionne et se copie, à la souris ou d'un appui long : copier la
+/// réponse ou reprendre sa demande pour la retoucher était impossible.
+///
+/// Sur un téléviseur, un texte simple : un `SelectableText` y prend le focus,
+/// et chaque bulle deviendrait un arrêt de plus pour la télécommande, sans
+/// rien à copier au bout.
+class AssistantText extends StatelessWidget {
+  const AssistantText(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    if (TvScope.of(context)) return Text(text, style: style);
+    return SelectableText(text, style: style);
+  }
+}
 
 /// Ce que le compte a demandé, à droite de la conversation.
 class AssistantQuestionBubble extends StatelessWidget {
@@ -29,7 +50,7 @@ class AssistantQuestionBubble extends StatelessWidget {
             color: AppColors.primary.withValues(alpha: 0.22),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Text(
+          child: AssistantText(
             text,
             style: const TextStyle(
               fontSize: AppType.body,
@@ -97,7 +118,7 @@ class AssistantFailure extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          AssistantText(
             message,
             style: const TextStyle(
               fontSize: AppType.subhead,
@@ -167,12 +188,16 @@ class AssistantComposer extends StatelessWidget {
                     controller: controller,
                     focusNode: focusNode,
                     canRequestFocus: canRequestFocus,
-                    enabled: enabled,
+                    // En lecture seule plutôt que désactivé pendant l'attente :
+                    // un champ désactivé ne laisse ni sélectionner ni copier.
+                    readOnly: !enabled,
                     minLines: 1,
                     maxLines: 4,
                     maxLength: maxLength,
                     textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => onSend(),
+                    onSubmitted: (_) {
+                      if (enabled) onSend();
+                    },
                     style: const TextStyle(fontSize: AppType.body),
                     decoration: InputDecoration(
                       isDense: true,

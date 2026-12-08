@@ -340,7 +340,7 @@ class _Reply extends StatelessWidget {
         if (text.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
+            child: AssistantText(
               text,
               style: const TextStyle(
                 fontSize: AppType.body,

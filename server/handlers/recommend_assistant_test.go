@@ -171,3 +171,23 @@ func TestRecommendationsFollowTheAssistantsAccessAndLimit(t *testing.T) {
 		t.Fatalf("demande vide : HTTP %d, attendu 400", code)
 	}
 }
+
+// La demande de l'utilisateur, historique joint : le modèle explique son choix
+// en citant ce qui a été regardé entre guillemets droits. Elle répondait
+// « L'assistant n'a pas su répondre à cette demande ».
+func TestARecommendationFromWhatWasWatchedGetsAnAnswer(t *testing.T) {
+	world, alice := setupRecommendations(t)
+	world.provider = func(string, string) (int, string) {
+		return 200, assistantCompletion(`{"reply": "Comme tu as fini "The Office", je te conseille une autre comédie.", "scope": "any", "titles": [{"title": "Hot Fuzz", "year": 2007, "type": "movie"}]}`)
+	}
+	code, answer := recommend(t, alice, `{"use_history":true,"messages":[{"role":"user","content":"en te basant sur les séries que j'ai regardées les dernières semaines, dis-moi quelle série je devrais regarder"}]}`)
+	if code != http.StatusOK {
+		t.Fatalf("HTTP %d", code)
+	}
+	if len(answer.Titles) != 1 || answer.Titles[0].TMDBID != 4638 || !strings.Contains(answer.Reply, `"The Office"`) {
+		t.Fatalf("réponse = %+v", answer)
+	}
+	if !strings.Contains(world.sent()[0], "The Office (2005)") {
+		t.Fatalf("l'historique n'est pas joint : %s", world.sent()[0])
+	}
+}

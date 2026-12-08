@@ -53,7 +53,7 @@ Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 
 - "reply" : une ou deux phrases en `)
 	sb.WriteString(b.Language)
-	sb.WriteString(`, qui disent ce que tu proposes et pourquoi, sans énumérer les titres.
+	sb.WriteString(`, qui disent ce que tu proposes et pourquoi, sans énumérer les titres. Un titre cité s'y écrit entre « », jamais entre guillemets droits.
 - "title" : le titre original ou anglais de l'œuvre. "year" : l'année de sa première sortie. "type" : "movie" pour un film, "tv" pour une série.
 - "scope" : "server" si la personne veut seulement ce qui est sur son serveur (« sur le serveur », « que j'ai déjà », « dans ma bibliothèque »), sinon "any".
 - Au plus `)

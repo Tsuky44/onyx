@@ -306,6 +306,9 @@ func writeListAssistantFailure(w http.ResponseWriter, provider listassistant.Pro
 		writeJSONError(w, statusDependencyFailed,
 			"Le modèle de l'assistant n'est plus disponible : un administrateur doit en choisir un autre.")
 	case errors.Is(err, listassistant.ErrBadAnswer):
+		// L'erreur porte le début de la réponse : sans lui, rien ne dit ce
+		// que le modèle a écrit.
+		log.Printf("assistant: %v", err)
 		writeJSONError(w, statusDependencyFailed,
 			"L'assistant n'a pas su répondre à cette demande. Reformulez-la.")
 	default:

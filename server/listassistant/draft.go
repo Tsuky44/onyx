@@ -127,7 +127,7 @@ Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 
 - "reply" : une ou deux phrases en `)
 	sb.WriteString(b.Language)
-	sb.WriteString(`, qui disent ce que tu proposes, sans énumérer les titres.
+	sb.WriteString(`, qui disent ce que tu proposes, sans énumérer les titres. Un titre cité s'y écrit entre « », jamais entre guillemets droits.
 - "sections" : les catégories demandées, dans l'ordre demandé. Si personne ne demande de catégories, une seule section au "name" vide.
 - "title" : le titre original ou anglais de l'œuvre. "year" : l'année de sa première sortie. "type" : "movie" pour un film, "tv" pour une série.
 - Une série peut entrer saison par saison : ajoute "season" (un nombre) au titre pour ne proposer que cette saison, par exemple {"title": "Loki", "year": 2021, "type": "tv", "season": 1}. Fais-le quand on te le demande, ou quand l'ordre demandé place une saison entre d'autres titres (une saga où films et saisons s'enchaînent). Sans "season", c'est la série entière.
@@ -257,19 +257,14 @@ func (p Provider) fit(history []Message, system func() string, shrink func() boo
 }
 
 // ParseDraft lit la réponse du modèle. Elle tolère ce que les modèles ajoutent
-// malgré la consigne (une clôture de code, une phrase avant l'objet) et
-// ramène la proposition dans ses bornes.
+// malgré la consigne (une clôture de code, une phrase avant ou après l'objet,
+// des guillemets non échappés : decodeDraft) et ramène la proposition dans ses
+// bornes. Une réponse illisible rend ErrBadAnswer avec son début, pour le
+// journal du serveur : l'appelant ne le montre pas.
 func ParseDraft(raw string) (Draft, error) {
-	start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}")
-	if start < 0 || end <= start {
-		return Draft{}, ErrBadAnswer
-	}
-	var draft Draft
-	if err := json.Unmarshal([]byte(raw[start:end+1]), &draft); err != nil {
-		var ok bool
-		if draft, ok = cutShort(raw[start : end+1]); !ok {
-			return Draft{}, ErrBadAnswer
-		}
+	draft, ok := decodeDraft(raw)
+	if !ok {
+		return Draft{}, badAnswer(raw)
 	}
 	draft.Reply = oneLine(draft.Reply, maxReply)
 	if len(draft.Titles) > 0 {
@@ -309,7 +304,7 @@ func ParseDraft(raw string) (Draft, error) {
 	}
 	draft.Sections = sections
 	if draft.Reply == "" && total == 0 {
-		return Draft{}, ErrBadAnswer
+		return Draft{}, badAnswer(raw)
 	}
 	return draft, nil
 }

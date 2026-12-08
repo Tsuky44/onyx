@@ -524,3 +524,37 @@ func TestADraftKeepsTheSeasonOfASeriesAndOnlyOfASeries(t *testing.T) {
 		t.Fatalf("la consigne ne dit pas comment proposer une saison : %s", prompt)
 	}
 }
+
+// Vu chez Pollinations sur « en te basant sur les séries que j'ai regardées,
+// dis-moi quelle série regarder » : pour dire pourquoi, "reply" cite les
+// séries vues entre guillemets droits, et l'objet était refusé en entier.
+func TestARecommendationThatQuotesWhatWasWatchedIsStillRead(t *testing.T) {
+	for name, raw := range map[string]string{
+		"guillemets droits": `{"reply": "Comme tu as aimé "Dark" et "Severance", je te conseille Silo.", "scope": "any", "titles": [{"title": "Silo", "year": 2023, "type": "tv"}]}`,
+		"retour à la ligne": "{\"reply\": \"Vu tes séries récentes :\nSilo.\", \"scope\": \"any\", \"titles\": [{\"title\": \"Silo\", \"year\": 2023, \"type\": \"tv\"}]}",
+		"texte après":       `{"reply": "Silo.", "titles": [{"title": "Silo", "year": 2023, "type": "tv"}]} Pourquoi {Silo} ? Parce que.`,
+	} {
+		draft, err := ParseDraft(raw)
+		if err != nil {
+			t.Errorf("%s : ParseDraft = %v", name, err)
+			continue
+		}
+		if len(draft.Sections) != 1 || draft.Sections[0].Titles[0].Title != "Silo" || draft.Reply == "" {
+			t.Errorf("%s : draft = %+v", name, draft)
+		}
+	}
+	draft, _ := ParseDraft(`{"reply": "Comme tu as aimé "Dark", je te conseille Silo.", "titles": []}`)
+	if draft.Reply != `Comme tu as aimé "Dark", je te conseille Silo.` {
+		t.Errorf("reply = %q : le guillemet cité reste dans la phrase", draft.Reply)
+	}
+	if prompt := recommendPrompt(RecommendBrief{Language: "français"}); !strings.Contains(prompt, "jamais entre guillemets droits") {
+		t.Errorf("la consigne ne dit pas comment citer un titre : %s", prompt)
+	}
+}
+
+func TestAnUnusableAnswerSaysWhatTheModelWrote(t *testing.T) {
+	_, err := ParseDraft("Je te recommande Silo, une série de science-fiction.")
+	if !errors.Is(err, ErrBadAnswer) || !strings.Contains(err.Error(), "Je te recommande Silo") {
+		t.Fatalf("err = %v : le journal doit dire ce que le modèle a écrit", err)
+	}
+}

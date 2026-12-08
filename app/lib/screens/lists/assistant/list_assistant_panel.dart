@@ -330,7 +330,7 @@ class _Answer extends StatelessWidget {
         if (reply.isNotEmpty || empty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
+            child: AssistantText(
               reply.isNotEmpty
                   ? reply
                   : tr('Je n’ai trouvé aucun titre à proposer pour cette '

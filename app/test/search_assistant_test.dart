@@ -184,6 +184,36 @@ void main() {
       expect(find.text('Matrix'), findsOneWidget);
     });
 
+    // Demande de l'utilisateur : « le texte déjà envoyé ne peut pas être
+    // sélectionné ni copié ».
+    testWidgets(
+        'la demande envoyée et la réponse se sélectionnent, le champ aussi',
+        (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip(_starLabel));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(_field, 'une comédie pour ce soir');
+      await tester.pump();
+      final field = tester.widget<TextField>(_field);
+      expect(field.enabled ?? true, isTrue);
+      expect(field.selectionEnabled, isTrue,
+          reason: 'le texte du champ se sélectionne');
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      for (final text in [
+        'une comédie pour ce soir',
+        'Deux idées pour ce soir.',
+      ]) {
+        expect(
+            find.byWidgetPredicate(
+                (w) => w is SelectableText && w.data == text),
+            findsOneWidget,
+            reason: '« $text » se sélectionne et se copie');
+      }
+    });
+
     testWidgets('l’étoile rend la recherche, et la conversation reste',
         (tester) async {
       await pump(tester);
