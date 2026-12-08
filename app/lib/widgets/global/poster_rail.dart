@@ -4,6 +4,7 @@ import '../../tv/nav/tv_region.dart';
 import '../../utils/responsive.dart';
 import 'detail_metadata.dart';
 import 'poster_card.dart';
+import 'poster_rail_clip.dart';
 
 /// Une rangée d'affiches seules au pied d'une fiche (« Titres similaires »,
 /// « Recommandations »), la même dans la bibliothèque et les demandes.
@@ -40,14 +41,19 @@ class PosterRail extends StatelessWidget {
         TvRegion.rail(
           child: SizedBox(
             height: cardWidth / AppLayout.posterOnlyAspectRatio + room.vertical,
-            child: ListView.separated(
-              scrollCacheExtent: AppLayout.imageCacheExtent(context),
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.fromLTRB(pad, room.top, pad, room.bottom),
-              itemCount: itemCount,
-              separatorBuilder: (_, __) => const SizedBox(width: 14),
-              itemBuilder: (context, index) => SizedBox(
-                  width: cardWidth, child: itemBuilder(context, index)),
+            child: PosterRailClip(
+              child: ListView.separated(
+                scrollCacheExtent: AppLayout.imageCacheExtent(context),
+                scrollDirection: Axis.horizontal,
+                // Le bord est celui de [PosterRailClip] : l'affiche soulevée
+                // et son ombre débordent en hauteur.
+                clipBehavior: Clip.none,
+                padding: EdgeInsets.fromLTRB(pad, room.top, pad, room.bottom),
+                itemCount: itemCount,
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (context, index) => SizedBox(
+                    width: cardWidth, child: itemBuilder(context, index)),
+              ),
             ),
           ),
         ),
