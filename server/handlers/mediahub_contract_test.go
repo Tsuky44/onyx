@@ -634,3 +634,20 @@ func TestMediaHubContractImportEventWithoutOrderKeepsTheKnownOne(t *testing.T) {
 		t.Errorf("ordre = %q, %v", groupID, err)
 	}
 }
+
+func TestASilentMediaHubIsToldApartFromATitleItDoesNotKnow(t *testing.T) {
+	v1Stub(t, map[string]http.HandlerFunc{
+		"GET /availability/603": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"status":"unknown"}`))
+		},
+		"GET /availability/604": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadGateway)
+		},
+	})
+	if got, unreachable := titleAvailability(603, "movie", httpx.Fast); got == nil || unreachable {
+		t.Fatalf("titre inconnu de MediaHub = %+v, muet = %v", got, unreachable)
+	}
+	if got, unreachable := titleAvailability(604, "movie", httpx.Fast); got != nil || !unreachable {
+		t.Fatalf("MediaHub en panne = %+v, muet = %v", got, unreachable)
+	}
+}

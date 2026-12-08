@@ -217,9 +217,16 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     RequestProgress? progress;
     try {
       progress = await provider.loadProgress(widget.tmdbId, widget.mediaType);
-    } finally {
+    } catch (error) {
+      // MediaHub n'a pas répondu (lent, injoignable) : la carte garde ce
+      // qu'elle montrait, et le sondage suivant réessaie. Une lecture ratée
+      // ne dit pas que plus rien n'est en route.
+      debugPrint('RequestProgressPanel: suivi illisible ($error)');
       _busy = false;
+      if (mounted) _schedule();
+      return;
     }
+    _busy = false;
     if (!mounted) return;
     // Un import à relancer : les droits du compte disent s'il peut le faire.
     if (_canRetry == null && (progress?.transfers.any(_retryable) ?? false)) {

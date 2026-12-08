@@ -49,7 +49,14 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   /// La fiche relue en silence ([_refreshQuietly]) : elle prend le pas sur le
   /// chargement d'origine, sans que l'écran repasse par son attente.
   RequestMediaDetails? _latest;
-  bool _refreshing = false;
+
+  /// Une relecture a été demandée pendant qu'une autre tournait : celle-ci
+  /// est partie avant la demande, sa réponse peut ne pas la connaître.
+  bool _refreshAgain = false;
+
+  /// Une demande est partie de cette fiche : le suivi reste affiché même si
+  /// le compagnon tarde à dire « demandé ».
+  bool _requested = false;
   bool _submitting = false;
   bool _launching = false;
   EpisodeAirRef? _fallbackNextEpisode;
@@ -156,16 +163,31 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     });
   }
 
+  /// La fiche du chargement d'origine, une fois arrivée.
+  RequestMediaDetails? _loaded;
+
+  Future<RequestMediaDetails> _load() {
+    _loaded = null;
+    final future =
+        context.read<MediaRequestsProvider>().loadDetails(widget.item);
+    future.then((details) {
+      if (identical(_details, future)) _loaded = details;
+    }, onError: (Object _) {
+      // Le FutureBuilder dit l'erreur et propose de réessayer.
+    });
+    return future;
+  }
+
   @override
   void initState() {
     super.initState();
-    _details = context.read<MediaRequestsProvider>().loadDetails(widget.item);
+    _details = _load();
   }
 
   void _retry() {
     setState(() {
       _latest = null;
-      _details = context.read<MediaRequestsProvider>().loadDetails(widget.item);
+      _details = _load();
     });
   }
 
@@ -173,19 +195,43 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
   /// quelque chose a changé (une release est partie, a changé d'étape, est
   /// arrivée) : le statut et le bouton « Lire » suivent sans qu'on rouvre la
   /// fiche. Un échec la laisse telle qu'elle est.
-  Future<void> _refreshQuietly() async {
-    if (_refreshing) return;
-    _refreshing = true;
+  ///
+  /// Un compagnon muet ([RequestMediaDetails.companionUnreachable]) vaut un
+  /// échec : sa réponse dirait « inconnu » d'un titre demandé, et la fiche
+  /// perdrait son statut et sa carte de suivi.
+  Future<void> _refreshQuietly() {
+    final running = _refreshRun;
+    if (running != null) {
+      _refreshAgain = true;
+      return running;
+    }
+    return _refreshRun = _rereadUntilSettled()
+        .whenComplete(() => _refreshRun = null);
+  }
+
+  /// La relecture en cours : une demande envoyée attend la fin de celle-ci,
+  /// qui se relance pour elle ([_refreshAgain]).
+  Future<void>? _refreshRun;
+
+  Future<void> _rereadUntilSettled() async {
     final provider = context.read<MediaRequestsProvider>();
     try {
-      final details = await provider.loadDetails(widget.item);
-      if (!mounted) return;
-      setState(() => _latest = details);
+      do {
+        _refreshAgain = false;
+        final details = await provider.loadDetails(widget.item);
+        if (!mounted) return;
+        final shown = _latest ?? _loaded;
+        if (details.companionUnreachable &&
+            shown != null &&
+            !shown.companionUnreachable) {
+          debugPrint('RequestDetailScreen: compagnon muet, statut gardé');
+        } else {
+          setState(() => _latest = details);
+        }
+      } while (_refreshAgain);
     } catch (error) {
       // La fiche garde ce qu'elle montre : le prochain changement réessaiera.
       debugPrint('RequestDetailScreen: relecture ratée ($error)');
-    } finally {
-      _refreshing = false;
     }
   }
 
@@ -229,9 +275,14 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(tr('Demande envoyée.'))));
-      // La fiche reste ouverte et se recharge : l'état « demandé » s'y affiche.
-      setState(() => _submitting = false);
-      _retry();
+      // La fiche se relit sur place : l'état « demandé » et la carte de suivi
+      // y entrent sans repasser par l'écran d'attente. `_retry` la vidait
+      // puis la reconstruisait, d'où la saccade et le retour en haut. Le
+      // bouton garde son attente jusqu'à la réponse : sans elle, « Demander »
+      // reviendrait un instant.
+      setState(() => _requested = true);
+      await _refreshQuietly();
+      if (mounted) setState(() => _submitting = false);
     } catch (error) {
       if (mounted) {
         // MediaHub dit pourquoi il refuse (droit, quota, déjà demandé) :
@@ -322,8 +373,11 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     final available = details.status == RequestMediaStatus.available ||
         details.status == RequestMediaStatus.partial;
     // Un titre disponible garde son suivi : ce qui est arrivé depuis peu y
-    // reste, avec le temps mis à chaque étape.
-    final tracked = details.status != RequestMediaStatus.unknown;
+    // reste, avec le temps mis à chaque étape. Un compagnon muet ne dit pas
+    // le statut : le suivi reste, il se montrera quand MediaHub répondra.
+    final tracked = details.status != RequestMediaStatus.unknown ||
+        details.companionUnreachable ||
+        _requested;
 
     if (isTv &&
         details.nextEpisodeToAir == null &&
@@ -400,8 +454,12 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           ),
           // Sous l'en-tête et non dedans : sa hauteur est fixe, et le suivi d'une
           // demande a la taille qu'il veut.
+          // Les clés : le suivi qui entre après une demande décale les
+          // sections suivantes, qui garderaient sinon l'état d'une autre (la
+          // saison dépliée, ses épisodes lus).
           if (tracked)
             SliverToBoxAdapter(
+              key: const ValueKey('progress'),
               child: TvRegion.section(
                 id: 'progress',
                 child: Padding(
@@ -434,6 +492,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           // de la card d'infos : plus de vide sous les crédits.
           if (hasSeasons)
             SliverToBoxAdapter(
+              key: const ValueKey('seasons'),
               child: TvRegion.section(
                 id: 'seasons',
                 child: Padding(
@@ -447,6 +506,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
               ),
             ),
           SliverToBoxAdapter(
+            key: const ValueKey('info'),
             child: TvRegion.section(
               id: 'info',
               child: Padding(

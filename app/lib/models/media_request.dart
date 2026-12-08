@@ -350,6 +350,11 @@ class RequestMediaDetails extends RequestMediaItem {
   /// MediaHub plus ancien, et avec OnyxHub ou Seerr.
   final bool resendable;
 
+  /// MediaHub est réglé mais n'a pas répondu : [status] ne dit alors que ce
+  /// que la bibliothèque détient, pas où en est la demande. La fiche garde
+  /// le statut qu'elle montrait. Faux avec un serveur plus ancien.
+  final bool companionUnreachable;
+
   const RequestMediaDetails({
     required super.id,
     required super.mediaType,
@@ -386,6 +391,7 @@ class RequestMediaDetails extends RequestMediaItem {
     this.similar = const [],
     this.waitingMessage,
     this.resendable = false,
+    this.companionUnreachable = false,
   });
 
   factory RequestMediaDetails.fromJson(Map<String, dynamic> json) {
@@ -440,6 +446,7 @@ class RequestMediaDetails extends RequestMediaItem {
       waitingMessage:
           (json['waiting'] as Map<String, dynamic>?)?['message'] as String?,
       resendable: json['resendable'] as bool? ?? false,
+      companionUnreachable: json['companionUnreachable'] as bool? ?? false,
       recommendations: recommendations
           .map(
               (item) => RequestMediaItem.fromJson(item as Map<String, dynamic>))
