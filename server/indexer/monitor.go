@@ -788,9 +788,10 @@ func (q *postScanQueue) loop() {
 	}
 }
 
-// processScannedMedia probes the given rows, then runs intro detection for
-// the episodes among them, season by season.
+// processScannedMedia sets each show's episode order from its files
+// (episode_order_files.go), probes the rows, then detects intros by season.
 func processScannedMedia(ids []int) {
+	reconcileEpisodeOrders(ids)
 	type row struct {
 		id, seasonID    int
 		mediaType       string
@@ -817,7 +818,6 @@ func processScannedMedia(ids []int) {
 			episodesBySeason[r.seasonID] = append(episodesBySeason[r.seasonID], r.id)
 		}
 	}
-
 	for seasonID, episodeIDs := range episodesBySeason {
 		if err := AnalyzeEpisodesPending(seasonID, episodeIDs); err != nil {
 			log.Printf("Library monitor: intro detection failed for season %d: %v", seasonID, err)

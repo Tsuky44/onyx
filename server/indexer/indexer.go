@@ -125,7 +125,7 @@ func ScanMedia(libs []libraries.Library) bool {
 
 		BackfillMissingMetadataAsync()
 		// Toute la bibliothèque : les épisodes déjà indexés sans fiche aussi.
-		ReconcileEpisodeOrdersAsync(nil)
+		ReconcileEpisodeOrdersAsync()
 
 		log.Printf("Indexer: Media scan completed in %v", time.Since(startTime))
 	}()
@@ -440,9 +440,6 @@ func scanSeriesScope(scope scanScope) *scanOutcome {
 		}
 		log.Printf("Indexer: Successfully indexed Episode -> %s (S%02dE%02d)", showTitle, seasonNum, episodeNum)
 	})
-	// Un épisode sans fiche est peut-être rangé dans un groupe TMDB (ADR
-	// 2026-12-08-tsuky-la-bibliotheque-suit-le-rangement-des-fichiers).
-	ReconcileEpisodeOrdersAsync(outcome.added)
 	return outcome
 }
 

@@ -36,28 +36,37 @@ type reconcileAttempt struct {
 	unmatched int
 }
 
-// ReconcileEpisodeOrdersAsync cherche, en tâche de fond, l'ordre que suivent
-// les séries des épisodes donnés, ou de toute la bibliothèque quand
-// episodeIDs est nil. Seules les séries qui ont des épisodes sans fiche TMDB
-// sont regardées.
-func ReconcileEpisodeOrdersAsync(episodeIDs []int) {
+// ReconcileEpisodeOrdersAsync fait reconcileEpisodeOrders sur toute la
+// bibliothèque, en tâche de fond : c'est la fin d'un scan complet.
+func ReconcileEpisodeOrdersAsync() {
+	if tmdbAPIKey() == "" {
+		return
+	}
+	go safego.Run("episode order from files", func() { reconcileEpisodeOrders(nil) })
+}
+
+// reconcileEpisodeOrders cherche l'ordre que suivent les séries des épisodes
+// donnés, ou de toute la bibliothèque quand episodeIDs est nil. Seules les
+// séries qui ont des épisodes sans fiche TMDB sont regardées. Elle bloque :
+// l'appelant est déjà en tâche de fond (file d'après-scan du moniteur). Lancée
+// depuis le scan lui-même, elle survivait aux tests qui réinitialisent la
+// base, et `go test -race` le relevait.
+func reconcileEpisodeOrders(episodeIDs []int) {
 	if tmdbAPIKey() == "" || (episodeIDs != nil && len(episodeIDs) == 0) {
 		return
 	}
-	go safego.Run("episode order from files", func() {
-		reconcile.run.Lock()
-		defer reconcile.run.Unlock()
-		shows, err := showsWithUnmatchedEpisodes(episodeIDs)
-		if err != nil {
-			log.Printf("TMDB: ordre des épisodes d'après les fichiers: %v", err)
-			return
+	reconcile.run.Lock()
+	defer reconcile.run.Unlock()
+	shows, err := showsWithUnmatchedEpisodes(episodeIDs)
+	if err != nil {
+		log.Printf("TMDB: ordre des épisodes d'après les fichiers: %v", err)
+		return
+	}
+	for _, tmdbID := range shows {
+		if err := reconcileShowEpisodeOrder(tmdbID, time.Now()); err != nil {
+			log.Printf("TMDB: ordre des épisodes de tv %d d'après les fichiers: %v", tmdbID, err)
 		}
-		for _, tmdbID := range shows {
-			if err := reconcileShowEpisodeOrder(tmdbID, time.Now()); err != nil {
-				log.Printf("TMDB: ordre des épisodes de tv %d d'après les fichiers: %v", tmdbID, err)
-			}
-		}
-	})
+	}
 }
 
 func reconcileShowEpisodeOrder(tmdbID int, now time.Time) error {

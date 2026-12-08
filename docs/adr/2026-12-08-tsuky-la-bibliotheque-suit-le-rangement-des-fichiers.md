@@ -6,8 +6,10 @@
 - **Portée :** nouveaux `episodeorder/deduce.go` (règle, sans réseau) et `episodeorder/deduce_tmdb.go`
   (`FromFiles`), `episodeorder/episodeorder.go` (`SourceFiles`, priorité dans `Set`), nouveau
   `indexer/episode_order_files.go` (`ReconcileEpisodeOrdersAsync`), `indexer/episode_order_refresh.go`
-  (`showEpisodes`, `reenrichEpisodes`), `indexer/indexer.go` (fin d'un scan de séries et du scan
-  complet). Complète l'ADR 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub.
+  (`showEpisodes`, `reenrichEpisodes`), `indexer/indexer.go` (fin du scan complet, en tâche de
+  fond) et `indexer/monitor.go` (`processScannedMedia`, la file d'après-scan des dossiers
+  surveillés). Pas depuis le scan d'un dossier lui-même : une tâche lancée là survivait aux tests
+  qui réinitialisent la base (`go test -race` en CI). Complète l'ADR 2026-12-08-tsuky-decoupage-des-saisons-choisi-par-mediahub.
 
 ## Contexte
 
