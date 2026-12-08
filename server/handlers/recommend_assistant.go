@@ -122,6 +122,11 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 		fail(fmt.Errorf("load library index: %w", err))
 		return
 	}
+	seen, err := watchedMediaIDs(userID)
+	if err != nil {
+		fail(err)
+		return
+	}
 	answer := models.RecommendationAnswer{
 		Reply:      draft.Reply,
 		Titles:     []models.ListAssistantTitle{},
@@ -140,6 +145,13 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 				// Le modèle ne connaît pas toute la bibliothèque : c'est ici
 				// que « sur le serveur » est tenu.
 				answer.NotOnServer++
+				continue
+			}
+			if mediaID != 0 && seen[mediaID] {
+				// La consigne le demande déjà au modèle, qui ne voit qu'une
+				// partie de l'historique et passe outre : c'est ici que « pas
+				// ce qu'elle a déjà vu » est tenu.
+				answer.AlreadySeen++
 				continue
 			}
 			answer.Titles = append(answer.Titles, models.ListAssistantTitle{
@@ -196,6 +208,36 @@ func recentlyWatchedTitles(userID int) ([]string, error) {
 		out = append(out, titleWithYear(title, date))
 	}
 	return out, rows.Err()
+}
+
+// watchedMediaIDs rend les films que le compte a terminés et les séries dont
+// il a terminé au moins un épisode : des titres à ne plus lui recommander.
+// L'historique entier, pas seulement les MaxWatched derniers cités au modèle.
+func watchedMediaIDs(userID int) (map[int]bool, error) {
+	rows, err := database.DB.Query(`
+		SELECT m.id
+		FROM progressions p
+		JOIN medias m ON m.id = p.media_id AND m.type = 'movie'
+		WHERE p.user_id = ? AND p.is_finished = 1
+		UNION
+		SELECT sn.parent_id
+		FROM progressions p
+		JOIN medias e ON e.id = p.media_id AND e.type = 'episode'
+		JOIN medias sn ON sn.id = e.parent_id AND sn.type = 'season'
+		WHERE p.user_id = ? AND p.is_finished = 1 AND sn.parent_id IS NOT NULL`, userID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("load watched medias: %w", err)
+	}
+	defer rows.Close()
+	seen := map[int]bool{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan watched medias: %w", err)
+		}
+		seen[id] = true
+	}
+	return seen, rows.Err()
 }
 
 // libraryTitles rend les films et séries du serveur que la consigne peut

@@ -433,22 +433,29 @@ class _Reply extends StatelessWidget {
   final bool canRequest;
   final void Function(BuildContext context, ListAssistantTitle title) onOpen;
 
+  /// Ce que le modèle dit vaut pour ce qu'il a cité : quand le serveur n'en
+  /// a rien gardé, c'est la raison qu'il faut dire.
+  String _text() {
+    if (answer.titles.isEmpty) {
+      if (answer.serverOnly && answer.notOnServer > 0) {
+        return tr('Rien de ce que j’ai trouvé n’est sur le serveur. Demande '
+            'sans te limiter au serveur pour voir ces idées.');
+      }
+      if (answer.alreadySeen > 0) {
+        return tr('Tu as déjà vu tout ce que j’ai trouvé. Redemande en '
+            'précisant ce que tu cherches pour d’autres idées.');
+      }
+    }
+    final reply = answer.reply.trim();
+    if (reply.isNotEmpty) return reply;
+    return answer.titles.isEmpty
+        ? tr('Je n’ai trouvé aucun titre à proposer pour cette demande.')
+        : '';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final reply = answer.reply.trim();
-    // Ce que le modèle dit vaut pour ce qu'il a cité : quand le serveur n'en
-    // a rien gardé, c'est cela qu'il faut dire.
-    final text = answer.titles.isEmpty &&
-            answer.serverOnly &&
-            answer.notOnServer > 0
-        ? tr('Rien de ce que j’ai trouvé n’est sur le serveur. Demande sans te '
-            'limiter au serveur pour voir ces idées.')
-        : reply.isNotEmpty
-            ? reply
-            : answer.titles.isEmpty
-                ? tr('Je n’ai trouvé aucun titre à proposer pour cette '
-                    'demande.')
-                : '';
+    final text = _text();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

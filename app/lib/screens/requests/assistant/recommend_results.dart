@@ -70,6 +70,12 @@ class RecommendResults extends StatelessWidget {
           '{0} autre idée écartée : le serveur ne l’a pas.',
           '{0} autres idées écartées : le serveur ne les a pas.',
         ),
+      if (answer.alreadySeen > 0)
+        trPlural(
+          answer.alreadySeen,
+          '{0} titre écarté : tu l’as déjà vu.',
+          '{0} titres écartés : tu les as déjà vus.',
+        ),
       if (answer.unresolved > 0)
         trPlural(
           answer.unresolved,

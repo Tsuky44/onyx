@@ -187,6 +187,7 @@ class RecommendationAnswer {
     this.serverOnly = false,
     this.notOnServer = 0,
     this.unresolved = 0,
+    this.alreadySeen = 0,
     this.remaining = 0,
   });
 
@@ -201,6 +202,7 @@ class RecommendationAnswer {
         serverOnly: json['server_only'] as bool? ?? false,
         notOnServer: (json['not_on_server'] as num?)?.toInt() ?? 0,
         unresolved: (json['unresolved'] as num?)?.toInt() ?? 0,
+        alreadySeen: (json['already_seen'] as num?)?.toInt() ?? 0,
         remaining: (json['remaining'] as num?)?.toInt() ?? 0,
       );
 
@@ -220,6 +222,9 @@ class RecommendationAnswer {
 
   /// Les titres qu'il a cités et que le catalogue ne connaît pas.
   final int unresolved;
+
+  /// Les titres du serveur que le compte a déjà vus, écartés par le serveur.
+  final int alreadySeen;
   final int remaining;
 }
 

@@ -256,8 +256,11 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
     _catalog.search(query, enabled: canRequest);
 
     if (context.select<SearchProvider, bool>((s) => s.isAssistant)) {
+      // La conversation se lit sur un fond plein : sous le voile, la page
+      // d'avant (le carrousel de l'accueil) continuait de défiler et de
+      // changer de couleurs derrière le texte.
       return Material(
-        type: MaterialType.transparency,
+        color: AppColors.background,
         child: Padding(
           padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
           child: RecommendConversation(

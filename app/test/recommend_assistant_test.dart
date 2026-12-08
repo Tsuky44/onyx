@@ -47,6 +47,7 @@ Map<String, Object?> _title(int tmdbId, String title,
 Map<String, Object?> _answer({
   bool serverOnly = false,
   int notOnServer = 0,
+  int alreadySeen = 0,
   int remaining = 19,
   List<Object>? titles,
 }) =>
@@ -61,6 +62,7 @@ Map<String, Object?> _answer({
       'context': '{"reply":"De la science-fiction ambitieuse."}',
       'server_only': serverOnly,
       'not_on_server': notOnServer,
+      'already_seen': alreadySeen,
       'unresolved': 1,
       'remaining': remaining,
     };
@@ -284,6 +286,13 @@ void main() {
       expect(find.text('À demander'), findsNothing);
     });
 
+    testWidgets('il dit combien de titres déjà vus il a écartés',
+        (tester) async {
+      await pump(tester, _answer(alreadySeen: 2));
+      expect(find.text('2 titres écartés : tu les as déjà vus.'),
+          findsOneWidget);
+    });
+
     testWidgets('qui ne peut rien demander lit l’absent sans l’ouvrir',
         (tester) async {
       final opened = await pump(tester, _answer(), canRequest: false);
@@ -390,6 +399,20 @@ void main() {
       expect(find.byType(RecommendResults), findsOneWidget);
       expect(find.textContaining('idées écartées'), findsNothing,
           reason: 'pas de carte vide sous la phrase');
+    });
+
+    testWidgets('quand tout ce qu’il cite est déjà vu, il le dit',
+        (tester) async {
+      final (_, session) = await pump(
+        tester,
+        answer: (_) => _answer(alreadySeen: 3, titles: const []),
+      );
+      session.ask('une série courte');
+      await answered(tester);
+      expect(
+          find.text('Tu as déjà vu tout ce que j’ai trouvé. Redemande en '
+              'précisant ce que tu cherches pour d’autres idées.'),
+          findsOneWidget);
     });
 
     testWidgets('la limite du jour atteinte, plus rien ne part',

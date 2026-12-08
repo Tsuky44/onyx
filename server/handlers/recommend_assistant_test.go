@@ -85,15 +85,13 @@ func TestRecommendationsSayWhatTheServerHoldsAndWhatIsLeftToRequest(t *testing.T
 	if code != http.StatusOK {
 		t.Fatalf("HTTP %d", code)
 	}
-	if len(answer.Titles) != 3 || answer.Unresolved != 1 || answer.ServerOnly || answer.NotOnServer != 0 {
-		t.Fatalf("réponse = %+v : trois titres connus de TMDB, l'inventé écarté", answer)
+	// The Office est connu de TMDB, mais alice en a vu un épisode : écarté.
+	if len(answer.Titles) != 2 || answer.Unresolved != 1 || answer.ServerOnly || answer.NotOnServer != 0 || answer.AlreadySeen != 1 {
+		t.Fatalf("réponse = %+v : deux titres à voir, l'inventé et le déjà vu écartés", answer)
 	}
-	superbad, office, fuzz := answer.Titles[0], answer.Titles[1], answer.Titles[2]
+	superbad, fuzz := answer.Titles[0], answer.Titles[1]
 	if superbad.MediaID != 10 || superbad.Title != "SuperGrave" || superbad.PosterPath != "/s.jpg" {
 		t.Fatalf("Superbad = %+v : sur le serveur", superbad)
-	}
-	if office.MediaID != 20 || office.MediaType != "show" || office.SeasonNumber != 0 {
-		t.Fatalf("The Office = %+v : la série entière, pas une saison", office)
 	}
 	if fuzz.MediaID != 0 {
 		t.Fatalf("Hot Fuzz = %+v : à demander", fuzz)
@@ -131,8 +129,8 @@ func TestServerOnlyKeepsWhatTheServerHolds(t *testing.T) {
 
 	// Demandé par l'app.
 	code, answer := recommend(t, alice, `{"server_only":true,"messages":[{"role":"user","content":"une comédie"}]}`)
-	if code != http.StatusOK || len(answer.Titles) != 2 || !answer.ServerOnly || answer.NotOnServer != 1 {
-		t.Fatalf("HTTP %d, %+v : Hot Fuzz, que le serveur n'a pas, est écarté et compté", code, answer)
+	if code != http.StatusOK || len(answer.Titles) != 1 || !answer.ServerOnly || answer.NotOnServer != 1 || answer.AlreadySeen != 1 {
+		t.Fatalf("HTTP %d, %+v : Hot Fuzz, que le serveur n'a pas, est écarté et compté ; The Office, déjà vu, aussi", code, answer)
 	}
 	if !strings.Contains(world.sent()[0], "s'en tenir à son serveur") {
 		t.Fatalf("la consigne ne dit pas de s'en tenir au serveur : %s", world.sent()[0])
@@ -143,7 +141,7 @@ func TestServerOnlyKeepsWhatTheServerHolds(t *testing.T) {
 		return 200, assistantCompletion(strings.Replace(comedyDraft, `"scope":"any"`, `"scope":"server"`, 1))
 	}
 	code, answer = recommend(t, alice, `{"messages":[{"role":"user","content":"une comédie qui est sur le serveur"}]}`)
-	if code != http.StatusOK || len(answer.Titles) != 2 || !answer.ServerOnly {
+	if code != http.StatusOK || len(answer.Titles) != 1 || !answer.ServerOnly {
 		t.Fatalf("HTTP %d, %+v : le modèle a borné la demande au serveur", code, answer)
 	}
 }
@@ -189,5 +187,34 @@ func TestARecommendationFromWhatWasWatchedGetsAnAnswer(t *testing.T) {
 	}
 	if !strings.Contains(world.sent()[0], "The Office (2005)") {
 		t.Fatalf("l'historique n'est pas joint : %s", world.sent()[0])
+	}
+}
+
+// Le modèle propose ce que le compte a déjà vu malgré la consigne : le serveur
+// l'écarte, pour ce compte seulement. Un film terminé, ou une série dont un
+// épisode est terminé.
+func TestRecommendationsLeaveOutWhatTheAccountHasSeen(t *testing.T) {
+	world, alice := setupRecommendations(t)
+	world.provider = func(string, string) (int, string) {
+		return 200, assistantCompletion(`{"reply":"Des valeurs sûres.","scope":"any","titles":[
+			{"title":"The Office","year":2005,"type":"tv","season":2},
+			{"title":"Superbad","year":2007,"type":"movie"}]}`)
+	}
+	if _, err := database.DB.Exec(
+		`INSERT INTO progressions (user_id, media_id, is_finished) VALUES (?, 10, 1)`, alice); err != nil {
+		t.Fatal(err)
+	}
+	code, answer := recommend(t, alice, `{"messages":[{"role":"user","content":"une série courte"}]}`)
+	if code != http.StatusOK || len(answer.Titles) != 0 || answer.AlreadySeen != 2 {
+		t.Fatalf("alice : HTTP %d, %+v : The Office et SuperGrave déjà vus, écartés même sans l'historique", code, answer)
+	}
+
+	bob := createTestUser(t, "bob", false, models.Permissions{})
+	code, answer = recommend(t, bob, `{"messages":[{"role":"user","content":"une série courte"}]}`)
+	if code != http.StatusOK || len(answer.Titles) != 2 || answer.AlreadySeen != 0 {
+		t.Fatalf("bob : HTTP %d, %+v : il n'a rien vu", code, answer)
+	}
+	if office := answer.Titles[0]; office.MediaID != 20 || office.MediaType != "show" || office.SeasonNumber != 0 {
+		t.Fatalf("The Office = %+v : la série entière, pas une saison", office)
 	}
 }

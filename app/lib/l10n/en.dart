@@ -4013,6 +4013,10 @@ const Map<String, String> kEnglish = <String, String>{
       '{0} other idea left out: the server doesn’t have it.',
   '{0} autres idées écartées : le serveur ne les a pas.':
       '{0} other ideas left out: the server doesn’t have them.',
+  '{0} titre écarté : tu l’as déjà vu.':
+      '{0} title left out: you’ve already watched it.',
+  '{0} titres écartés : tu les as déjà vus.':
+      '{0} titles left out: you’ve already watched them.',
   'Sur le serveur uniquement': 'On the server only',
   'Tenir compte de ce que j’ai regardé': 'Take what I’ve watched into account',
   'Les derniers titres que tu as terminés sont joints à la demande, sans ton nom.':
@@ -4026,6 +4030,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Say what you feel like watching: a genre, a mood, “like that film”, or based on your habits. I recommend titles and say which ones are already on the server.',
   'Rien de ce que j’ai trouvé n’est sur le serveur. Demande sans te limiter au serveur pour voir ces idées.':
       'Nothing I found is on the server. Ask without limiting yourself to the server to see these ideas.',
+  'Tu as déjà vu tout ce que j’ai trouvé. Redemande en précisant ce que tu cherches pour d’autres idées.':
+      'You’ve already watched everything I found. Ask again with more detail about what you want for other ideas.',
   'Assistant : que regarder ?': 'Assistant: what to watch?',
   'Décris ce que tu as envie de regarder': 'Describe what you feel like watching',
   'Revenir à la recherche': 'Back to search',

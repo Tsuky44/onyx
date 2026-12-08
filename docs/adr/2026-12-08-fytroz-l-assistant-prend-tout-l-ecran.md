@@ -52,3 +52,10 @@ des titres en liste, sans affiche. Sur un écran d'ordinateur, la place restait 
 - La rangée du téléphone passe `scrollCacheExtent` (ADR-0088).
 - Tests : `app/test/list_assistant_test.dart` (l'assistant de liste s'ouvre en plein écran sur
   grand écran).
+
+## Révision du 2026-12-08 : un fond plein dans la recherche
+
+Vu sur un appareil : dans la recherche du bureau, le voile laissait voir la page d'avant floutée,
+et le carrousel de l'accueil changeait les couleurs derrière le texte de la conversation, qui se
+lisait mal. En mode assistant, la feuille peint désormais `AppColors.background`, plein. L'affiche
+floutée de la première recommandation (décision 1) reste, là où le verre floute.

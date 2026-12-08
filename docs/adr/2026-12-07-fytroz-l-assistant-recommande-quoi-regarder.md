@@ -83,3 +83,13 @@ d'après ses habitudes, ou parmi ce que le serveur a déjà.
   sur le serveur » (bibliothèque de 12 titres) rend `scope: server` et 5 comédies toutes prises
   dans la bibliothèque ; « propose moi des films en fonction de ce que j'ai l'habitude de
   regarder » rend 10 films cohérents avec les titres regardés fournis, aucun déjà vu.
+
+## Révision du 2026-12-08 : le serveur écarte ce qui a été vu
+
+Le modèle proposait des séries déjà vues (« Bodyguard », « The Night Agent », « Le Jeu de la
+dame ») malgré la consigne : il ne voit que les 40 derniers titres, et passe outre. Le serveur
+écarte désormais de la réponse tout titre du serveur que le compte a terminé (un film) ou dont il a
+terminé un épisode (une série), sur tout l'historique, que l'historique soit joint ou non : rien ne
+sort du serveur pour cela. `already_seen` compte les titres écartés, et l'app le dit sous les
+affiches. Un titre absent du serveur n'est pas filtré : le serveur ne sait pas s'il a été vu
+ailleurs.

@@ -105,6 +105,9 @@ type RecommendationAnswer struct {
 	NotOnServer int  `json:"not_on_server"`
 	// Unresolved compte les titres cités que TMDB ne connaît pas, écartés.
 	Unresolved int `json:"unresolved"`
+	// AlreadySeen compte les titres du serveur que le compte a déjà regardés,
+	// écartés.
+	AlreadySeen int `json:"already_seen"`
 	// Remaining : les demandes qu'il reste au compte aujourd'hui.
 	Remaining int `json:"remaining"`
 }
