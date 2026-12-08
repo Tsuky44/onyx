@@ -1,7 +1,7 @@
 # ADR-0055 — Pas de Cast ni d'AirPlay tant qu'aucun appareil ne peut les essayer
 
-- **Statut :** accepté. Rien n'est écrit ; cette ADR dit ce qu'il faudra décider le jour où on les
-  fait.
+- **Statut :** remplacé le 2026-12-08 par `2026-12-08-fytroz-diffusion-cast-et-airplay.md`, qui
+  les écrit et répond aux quatre questions ci-dessous. Gardé pour le contexte.
 - **Date :** 2026-10-08
 - **Portée :** l'envoi de la lecture vers un autre écran (Chromecast, AirPlay). Aucun fichier.
 

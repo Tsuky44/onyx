@@ -29,6 +29,9 @@ import '../../widgets/global/media_technical_section.dart';
 import '../../widgets/global/metadata_fix_sheet.dart';
 import '../../widgets/global/poster_picker_sheet.dart';
 import '../../widgets/global/share_media_button.dart';
+import '../../services/cast/cast_playback.dart' show CastMedia;
+import '../../services/cast/cast_support.dart';
+import '../../widgets/global/cast_button.dart';
 import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/watched_action_button.dart';
 import 'movie_more_button.dart';
@@ -429,6 +432,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen>
                                   ? Duration(seconds: _currentPosition)
                                   : null,
                             ),
+                            if (CastSupport.canCast(_playbackMedia.id))
+                              CastButton(
+                                media: CastMedia(
+                                  id: _playbackMedia.id,
+                                  title: _playbackMedia.title,
+                                  posterUrl: _playbackMedia.posterUrl,
+                                  durationSeconds: _playbackMedia.duration,
+                                ),
+                                resumeAt: _hasProgress
+                                    ? Duration(seconds: _currentPosition)
+                                    : null,
+                              ),
                             MediaDownloadButton(
                                 item: _playbackItem, statusOnly: true),
                           ]

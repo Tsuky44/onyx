@@ -434,8 +434,9 @@ cible.
 
 **Plus tard (hors v1).** Commandes sur l'écran verrouillé du téléphone
 (MediaSession Android / Now Playing iOS) ; boutons de volume du téléphone vers
-la télé ; file d'attente « Lire ensuite » ; Google Cast/AirPlay restent écartés
-(ADR-0055).
+la télé ; file d'attente « Lire ensuite ». Google Cast et AirPlay ne passent pas
+par cette télécommande : ils ont la leur, pour les téléviseurs sans Onyx
+(`docs/adr/2026-12-08-fytroz-diffusion-cast-et-airplay.md`).
 
 ## 7. Décisions à prendre (avec la proposition par défaut)
 

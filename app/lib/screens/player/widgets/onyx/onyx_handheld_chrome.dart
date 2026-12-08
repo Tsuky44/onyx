@@ -183,6 +183,14 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
                   tooltip: tr('Envoyer sur un appareil'),
                   onPressed: onSendToDevice!,
                 ),
+              if (onCast != null)
+                _handheldGlassButton(
+                  m,
+                  id: 'cast',
+                  icon: AppIcons.cast,
+                  tooltip: tr('Diffuser sur un téléviseur'),
+                  onPressed: onCast!,
+                ),
               if (onLockScreen != null)
                 _handheldGlassButton(
                   m,

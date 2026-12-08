@@ -108,6 +108,14 @@ abstract final class AppIcons {
   // Envoyer un média sur un autre appareil du compte.
   static const IconData sendToDevice =
       IconData(0xe404, fontFamily: _regular); // screencast
+  // Diffuser sur un téléviseur sans Onyx (Chromecast, AirPlay) ; plein quand
+  // une diffusion est en cours.
+  static const IconData cast =
+      IconData(0xe0f2, fontFamily: _regular); // broadcast
+  static const IconData castActive =
+      IconData(0xe0f2, fontFamily: _fill); // broadcast
+  static const IconData airplay =
+      IconData(0xe004, fontFamily: _regular); // airplay
   static const IconData television =
       IconData(0xe754, fontFamily: _regular); // television
   static const IconData computer =

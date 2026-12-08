@@ -124,6 +124,15 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
                   glass: true,
                   onPressed: onSendToDevice!,
                 ),
+              if (onCast != null)
+                OnyxIconButton(
+                  key: const ValueKey('onyx-cast'),
+                  icon: AppIcons.cast,
+                  tooltip: tr('Diffuser sur un téléviseur'),
+                  metrics: m,
+                  glass: true,
+                  onPressed: onCast!,
+                ),
               if (showVolume)
                 OnyxVolumeControl(
                   volume: volume,

@@ -15,6 +15,9 @@ import '../../widgets/global/detail_more_items.dart';
 import '../../widgets/global/follow_show_button.dart';
 import '../../widgets/global/onyx_menu.dart';
 import '../../widgets/global/season_download_target.dart';
+import '../../services/cast/cast_playback.dart' show CastMedia;
+import '../../services/cast/cast_support.dart';
+import '../../widgets/global/cast_button.dart';
 import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/share_media_dialog.dart';
 import '../../widgets/global/share_media_button.dart';
@@ -128,6 +131,23 @@ class ShowHeroActions extends StatelessWidget {
                 SendToDeviceButton(
                   mediaId: target.media.id,
                   title: target.episodeTitle ?? target.media.title,
+                  resumeAt:
+                      !target.isFinished && target.currentPositionSeconds > 0
+                          ? Duration(seconds: target.currentPositionSeconds)
+                          : null,
+                ),
+              // Seulement là où la diffusion existe : une entrée vide laisserait
+              // son écart dans la rangée.
+              if (sendTarget case final target?
+                  when CastSupport.canCast(target.media.id))
+                CastButton(
+                  media: CastMedia(
+                    id: target.media.id,
+                    title: show.title,
+                    subtitle: target.episodeTitle ?? target.media.title,
+                    posterUrl: target.displayPosterUrl,
+                    durationSeconds: target.effectiveDuration,
+                  ),
                   resumeAt:
                       !target.isFinished && target.currentPositionSeconds > 0
                           ? Duration(seconds: target.currentPositionSeconds)

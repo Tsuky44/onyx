@@ -20,7 +20,8 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	var body struct {
 		MediaID int `json:"media_id"`
 		// "download" demande un ticket d'échéance longue
-		// (playbackauth.DownloadTTL) ; tout le reste est une lecture.
+		// (playbackauth.DownloadTTL), "cast" un ticket de diffusion
+		// (playbackauth.CastIdle) ; tout le reste est une lecture.
 		Purpose string `json:"purpose"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body) != nil || body.MediaID <= 0 {
@@ -32,8 +33,13 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		return
 	}
 	issue := PlaybackTickets.Issue
-	if body.Purpose == "download" {
+	switch body.Purpose {
+	case "download":
 		issue = PlaybackTickets.IssueDownload
+	case "cast":
+		// Un téléviseur lit avec ce ticket : chaque requête de flux le
+		// prolonge, téléphone endormi (playbackauth/cast.go).
+		issue = PlaybackTickets.IssueCast
 	}
 	token, ticket, err := issue(userID, body.MediaID)
 	if err != nil {

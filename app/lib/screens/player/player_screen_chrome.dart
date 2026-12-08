@@ -679,6 +679,7 @@ extension _PlayerChrome on _PlayerScreenState {
       onSendToDevice: !isTv && _canSendToDevice
           ? () => unawaited(_sendToDevice())
           : null,
+      onCast: !isTv && _canCast ? () => unawaited(_castToTv()) : null,
       onSkipNext: nav?.nextEpisode != null ? _goToNextEpisode : null,
       onSkipPrevious:
           _episodesPanel.previousEpisode != null ? _goToPreviousEpisode : null,

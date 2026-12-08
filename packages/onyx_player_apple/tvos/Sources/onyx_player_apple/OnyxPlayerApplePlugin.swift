@@ -34,5 +34,11 @@ public final class OnyxPlayerApplePlugin: NSObject, FlutterPlugin {
     EngineLog.handler = { line in relay.append(line) }
 
     registrar.register(PlayerSurfaceFactory(host: host), withId: PlayerSurfaceFactory.viewType)
+
+    // La diffusion AirPlay, sur iPhone seulement (AirPlayCast.swift).
+    #if os(iOS)
+      _ = AirPlayCast.register(with: messenger)
+      registrar.register(AirPlayPickerFactory(), withId: AirPlayPickerFactory.viewType)
+    #endif
   }
 }
