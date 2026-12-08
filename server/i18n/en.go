@@ -344,4 +344,7 @@ var en = map[string]string{
 	"Ce modèle ne répond pas à cette clé. Choisissez-en un autre dans la liste.":                                                                   "This model doesn't answer this key. Pick another one from the list.",
 	"Le serveur ne joint pas ce fournisseur : vérifiez que le conteneur a accès à Internet, puis réessayez.":                                       "The server can't reach this provider: check that the container has Internet access, then try again.",
 	"Réglage de l'assistant de liste invalide":                                                                                                     "Invalid list assistant setting",
+	"Ce titre n'a pas d'identifiant TMDB : il ne se demande pas":                                                                                   "This title has no TMDB id: it can't be requested",
+	"{0} refuse les demandes de ce compte":                                                                                                         "{0} refuses requests from this account",
+	"{0} a refusé la demande (HTTP {1})":                                                                                                           "{0} rejected the request (HTTP {1})",
 }

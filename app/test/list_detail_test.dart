@@ -4,6 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/watch_list.dart';
+import 'package:onyx/models/user.dart';
+import 'package:onyx/providers/auth_provider.dart';
+import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/lists/list_detail_screen.dart';
 import 'package:onyx/screens/lists/list_detail_view.dart';
@@ -14,6 +17,7 @@ import 'package:onyx/services/api_client.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/search_catalog_fakes.dart' show FakeAuth;
 import 'test_doubles.dart';
 
 /// Le détail d'une liste : des titres rangés par onglet et par tri, déplacés,
@@ -111,6 +115,24 @@ ApiClient _server(
           return _json({'error': 'non'}, 500);
         }
         return _json(_item(90, 'x', mediaId: mediaId ?? 0));
+      }
+      if (options.method == 'POST' && path == '/api/lists/2/request') {
+        requests.add('body ${jsonEncode(options.data)}');
+        return _json({
+          'requested': 1,
+          'already_requested': 0,
+          'available': 2,
+          'failed': 1,
+          'items': [
+            {'item_id': 3, 'title': 'Dune', 'outcome': 'requested'},
+            {
+              'item_id': 1,
+              'title': 'Heat',
+              'outcome': 'failed',
+              'error': 'sorraa : titre inconnu',
+            },
+          ],
+        });
       }
       if (options.method == 'DELETE' &&
           path.startsWith('/api/lists/2/items/')) {
@@ -386,11 +408,12 @@ void main() {
   });
 
   group('l’écran', () {
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(WidgetTester tester,
+        {bool canRequest = false, List<String>? requests}) async {
       tester.view.physicalSize = const Size(1400, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final api = _server([], items: _seed());
+      final api = _server(requests ?? [], items: _seed());
       final lists = WatchListsProvider(api);
       addTearDown(lists.dispose);
       await tester.runAsync(() async {
@@ -401,6 +424,10 @@ void main() {
         providers: [
           Provider<ApiClient>.value(value: api),
           ChangeNotifierProvider<WatchListsProvider>.value(value: lists),
+          ChangeNotifierProvider<AuthProvider>(
+              create: (_) =>
+                  FakeAuth(api, Permissions(requestMedia: canRequest))),
+          ChangeNotifierProvider(create: (_) => MediaRequestsProvider(api)),
         ],
         child: const MaterialApp(home: ListDetailScreen(listId: 2)),
       ));
@@ -409,6 +436,41 @@ void main() {
       // avance l'horloge pour que sa minuterie se déclenche.
       await tester.pump(const Duration(milliseconds: 100));
     }
+
+    testWidgets(
+        '« Demander les titres… » demande ce qui manque et dit le récapitulatif',
+        (tester) async {
+      final requests = <String>[];
+      await pump(tester, canRequest: true, requests: requests);
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 absent du serveur'), findsOneWidget,
+          reason: 'la ligne dit ce que le serveur n’a pas');
+      await tester.tap(find.text('Demander les titres…'));
+      await tester.pumpAndSettle();
+      expect(find.text('4 titres · 1 absent du serveur'), findsOneWidget);
+
+      await tester.tap(find.text('Seulement les non disponibles'));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(requests, contains('POST /api/lists/2/request'));
+      expect(requests, contains('body {"scope":"missing"}'));
+      expect(find.text('Demandes envoyées'), findsOneWidget);
+      expect(find.text('1 demandé · 2 déjà disponibles · 1 échec'),
+          findsOneWidget);
+      expect(find.textContaining('sorraa : titre inconnu'),
+          findsOneWidget,
+          reason: 'chaque échec dit sa raison');
+    });
+
+    testWidgets('sans le droit de demander, la ligne n’est pas là',
+        (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip('Plus d’actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demander les titres…'), findsNothing);
+    });
 
     testWidgets('les onglets montrent leur nombre et filtrent les affiches',
         (tester) async {

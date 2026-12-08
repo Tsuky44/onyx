@@ -32,6 +32,7 @@ import 'assistant/list_assistant_host.dart';
 import 'hooks/list_organize_session.dart';
 import 'list_detail_view.dart';
 import 'list_order_store.dart';
+import 'list_request_action.dart';
 import 'list_section_actions.dart';
 import 'widgets/list_detail_actions.dart';
 import 'widgets/list_detail_header.dart';
@@ -424,6 +425,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
         _setOrganizing(true);
       case ListAction.select:
         _setSelecting(true);
+      case ListAction.request:
+        requestListTitles(context, list: list, items: items);
       case ListAction.removeWatched:
         _remove([
           for (final i in items)
@@ -593,6 +596,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     hasItems: items.isNotEmpty,
                     watchedCount: items.where((i) => i.watched).length,
                     canOrganize: canArrange && !TvMode.isTv,
+                    canRequest: canRequestMedia(context),
+                    toRequestCount: items.where((i) => !i.isOnServer).length,
                   ),
                   onMenu: (a) => _onListAction(a, list, items, members),
                   onPlayNext: list.nextItem == null

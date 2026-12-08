@@ -423,6 +423,18 @@ void main() {
     expect(season.episodeCount, isPositive);
     expect(season.onServer, isTrue);
 
+    final asked =
+        WatchListRequestResult.fromJson(_contract('watch_list_request'));
+    expect(asked.requested, isPositive);
+    expect(asked.alreadyRequested, isPositive);
+    expect(asked.available, isPositive);
+    expect(asked.failed, isPositive);
+    final outcome = asked.items.single;
+    expect(outcome.itemId, isPositive);
+    expect(outcome.title, 'title-value');
+    expect(outcome.outcome, WatchListRequestOutcomeKind.failed);
+    expect(outcome.error, 'error-value');
+
     final tested =
         ListAssistantTest.fromJson(_contract('list_assistant_test'));
     expect(tested.ok, isTrue);

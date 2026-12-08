@@ -268,6 +268,11 @@ func main() {
 	router.POST("/api/lists/:id/assistant", handlers.RequireAuth(handlers.AskListAssistant))
 	router.POST("/api/lists/:id/batch", handlers.RequireAuth(handlers.AddWatchListBatch))
 	router.POST("/api/lists/:id/batch/undo", handlers.RequireAuth(handlers.UndoWatchListBatch))
+	// Demander d'un coup les titres d'une liste (ADR
+	// 2026-12-08-fytroz-demander-une-liste-d-un-coup) : même droit que demander
+	// un titre du catalogue, sur une liste que le compte voit. Le compagnon juge
+	// encore chaque demande.
+	router.POST("/api/lists/:id/request", handlers.RequirePermission(models.PermRequestMedia, handlers.RequestWatchListTitles))
 
 	// Réglages de lecture du compte (saut d'intro, langue audio), partagés par
 	// tous ses appareils. Chacun ne lit et n'écrit que les siens. Voir ADR-0043.

@@ -1,0 +1,16 @@
+{
+  "requested": 1,
+  "already_requested": 2,
+  "available": 3,
+  "failed": 4,
+  "items": [
+    {
+      "item_id": 5,
+      "media_type": "show",
+      "tmdb_id": 6,
+      "title": "title-value",
+      "outcome": "failed",
+      "error": "error-value"
+    }
+  ]
+}

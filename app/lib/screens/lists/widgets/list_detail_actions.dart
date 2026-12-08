@@ -9,6 +9,7 @@ enum ListAction {
   share,
   organize,
   select,
+  request,
   removeWatched,
   leave,
   delete
@@ -28,12 +29,18 @@ enum ItemAction { play, details, file, move, copy, remove }
 /// téléviseur). [hasItems] et [watchedCount] masquent ce qui n'aurait rien à
 /// faire ; le nombre de titres vus se lit aussi sous « Retirer les titres
 /// vus », pour savoir ce qu'on retire avant de le faire.
+///
+/// [canRequest] : le compte peut demander des titres (`canRequestMedia`) ;
+/// « Demander les titres… » vaut aussi pour qui ne fait que lire la liste, et
+/// dit combien de titres le serveur n'a pas ([toRequestCount]).
 List<OnyxMenuItem<ListAction>> listMenuItems(
   WatchList list, {
   required bool canInvite,
   required bool hasItems,
   required int watchedCount,
   bool canOrganize = false,
+  bool canRequest = false,
+  int toRequestCount = 0,
 }) {
   final canShare = list.canManage && (list.isWatchLater || canInvite);
   final canRename = list.canManage && !list.isWatchLater;
@@ -85,6 +92,16 @@ List<OnyxMenuItem<ListAction>> listMenuItems(
         label: tr('Retirer les titres vus'),
         subtitle: trPlural(watchedCount, '{0} titre · se défait',
             '{0} titres · se défait'),
+      ),
+    if (canRequest && hasItems)
+      OnyxMenuItem(
+        value: ListAction.request,
+        icon: AppIcons.request,
+        label: tr('Demander les titres…'),
+        subtitle: toRequestCount > 0
+            ? trPlural(toRequestCount, '{0} absent du serveur',
+                '{0} absents du serveur')
+            : null,
       ),
     if (list.isMember)
       OnyxMenuItem(

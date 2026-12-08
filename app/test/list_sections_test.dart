@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/watch_list.dart';
+import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/lists/hooks/drag_auto_scroll.dart';
 import 'package:onyx/screens/lists/hooks/layout_shift.dart';
@@ -599,6 +600,9 @@ void main() {
         providers: [
           Provider<ApiClient>.value(value: server.api),
           ChangeNotifierProvider<WatchListsProvider>.value(value: lists),
+          // L'écran lit le droit de demander pour son menu.
+          ChangeNotifierProvider<AuthProvider>(
+              create: (_) => AuthProvider(server.api)),
         ],
         child: const MaterialApp(home: ListDetailScreen(listId: 2)),
       ));

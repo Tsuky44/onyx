@@ -555,6 +555,11 @@ capacité `watch_lists` sur `/api/ping`.
 * `PUT /api/lists/:id/sections/:section` — `{ "name": "…" }` renomme la catégorie.
 * `DELETE /api/lists/:id/sections/:section` — supprime la catégorie ; ses titres restent dans la
   liste, hors catégorie.
+* `POST /api/lists/:id/request` — `{ "scope": "all"|"missing" }` demande au compagnon les titres
+  d'une liste que le compte voit (droit `request_media`) : tous, ou seulement ceux que le serveur
+  n'a pas. Rend `{ "requested", "already_requested", "available", "failed", "items": [{ "item_id",
+  "media_type", "tmdb_id", "title", "outcome", "error" }] }` dans l'ordre de la liste ; `503` sans
+  compagnon (ADR `2026-12-08-fytroz-demander-une-liste-d-un-coup`).
 * `GET /api/list-people` — les autres comptes du serveur `[{ "id", "username", "avatar" }]`,
   ceux qu'on peut inviter (ADR-0127).
 * `PUT /api/lists/:id/members/:user` — invite un compte à une liste `custom` du propriétaire,
