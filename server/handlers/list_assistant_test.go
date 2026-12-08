@@ -479,6 +479,13 @@ func TestWithNothingSetTheAssistantAnswersThroughTheKeylessService(t *testing.T)
 	if rec.Code != statusDependencyFailed || !strings.Contains(rec.Body.String(), "31 secondes") {
 		t.Fatalf("espacement : HTTP %d %s, veut 424 et le délai", rec.Code, rec.Body.String())
 	}
+	// Le délai en nombre : l'app décompte puis renvoie seule la demande.
+	var wait struct {
+		RetryAfter int `json:"retry_after"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wait); err != nil || wait.RetryAfter != 31 || rec.Header().Get("Retry-After") != "31" {
+		t.Fatalf("espacement sans délai lisible : %s, Retry-After %q", rec.Body.String(), rec.Header().Get("Retry-After"))
+	}
 	if access := assistantAccess(t, alice); access.Remaining != 19 {
 		t.Fatalf("une demande refusée par le service a compté : %+v", access)
 	}

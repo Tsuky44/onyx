@@ -525,21 +525,25 @@ void main() {
       expect(find.text('Assistant'), findsNothing);
     });
 
-    testWidgets('« Assistant » pose son volet à côté de la liste',
+    // ADR 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran : sur grand
+    // écran, l'assistant n'est plus un volet à côté de la liste.
+    testWidgets('« Assistant » prend tout l’écran, et rend la liste en fermant',
         (tester) async {
       await pump(tester);
       await tester.tap(find.text('Assistant'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(ListAssistantPanel), findsOneWidget);
       expect(find.text('Ne travaille que sur « Marvel »'), findsOneWidget);
-      expect(find.text('Cette liste est vide'), findsOneWidget,
-          reason: 'la liste reste visible à côté du volet');
+      expect(find.text('Que mettre dans « Marvel » ?'), findsOneWidget);
+      expect(find.text('Cette liste est vide'), findsNothing,
+          reason: 'la page de l’assistant recouvre la liste');
 
       await tester.tap(find.byTooltip('Fermer'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(ListAssistantPanel), findsNothing);
+      expect(find.text('Cette liste est vide'), findsOneWidget);
     });
 
     // Un lecteur d'écran lit le nom d'une cible, pas son icône (ADR-0054) :

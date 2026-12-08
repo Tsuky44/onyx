@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
@@ -5,13 +7,20 @@ import '../../../models/list_assistant.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
+import '../../../theme/lite_mode.dart';
+import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/assistant/assistant_chat.dart';
-import '../../player/widgets/onyx/onyx_capsule_button.dart';
+import '../../../widgets/global/assistant/assistant_countdown.dart';
 import 'recommend_results.dart';
 import 'recommend_session.dart';
 
 /// La conversation avec l'assistant, sans champ : ses deux réglages, ce
 /// qu'il dit avant la première demande, puis les demandes et ses réponses.
+///
+/// Elle prend tout l'écran (ADR 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran) :
+/// sur grand écran, une colonne de lecture au centre, les recommandations en
+/// grandes affiches et, derrière, le fond tiré de la première. Sur
+/// téléphone, les affiches défilent en rangée.
 ///
 /// Le champ est à celui qui la pose : la barre de recherche elle-même (ADR
 /// 2026-12-07-fytroz-la-recherche-a-un-mode-assistant), qui affiche alors
@@ -31,7 +40,7 @@ class RecommendConversation extends StatefulWidget {
   /// Le compte peut demander un titre que le serveur n'a pas.
   final bool canRequest;
 
-  /// Ouvre un titre recommandé, depuis le contexte de sa rangée.
+  /// Ouvre un titre recommandé, depuis le contexte de son affiche.
   final void Function(BuildContext context, ListAssistantTitle title) onOpen;
 
   /// Vrai pour finir la conversation par ce qu'il reste au compte.
@@ -69,6 +78,7 @@ class _RecommendConversationState extends State<RecommendConversation> {
   final _scroll = ScrollController();
   int _seenTurns = 0;
   bool _seenThinking = false;
+  bool _seenWaiting = false;
 
   RecommendSession get _session => widget.session;
 
@@ -76,7 +86,9 @@ class _RecommendConversationState extends State<RecommendConversation> {
   void initState() {
     super.initState();
     _session.addListener(_onSession);
+    _session.wait.addListener(_onSession);
     _seenTurns = _session.turns.length;
+    _seenWaiting = _session.wait.active;
     // Ce qu'il reste au compte a pu changer depuis la dernière ouverture.
     _session.refreshAccess();
     WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd(jump: true));
@@ -85,18 +97,25 @@ class _RecommendConversationState extends State<RecommendConversation> {
   @override
   void dispose() {
     _session.removeListener(_onSession);
+    _session.wait.removeListener(_onSession);
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Une demande posée ou une réponse arrivée : la conversation descend
-  /// jusqu'à elle. Un réglage basculé ne déplace rien.
+  /// Une demande posée, mise en attente ou une réponse arrivée : la
+  /// conversation descend jusqu'à elle. Un réglage basculé ne déplace rien.
   void _onSession() {
     final turns = _session.turns.length;
     final thinking = _session.thinking;
-    if (turns == _seenTurns && thinking == _seenThinking) return;
+    final waiting = _session.wait.active;
+    if (turns == _seenTurns &&
+        thinking == _seenThinking &&
+        waiting == _seenWaiting) {
+      return;
+    }
     _seenTurns = turns;
     _seenThinking = thinking;
+    _seenWaiting = waiting;
     WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd());
   }
 
@@ -111,53 +130,120 @@ class _RecommendConversationState extends State<RecommendConversation> {
     }
   }
 
+  /// L'affiche de la première recommandation de la dernière réponse : le
+  /// fond de la salle.
+  String? _backdrop() {
+    for (final turn in _session.turns.reversed) {
+      if (turn is! RecommendReply) continue;
+      for (final title in turn.answer.titles) {
+        if (title.posterPath != null) return title.largePosterUrl;
+      }
+      return null;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _session,
-      builder: (context, _) {
-        final turns = _session.turns;
-        final spent = _session.spent;
-        return Column(
+    return LayoutBuilder(
+      builder: (context, constraints) => ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) =>
+            _body(context, constraints.maxWidth >= AssistantLayout.wideFrom),
+      ),
+    );
+  }
+
+  Widget _turn(RecommendTurn turn) => switch (turn) {
+        RecommendQuestion(:final text) => AssistantColumn(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: AssistantQuestionBubble(text: text),
+            ),
+          ),
+        RecommendReply(:final answer) => Padding(
+            padding: const EdgeInsets.only(bottom: 32),
+            child: _Reply(
+              answer: answer,
+              canRequest: widget.canRequest,
+              onOpen: widget.onOpen,
+            ),
+          ),
+      };
+
+  Widget _body(BuildContext context, bool wide) {
+    final turns = _session.turns;
+    final spent = _session.spent;
+    final side = wide ? 48.0 : 16.0;
+    final backdrop = wide && !LiteScope.of(context) ? _backdrop() : null;
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 560,
+          child: AnimatedSwitcher(
+            duration: AppMotion.fade(context, AppMotion.reveal),
+            child: backdrop == null
+                ? const SizedBox.shrink()
+                : _Backdrop(key: ValueKey(backdrop), url: backdrop),
+          ),
+        ),
+        Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Options(session: _session),
-            const Divider(height: 1, color: AppColors.border),
+            Padding(
+              padding: EdgeInsets.fromLTRB(side, 14, side, 4),
+              child: _Options(session: _session, centered: wide),
+            ),
             Expanded(
               child: ListView(
                 controller: _scroll,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 12 + widget.bottomInset),
+                padding: EdgeInsets.fromLTRB(
+                    side, 16, side, 16 + widget.bottomInset),
                 children: [
                   if (turns.isEmpty)
-                    _Welcome(onPick: spent ? null : _session.ask)
-                  else
-                    for (final turn in turns)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: switch (turn) {
-                          RecommendQuestion(:final text) =>
-                            AssistantQuestionBubble(text: text),
-                          RecommendReply(:final answer) => _Reply(
-                              answer: answer,
-                              canRequest: widget.canRequest,
-                              onOpen: widget.onOpen,
-                            ),
-                        },
+                    AssistantColumn(
+                      child: AssistantWelcome(
+                        title: tr('Que veux-tu regarder ?'),
+                        text: tr('Dis ce que tu as envie de regarder : un '
+                            'genre, une humeur, « comme tel film », ou d’après '
+                            'tes habitudes. Je recommande des titres, et je '
+                            'dis lesquels sont déjà sur le serveur.'),
+                        ideas: [
+                          tr('Des films d’après ce que j’ai l’habitude de '
+                              'regarder'),
+                          tr('Une comédie qui est sur le serveur'),
+                          tr('Une série courte à finir en un week-end'),
+                        ],
+                        onPick: spent ? null : _session.ask,
                       ),
-                  if (_session.thinking) const AssistantThinking(),
+                    )
+                  else
+                    for (final turn in turns) _turn(turn),
+                  if (_session.thinking)
+                    const AssistantColumn(child: AssistantThinking()),
+                  AssistantColumn(child: AssistantWaiting(wait: _session.wait)),
                   if (_session.error != null)
-                    AssistantFailure(
-                        message: _session.error!, onRetry: _session.retry),
+                    AssistantColumn(
+                      child: AssistantFailure(
+                          message: _session.error!, onRetry: _session.retry),
+                    ),
                   if (widget.quota)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        RecommendConversation.quotaLine(_session),
-                        style: const TextStyle(
-                          fontSize: AppType.caption,
-                          color: AppColors.textMuted,
+                    AssistantColumn(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          RecommendConversation.quotaLine(_session),
+                          textAlign:
+                              wide ? TextAlign.center : TextAlign.start,
+                          style: const TextStyle(
+                            fontSize: AppType.caption,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ),
                     ),
@@ -165,94 +251,48 @@ class _RecommendConversationState extends State<RecommendConversation> {
               ),
             ),
           ],
-        );
-      },
+        ),
+      ],
     );
   }
 }
 
-/// Les deux réglages qui accompagnent chaque demande.
-class _Options extends StatelessWidget {
-  const _Options({required this.session});
+/// Derrière la conversation du grand écran, l'affiche de la première
+/// recommandation, floutée et fondue dans le noir : la salle s'éteint sur
+/// ce qu'on va regarder. Absente en mode léger, qui retire les flous.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop({super.key, required this.url});
 
-  final RecommendSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        children: [
-          _Option(
-            label: tr('Sur le serveur uniquement'),
-            value: session.serverOnly,
-            onChanged: (value) => session.serverOnly = value,
-          ),
-          _Option(
-            label: tr('Tenir compte de ce que j’ai regardé'),
-            hint: tr('Les derniers titres que tu as terminés sont joints à la '
-                'demande, sans ton nom.'),
-            value: session.useHistory,
-            onChanged: (value) => session.useHistory = value,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Option extends StatelessWidget {
-  const _Option({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.hint,
-  });
-
-  final String label;
-  final String? hint;
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  final String url;
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 10, 4),
-          child: Row(
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: AppType.subhead,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    if (hint != null && value) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        hint!,
-                        style: const TextStyle(
-                          fontSize: AppType.caption,
-                          height: 1.35,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ],
+              Opacity(
+                opacity: 0.4,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+                  child: AppNetworkImage(
+                    url: url,
+                    fit: BoxFit.cover,
+                    // Floutée, une petite image suffit.
+                    decodeWidth: 160,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Switch(
-                value: value,
-                onChanged: onChanged,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x330A0A0A), AppColors.background],
+                  ),
+                ),
               ),
             ],
           ),
@@ -262,47 +302,117 @@ class _Option extends StatelessWidget {
   }
 }
 
-/// Ce que le panneau dit avant la première demande : ce que l'assistant fait,
-/// et quelques demandes toutes prêtes.
-class _Welcome extends StatelessWidget {
-  const _Welcome({required this.onPick});
+/// Les deux réglages qui accompagnent chaque demande, en pastilles.
+class _Options extends StatelessWidget {
+  const _Options({required this.session, required this.centered});
 
-  /// Null quand le compte n'a plus de demande aujourd'hui.
-  final ValueChanged<String>? onPick;
+  final RecommendSession session;
+
+  /// Au centre sur grand écran, à gauche sur téléphone.
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
-    final ideas = [
-      tr('Des films d’après ce que j’ai l’habitude de regarder'),
-      tr('Une comédie qui est sur le serveur'),
-      tr('Une série courte à finir en un week-end'),
-    ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        Text(
-          tr('Dis ce que tu as envie de regarder : un genre, une humeur, '
-              '« comme tel film », ou d’après tes habitudes. Je recommande des '
-              'titres, et je dis lesquels sont déjà sur le serveur.'),
-          style: const TextStyle(
-            fontSize: AppType.body,
-            height: 1.45,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 16),
         Wrap(
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final idea in ideas)
-              OnyxCapsuleButton(
-                label: idea,
-                onPressed: onPick == null ? null : () => onPick!(idea),
-              ),
+            _OptionPill(
+              label: tr('Sur le serveur uniquement'),
+              value: session.serverOnly,
+              onChanged: (value) => session.serverOnly = value,
+            ),
+            _OptionPill(
+              label: tr('Tenir compte de ce que j’ai regardé'),
+              value: session.useHistory,
+              onChanged: (value) => session.useHistory = value,
+            ),
           ],
         ),
+        if (session.useHistory)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              tr('Les derniers titres que tu as terminés sont joints à la '
+                  'demande, sans ton nom.'),
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              style: const TextStyle(
+                fontSize: AppType.caption,
+                height: 1.35,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+class _OptionPill extends StatelessWidget {
+  const _OptionPill({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = StadiumBorder(
+      side: BorderSide(color: value ? AppColors.primary : AppColors.border),
+    );
+    return Semantics(
+      button: true,
+      toggled: value,
+      child: Material(
+        color: value
+            ? AppColors.primary.withValues(alpha: 0.16)
+            : Colors.transparent,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onChanged(!value),
+          customBorder: shape,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: AppMotion.move(context),
+                    width: value ? 7 : 0,
+                    height: 7,
+                    margin: EdgeInsets.only(right: value ? 8 : 0),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: AppType.subhead,
+                      color: value
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -338,21 +448,19 @@ class _Reply extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (text.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: AssistantText(
-              text,
-              style: const TextStyle(
-                fontSize: AppType.body,
-                height: 1.45,
-                color: AppColors.textPrimary,
-              ),
+          AssistantColumn(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 22),
+              child: AssistantReplyText(text),
             ),
           ),
-        RecommendResults(
-          answer: answer,
-          canRequest: canRequest,
-          onOpen: onOpen,
+        AssistantColumn(
+          maxWidth: AssistantLayout.postersWidth,
+          child: RecommendResults(
+            answer: answer,
+            canRequest: canRequest,
+            onOpen: onOpen,
+          ),
         ),
       ],
     );

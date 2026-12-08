@@ -90,6 +90,10 @@ class ListAssistantTitle {
 
   String? get posterUrl => tmdbImageUrl(posterPath, 'w185');
 
+  /// L'affiche des grandes cartes de l'assistant plein écran : `w185` y
+  /// paraît floue dès 200 points de large.
+  String? get largePosterUrl => tmdbImageUrl(posterPath, 'w342');
+
   ListableTitle toListable() => ListableTitle.proposed(
         title: title,
         mediaType: mediaType,

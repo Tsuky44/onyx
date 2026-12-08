@@ -4031,4 +4031,17 @@ const Map<String, String> kEnglish = <String, String>{
   'Installation dans {0} s': 'Installing in {0} s',
   'Onyx se ferme, s’installe, puis se rouvre.': 'Onyx closes, installs, then reopens.',
   'Redémarrage dans {0} s': 'Restarting in {0} s',
+  // L'assistant attend son tour, plein écran (ADR
+  // 2026-12-08-fytroz-l-assistant-attend-son-tour,
+  // 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran).
+  'Annuler l’envoi automatique': 'Cancel automatic sending',
+  'Envoi automatique dans {0} seconde': 'Sending automatically in {0} second',
+  'Envoi automatique dans {0} secondes':
+      'Sending automatically in {0} seconds',
+  'Le service sans clé espace ses réponses : ta demande part seule dans {0} seconde. Tu peux la retoucher dans le champ d’ici là.':
+      'The keyless service spaces out its answers: your request goes out by itself in {0} second. You can edit it in the field until then.',
+  'Le service sans clé espace ses réponses : ta demande part seule dans {0} secondes. Tu peux la retoucher dans le champ d’ici là.':
+      'The keyless service spaces out its answers: your request goes out by itself in {0} seconds. You can edit it in the field until then.',
+  'Que veux-tu regarder ?': 'What do you feel like watching?',
+  'Que mettre dans « {0} » ?': 'What should go in “{0}”?',
 };

@@ -60,12 +60,9 @@ class DesktopSearchSheet extends StatefulWidget {
   final DesktopSearchController controller;
 
   /// La conversation que la feuille montre à la place des résultats quand
-  /// l'en-tête parle à l'assistant ([SearchProvider.isAssistant]).
+  /// l'en-tête parle à l'assistant ([SearchProvider.isAssistant]). Elle prend
+  /// toute la fenêtre (ADR 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran).
   final RecommendSession assistant;
-
-  /// La largeur de cette conversation : une colonne de lecture, pas toute la
-  /// fenêtre.
-  static const double assistantWidth = 720;
   final RecentSearches recents;
 
   /// Une recherche récente choisie : le champ de l'en-tête la reprend.
@@ -263,19 +260,12 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
         type: MaterialType.transparency,
         child: Padding(
           padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                  maxWidth: DesktopSearchSheet.assistantWidth),
-              child: RecommendConversation(
-                key: const ValueKey('search-assistant'),
-                session: widget.assistant,
-                canRequest: canRequest,
-                onOpen: RequestsAssistant.open,
-                quota: true,
-              ),
-            ),
+          child: RecommendConversation(
+            key: const ValueKey('search-assistant'),
+            session: widget.assistant,
+            canRequest: canRequest,
+            onOpen: RequestsAssistant.open,
+            quota: true,
           ),
         ),
       );

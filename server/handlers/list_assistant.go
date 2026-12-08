@@ -293,10 +293,9 @@ func writeListAssistantFailure(w http.ResponseWriter, provider listassistant.Pro
 			"Le service sans clé refuse la demande : un administrateur doit régler un service avec clé.")
 	case provider.Keyless() && errors.As(err, &quota) && quota.RetryAfter <= keylessShortWait:
 		// Le service espace ses réponses pour tout le serveur : dire combien
-		// attendre vaut mieux qu'un « réessayez ».
-		writeJSONError(w, statusDependencyFailed,
-			"Le service sans clé espace ses réponses pour tout le serveur. Réessayez dans {0} secondes.",
-			int(quota.RetryAfter.Round(time.Second)/time.Second))
+		// attendre vaut mieux qu'un « réessayez », et le dire en nombre pour
+		// que l'app décompte puis renvoie seule la demande.
+		writeAssistantWait(w, quota.RetryAfter)
 	case provider.Keyless() && errors.Is(err, listassistant.ErrQuota):
 		writeJSONError(w, statusDependencyFailed,
 			"Le service sans clé a atteint sa limite pour ce serveur. Réessayez plus tard, ou demandez à un administrateur de régler un service avec clé.")
@@ -320,4 +319,21 @@ func writeListAssistantFailure(w http.ResponseWriter, provider listassistant.Pro
 		writeJSONError(w, statusDependencyFailed,
 			"Le serveur ne joint pas le fournisseur de l'assistant. Réessayez dans un instant.")
 	}
+}
+
+// writeAssistantWait répond l'espacement d'un service sans clé : la phrase,
+// et le délai en secondes dans retry_after (et Retry-After). Avec ce nombre,
+// l'app garde la demande en attente et l'envoie seule au bout du décompte
+// (ADR 2026-12-08-fytroz-l-assistant-attend-son-tour) ; une app plus ancienne
+// lit la phrase, comme avant.
+func writeAssistantWait(w http.ResponseWriter, wait time.Duration) {
+	seconds := int((wait + time.Second - 1) / time.Second)
+	if seconds < 1 {
+		seconds = 1
+	}
+	text := i18n.Respond(w, "Le service sans clé espace ses réponses pour tout le serveur. Réessayez dans {0} secondes.", seconds)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", strconv.Itoa(seconds))
+	w.WriteHeader(statusDependencyFailed)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": text, "retry_after": seconds})
 }
