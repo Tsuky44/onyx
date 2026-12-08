@@ -193,6 +193,19 @@ class PlaybackFailure {
   final PlaybackFailureKind kind;
   final String message;
 
+  /// Rouvrir la même source à la même seconde n'y changerait rien : le moteur
+  /// dit ne pas savoir la décoder.
+  ///
+  /// Jamais pour une source déjà [transcoded] : le serveur l'a mise dans un
+  /// format que l'appareil décode, et elle se lisait. Vu sur l'Apple TV le
+  /// 2026-12-08 : AVPlayer lâche une session HLS dont la playlist ne grossit
+  /// plus (`nativeItemFailed`, rapporté `unsupported`), au bout de quelques
+  /// minutes de lecture ou d'une minute de pause. Prise pour un fichier
+  /// indécodable, la panne sautait la réouverture et allait droit à l'écran
+  /// d'échec ; rouverte, la lecture reprend à la seconde atteinte.
+  bool undecodable({required bool transcoded}) =>
+      kind == PlaybackFailureKind.unsupported && !transcoded;
+
   @override
   bool operator ==(Object other) =>
       other is PlaybackFailure && other.kind == kind && other.message == message;
