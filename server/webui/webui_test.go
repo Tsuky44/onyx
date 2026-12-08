@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -118,5 +119,31 @@ func TestStampVersionBustsScriptCaches(t *testing.T) {
 	plain, _ := io.ReadAll(zr)
 	if string(plain) != index {
 		t.Errorf("gzip body differs from plain body: %s", plain)
+	}
+}
+
+// Une réponse coupée en route ne doit pas passer pour complète : sans
+// Content-Length, Cloudflare a gardé un main.dart.js tronqué.
+func TestServeFileAnnouncesContentLength(t *testing.T) {
+	h, err := newHandler(fstest.MapFS{
+		"index.html":   {Data: []byte(`<script src="flutter_bootstrap.js" async></script>`)},
+		"main.dart.js": {Data: []byte("console.log(1)")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, enc := range []string{"", "gzip"} {
+		for _, name := range []string{"index.html", "main.dart.js"} {
+			req := httptest.NewRequest("GET", "/"+name, nil)
+			if enc != "" {
+				req.Header.Set("Accept-Encoding", enc)
+			}
+			rec := httptest.NewRecorder()
+			h.serveFile(rec, req, name)
+			want := strconv.Itoa(rec.Body.Len())
+			if got := rec.Header().Get("Content-Length"); got != want {
+				t.Errorf("%s (%q): Content-Length = %q, body is %s bytes", name, enc, got, want)
+			}
+		}
 	}
 }

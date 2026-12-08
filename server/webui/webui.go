@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -291,19 +292,29 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 	}
 
 	var body io.Reader
+	var size int64
 	switch {
 	case isStamped && served == name:
-		body = bytes.NewReader(st.data)
+		body, size = bytes.NewReader(st.data), int64(len(st.data))
 	case isStamped:
-		body = bytes.NewReader(st.gz)
+		body, size = bytes.NewReader(st.gz), int64(len(st.gz))
 	default:
 		f, err := h.files.Open(served)
 		if err != nil {
 			return false
 		}
 		defer f.Close()
-		body = f
+		info, err := f.Stat()
+		if err != nil {
+			return false
+		}
+		body, size = f, info.Size()
 	}
+	// Sans longueur annoncée, la réponse part en morceaux (chunked) et une
+	// coupure en route (redémarrage du conteneur) ressemble à une fin normale :
+	// Cloudflare a ainsi gardé un main.dart.js tronqué sous le bon ETag, et
+	// l'app restait blanche. Avec Content-Length, un corps incomplet est rejeté.
+	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 
 	if r.Method == http.MethodHead {
 		w.WriteHeader(http.StatusOK)
