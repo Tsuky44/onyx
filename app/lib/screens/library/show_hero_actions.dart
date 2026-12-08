@@ -39,6 +39,8 @@ class ShowHeroActions extends StatelessWidget {
     required this.seasonNumber,
     required this.seasonBusy,
     required this.onSetSeasonWatched,
+    required this.seasons,
+    required this.onSetShowWatched,
     required this.onRedetect,
     required this.onPickOnTmdb,
     required this.onChangePoster,
@@ -62,6 +64,11 @@ class ShowHeroActions extends StatelessWidget {
   final bool seasonBusy;
   final Future<void> Function(List<HomeMediaItem> episodes, bool watched)
       onSetSeasonWatched;
+
+  /// Toutes les saisons de la série, avec leurs décomptes « vu » : de quoi
+  /// savoir si la série entière l'est.
+  final List<Media> seasons;
+  final Future<void> Function(bool watched) onSetShowWatched;
   final VoidCallback onRedetect;
   final VoidCallback onPickOnTmdb;
   final VoidCallback onChangePoster;
@@ -95,6 +102,15 @@ class ShowHeroActions extends StatelessWidget {
                 tooltip: tr('Partager la série par lien'),
                 hasPlayableEpisode: hasPlayableEpisode,
               ),
+              if (_showWatchedItems(this) case final items
+                  when items.isNotEmpty)
+                OnyxMenuButton<VoidCallback>(
+                  tooltip: tr('Marquer la série'),
+                  icon: AppIcons.watched,
+                  enabled: !seasonBusy,
+                  onSelected: (action) => action(),
+                  items: items,
+                ),
               ShowMetadataMenu(
                 onRedetect: onRedetect,
                 onPickOnTmdb: onPickOnTmdb,
@@ -207,6 +223,7 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
                 tr('Marquer la saison {0} comme non vue', [n]),
             },
           ),
+        ..._showWatchedItems(a),
         if (download != null) download,
         if (auth.permissions.shareMedia &&
             a.hasPlayableEpisode &&
@@ -240,4 +257,38 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
       ],
     );
   }
+}
+
+/// « Marquer la série comme vue / non vue », toutes saisons confondues.
+///
+/// Seules comptent les saisons que le serveur possède. Avec une seule saison,
+/// rien : la ligne de la saison fait déjà le même geste. « Vue » tant qu'un
+/// épisode reste à voir, « non vue » dès qu'un épisode est vu ou entamé : une
+/// série à moitié vue offre les deux.
+List<OnyxMenuItem<VoidCallback>> _showWatchedItems(ShowHeroActions a) {
+  final held = [
+    for (final season in a.seasons)
+      if ((season.availableEpisodeCount ?? 0) > 0) season,
+  ];
+  if (held.length < 2) return const [];
+  final allWatched = held.every((s) => s.isFullyWatched);
+  final anyProgress = held.any((s) =>
+      (s.watchedEpisodeCount ?? 0) > 0 || (s.startedEpisodeCount ?? 0) > 0);
+  return [
+    if (!allWatched)
+      OnyxMenuItem(
+        value: () => a.onSetShowWatched(true),
+        enabled: !a.seasonBusy,
+        icon: AppIcons.watched,
+        label: tr('Marquer la série comme vue'),
+      ),
+    if (anyProgress)
+      OnyxMenuItem(
+        value: () => a.onSetShowWatched(false),
+        enabled: !a.seasonBusy,
+        icon: AppIcons.watchedFilled,
+        label: tr('Marquer la série comme non vue'),
+        destructive: true,
+      ),
+  ];
 }

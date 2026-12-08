@@ -2408,6 +2408,19 @@ const Map<String, String> kEnglish = <String, String>{
   'Marquer la saison {0} comme vue': 'Mark season {0} as watched',
   'Marquer la saison comme non vue': 'Mark season as unwatched',
   'Marquer la saison {0} comme non vue': 'Mark season {0} as unwatched',
+  'Marquer la série': 'Mark series',
+  'Marquer la série comme vue': 'Mark series as watched',
+  'Marquer la série comme non vue': 'Mark series as unwatched',
+  'Marquer toute la série comme vue ?': 'Mark the whole series as watched?',
+  'Marquer toute la série comme non vue ?':
+      'Mark the whole series as unwatched?',
+  'Tous les épisodes de « {0} » présents sur le serveur passent en vus, reprises en cours comprises.':
+      'Every episode of "{0}" on the server becomes watched, including the ones in progress.',
+  'Tous les épisodes de « {0} » repartent de zéro : leur progression et les reprises en cours sont effacées.':
+      'Every episode of "{0}" starts over: its progress and the episodes in progress are cleared.',
+  'Tout marquer vu': 'Mark all watched',
+  'Tout marquer non vu': 'Mark all unwatched',
+  'Impossible de mettre à jour la série': 'Could not update the series',
   'Retirer la saison de l’appareil': 'Remove season from this device',
   'Retirer la saison {0} de l’appareil': 'Remove season {0} from this device',
   'Téléchargée · {0}': 'Downloaded · {0}',

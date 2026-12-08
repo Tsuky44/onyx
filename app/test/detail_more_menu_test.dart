@@ -175,7 +175,23 @@ void main() {
           showTitle: 'Severance',
         );
 
-    Widget actions() => Scaffold(
+    Media season(int number, {int held = 10, int watched = 0}) => Media(
+          id: 70 + number,
+          type: MediaType.season,
+          title: 'Saison $number',
+          duration: 0,
+          seasonNumber: number,
+          isAvailable: held > 0,
+          availableEpisodeCount: held,
+          watchedEpisodeCount: watched,
+          createdAt: DateTime(2026),
+        );
+
+    Widget actions({
+      List<Media> seasons = const [],
+      Future<void> Function(bool watched)? onSetShowWatched,
+    }) =>
+        Scaffold(
           body: ShowHeroActions(
             show: Media(
               id: 7,
@@ -193,6 +209,8 @@ void main() {
             seasonNumber: 2,
             seasonBusy: false,
             onSetSeasonWatched: (_, __) async {},
+            seasons: seasons,
+            onSetShowWatched: onSetShowWatched ?? (_) async {},
             onRedetect: () {},
             onPickOnTmdb: () {},
             onChangePoster: () {},
@@ -230,6 +248,57 @@ void main() {
 
       expect(find.text('ADMINISTRATION'), findsNothing);
       expect(find.text('Corriger la fiche…'), findsNothing);
+    });
+
+    testWidgets('une série à moitié vue se marque vue ou non vue en entier',
+        (tester) async {
+      bool? asked;
+      await pump(
+        tester,
+        actions(
+          seasons: [season(1, watched: 10), season(2, watched: 3)],
+          onSetShowWatched: (watched) async => asked = watched,
+        ),
+      );
+      await openMore(tester);
+
+      expect(find.text('Marquer la série comme vue'), findsOneWidget);
+      expect(find.text('Marquer la série comme non vue'), findsOneWidget);
+      await tester.tap(find.text('Marquer la série comme vue'));
+      await tester.pumpAndSettle();
+      expect(asked, isTrue);
+    });
+
+    testWidgets('une série vue en entier ne propose que « non vue »',
+        (tester) async {
+      await pump(
+        tester,
+        actions(seasons: [
+          season(1, watched: 10),
+          season(2, watched: 10),
+          season(3, held: 0),
+        ]),
+      );
+      await openMore(tester);
+
+      expect(find.text('Marquer la série comme vue'), findsNothing);
+      expect(find.text('Marquer la série comme non vue'), findsOneWidget);
+    });
+
+    testWidgets('une seule saison sur le serveur : la ligne de saison suffit',
+        (tester) async {
+      await pump(tester, actions(seasons: [season(1), season(2, held: 0)]));
+      await openMore(tester);
+
+      expect(find.text('Marquer la série comme vue'), findsNothing);
+      expect(find.text('Marquer la série comme non vue'), findsNothing);
+    });
+
+    testWidgets('sur un téléviseur, la série se marque depuis son rond',
+        (tester) async {
+      await pump(tester, actions(seasons: [season(1), season(2)]), tv: true);
+
+      expect(find.byTooltip('Marquer la série'), findsOneWidget);
     });
 
     testWidgets('sur un téléviseur, le crayon et les ronds restent',
