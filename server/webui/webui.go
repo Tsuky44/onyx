@@ -8,6 +8,8 @@
 package webui
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -17,6 +19,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
 )
 
@@ -42,7 +45,35 @@ var dist embed.FS
 // Revalidation is cheap because New() hashes every file at startup: a client
 // that is already up to date gets a 304 with no body, and keeps the bytes it
 // has. Only what actually changed is downloaded again.
+//
+// Ce « no-cache » ne suffit pas toujours : un proxy devant (le « Browser Cache
+// TTL » de Cloudflare) peut le remplacer par un max-age de plusieurs heures. Le
+// navigateur reprend alors l'ancien main.dart.js sous le nouvel index.html, et
+// la page reste blanche. D'où le marqueur de version de stampVersion.
 const cacheControl = "no-cache"
+
+// versionedRefs liste, fichier par fichier, les références aux scripts qui
+// reçoivent « ?v=<version du bundle> ». index.html n'est pas gardé par le proxy
+// (page HTML) : il porte la version, et chaque déploiement change l'adresse de
+// ce qu'il charge, donc aucun cache ne peut resservir l'ancien code.
+var versionedRefs = map[string][][2]string{
+	"index.html": {
+		{`src="flutter_bootstrap.js"`, `src="flutter_bootstrap.js?v=`},
+		{`src="webos_remote.js"`, `src="webos_remote.js?v=`},
+	},
+	"flutter_bootstrap.js": {
+		{`"mainJsPath":"main.dart.js"`, `"mainJsPath":"main.dart.js?v=`},
+		{`"mainWasmPath":"main.dart.wasm"`, `"mainWasmPath":"main.dart.wasm?v=`},
+		{`"jsSupportRuntimePath":"main.dart.mjs"`, `"jsSupportRuntimePath":"main.dart.mjs?v=`},
+	},
+}
+
+// stamped est un fichier du bundle réécrit au démarrage, servi depuis la mémoire.
+type stamped struct {
+	data []byte
+	gz   []byte
+	etag string
+}
 
 // Handler serves the embedded bundle, falling back to index.html so client-side
 // routes (/films, /media/42) survive a reload or a shared link.
@@ -52,6 +83,8 @@ type Handler struct {
 	// no modification time, so without this every revalidation would be a full
 	// re-download of a 3.7 MB script.
 	etags map[string]string
+	// stamped holds the files rewritten by stampVersion, by bundle path.
+	stamped map[string]stamped
 }
 
 // Available reports whether a bundle was actually embedded. False on a checkout
@@ -68,8 +101,12 @@ func New() (*Handler, error) {
 		return nil, err
 	}
 
-	h := &Handler{files: sub, etags: map[string]string{}}
-	err = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+	return newHandler(sub)
+}
+
+func newHandler(sub fs.FS) (*Handler, error) {
+	h := &Handler{files: sub, etags: map[string]string{}, stamped: map[string]stamped{}}
+	err := fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -90,8 +127,70 @@ func New() (*Handler, error) {
 		return nil, err
 	}
 
-	log.Printf("WebUI: serving embedded Flutter bundle (%d files)", len(h.etags))
+	version := h.stampVersion()
+	log.Printf("WebUI: serving embedded Flutter bundle (%d files, version %s)", len(h.etags), version)
 	return h, nil
+}
+
+// bundleVersion résume tout le bundle en une empreinte courte : elle change dès
+// qu'un seul fichier change.
+func (h *Handler) bundleVersion() string {
+	names := make([]string, 0, len(h.etags))
+	for name := range h.etags {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	sum := sha256.New()
+	for _, name := range names {
+		_, _ = io.WriteString(sum, name+"="+h.etags[name]+"\n")
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:6])
+}
+
+// stampVersion réécrit en mémoire les fichiers de versionedRefs. Une référence
+// introuvable (format de Flutter changé) est signalée et laissée telle quelle :
+// l'app se charge encore, seulement sans la protection contre le cache.
+func (h *Handler) stampVersion() string {
+	version := h.bundleVersion()
+	for name, refs := range versionedRefs {
+		if _, ok := h.etags[name]; !ok {
+			continue
+		}
+		data, err := fs.ReadFile(h.files, name)
+		if err != nil {
+			log.Printf("WebUI: cannot read %s to stamp it: %v", name, err)
+			continue
+		}
+		for _, ref := range refs {
+			if !bytes.Contains(data, []byte(ref[0])) {
+				log.Printf("WebUI: %s has no %s, left unversioned", name, ref[0])
+				continue
+			}
+			// ref[1] reprend ref[0] sans son guillemet final, puis la version.
+			data = bytes.Replace(data, []byte(ref[0]), []byte(ref[1]+version+`"`), 1)
+		}
+
+		var gz bytes.Buffer
+		zw, err := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+		if err == nil {
+			_, err = zw.Write(data)
+		}
+		if err == nil {
+			err = zw.Close()
+		}
+		if err != nil {
+			log.Printf("WebUI: cannot compress %s: %v", name, err)
+			continue
+		}
+
+		sum := sha256.Sum256(data)
+		h.stamped[name] = stamped{
+			data: data,
+			gz:   gz.Bytes(),
+			etag: `"` + hex.EncodeToString(sum[:16]) + `"`,
+		}
+	}
+	return version
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -143,13 +242,20 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 	}
 
 	contentType := bundleContentType(name)
+	st, isStamped := h.stamped[name]
+	if isStamped {
+		etag = st.etag
+	}
 
 	// publish-image.sh pre-compresses the large text assets. Serving those saves
 	// ~70% of the transfer without spending CPU per request, and works even when
 	// the reverse proxy in front has no gzip configured.
 	served := name
-	if _, gzOK := h.etags[name+".gz"]; gzOK &&
-		strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+	_, gzOK := h.etags[name+".gz"]
+	if isStamped {
+		gzOK = true
+	}
+	if gzOK && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 		served = name + ".gz"
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set("Vary", "Accept-Encoding")
@@ -184,17 +290,26 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 		return true
 	}
 
-	f, err := h.files.Open(served)
-	if err != nil {
-		return false
+	var body io.Reader
+	switch {
+	case isStamped && served == name:
+		body = bytes.NewReader(st.data)
+	case isStamped:
+		body = bytes.NewReader(st.gz)
+	default:
+		f, err := h.files.Open(served)
+		if err != nil {
+			return false
+		}
+		defer f.Close()
+		body = f
 	}
-	defer f.Close()
 
 	if r.Method == http.MethodHead {
 		w.WriteHeader(http.StatusOK)
 		return true
 	}
-	if _, err := io.Copy(w, f); err != nil {
+	if _, err := io.Copy(w, body); err != nil {
 		log.Printf("WebUI: failed to write %s: %v", served, err)
 	}
 	return true

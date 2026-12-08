@@ -1,7 +1,10 @@
 package webui
 
 import (
+	"compress/gzip"
+	"io"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -55,5 +58,65 @@ func TestBundleContentTypeForWasmFiles(t *testing.T) {
 		if got := bundleContentType(name); got != want {
 			t.Errorf("bundleContentType(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+// Un proxy qui garde les .js des heures (Browser Cache TTL de Cloudflare) ne
+// doit pas pouvoir resservir l'ancien code : index.html et le chargeur portent la
+// version du bundle dans l'adresse des scripts.
+func TestStampVersionBustsScriptCaches(t *testing.T) {
+	bundle := fstest.MapFS{
+		"index.html":           {Data: []byte(`<script src="webos_remote.js"></script><script src="flutter_bootstrap.js" async></script>`)},
+		"flutter_bootstrap.js": {Data: []byte(`_flutter.buildConfig = {"builds":[{"mainWasmPath":"main.dart.wasm","jsSupportRuntimePath":"main.dart.mjs"},{"mainJsPath":"main.dart.js"}]};`)},
+		"main.dart.js":         {Data: []byte("v1")},
+	}
+	h, err := newHandler(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := h.bundleVersion()
+
+	body := func(name string) string {
+		rec := httptest.NewRecorder()
+		if !h.serveFile(rec, httptest.NewRequest("GET", "/"+name, nil), name) {
+			t.Fatalf("%s not served", name)
+		}
+		return rec.Body.String()
+	}
+	index := body("index.html")
+	for _, want := range []string{`src="flutter_bootstrap.js?v=` + v + `"`, `src="webos_remote.js?v=` + v + `"`} {
+		if !strings.Contains(index, want) {
+			t.Errorf("index.html lacks %s: %s", want, index)
+		}
+	}
+	boot := body("flutter_bootstrap.js")
+	for _, want := range []string{`"main.dart.js?v=` + v + `"`, `"main.dart.wasm?v=` + v + `"`, `"main.dart.mjs?v=` + v + `"`} {
+		if !strings.Contains(boot, want) {
+			t.Errorf("flutter_bootstrap.js lacks %s: %s", want, boot)
+		}
+	}
+
+	// La version suit le contenu : un autre main.dart.js en donne une autre.
+	bundle["main.dart.js"] = &fstest.MapFile{Data: []byte("v2")}
+	h2, err := newHandler(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h2.bundleVersion() == v {
+		t.Error("bundle version did not change with main.dart.js")
+	}
+
+	// La copie gzip servie est celle du fichier réécrit.
+	req := httptest.NewRequest("GET", "/index.html", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	h.serveFile(rec, req, "index.html")
+	zr, err := gzip.NewReader(rec.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, _ := io.ReadAll(zr)
+	if string(plain) != index {
+		t.Errorf("gzip body differs from plain body: %s", plain)
 	}
 }
