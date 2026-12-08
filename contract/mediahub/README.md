@@ -27,7 +27,7 @@ Base : `{MediaHub}/api/integrations/player/v1`.
 | `request_feed.json` | MediaHub → Onyx | `GET /requests/feed?after=` |
 | `progress.json` | MediaHub → Onyx | `GET /progress/:tmdbId?type=` : une entrée par release en route (`transfers`, sur le parcours demandé, téléchargement, import, disponible) et le résumé d'avant (`download`, `imports`). `finished` garde dix heures ce qui est arrivé, avec le temps mis à chaque étape (`recap`, en secondes). Onyx le rend tel quel à son app |
 | (pas de corps) | Onyx → MediaHub | `POST /transfers/:id/import` : relance l'import d'une release dont l'import a échoué (`can.retryImport` du ping). `{ "success": true }`, `409` quand il n'y a rien à relancer |
-| `releases.json` | MediaHub → Onyx | `GET /releases?tmdbId=&type=&season=&episode=` quand sorraa cherche (recherche interactive, ADR-0098) : jeton, verdict, aucune adresse |
+| `releases.json` | MediaHub → Onyx | `GET /releases?tmdbId=&type=&season=&episode=` quand sorraa cherche (recherche interactive, ADR-0098) : jeton, verdict, aucune adresse. `season` et `episode` sont ceux que la fiche affiche, dans le découpage d'`episodeOrder` ; une saison qui n'est qu'une partie d'une saison TMDB (Blue Box, saison 2) répond `409` |
 | `releases_arr.json` | MediaHub → Onyx | la même route quand Radarr/Sonarr cherchent : guid et adresse de téléchargement, pas de verdict |
 | `release_grab.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec sorraa : le jeton suffit |
 | `release_grab_arr.json` | app Onyx → MediaHub (relayé par Onyx) | `POST /releases` avec Radarr/Sonarr : la release en entier |
