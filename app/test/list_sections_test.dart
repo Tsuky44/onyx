@@ -1034,7 +1034,7 @@ void main() {
       await tester.tap(find.byTooltip('Descendre Phase 1'));
       await settle(tester);
 
-      expect(find.text('Le serveur a dit non'), findsOneWidget);
+      expect(NoticeBench.message, 'Le serveur a dit non');
       expect(headers(tester), ['Phase 1', 'Phase 2', 'Sans catégorie']);
     });
   });

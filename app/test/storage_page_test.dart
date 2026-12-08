@@ -389,7 +389,7 @@ void main() {
       expect(shownTitles(tester), ['Brazil', 'Chinatown']);
       expect(find.text('86,0 Go'), findsOneWidget);
       expect(find.text('2 résultats · 6,0 Go'), findsOneWidget);
-      expect(find.textContaining('libérés'), findsOneWidget);
+      expect(NoticeBench.message, contains('libérés'));
       expect(api.reads, 1, reason: 'sans relire le serveur');
     });
 

@@ -9,6 +9,7 @@ import 'package:onyx/models/models.dart';
 import 'package:onyx/models/watch_list.dart';
 import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/providers/calendar_provider.dart';
+import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/auth/login_screen.dart';
 import 'package:onyx/screens/calendar/calendar_screen.dart';
@@ -375,6 +376,8 @@ void main() {
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           Provider<ApiClient>.value(value: api),
           ChangeNotifierProvider<WatchListsProvider>.value(value: lists),
+          // Une liste propose de demander ses titres manquants.
+          ChangeNotifierProvider(create: (_) => MediaRequestsProvider(api)),
         ],
         child: MaterialApp(home: screen),
       ));

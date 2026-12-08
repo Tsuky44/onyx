@@ -33,9 +33,10 @@ DioException _tooSoon(int seconds) {
 /// Un serveur dont l'assistant refuse d'abord la demande, le temps de
 /// l'espacement du service, puis répond.
 class _Api extends ApiClient {
-  _Api({this.refusals = 1}) : super(httpClient: Dio());
+  _Api() : super(httpClient: Dio());
 
-  int refusals;
+  /// Combien de demandes le service refuse encore avant de répondre.
+  int refusals = 1;
   final List<String> asked = [];
 
   @override

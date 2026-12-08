@@ -21,6 +21,7 @@ import 'package:onyx/tv/tv_mode.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
 import 'test_doubles.dart';
 
 /// L'assistant de première installation (ADR-0165) contre un faux serveur :
@@ -176,7 +177,10 @@ Future<SetupProvider> _pumpWizard(
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    NoticeBench.reset();
+  });
   tearDown(() => AppLanguage.notifier.value = AppLanguage.french);
 
   group('contrat : ce que le serveur répond', () {
@@ -310,8 +314,8 @@ void main() {
       await tester.tap(find.text('Ouvrir themoviedb.org/settings/api'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Adresse : themoviedb.org/settings/api'),
-          findsOneWidget);
+      expect(NoticeBench.message,
+          contains('Adresse : themoviedb.org/settings/api'));
       expect(copied, [kTmdbApiSettingsUrl]);
     });
 

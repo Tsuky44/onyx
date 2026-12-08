@@ -7,10 +7,10 @@ import '../../../models/list_assistant.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
-import '../../../theme/lite_mode.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/assistant/assistant_chat.dart';
 import '../../../widgets/global/assistant/assistant_countdown.dart';
+import '../../../widgets/global/glass_chrome.dart';
 import 'recommend_results.dart';
 import 'recommend_session.dart';
 
@@ -175,7 +175,7 @@ class _RecommendConversationState extends State<RecommendConversation> {
     final turns = _session.turns;
     final spent = _session.spent;
     final side = wide ? 48.0 : 16.0;
-    final backdrop = wide && !LiteScope.of(context) ? _backdrop() : null;
+    final backdrop = wide && glassBlurs(context) ? _backdrop() : null;
     return Stack(
       children: [
         Positioned(
@@ -259,7 +259,8 @@ class _RecommendConversationState extends State<RecommendConversation> {
 
 /// Derrière la conversation du grand écran, l'affiche de la première
 /// recommandation, floutée et fondue dans le noir : la salle s'éteint sur
-/// ce qu'on va regarder. Absente en mode léger, qui retire les flous.
+/// ce qu'on va regarder. Absente là où le verre ne floute pas ([glassBlurs] :
+/// mode léger et web).
 class _Backdrop extends StatelessWidget {
   const _Backdrop({super.key, required this.url});
 
@@ -384,7 +385,7 @@ class _OptionPill extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 40),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -398,13 +399,17 @@ class _OptionPill extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                   ),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: AppType.subhead,
-                      color: value
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                  // Sur un téléphone étroit ou en grands caractères, le
+                  // libellé passe à la ligne au lieu de sortir de la pastille.
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: AppType.subhead,
+                        color: value
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

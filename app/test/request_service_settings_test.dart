@@ -201,10 +201,8 @@ void main() {
     // La clé de MediaHub, gardée, aurait été refusée par Overseerr à la
     // première demande : rien ne part, et l'écran dit quoi coller.
     expect(server.puts, isEmpty);
-    expect(
-        find.text('Collez la clé de Overseerr : celle de MediaHub ne lui '
-            'sert pas.'),
-        findsOneWidget);
+    expect(NoticeBench.message,
+        'Collez la clé de Overseerr : celle de MediaHub ne lui sert pas.');
   });
 
   testWidgets('le test de liaison porte le service du formulaire',
