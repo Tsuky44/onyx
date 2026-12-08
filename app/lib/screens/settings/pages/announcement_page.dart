@@ -162,7 +162,8 @@ class _AnnouncementPageState extends State<AnnouncementPage> {
               tone: BannerTone.success,
             ),
           SettingsGroup(
-            title: tr('Message'),
+            icon: Icons.campaign_rounded,
+            title: tr('Message aux utilisateurs'),
             footer: tr('Publier remplace le message en cours. Vous ne le '
                 'verrez pas vous-même : vous venez de l’écrire.'),
             padded: true,

@@ -5,24 +5,26 @@ import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/list_assistant.dart';
+import '../../../models/list_assistant_services.dart';
 import '../../../models/watch_list.dart';
 import '../../../providers/watch_lists_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
-import '../widgets/integration_fields.dart';
+import '../../../utils/on_screen.dart';
+import '../widgets/list_assistant_ranking.dart';
 import '../widgets/settings_ui.dart';
 
-/// L'assistant de liste, côté administrateur : l'allumer, choisir le service
-/// qui lui répond et y coller sa clé, dire qui peut l'ouvrir et combien de
-/// fois par jour (ADR 2026-12-07-fytroz-un-assistant-compose-une-liste).
-/// Réservé à manage_settings.
+/// L'assistant, côté administrateur : l'allumer, classer les services qui lui
+/// répondent et y coller leurs clés, dire qui peut l'ouvrir et combien de
+/// fois par jour (ADR 2026-12-07-fytroz-un-assistant-compose-une-liste, ADR
+/// 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services). Réservé à
+/// manage_settings.
 ///
-/// Sans rien régler, le service est celui qui répond sans clé : il suffit
-/// d'allumer l'assistant. Pour les autres, la clé n'est jamais renvoyée par le
-/// serveur. « Enregistrer » la teste d'abord : c'est le service qui dit quels
-/// modèles il sert, et le serveur en retient un. Une clé refusée n'est pas
-/// enregistrée.
+/// Sans rien régler, le service qui répond sans clé suffit : il n'y a qu'à
+/// allumer l'assistant. Chaque autre service garde sa clé, que le serveur ne
+/// renvoie jamais. L'état de chacun (en service, au repos jusqu'à quand) se
+/// relit tant que la carte est à l'écran, et seulement là ([OnScreenState]).
 class ListAssistantPage extends StatefulWidget {
   const ListAssistantPage({super.key});
 
@@ -30,27 +32,30 @@ class ListAssistantPage extends StatefulWidget {
   static const minDailyLimit = 1;
   static const maxDailyLimit = 500;
 
+  /// L'écart entre deux lectures de l'état des services. Un repos se
+  /// décompte à l'écran entre deux ; il ne faut relire que pour savoir qui a
+  /// répondu depuis.
+  static const statusEvery = Duration(seconds: 8);
+
   @override
   State<ListAssistantPage> createState() => _ListAssistantPageState();
 }
 
-class _ListAssistantPageState extends State<ListAssistantPage> {
-  final _key = TextEditingController();
-
+class _ListAssistantPageState extends State<ListAssistantPage>
+    with OnScreenState {
   ListAssistantSettings? _settings;
+
+  /// L'état en direct des services, et quand il a été lu.
+  ListAssistantStatus? _status;
+  DateTime? _statusAt;
+  Timer? _poll;
+  bool _readingStatus = false;
 
   /// Faux pour un serveur d'avant l'assistant : la page le dit et s'arrête.
   bool _supported = true;
   String? _error;
-
-  ListAssistantProvider _provider = ListAssistantProvider.pollinations;
-  String _model = '';
-  List<String> _models = const [];
-  ListAssistantTest? _result;
   List<WatchListMember> _people = const [];
-
   bool _saving = false;
-  bool _testing = false;
 
   ApiClient get _api => context.read<ApiClient>();
 
@@ -62,19 +67,25 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
 
   @override
   void dispose() {
-    _key.dispose();
+    _poll?.cancel();
     super.dispose();
   }
 
-  void _apply(ServerSettings server) {
-    final settings = server.listAssistant;
-    _settings = settings;
-    _provider = settings.provider;
-    _model = settings.model;
-    if (_model.isNotEmpty && !_models.contains(_model)) {
-      _models = [_model, ..._models];
-    }
-    _key.clear();
+  @override
+  void didChangeOnScreen(bool onScreen) {
+    _poll?.cancel();
+    _poll = null;
+    // De retour à l'écran, l'état a pu changer : il se relit tout de suite.
+    if (onScreen) _watchStatus();
+  }
+
+  /// Relit l'état des services tant que la carte est vue. Un serveur d'avant
+  /// le classement n'a pas cet état : rien à relire.
+  void _watchStatus() {
+    if (!isOnScreen || _poll != null || !(_settings?.ranked ?? false)) return;
+    unawaited(_refreshStatus());
+    _poll = Timer.periodic(
+        ListAssistantPage.statusEvery, (_) => _refreshStatus());
   }
 
   Future<void> _load() async {
@@ -95,10 +106,11 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
       }
       if (!mounted) return;
       setState(() {
-        _apply(server);
+        _settings = server.listAssistant;
         _people = people;
         _error = null;
       });
+      _watchStatus();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = settingsErrorText(
@@ -106,8 +118,27 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
     }
   }
 
-  /// Enregistre un réglage qui ne touche ni au service ni à la clé : il part
-  /// tout de suite, et la page suit ce que le serveur renvoie.
+  Future<void> _refreshStatus() async {
+    if (!mounted || _readingStatus) return;
+    _readingStatus = true;
+    try {
+      final status = await _api.getListAssistantStatus();
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _statusAt = DateTime.now();
+      });
+    } catch (error) {
+      // L'état en direct est un plus : sans lui la carte garde le dernier lu,
+      // et tout se règle quand même. La lecture suivante réessaie.
+      debugPrint('ListAssistantPage: état des services inconnu ($error)');
+    } finally {
+      _readingStatus = false;
+    }
+  }
+
+  /// Enregistre un réglage : il part tout de suite, et la page suit ce que le
+  /// serveur renvoie.
   Future<bool> _write(
       Future<ServerSettings> Function(ApiClient api) write) async {
     if (_saving) return false;
@@ -117,10 +148,11 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
       final updated = await write(_api);
       saved = true;
       if (mounted) {
-        setState(() => _apply(updated));
+        setState(() => _settings = updated.listAssistant);
         // Les listes de cet appareil n'attendent pas un redémarrage pour
         // montrer ou cacher le bouton « Assistant ».
         unawaited(context.read<WatchListsProvider?>()?.refreshAssistant());
+        if (updated.listAssistant.ranked) unawaited(_refreshStatus());
       }
     } catch (e) {
       if (mounted) {
@@ -133,127 +165,111 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
     return saved;
   }
 
-  /// Interroge le service avec la clé du champ, ou celle du serveur quand il
-  /// est vide. Rend le résultat, déjà affiché ; null si le test n'a pas pu se
-  /// faire.
-  Future<ListAssistantTest?> _test() async {
-    setState(() {
-      _testing = true;
-      _result = null;
-    });
-    ListAssistantTest? result;
+  /// Tous les services dans [order] (celui du serveur par défaut), avec ce
+  /// que [change] modifie à l'un d'eux. Le serveur range les services dans
+  /// l'ordre reçu : n'en envoyer qu'un le ferait passer en tête.
+  List<ListAssistantServiceUpdate> _updates(
+    ListAssistantSettings settings, {
+    ListAssistantServiceUpdate? change,
+    List<ListAssistantProvider>? order,
+  }) {
+    final providers = order ?? [for (final s in settings.services) s.provider];
+    return [
+      for (final provider in providers)
+        change != null && change.provider == provider
+            ? change
+            : ListAssistantServiceUpdate(provider: provider),
+    ];
+  }
+
+  Future<void> _reorder(List<ListAssistantProvider> order) async {
+    final settings = _settings;
+    if (settings == null) return;
+    await _write((api) => api.updateServerSettings(
+        listAssistantServices: _updates(settings, order: order)));
+  }
+
+  Future<void> _enable(ListAssistantProvider provider, bool enabled) async {
+    final settings = _settings;
+    if (settings == null) return;
+    await _write((api) => api.updateServerSettings(
+        listAssistantServices: _updates(settings,
+            change: ListAssistantServiceUpdate(
+                provider: provider, enabled: enabled))));
+  }
+
+  /// Interroge un service avec la clé donnée, ou celle du serveur quand elle
+  /// est vide. Null quand le test n'a pas pu se faire.
+  Future<ListAssistantTest?> _test(
+      ListAssistantProvider provider, String apiKey, String model) async {
     try {
-      result = await _api.testListAssistant(
-        provider: _provider,
-        apiKey: _key.text.trim(),
-        model: _model,
-      );
-      if (mounted) {
-        setState(() {
-          _result = result;
-          if (result!.models.isNotEmpty) _models = result.models;
-          if (result.model.isNotEmpty) _model = result.model;
-        });
-      }
+      final result = await _api.testListAssistant(
+          provider: provider, apiKey: apiKey, model: model);
+      // Un test compte chez le service, et son issue change son état.
+      unawaited(_refreshStatus());
+      return result;
     } catch (e) {
       if (mounted) {
         showSettingsSnack(
             context, settingsErrorText(e, tr('Le test n’a pas pu se faire.')),
             error: true);
       }
+      return null;
     }
-    if (mounted) setState(() => _testing = false);
-    return result;
   }
 
-  /// Teste puis enregistre le service, la clé et le modèle retenu. Une clé
-  /// que le service refuse reste dans le champ, à corriger.
-  Future<void> _saveService() async {
-    if (_provider.keyless) {
-      // Ni clé ni modèle à vérifier, et le service compte chaque demande :
-      // le test reste un geste à part.
-      final saved = await _write((api) =>
-          api.updateServerSettings(listAssistantProvider: _provider));
-      if (saved && mounted) {
-        showSettingsSnack(context, tr('Assistant de liste enregistré.'));
-      }
-      return;
-    }
-    final result = await _test();
-    if (result == null || !result.ok || !mounted) return;
-    final key = _key.text.trim();
-    final saved = await _write((api) => api.updateServerSettings(
-          listAssistantProvider: _provider,
-          listAssistantApiKey: key.isEmpty ? null : key,
-          listAssistantModel: _model,
-        ));
+  Future<bool> _saveService(
+      ListAssistantProvider provider, String? apiKey, String model) async {
+    final settings = _settings;
+    if (settings == null) return false;
+    final saved = await _write((api) => settings.ranked
+        ? api.updateServerSettings(
+            listAssistantServices: _updates(settings,
+                change: ListAssistantServiceUpdate(
+                    provider: provider, apiKey: apiKey, model: model)))
+        // Un serveur d'avant le classement n'a qu'un service : celui-ci le
+        // remplace.
+        : api.updateServerSettings(
+            listAssistantProvider: provider,
+            listAssistantApiKey: apiKey,
+            listAssistantModel: model,
+          ));
     if (saved && mounted) {
-      showSettingsSnack(context, tr('Assistant de liste enregistré.'));
+      showSettingsSnack(context, tr('{0} enregistré.', [provider.label]));
     }
+    return saved;
   }
 
-  Future<void> _clearKey() async {
-    await _write(
-        (api) => api.updateServerSettings(clearListAssistantApiKey: true));
-    if (mounted) setState(() => _result = null);
+  Future<void> _clearKey(ListAssistantProvider provider) async {
+    final settings = _settings;
+    if (settings == null) return;
+    await _write((api) => settings.ranked
+        ? api.updateServerSettings(
+            listAssistantServices: _updates(settings,
+                change: ListAssistantServiceUpdate(
+                    provider: provider, clearApiKey: true)))
+        : api.updateServerSettings(clearListAssistantApiKey: true));
   }
 
-  void _pickProvider(ListAssistantProvider provider) {
-    if (provider == _provider) return;
-    final saved = _settings;
-    setState(() {
-      _provider = provider;
-      _result = null;
-      // Les modèles d'un service n'existent que chez lui.
-      final back = saved != null && saved.provider == provider;
-      _model = back ? saved.model : '';
-      _models = back && saved.model.isNotEmpty ? [saved.model] : const [];
-      _key.clear();
-    });
-  }
-
-  String _providerNote(ListAssistantProvider provider) => switch (provider) {
-        ListAssistantProvider.pollinations => tr('Sans clé ni compte : rien '
-            'à régler. Service communautaire, sans garantie : une réponse '
-            'toutes les 45 secondes et 100 par jour pour tout le serveur, 70 '
-            'titres au plus par proposition. Un service avec clé n’a pas ces '
-            'limites.'),
-        ListAssistantProvider.groq => tr('Gratuit, sans carte bancaire, avec '
-            'un quota par jour. Le plus simple à régler.'),
-        ListAssistantProvider.gemini => tr('Palier gratuit de Google. Dans '
-            'l’Espace économique européen, en Suisse et au Royaume-Uni, ses '
-            'conditions réservent aux offres payantes une app ouverte à '
-            'd’autres personnes.'),
-        ListAssistantProvider.openRouter => tr('Passe par les modèles '
-            'gratuits d’OpenRouter, avec un quota par jour.'),
-      };
-
-  String _resultText(ListAssistantTest result) {
-    if (result.message.isNotEmpty) return result.message;
-    return switch (result.reason) {
-      ListAssistantTestReason.ok => tr('Le service répond avec cette clé.'),
-      ListAssistantTestReason.noKey => tr('Collez d’abord une clé à tester.'),
-      ListAssistantTestReason.invalidKey => tr('Le service refuse cette clé.'),
-      ListAssistantTestReason.quota =>
-        tr('Le quota de cette clé est épuisé pour le moment.'),
-      ListAssistantTestReason.noModel =>
-        tr('Le service ne propose aucun modèle utilisable avec cette clé.'),
-      ListAssistantTestReason.unreachable =>
-        tr('Le serveur n’arrive pas à joindre le service.'),
-      ListAssistantTestReason.needsKey =>
-        tr('Ce service ne répond plus sans clé.'),
-    };
+  Widget _state(ListAssistantSettings settings) {
+    if (!settings.enabled) return SettingsPill(tr('Éteint'));
+    if (!settings.serviceReady) {
+      return SettingsPill(tr('À régler'),
+          color: AppColors.warning, icon: Icons.error_outline_rounded);
+    }
+    return SettingsPill(tr('Activé'),
+        color: AppColors.success, icon: Icons.check_rounded);
   }
 
   @override
   Widget build(BuildContext context) {
     final settings = _settings;
     return SettingsPage(
-      title: tr('Assistant de liste'),
-      description: tr('Dans une liste, on décrit ce qu’on veut y mettre et '
-          'l’assistant propose les titres. Sans rien régler, il passe par un '
-          'service sans clé, limité ; la clé gratuite d’un autre service '
-          'lève ces limites.'),
+      title: tr('Assistant IA'),
+      description: tr('On décrit ce qu’on veut, une liste à composer ou quoi '
+          'regarder, et l’assistant propose les titres. Plusieurs services '
+          'peuvent lui répondre : classez-les, le suivant prend le relais '
+          'quand le premier atteint son quota.'),
       children: [
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
         if (!_supported)
@@ -261,12 +277,21 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
               'liste. Mettez-le à jour.')),
         if (_supported && settings == null && _error == null)
           const SettingsLoading(),
-        if (settings != null) ...[
+        if (settings != null)
           SettingsGroup(
-            title: tr('Assistant de liste'),
+            icon: Icons.auto_awesome_rounded,
+            title: tr('Assistant IA'),
+            trailing: _state(settings),
+            footer: tr('Ce qui sort du serveur : la demande tapée ; pour une '
+                'liste, son nom, ses catégories et ses titres ; pour une '
+                'recommandation, des titres de la bibliothèque et, si le '
+                'compte le laisse coché, les derniers titres qu’il a '
+                'terminés. Jamais les noms des comptes ni les fichiers. Un '
+                'administrateur peut toujours ouvrir l’assistant ; chacun ne '
+                'l’utilise que dans les listes qu’il peut remplir.'),
             children: [
               SettingsSwitchTile(
-                icon: Icons.auto_awesome_rounded,
+                icon: Icons.power_settings_new_rounded,
                 title: tr('Activer l’assistant de liste'),
                 subtitle: !settings.enabled
                     ? tr('Le bouton « Assistant » n’apparaît ni dans les '
@@ -280,103 +305,43 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
                 onChanged: (value) => _write((api) =>
                     api.updateServerSettings(listAssistantEnabled: value)),
               ),
-            ],
-          ),
-          SettingsGroup(
-            title: tr('Service'),
-            footer: tr('Ce qui sort du serveur : la demande tapée ; pour une '
-                'liste, son nom, ses catégories et ses titres ; pour une '
-                'recommandation, des titres de la bibliothèque et, si le '
-                'compte le laisse coché, les derniers titres qu’il a '
-                'terminés. Jamais les noms des comptes ni les fichiers. '
-                'Changer de service efface la clé du précédent.'),
-            padded: true,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: SettingsSegmented<ListAssistantProvider>(
-                      value: _provider,
-                      options: [
-                        for (final p in ListAssistantProvider.values)
-                          (p, p.label),
-                      ],
-                      onChanged: _saving || _testing ? null : _pickProvider,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _providerNote(_provider),
-                    style: const TextStyle(
-                      fontSize: AppType.subhead,
-                      height: 1.4,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  if (_provider.keysPage case final keysPage?) ...[
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      tr('Créer une clé : {0}', [keysPage]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      settings.ranked
+                          ? tr('Les services sont essayés dans cet ordre. '
+                              'Quand l’un atteint son quota, le suivant '
+                              'prend le relais ; le premier revient dès que '
+                              'son quota se libère.')
+                          : tr('Ce serveur n’utilise qu’un service à la '
+                              'fois. Mettez-le à jour pour en classer '
+                              'plusieurs et les enchaîner.'),
                       style: const TextStyle(
                         fontSize: AppType.subhead,
+                        height: 1.4,
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    IntegrationKeyField(
-                      controller: _key,
-                      label: tr('Clé d’API'),
-                      configured:
-                          settings.apiKeySet && settings.provider == _provider,
-                      hint: settings.provider == _provider
-                          ? settings.apiKeyHint
-                          : null,
-                    ),
-                  ],
-                  if (_models.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    DropdownMenu<String>(
-                      key: ValueKey('${_provider.wire}:${_models.length}'),
-                      initialSelection:
-                          _models.contains(_model) ? _model : null,
-                      label: Text(tr('Modèle')),
-                      leadingIcon: const Icon(Icons.memory_rounded),
-                      expandedInsets: EdgeInsets.zero,
-                      onSelected: (value) {
-                        if (value != null) setState(() => _model = value);
-                      },
-                      dropdownMenuEntries: [
-                        for (final model in _models)
-                          DropdownMenuEntry(value: model, label: model),
-                      ],
+                    ListAssistantRanking(
+                      services: settings.services,
+                      status: _status,
+                      statusAt: _statusAt,
+                      canRank: settings.ranked,
+                      busy: _saving,
+                      onReorder: _reorder,
+                      onEnable: _enable,
+                      onTest: _test,
+                      onSave: _saveService,
+                      onClearKey: _clearKey,
+                      onRestOver: _refreshStatus,
                     ),
                   ],
-                  const SizedBox(height: 14),
-                  if (_result != null)
-                    SettingsBanner(
-                      _resultText(_result!),
-                      tone: _result!.ok ? BannerTone.success : BannerTone.error,
-                    ),
-                  IntegrationActions(
-                    saving: _saving || _testing,
-                    testing: _testing,
-                    onTest: _test,
-                    onSave: _saveService,
-                    onClear: settings.apiKeySet && !_provider.keyless
-                        ? _clearKey
-                        : null,
-                  ),
-                ],
+                ),
               ),
-            ],
-          ),
-          SettingsGroup(
-            title: tr('Qui peut l’utiliser'),
-            footer: tr('Un administrateur peut toujours l’ouvrir. Chacun ne '
-                'l’utilise que dans les listes qu’il peut remplir.'),
-            children: [
               SettingsChoiceTile<ListAssistantAudience>(
                 icon: Icons.group_rounded,
                 title: tr('Ouvert à'),
@@ -410,7 +375,6 @@ class _ListAssistantPageState extends State<ListAssistantPage> {
               ),
             ],
           ),
-        ],
       ],
     );
   }

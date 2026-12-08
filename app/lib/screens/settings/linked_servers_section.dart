@@ -138,13 +138,15 @@ class _LinkedServersSectionState extends State<LinkedServersSection> {
   Widget build(BuildContext context) {
     if (_loading) {
       return SettingsGroup(
-        title: tr('Serveurs'),
+        icon: Icons.link_rounded,
+        title: tr('Serveurs liés'),
         padded: true,
         children: const [SettingsLoading()],
       );
     }
     return SettingsGroup(
-      title: tr('Serveurs'),
+      icon: Icons.link_rounded,
+      title: tr('Serveurs liés'),
       trailing: IconButton(
         tooltip: tr('Actualiser'),
         icon: const Icon(AppIcons.refresh, size: 18),

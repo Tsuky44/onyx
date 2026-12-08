@@ -57,6 +57,8 @@ répondu. Changer de service effaçait en plus la clé de l'ancien.
    premier qui sera libre. La demande ne compte pas dans la limite par personne.
 7. **Chaque service compte ses demandes du jour** (`list_assistant_provider_usage`), même refusées
    : c'est ce que son quota compte. Le test d'un service compte aussi, et met à jour son état.
+   Chaque réponse compte aussi dans le total de son modèle depuis toujours
+   (`list_assistant_model_usage`, migration 43), que l'administrateur lit à côté du service.
 8. **L'état en direct** : `GET /api/settings/list-assistant/status` (manage_settings) dit pour
    chaque service, dans l'ordre, s'il répond en ce moment, est prêt, se repose (pourquoi et pour
    combien de secondes), n'a pas de clé ou est éteint, et ses demandes du jour. Elle ne coûte
@@ -76,3 +78,10 @@ répondu. Changer de service effaçait en plus la clé de l'ancien.
   s'il est encore à son quota.
 - La clé de chaque service reste un secret : jamais rendue, seulement ses quatre derniers
   caractères.
+- Dans l'app, la carte « Assistant IA » de la page Serveur montre le service principal en grand
+  et ses relais en file (`settings/widgets/list_assistant_ranking.dart`). L'app envoie toujours le
+  classement entier : le serveur range les services dans l'ordre reçu, n'en envoyer qu'un le
+  ferait passer en tête. Un service sans clé ou éteint garde sa place dans cet ordre, pour
+  retrouver son rang le jour où il est réglé.
+- L'état en direct ne se relit que tant que la carte est vue (`OnScreenState`), toutes les huit
+  secondes ; un repos se décompte à l'écran entre deux lectures.

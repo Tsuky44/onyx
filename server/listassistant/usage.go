@@ -91,6 +91,47 @@ func (u *Usage) CountProvider(providerID string) error {
 	return nil
 }
 
+// CountAnswer compte une réponse d'un modèle, pour son total depuis toujours.
+func (u *Usage) CountAnswer(providerID, model string) error {
+	_, err := u.db.Exec(`
+		INSERT INTO list_assistant_model_usage (provider, model, answers) VALUES (?, ?, 1)
+		ON CONFLICT(provider, model) DO UPDATE SET answers = answers + 1`, providerID, model)
+	if err != nil {
+		return fmt.Errorf("count list assistant answer: %w", err)
+	}
+	return nil
+}
+
+// ModelTotal est le total des réponses d'un modèle.
+type ModelTotal struct {
+	Model   string
+	Answers int
+}
+
+// ModelTotals rend, par service, les réponses de chacun de ses modèles depuis
+// toujours, du plus utilisé au moins utilisé.
+func (u *Usage) ModelTotals() (map[string][]ModelTotal, error) {
+	rows, err := u.db.Query(`SELECT provider, model, answers FROM list_assistant_model_usage
+		ORDER BY provider, answers DESC, model`)
+	if err != nil {
+		return nil, fmt.Errorf("read list assistant model totals: %w", err)
+	}
+	defer rows.Close()
+	totals := map[string][]ModelTotal{}
+	for rows.Next() {
+		var id string
+		var t ModelTotal
+		if err := rows.Scan(&id, &t.Model, &t.Answers); err != nil {
+			return nil, fmt.Errorf("read list assistant model totals: %w", err)
+		}
+		totals[id] = append(totals[id], t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read list assistant model totals: %w", err)
+	}
+	return totals, nil
+}
+
 // ProviderCounts dit combien de demandes chaque service a reçues aujourd'hui.
 func (u *Usage) ProviderCounts() (map[string]int, error) {
 	rows, err := u.db.Query(`SELECT provider, requests FROM list_assistant_provider_usage WHERE day = ?`, u.day())

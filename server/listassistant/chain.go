@@ -162,6 +162,9 @@ type Chain struct {
 	// OnAttempt, quand il est là, compte chaque demande qui part chez un
 	// service, même refusée : c'est ce que son quota compte.
 	OnAttempt func(Client)
+	// OnAnswer, quand il est là, compte la réponse du service qui a servi la
+	// demande : le total de chaque modèle.
+	OnAnswer func(Client)
 }
 
 // Do passe call au premier service qui n'est pas au repos, puis au suivant
@@ -194,6 +197,9 @@ func (ch Chain) Do(ctx context.Context, call func(context.Context, Client) error
 		cancel()
 		if err == nil {
 			ch.Health.Record(client, nil)
+			if ch.OnAnswer != nil {
+				ch.OnAnswer(client)
+			}
 			return client, nil
 		}
 		if ctx.Err() != nil {

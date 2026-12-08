@@ -4071,4 +4071,80 @@ const Map<String, String> kEnglish = <String, String>{
   'Le téléviseur n’arrive pas à lire ce flux. Vérifiez qu’il joint le serveur à la même adresse que ce téléphone.': 'The TV cannot play this stream. Check that it reaches the server at the same address as this phone.',
   'Lecture terminée.': 'Playback finished.',
   'Arrêter la diffusion': 'Stop casting',
+  'Éteint':
+      'Off',
+  'À régler':
+      'Needs setup',
+  'Assistant IA':
+      'AI assistant',
+  'On décrit ce qu’on veut, une liste à composer ou quoi regarder, et l’assistant propose les titres. Plusieurs services peuvent lui répondre : classez-les, le suivant prend le relais quand le premier atteint son quota.':
+      'You describe what you want, a list to build or something to watch, and the assistant suggests the titles. Several services can answer it: rank them, and the next one takes over when the first reaches its quota.',
+  'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Un administrateur peut toujours ouvrir l’assistant ; chacun ne l’utilise que dans les listes qu’il peut remplir.':
+      'What leaves the server: the typed request; for a list, its name, its categories and its titles; for a recommendation, titles from the library and, if the account leaves it ticked, the last titles it finished. Never account names or files. An administrator can always open the assistant; everyone only uses it in the lists they can fill.',
+  'Les services sont essayés dans cet ordre. Quand l’un atteint son quota, le suivant prend le relais ; le premier revient dès que son quota se libère.':
+      'Services are tried in this order. When one reaches its quota, the next takes over; the first comes back as soon as its quota frees up.',
+  'Ce serveur n’utilise qu’un service à la fois. Mettez-le à jour pour en classer plusieurs et les enchaîner.':
+      'This server only uses one service at a time. Update it to rank several and chain them.',
+  'Ce que le serveur règle pour tous ses comptes : les services et API d’un côté, les comptes et l’administration de l’autre.':
+      'What the server sets for all its accounts: services and APIs on one side, accounts and administration on the other.',
+  'Services et API':
+      'Services and APIs',
+  'Comptes et administration':
+      'Accounts and administration',
+  'Services, assistant, sécurité, journaux, message à tous, serveurs liés':
+      'Services, assistant, security, logs, message to everyone, linked servers',
+  'Glisser pour reclasser':
+      'Drag to reorder',
+  'Utiliser ce service':
+      'Use this service',
+  'Monter dans le classement':
+      'Move up in the ranking',
+  'Descendre dans le classement':
+      'Move down in the ranking',
+  'Service principal':
+      'Main service',
+  'Aucun service ne peut répondre : réglez-en un ci-dessous, ou rallumez celui qui répond sans clé.':
+      'No service can answer: set one up below, or turn the keyless one back on.',
+  'Relais, dans l’ordre · glissez la poignée pour reclasser':
+      'Fallbacks, in order · drag the handle to reorder',
+  'Relais, dans l’ordre':
+      'Fallbacks, in order',
+  'Sans clé ou éteints, donc ignorés':
+      'No key or turned off, so skipped',
+  'Rétablir l’ordre conseillé':
+      'Restore the recommended order',
+  'Sans clé':
+      'No key',
+  'Modèle à choisir':
+      'Model to choose',
+  'Clé gratuite à créer':
+      'Free key to create',
+  'En service':
+      'In use',
+  'Quota atteint · reprise dans {0}':
+      'Quota reached · back in {0}',
+  'Pause entre deux réponses · {0}':
+      'Pause between two answers · {0}',
+  'Clé refusée':
+      'Key rejected',
+  'Modèle refusé':
+      'Model rejected',
+  'Injoignable · nouvel essai dans {0}':
+      'Unreachable · retrying in {0}',
+  'Depuis toujours':
+      'All time',
+  'Dernière réponse':
+      'Last answer',
+  'aucune depuis le démarrage':
+      'none since startup',
+  'Réponses par modèle':
+      'Answers per model',
+  '{0} réponse':
+      '{0} answer',
+  '{0} réponses':
+      '{0} answers',
+  '{0} demande':
+      '{0} request',
+  '{0} demandes':
+      '{0} requests',
 };

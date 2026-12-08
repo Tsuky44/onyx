@@ -84,6 +84,7 @@ class _OtpPolicyGroupState extends State<OtpPolicyGroup> {
   Widget build(BuildContext context) {
     final policy = _policy;
     return SettingsGroup(
+      icon: Icons.verified_user_outlined,
       title: tr('Validation en deux étapes'),
       footer:
           tr('Une obligation s’applique à la connexion suivante de chaque '

@@ -155,6 +155,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
         if (settings == null && _error == null) const SettingsLoading(),
         if (settings != null) ...[
           SettingsGroup(
+            icon: Icons.movie_outlined,
             title: tr('The Movie Database (TMDB)'),
             trailing: _status(settings.tmdbApiKeySet),
             footer: tr('Sert à identifier les fichiers, récupérer affiches, '
@@ -166,6 +167,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
             ],
           ),
           SettingsGroup(
+            icon: Icons.photo_outlined,
             title: tr('Fanart.tv'),
             trailing: _status(settings.fanartApiKeySet),
             footer: tr('Facultatif. Ajoute les affiches de Fanart.tv à celles '
@@ -195,6 +197,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
             ],
           ),
           SettingsGroup(
+            icon: Icons.inbox_outlined,
             title: tr('Service de demandes'),
             trailing: _status(
                 settings.mediaHubUrl.isNotEmpty && settings.mediaHubApiKeySet),

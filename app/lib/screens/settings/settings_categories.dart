@@ -276,7 +276,8 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
         id: SettingsSections.server,
         label: tr('Serveur'),
         icon: Icons.settings_applications_rounded,
-        hint: tr('Services, sécurité, journaux, message à tous, serveurs liés'),
+        hint: tr('Services, assistant, sécurité, journaux, message à tous, '
+            'serveurs liés'),
         admin: true,
         // Une seule page de cartes, sans onglets (ADR
         // 2026-12-02-tsuky-administration-pleine-largeur).
@@ -285,7 +286,7 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
           SettingsSections.security: tr('Sécurité'),
           SettingsSections.serverLogs: tr('Journaux'),
           SettingsSections.announcement: tr('Message à tous'),
-          SettingsSections.listAssistant: tr('Assistant de liste'),
+          SettingsSections.listAssistant: tr('Assistant IA'),
           SettingsSections.linkedServers: tr('Serveurs liés'),
         },
         sections: [

@@ -99,8 +99,15 @@ func TestTheAssistantFallsBackWhenTheBestIsAtItsQuotaThenReturnsToIt(t *testing.
 	if hosts := world.hostsSince(before); len(hosts) != 1 || hosts[0] != "api.groq.com" {
 		t.Fatalf("retour au meilleur : %v", hosts)
 	}
-	if status := assistantStatus(t); status.Active != "groq" || status.Services[0].LastAnswerAt == "" {
+	status = assistantStatus(t)
+	if status.Active != "groq" || status.Services[0].LastAnswerAt == "" {
 		t.Fatalf("état après le retour = %+v", status)
+	}
+	// Le total compte les réponses de chaque modèle, pas les refus.
+	groq, gemini := status.Services[0], status.Services[1]
+	if groq.AnswersTotal != 1 || gemini.AnswersTotal != 2 || len(gemini.Models) != 1 ||
+		gemini.Models[0].Model != "gemini-2.5-flash" || gemini.Models[0].Answers != 2 {
+		t.Fatalf("totaux par modèle : Groq %+v, Gemini %+v", groq, gemini)
 	}
 }
 

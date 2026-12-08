@@ -8,6 +8,13 @@
       "reason": "reason-value",
       "retry_after_seconds": 1,
       "requests_today": 2,
+      "answers_total": 3,
+      "models": [
+        {
+          "model": "model-value",
+          "answers": 4
+        }
+      ],
       "last_answer_at": "last_answer_at-value"
     }
   ]

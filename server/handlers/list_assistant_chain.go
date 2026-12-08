@@ -45,6 +45,11 @@ func listAssistantChain(settings config.ListAssistant) listassistant.Chain {
 				log.Printf("list assistant: %v", err)
 			}
 		},
+		OnAnswer: func(c listassistant.Client) {
+			if err := usage.CountAnswer(c.Provider.ID, c.Model); err != nil {
+				log.Printf("list assistant: %v", err)
+			}
+		},
 	}
 }
 
@@ -67,26 +72,50 @@ const (
 
 // GetListAssistantStatus dit où en est chaque service, dans l'ordre du
 // classement (GET /api/settings/list-assistant/status) : celui qui répond en
-// ce moment, ceux qui se reposent et jusqu'à quand, et combien de demandes
-// chacun a reçues aujourd'hui. L'app la relit pendant que la page est
-// ouverte. Elle ne coûte aucune demande aux services.
+// ce moment, ceux qui se reposent et jusqu'à quand, combien de demandes
+// chacun a reçues aujourd'hui et combien de réponses chacun de ses modèles a
+// données depuis toujours. L'app la relit pendant que la page est ouverte.
+// Elle ne coûte aucune demande aux services.
 func GetListAssistantStatus(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, _ int) {
-	counts, err := listAssistantUsage().ProviderCounts()
+	usage := listAssistantUsage()
+	counts, err := usage.ProviderCounts()
 	if err != nil {
 		log.Printf("GetListAssistantStatus: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
-	writeWatchListJSON(w, http.StatusOK, listAssistantStatus(config.ListAssistantSettings(), listAssistantHealth, counts, listAssistantHealth.Now()))
+	totals, err := usage.ModelTotals()
+	if err != nil {
+		log.Printf("GetListAssistantStatus: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
+	writeWatchListJSON(w, http.StatusOK, listAssistantStatus(config.ListAssistantSettings(), listAssistantHealth,
+		assistantUsageCounts{today: counts, totals: totals}, listAssistantHealth.Now()))
+}
+
+// assistantUsageCounts : les demandes du jour par service, et les réponses de
+// chaque modèle depuis toujours.
+type assistantUsageCounts struct {
+	today  map[string]int
+	totals map[string][]listassistant.ModelTotal
 }
 
 func listAssistantStatus(settings config.ListAssistant, health *listassistant.Health,
-	counts map[string]int, now time.Time) models.ListAssistantStatus {
+	counts assistantUsageCounts, now time.Time) models.ListAssistantStatus {
 	status := models.ListAssistantStatus{Enabled: settings.Enabled, Services: []models.ListAssistantServiceStatus{}}
 	for _, s := range settings.Services {
 		provider, _ := listassistant.ParseProvider(s.Provider)
 		client := listassistant.Client{Provider: provider, Key: s.APIKey, Model: s.Model}
-		out := models.ListAssistantServiceStatus{Provider: s.Provider, RequestsToday: counts[s.Provider]}
+		out := models.ListAssistantServiceStatus{
+			Provider:      s.Provider,
+			RequestsToday: counts.today[s.Provider],
+			Models:        []models.ListAssistantModelUsage{},
+		}
+		for _, t := range counts.totals[s.Provider] {
+			out.AnswersTotal += t.Answers
+			out.Models = append(out.Models, models.ListAssistantModelUsage{Model: t.Model, Answers: t.Answers})
+		}
 		if used := health.LastUsed(client); !used.IsZero() {
 			out.LastAnswerAt = used.UTC().Format(time.RFC3339)
 		}

@@ -639,7 +639,9 @@ fois les titres cochés, qui écrit.
   dans l'ordre du classement (ADR `2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services`) :
   `{ "enabled", "active": "groq", "services": [{ "provider", "state":
   "active"|"ready"|"resting"|"no_key"|"disabled", "reason": "quota"|"spacing"|"refused"|"model"|"unreachable",
-  "retry_after_seconds", "requests_today", "last_answer_at" }] }`. Ne coûte aucune demande.
+  "retry_after_seconds", "requests_today", "answers_total", "models": [{ "model", "answers" }],
+  "last_answer_at" }] }`. `answers_total` et `models` : les réponses depuis toujours, par modèle
+  (migration 43). Ne coûte aucune demande.
 
 Réglages, dans `GET/PUT /api/settings` (`manage_settings`) : `list_assistant_enabled`,
 `list_assistant_services`, le classement du meilleur au dernier recours. En lecture :

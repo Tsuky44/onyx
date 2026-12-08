@@ -1086,6 +1086,22 @@ var migrations = []migration{
 		},
 		run: migrateListAssistantServices,
 	},
+	{
+		id:   43,
+		name: "list assistant model totals",
+		// Voir l'ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services.
+		// Les réponses de chaque modèle depuis toujours, que l'administrateur
+		// lit à côté de chaque service. model est vide pour un service sans
+		// choix de modèle (Pollinations).
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS list_assistant_model_usage (
+				provider TEXT NOT NULL,
+				model TEXT NOT NULL,
+				answers INTEGER NOT NULL DEFAULT 0,
+				PRIMARY KEY (provider, model)
+			);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

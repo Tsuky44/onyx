@@ -126,6 +126,7 @@ class _ServerLogsPageState extends State<ServerLogsPage> {
           'comprendre une panne, quel que soit l’appareil qui lisait.'),
       children: [
         SettingsGroup(
+          icon: Icons.receipt_long_rounded,
           title: tr('Journaux des lectures'),
           footer: tr('Chaque lecture envoie son journal et ses mesures en '
               'se terminant, et le serveur garde ceux des dix '

@@ -64,6 +64,13 @@ type ListAssistantStatus struct {
 	Services []ListAssistantServiceStatus `json:"services"`
 }
 
+// ListAssistantModelUsage est le total des réponses d'un modèle. Model est
+// vide pour un service sans choix de modèle.
+type ListAssistantModelUsage struct {
+	Model   string `json:"model"`
+	Answers int    `json:"answers"`
+}
+
 // ListAssistantServiceStatus est l'état d'un service.
 type ListAssistantServiceStatus struct {
 	Provider string `json:"provider"`
@@ -74,6 +81,10 @@ type ListAssistantServiceStatus struct {
 	Reason            string `json:"reason,omitempty"`
 	RetryAfterSeconds int    `json:"retry_after_seconds,omitempty"`
 	RequestsToday     int    `json:"requests_today"`
+	// AnswersTotal : ses réponses depuis toujours, tous modèles confondus ;
+	// Models : le détail par modèle, du plus utilisé au moins utilisé.
+	AnswersTotal int                       `json:"answers_total"`
+	Models       []ListAssistantModelUsage `json:"models"`
 	// LastAnswerAt : sa dernière réponse depuis le démarrage du serveur
 	// (RFC 3339), vide s'il n'a pas répondu.
 	LastAnswerAt string `json:"last_answer_at,omitempty"`
