@@ -14,7 +14,10 @@ var (
 	x264      = EncoderCandidate{Name: "libx264", Codec: "h264"}
 	x265      = EncoderCandidate{Name: "libx265", Codec: "hevc"}
 	vaapiH264 = EncoderCandidate{Name: "h264_vaapi", Codec: "h264", Hardware: true, Surface: "vaapi", Upload: true}
-	nvenc     = EncoderCandidate{Name: "h264_nvenc", Codec: "h264", Hardware: true}
+	// La surface `cuda`, comme candidateOf la donne en prod : sans elle, ce
+	// faux NVENC ne prenait jamais la chaîne CUDA, et les tests ne voyaient pas
+	// que sa recette disparaissait faute de coût de mise à l'échelle.
+	nvenc = EncoderCandidate{Name: "h264_nvenc", Codec: "h264", Hardware: true, Surface: "cuda"}
 )
 
 type costTable map[string]Cost
