@@ -186,7 +186,7 @@ class TizenPlaybackSession implements PlaybackSession {
     if (av == null) {
       _emitFailure(
         PlaybackFailureKind.unknown,
-        'webapis.avplay introuvable à l’ouverture',
+        'AVPlay: webapis.avplay unavailable on open',
       );
       return;
     }
