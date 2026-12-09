@@ -93,3 +93,17 @@ terminé un épisode (une série), sur tout l'historique, que l'historique soit 
 sort du serveur pour cela. `already_seen` compte les titres écartés, et l'app le dit sous les
 affiches. Un titre absent du serveur n'est pas filtré : le serveur ne sait pas s'il a été vu
 ailleurs.
+
+## Révision du 2026-12-09 : le modèle ne repart plus de ce qui a été vu
+
+Vu sur un appareil : « une série que je n'ai jamais regardée » rendait deux fois « Tu as déjà vu
+tout ce que j'ai trouvé ». Trois causes, trois corrections :
+
+- La liste du serveur donnée au modèle citait aussi ce qui avait été vu, et la consigne lui dit d'en
+  partir : elle ne cite plus que les titres que le compte n'a pas vus (comparés par identifiant
+  TMDB, une autre copie d'un titre vu compte comme vue).
+- Le tour renvoyé au modèle (`context`) citait toute sa proposition, titres écartés compris, et la
+  consigne lui dit de « redonner la proposition entière » : il ne cite plus que ce que la personne a
+  reçu.
+- Quand tout est écarté, le serveur relance le modèle une fois en nommant les titres vus, dans la
+  même demande du jour. `already_seen` compte chaque titre vu une fois.

@@ -72,16 +72,18 @@ Réponds uniquement par un objet JSON, sans texte autour, de cette forme :
 		sb.WriteString(strings.Join(b.Watched, " ; "))
 		sb.WriteString(".")
 	}
+	// Library ne cite que ce qu'elle n'a pas vu : le reste du serveur, elle
+	// l'a regardé, et le serveur l'écarterait de la réponse.
 	switch {
 	case len(b.Library) == 0:
 	case b.LibraryComplete:
-		sb.WriteString("\n\nSon serveur a exactement ces titres : ")
+		sb.WriteString("\n\nSur son serveur, voici exactement les titres qu'elle n'a pas encore vus : ")
 		sb.WriteString(strings.Join(b.Library, " ; "))
-		sb.WriteString(`. Quand "scope" vaut "server", ne propose que des titres de cette liste.`)
+		sb.WriteString(`. Les autres titres du serveur, elle les a déjà vus : ne les propose pas. Quand "scope" vaut "server", ne propose que des titres de cette liste.`)
 	default:
-		sb.WriteString("\n\nSon serveur a beaucoup de titres, dont : ")
+		sb.WriteString("\n\nSon serveur a beaucoup de titres ; parmi ceux qu'elle n'a pas encore vus : ")
 		sb.WriteString(strings.Join(b.Library, " ; "))
-		sb.WriteString(`. Quand "scope" vaut "server", propose des œuvres connues qui répondent à la demande, celles de cette liste d'abord : le serveur ne gardera que celles qu'il a.`)
+		sb.WriteString(`. Quand "scope" vaut "server", propose des œuvres connues qui répondent à la demande, celles de cette liste d'abord : le serveur ne gardera que celles qu'il a et qu'elle n'a pas vues.`)
 	}
 	if b.ServerOnly {
 		sb.WriteString(`
@@ -142,6 +144,36 @@ func (c Client) Recommend(ctx context.Context, brief RecommendBrief, history []M
 		draft.Sections[i].Titles = titles
 	}
 	return draft, nil
+}
+
+// ShownContext rend, sous la forme d'une recommandation, ce que la personne a
+// vraiment reçu : les titres que le serveur a gardés. Le tour renvoyé au
+// modèle à la demande suivante ne cite donc pas ce qu'il a écarté, sans quoi
+// le modèle, qui « redonne la proposition entière », le reproposait.
+func ShownContext(reply, scope string, titles []Title) string {
+	flat := Draft{Reply: reply, Scope: scope, Titles: []DraftTitle{}}
+	for _, t := range titles {
+		kind := "movie"
+		if t.MediaType == "show" {
+			kind = "tv"
+		}
+		var y year
+		if len(t.ReleaseDate) >= 4 {
+			if n, err := strconv.Atoi(t.ReleaseDate[:4]); err == nil {
+				y = year(n)
+			}
+		}
+		flat.Titles = append(flat.Titles, DraftTitle{Title: t.Title, Year: y, Kind: kind})
+	}
+	return flat.Context()
+}
+
+// AlreadySeenRetry est la demande faite au modèle quand le serveur a écarté
+// toute sa proposition : elle nomme ce qui a été vu, pour qu'il cherche ailleurs.
+func AlreadySeenRetry(seen []string) Message {
+	return Message{Role: "user", Content: "J'ai déjà vu tout ce que tu proposes (" +
+		strings.Join(seen, " ; ") + "). Propose d'autres titres, que je n'ai jamais vus, " +
+		"qui répondent toujours à ma demande."}
 }
 
 // RecommendContext rend la proposition sous la forme que le modèle doit
