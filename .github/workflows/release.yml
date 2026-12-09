@@ -555,6 +555,8 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_DISTRIBUTION_CERT_P12: ${{ secrets.APPLE_DISTRIBUTION_CERT_P12 }}
+      APPLE_DISTRIBUTION_CERT_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERT_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
 
@@ -577,6 +579,19 @@ jobs:
 
       - name: flutter-tvos precache
         run: flutter-tvos precache
+
+      # flutter-tvos (>= 3.50) livre son moteur sans signature : sans certificat
+      # Apple Distribution dans le trousseau, Apple rejette la soumission
+      # App Store avec ITMS-91065 sur Frameworks/Flutter.framework/Flutter.
+      - name: Installer le certificat Apple Distribution
+        run: |
+          set -euo pipefail
+          if [ -n "$APPLE_DISTRIBUTION_CERT_P12" ] && [ -n "$APPLE_DISTRIBUTION_CERT_PASSWORD" ]; then
+            bash scripts/ci/apple-signing-keychain.sh install
+          else
+            echo "::warning::APPLE_DISTRIBUTION_CERT_P12 absent — Flutter.xcframework ne sera pas signe (l'IPA non signe reste valide, mais une soumission App Store sera rejetee par ITMS-91065). Voir docs/release-ci.md."
+            echo "TVOS_ENGINE_SKIP_SIGNING=1" >> "$GITHUB_ENV"
+          fi
 
       # Ce tag de flutter-tvos n'a pas de --no-codesign : il passe toujours a
       # xcodebuild l'equipe du projet et -allowProvisioningUpdates, ce qui
@@ -632,6 +647,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Verifier la signature de Flutter.xcframework
+        if: env.ASC_KEY_ID != '' && env.APPLE_DISTRIBUTION_CERT_P12 != '' && env.APPLE_DISTRIBUTION_CERT_PASSWORD != ''
+        run: bash scripts/ci/apple-signing-keychain.sh verify-engine "$RUNNER_TEMP/flutter-tvos" app/tvos
+
       # flutter-tvos ne sait pas archiver : on archive le projet Xcode que son
       # build vient de preparer (Generated.xcconfig porte deja version et
       # numero de build), toujours sans signature, par le meme xcconfig.
@@ -662,6 +681,10 @@ jobs:
             echo "TestFlight Apple TV : envoi en ECHEC." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+      - name: Nettoyer le trousseau de signature
+        if: always()
+        run: bash scripts/ci/apple-signing-keychain.sh cleanup
 
   # ---------------------------------------------------------------------------
   # Windows — EXE (installeur Inno Setup) + ZIP portable

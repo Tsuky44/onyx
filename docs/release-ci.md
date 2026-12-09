@@ -193,6 +193,27 @@ keyAlias=onyx
 keyPassword=...
 ```
 
+### Signature du moteur Apple TV (ITMS-91065)
+
+Apple classe `Flutter.framework` parmi les SDK tiers exigeant une signature
+d'origine présente sur `Flutter.xcframework` **avant** `xcodebuild archive`.
+Sur iOS, le SDK officiel livre un moteur déjà signé par Google. Sur Apple TV,
+`flutter-tvos` (≥ 3.50) distribue son moteur sans signature et le signe sur la
+machine de build avec le certificat `Apple Distribution` du trousseau
+(`scripts/ci/apple-signing-keychain.sh`). Sans ces secrets, l'IPA non signé
+reste généré dans `release.yml`, mais une soumission App Store Connect /
+TestFlight externe est rejetée par Apple avec `ITMS-91065` (et `tvos.yml`
+échoue dès le démarrage).
+
+| Secret | Valeur |
+|---|---|
+| `APPLE_DISTRIBUTION_CERT_P12` | certificat `Apple Distribution` + clé privée au format `.p12`, encodé en base64 |
+| `APPLE_DISTRIBUTION_CERT_PASSWORD` | mot de passe du fichier `.p12` |
+
+Les profils de provisionnement n'ont pas à être ajoutés en secret : l'export
+TestFlight (`scripts/ci/testflight-upload.sh`) continue de passer par la clé API
+App Store Connect (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`).
+
 ### ghcr.io
 
 Rien à faire. Le `GITHUB_TOKEN` du run suffit grâce à `permissions: packages:

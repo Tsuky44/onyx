@@ -71,6 +71,8 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_DISTRIBUTION_CERT_P12: ${{ secrets.APPLE_DISTRIBUTION_CERT_P12 }}
+      APPLE_DISTRIBUTION_CERT_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERT_PASSWORD }}
     steps:
       # Historique complet : sans les tags, impossible de trouver la derniere
       # version publiee.
@@ -78,12 +80,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Sans la cle App Store Connect, ce workflow n'a rien a livrer : il le
-      # dit tout de suite au lieu de construire vingt minutes pour rien.
-      - name: Cle App Store Connect
+      # Sans la cle App Store Connect ni le certificat Apple Distribution, ce
+      # workflow echouerait ou serait rejete par Apple (ITMS-91065) : on le dit
+      # tout de suite au lieu de construire vingt minutes pour rien.
+      - name: Secrets Apple requis
         run: |
           if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
             echo "::error::Secrets ASC_KEY_ID, ASC_ISSUER_ID et ASC_KEY_P8 requis pour TestFlight."
+            exit 1
+          fi
+          if [ -z "$APPLE_DISTRIBUTION_CERT_P12" ] || [ -z "$APPLE_DISTRIBUTION_CERT_PASSWORD" ]; then
+            echo "::error::Secrets APPLE_DISTRIBUTION_CERT_P12 et APPLE_DISTRIBUTION_CERT_PASSWORD requis pour signer Flutter.xcframework (ITMS-91065). Voir docs/release-ci.md."
             exit 1
           fi
 
@@ -130,6 +137,12 @@ jobs:
       - name: flutter-tvos precache
         run: flutter-tvos precache
 
+      # flutter-tvos (>= 3.50) livre son moteur sans signature : le certificat
+      # Apple Distribution dans le trousseau lui permet de signer
+      # Flutter.xcframework avant l'archivage (exige par Apple, ITMS-91065).
+      - name: Installer le certificat Apple Distribution
+        run: bash scripts/ci/apple-signing-keychain.sh install
+
       # Signature coupee par XCODE_XCCONFIG_FILE, comme dans release.yml : ce
       # tag de flutter-tvos n'a pas de --no-codesign.
       - name: Build tvOS
@@ -150,6 +163,9 @@ jobs:
           flutter-tvos build tvos --release \
             --build-name="$VERSION" \
             --build-number="$BUILD_NUMBER"
+
+      - name: Verifier la signature de Flutter.xcframework
+        run: bash scripts/ci/apple-signing-keychain.sh verify-engine "$RUNNER_TEMP/flutter-tvos" app/tvos
 
       # flutter-tvos ne sait pas archiver : on archive le projet Xcode que son
       # build vient de preparer (Generated.xcconfig porte deja version et
@@ -190,3 +206,7 @@ jobs:
           if ! bash scripts/ci/resolve-version.sh record tvos "$VERSION"; then
             echo "::warning::Version $VERSION non notee. A la main : git tag build/tvos/$VERSION && git push origin build/tvos/$VERSION. Sans ce tag, la prochaine publication globale peut reprendre ce numero et voir son envoi Apple TV refuse."
           fi
+
+      - name: Nettoyer le trousseau de signature
+        if: always()
+        run: bash scripts/ci/apple-signing-keychain.sh cleanup
