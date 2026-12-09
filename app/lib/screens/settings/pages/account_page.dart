@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../../models/server_activity.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
-import '../../../theme/app_colors.dart';
 import '../../../tv/tv_mode.dart';
 import '../user_admin_sections.dart' show promptPassword;
 import '../widgets/device_tile.dart';
@@ -188,108 +187,118 @@ class _AccountPageState extends State<AccountPage> {
     // Comme l'onglet : un téléviseur sans droit de partage n'a rien à y voir.
     final shares = p.shareMedia || !TvMode.isTv;
 
+    final devicesGroup = SettingsGroup(
+      icon: Icons.devices_rounded,
+      title: tr('Mes appareils connectés'),
+      subtitle: tr('Une session inutilisée pendant 90 jours est fermée '
+          'automatiquement.'),
+      children: [
+        if (_devicesError != null)
+          SettingsEmptyNote(_devicesError!, icon: Icons.error_outline)
+        else if (devices == null)
+          const SettingsLoading()
+        else if (devices.isEmpty)
+          SettingsEmptyNote(tr('Aucun appareil.'))
+        else ...[
+          for (final device in _shownDevices(devices))
+            DeviceTile(
+              device: device,
+              busy: _busyDevice == device.id,
+              onRevoke: device.isCurrent ? null : () => _revoke(device),
+            ),
+          if (devices.length > _devicesShown)
+            SettingsTile(
+              icon: _showAllDevices
+                  ? Icons.expand_less_rounded
+                  : Icons.expand_more_rounded,
+              title: _showAllDevices
+                  ? tr('Afficher moins')
+                  : tr('Afficher plus ({0})', [devices.length - _devicesShown]),
+              showChevron: false,
+              onTap: () => setState(() => _showAllDevices = !_showAllDevices),
+            ),
+          // En bas de la liste plutôt qu'en tête de carte : dans une colonne
+          // étroite, le bouton ne laissait plus de place au titre.
+          if (others > 0)
+            SettingsTile(
+              icon: Icons.logout_rounded,
+              title: tr('Déconnecter les autres'),
+              destructive: true,
+              showChevron: false,
+              onTap: _revokeOthers,
+            ),
+        ],
+      ],
+    );
+
     return SettingsPage(
       title: tr('Mon compte'),
       description: tr(
           'Votre profil sur {0}, ce qu’il peut faire et où il est connecté.',
           [auth.activeServer?.displayName ?? tr('ce serveur')]),
+      // Seule, hors de l'écran des paramètres, la page garde sa colonne.
       maxWidth: SettingsPage.cardsMaxWidth,
+      fill: true,
+      inlineDescription: true,
       onRefresh: _load,
       children: [
-        // Seule sur sa rangée : à côté de la carte Sécurité, elle prenait sa
-        // hauteur et restait à moitié vide.
-        const SettingsCardRow(children: [AccountProfileCard()]),
-        SettingsCardRow(flex: const [
-          2,
-          1
-        ], children: [
-          SettingsGroup(
-            icon: Icons.devices_rounded,
-            title: tr('Mes appareils connectés'),
-            subtitle: tr('Une session inutilisée pendant 90 jours est fermée '
-                'automatiquement.'),
-            trailing: others > 0
-                ? TextButton(
-                    onPressed: _revokeOthers,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    child: Text(tr('Déconnecter les autres')),
-                  )
-                : null,
-            children: [
-              if (_devicesError != null)
-                SettingsEmptyNote(_devicesError!, icon: Icons.error_outline)
-              else if (devices == null)
-                const SettingsLoading()
-              else if (devices.isEmpty)
-                SettingsEmptyNote(tr('Aucun appareil.'))
-              else ...[
-                for (final device in _shownDevices(devices))
-                  DeviceTile(
-                    device: device,
-                    busy: _busyDevice == device.id,
-                    onRevoke: device.isCurrent ? null : () => _revoke(device),
-                  ),
-                if (devices.length > _devicesShown)
+        const AccountProfileCard(),
+        // En colonnes, chaque carte à sa hauteur : les appareils, longs,
+        // ne laissent plus un vide sous la sécurité ou la synchro (ADR
+        // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+        // Repliée en deux colonnes, la troisième passe sous la première : la
+        // sécurité et la synchro, courtes, sous les appareils ; la colonne
+        // des droits, longue, reste seule.
+        SettingsCardColumns(
+          minColumnWidth: SettingsPage.userColumnMinWidth,
+          flex: const [5, 4, 4],
+          columns: [
+            [
+              devicesGroup,
+              if (shares) const AccountSharesCard(),
+            ],
+            [
+              const OtherDevicesGroup(),
+              const AccountRightsGroup(),
+              SettingsGroup(
+                icon: Icons.logout_rounded,
+                title: tr('Session'),
+                children: [
                   SettingsTile(
-                    icon: _showAllDevices
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    title: _showAllDevices
-                        ? tr('Afficher moins')
-                        : tr('Afficher plus ({0})',
-                            [devices.length - _devicesShown]),
+                    title: tr('Se déconnecter'),
+                    subtitle: tr('Fermer la session de cet appareil'),
+                    destructive: true,
                     showChevron: false,
-                    onTap: () =>
-                        setState(() => _showAllDevices = !_showAllDevices),
+                    onTap: () async {
+                      final navigator = Navigator.of(context);
+                      if (!await confirmSignOut(context) || !mounted) return;
+                      navigator.popUntil((route) => route.isFirst);
+                      await auth.logout();
+                    },
                   ),
-              ],
-            ],
-          ),
-          OtpSecurityGroup(leading: [
-            SettingsTile(
-              title: tr('Changer mon mot de passe'),
-              subtitle: tr('Vos autres appareils restent connectés.'),
-              onTap: _changePassword,
-            ),
-          ]),
-        ]),
-        SettingsCardRow(
-            flex: const [2, 1],
-            children: shares
-                ? const [AccountSharesCard(), AccountEmbyCard()]
-                : const [AccountEmbyCard(), AccountRightsGroup()]),
-        SettingsCardRow(children: [
-          if (shares) const AccountRightsGroup(),
-          const OtherDevicesGroup(),
-          SettingsGroup(
-            icon: Icons.logout_rounded,
-            title: tr('Session'),
-            children: [
-              SettingsTile(
-                title: tr('Se déconnecter'),
-                subtitle: tr('Fermer la session de cet appareil'),
-                destructive: true,
-                showChevron: false,
-                onTap: () async {
-                  final navigator = Navigator.of(context);
-                  if (!await confirmSignOut(context) || !mounted) return;
-                  navigator.popUntil((route) => route.isFirst);
-                  await auth.logout();
-                },
-              ),
-              SettingsTile(
-                title: tr('Supprimer mon compte'),
-                subtitle: tr('Effacer ce compte et ses données de ce serveur'),
-                destructive: true,
-                showChevron: false,
-                onTap: _deleteAccount,
+                  SettingsTile(
+                    title: tr('Supprimer mon compte'),
+                    subtitle:
+                        tr('Effacer ce compte et ses données de ce serveur'),
+                    destructive: true,
+                    showChevron: false,
+                    onTap: _deleteAccount,
+                  ),
+                ],
               ),
             ],
-          ),
-        ]),
+            [
+              OtpSecurityGroup(leading: [
+                SettingsTile(
+                  title: tr('Changer mon mot de passe'),
+                  subtitle: tr('Vos autres appareils restent connectés.'),
+                  onTap: _changePassword,
+                ),
+              ]),
+              const AccountEmbyCard(),
+            ],
+          ],
+        ),
       ],
     );
   }

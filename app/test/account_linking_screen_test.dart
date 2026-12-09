@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:onyx/models/server_account.dart';
 import 'package:onyx/providers/auth_provider.dart';
+import 'package:onyx/screens/settings/servers/server_detail.dart';
 import 'package:onyx/screens/settings/servers/servers_center_screen.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/server_registry.dart';
@@ -93,17 +94,27 @@ void main() {
     final api = LinkingApi(registry);
     final auth = AuthProvider(api);
     await pumpCenter(tester, api, auth);
-    await tester.tap(find.text('a.local').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Partager avec un autre de mes comptes'));
+    // Les deux fiches sont côte à côte : celle d'alice partage.
+    final sheet =
+        find.byWidgetPredicate((w) => w is ServerDetail && w.server.id == a.id);
+    await tester.tap(find.descendant(
+        of: sheet,
+        matching: find.text('Partager avec un autre de mes comptes')));
     await tester.pumpAndSettle();
     expect(find.text('Lier alice à un compte'), findsOneWidget);
     await tester.tap(find.text('bob · b.local'));
     await tester.pumpAndSettle();
     expect(registry.linkedAccounts(a.id).map((a) => a.id), contains(b.id));
-    expect(find.text('bob sur le serveur b.local'), findsOneWidget);
-    expect(find.text('En attente des administrateurs'), findsOneWidget);
-    await tester.tap(find.byTooltip('Dissocier'));
+    expect(
+        find.descendant(
+            of: sheet, matching: find.text('bob sur le serveur b.local')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: sheet, matching: find.text('En attente des administrateurs')),
+        findsOneWidget);
+    await tester
+        .tap(find.descendant(of: sheet, matching: find.byTooltip('Dissocier')));
     await tester.pumpAndSettle();
     expect(registry.linkedAccounts(a.id), hasLength(1));
     expect(tester.takeException(), isNull);
@@ -135,6 +146,8 @@ void main() {
     await pumpCenter(tester, api, auth);
     expect(find.text('À finir'), findsOneWidget);
     expect(find.text('Chez Paul'), findsOneWidget);
+    await tester.ensureVisible(find.text('Se connecter'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
     expect(find.text('http://paul.example:8080'), findsOneWidget);

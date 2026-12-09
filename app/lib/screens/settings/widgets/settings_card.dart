@@ -115,10 +115,44 @@ class SettingsCardRow extends StatelessWidget {
 /// dessous de [SettingsCardRow.minWidth], et toujours sur un téléviseur, les
 /// colonnes s'empilent l'une après l'autre, dans l'ordre de lecture.
 class SettingsCardColumns extends StatelessWidget {
-  const SettingsCardColumns({super.key, required this.columns, this.flex});
+  const SettingsCardColumns({
+    super.key,
+    required this.columns,
+    this.flex,
+    this.minColumnWidth,
+  });
 
   final List<List<Widget>> columns;
   final List<int>? flex;
+
+  /// La largeur sous laquelle une colonne n'a plus la place d'une ligne de
+  /// réglage avec sa commande. Quand toutes n'y tiennent pas côte à côte, les
+  /// colonnes se regroupent en moins de colonnes (la troisième passe sous la
+  /// première…) plutôt que de s'empiler toutes : une page de l'utilisateur
+  /// passe ainsi de trois colonnes à deux sur un écran moyen. Nul : seul
+  /// [SettingsCardRow.minWidth] décide, comme avant.
+  final double? minColumnWidth;
+
+  /// Combien de colonnes tiennent dans [width] sans que la plus étroite
+  /// passe sous [minColumnWidth] : toutes, avec leurs parts ([flex]), sinon
+  /// moins, à parts égales. Une colonne d'une part à côté d'une de deux est la
+  /// première à manquer de place.
+  static int fitting(
+    double width, {
+    required int count,
+    required List<int>? flex,
+    required double minColumnWidth,
+    required double gap,
+  }) {
+    for (var n = count; n >= 2; n--) {
+      final parts = n == count && flex != null ? flex : List.filled(n, 1);
+      final total = parts.fold<int>(0, (sum, part) => sum + part);
+      final smallest = parts.reduce((a, b) => a < b ? a : b);
+      final usable = width - gap * (n - 1);
+      if (usable * smallest / total >= minColumnWidth) return n;
+    }
+    return 1;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,16 +167,40 @@ class SettingsCardColumns extends StatelessWidget {
     final gap = SettingsDensity.gapOf(context);
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < SettingsCardRow.minWidth) return stacked();
+      var shown = columns;
+      var parts = flex;
+      final min = minColumnWidth;
+      if (min != null) {
+        final fit = fitting(
+          constraints.maxWidth,
+          count: columns.length,
+          flex: flex,
+          minColumnWidth: min,
+          gap: gap,
+        );
+        if (fit < 2) return stacked();
+        if (fit < columns.length) {
+          // Chaque colonne en trop va sous une colonne gardée, dans l'ordre :
+          // la troisième sous la première, la quatrième sous la deuxième.
+          shown = [
+            for (var i = 0; i < fit; i++)
+              [
+                for (var j = i; j < columns.length; j += fit) ...columns[j],
+              ],
+          ];
+          parts = null;
+        }
+      }
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < columns.length; i++) ...[
+          for (var i = 0; i < shown.length; i++) ...[
             if (i > 0) SizedBox(width: gap),
             Expanded(
-              flex: flex?[i] ?? 1,
+              flex: parts?[i] ?? 1,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: columns[i],
+                children: shown[i],
               ),
             ),
           ],

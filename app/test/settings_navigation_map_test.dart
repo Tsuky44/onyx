@@ -5,6 +5,9 @@ import 'package:onyx/models/server_activity.dart';
 import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/screens/settings/settings_screen.dart';
 import 'package:onyx/screens/settings/widgets/settings_ui.dart';
+import 'package:onyx/services/download_manager.dart';
+import 'package:onyx/services/download_preferences.dart';
+import 'package:onyx/services/network_status.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/tv/tv_touchpad.dart';
 import 'package:onyx/tv/tv_touchpad_pace.dart';
@@ -25,10 +28,10 @@ import 'support/tv_nav_harness.dart';
 /// hauteur du réglage d'où l'on part.
 ///
 /// Un compte membre, sans droit d'administration : la barre porte « Mon
-/// compte », « Lecture », « Cet appareil », « Téléchargements et stockage » et
-/// « Serveurs ». La carte reste sur « Lecture » et « Cet appareil » : « Mon
-/// compte » relance un sondage qui garde un minuteur après le test, et
-/// « Téléchargements et stockage » veut le gestionnaire de téléchargements.
+/// compte », « Mes stats », « Lecture », « Cet appareil » (qui porte les
+/// téléchargements) et « Serveurs ». La carte reste sur « Lecture » et « Cet
+/// appareil » : « Mon compte » relance un sondage qui garde un minuteur après
+/// le test.
 /// Parcourir la barre à la télécommande ouvre ce qu'on survole.
 
 class _FakeApi extends ApiClient {
@@ -140,6 +143,14 @@ void main() {
           providers: [
             Provider<ApiClient>.value(value: api),
             ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(api)),
+            // « Cet appareil » porte les téléchargements (ADR
+            // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+            ChangeNotifierProvider<DownloadManager>.value(
+                value: DownloadManager.instance),
+            ChangeNotifierProvider<DownloadPreferences>.value(
+                value: DownloadPreferences.instance),
+            ChangeNotifierProvider<NetworkStatus>(
+                create: (_) => NetworkStatus()),
           ],
           child: SettingsScreen(initialSection: section),
         ),
@@ -222,8 +233,7 @@ void main() {
       return nav;
     }
 
-    bool inPage() =>
-        (FocusManager.instance.primaryFocus?.rect.left ?? 0) > 260;
+    bool inPage() => (FocusManager.instance.primaryFocus?.rect.left ?? 0) > 260;
 
     testWidgets('en bas d’une page, bas reste dans la page', (tester) async {
       final nav = await onTvPage(tester);

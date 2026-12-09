@@ -11,14 +11,18 @@ bool remoteDeviceIsTv(RemoteDevice device) {
   final client = device.client;
   if (client.startsWith('Android TV') ||
       client.startsWith('tvOS') ||
-      client.startsWith('webOS')) {
+      client.startsWith('webOS') ||
+      client.startsWith('Tizen')) {
     return true;
   }
-  // Un téléviseur LG d'avant l'étiquette « webOS » s'annonçait comme le web :
-  // seul son nom pouvait le trahir.
+  // Un téléviseur LG ou Samsung d'avant l'étiquette dédiée s'annonçait comme
+  // le web : seul son nom pouvait le trahir.
   if (client.startsWith('Web')) {
     final name = device.name.toLowerCase();
-    return name.contains('lg') || name.contains('webos');
+    return name.contains('lg') ||
+        name.contains('webos') ||
+        name.contains('samsung') ||
+        name.contains('tizen');
   }
   return false;
 }

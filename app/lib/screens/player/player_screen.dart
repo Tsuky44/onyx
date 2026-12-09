@@ -596,7 +596,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           await _handleBack();
         },
         child: Scaffold(
-          backgroundColor: Colors.black,
+          backgroundColor:
+              AppPlatform.isTizen ? Colors.transparent : Colors.black,
           body: Listener(
             onPointerSignal: _handlePointerSignal,
             child: MouseRegion(

@@ -75,42 +75,12 @@ class ServerList extends StatelessWidget {
               ),
           ],
         ),
-        if (pending.isNotEmpty || elsewhere.isNotEmpty)
-          SettingsGroup(
-            title: tr('À finir'),
-            footer:
-                tr('Un administrateur du serveur doit accepter. La réponse est '
-                    'récupérée toute seule, y compris après un redémarrage de '
-                    'l’app.'),
-            children: [
-              for (final request in pending)
-                SettingsTile(
-                  icon: AppIcons.pending,
-                  iconColor: AppColors.warning,
-                  title: request.prettyHost,
-                  subtitle: tr('En attente · {0}', [request.username]),
-                  showChevron: false,
-                  trailing: IconButton(
-                    tooltip: tr('Abandonner'),
-                    icon: const Icon(AppIcons.close, size: 18),
-                    onPressed: () => onAbandon(request),
-                  ),
-                ),
-              for (final link in elsewhere)
-                SettingsTile(
-                  icon: AppIcons.link,
-                  title: link.displayName,
-                  subtitle: tr('Lié à votre compte {0}, pas encore ici',
-                      [link.remoteUsername]),
-                  onTap: () => onSignInToLinked(link),
-                  showChevron: false,
-                  trailing: TextButton(
-                    onPressed: () => onSignInToLinked(link),
-                    child: Text(tr('Se connecter')),
-                  ),
-                ),
-            ],
-          ),
+        ServersToFinish(
+          pending: pending,
+          elsewhere: elsewhere,
+          onAbandon: onAbandon,
+          onSignInToLinked: onSignInToLinked,
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.tonalIcon(
@@ -119,6 +89,63 @@ class ServerList extends StatelessWidget {
             label: Text(tr('Ajouter un serveur')),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Ce qui n'est pas encore sur cet appareil : une demande d'accès qui attend
+/// un administrateur, un compte lié qu'on n'a pas encore ouvert ici. Sous la
+/// liste d'un téléphone, sous les fiches d'un écran large.
+class ServersToFinish extends StatelessWidget {
+  const ServersToFinish({
+    super.key,
+    required this.pending,
+    required this.elsewhere,
+    required this.onAbandon,
+    required this.onSignInToLinked,
+  });
+
+  final List<PendingAccessRequest> pending;
+  final List<AccountLink> elsewhere;
+  final ValueChanged<PendingAccessRequest> onAbandon;
+  final ValueChanged<AccountLink> onSignInToLinked;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pending.isEmpty && elsewhere.isEmpty) return const SizedBox.shrink();
+    return SettingsGroup(
+      title: tr('À finir'),
+      footer: tr('Un administrateur du serveur doit accepter. La réponse est '
+          'récupérée toute seule, y compris après un redémarrage de '
+          'l’app.'),
+      children: [
+        for (final request in pending)
+          SettingsTile(
+            icon: AppIcons.pending,
+            iconColor: AppColors.warning,
+            title: request.prettyHost,
+            subtitle: tr('En attente · {0}', [request.username]),
+            showChevron: false,
+            trailing: IconButton(
+              tooltip: tr('Abandonner'),
+              icon: const Icon(AppIcons.close, size: 18),
+              onPressed: () => onAbandon(request),
+            ),
+          ),
+        for (final link in elsewhere)
+          SettingsTile(
+            icon: AppIcons.link,
+            title: link.displayName,
+            subtitle: tr('Lié à votre compte {0}, pas encore ici',
+                [link.remoteUsername]),
+            onTap: () => onSignInToLinked(link),
+            showChevron: false,
+            trailing: TextButton(
+              onPressed: () => onSignInToLinked(link),
+              child: Text(tr('Se connecter')),
+            ),
+          ),
       ],
     );
   }

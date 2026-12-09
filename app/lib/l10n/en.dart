@@ -51,6 +51,9 @@ const Map<String, String> kEnglish = <String, String>{
   'Adresse serveur introuvable ou réseau inaccessible.':
       'Server address not found or network unreachable.',
   'Affichage': 'Display',
+  'Affichage et langue': 'Display and language',
+  'Affichage, téléchargements, stockage, aide':
+      'Display, downloads, storage, help',
   'Affiche manquante': 'Missing poster',
   'Afficher': 'Show',
   'Afficher ces raccourcis': 'Show these shortcuts',
@@ -608,24 +611,15 @@ const Map<String, String> kEnglish = <String, String>{
   'Détection automatique terminée': 'Automatic detection finished',
   'Détection impossible — essayez le choix manuel TMDB':
       'Detection failed — try picking manually on TMDB',
-  'Détection terminée':
-      'Detection finished',
-  'Détruire après lecture':
-      'Destroy after viewing',
-  'Détruit après lecture':
-      'Destroyed after viewing',
-  'EN DIRECT':
-      'LIVE',
-  'CONNEXION…':
-      'CONNECTING…',
-  'CONNEXION PERDUE':
-      'CONNECTION LOST',
-  'Chargement de la vidéo':
-      'Loading video',
-  'Plus de nouvelles de cet appareil':
-      'No news from this device',
-  'à {0} min sur {1}':
-      'at {0} of {1} min',
+  'Détection terminée': 'Detection finished',
+  'Détruire après lecture': 'Destroy after viewing',
+  'Détruit après lecture': 'Destroyed after viewing',
+  'EN DIRECT': 'LIVE',
+  'CONNEXION…': 'CONNECTING…',
+  'CONNEXION PERDUE': 'CONNECTION LOST',
+  'Chargement de la vidéo': 'Loading video',
+  'Plus de nouvelles de cet appareil': 'No news from this device',
+  'à {0} min sur {1}': 'at {0} of {1} min',
   'Effacer ce compte et ses données de ce serveur':
       'Erase this account and its data from this server',
   'Effacer la clé': 'Clear the key',
@@ -718,6 +712,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Film': 'Movie',
   'Filmographie': 'Filmography',
   'Films': 'Movies',
+  'Films · {0}': 'Movies · {0}',
   'Films différents': 'Different movies',
   'Films et séries mal identifiés ou aux fiches incomplètes':
       'Movies and shows that are misidentified or have incomplete details',
@@ -907,6 +902,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Langue originale': 'Original language',
   'Langue, affichage, notifications, aide':
       'Language, display, notifications, help',
+  'Langue, affichage, cache des images, aide':
+      'Language, display, image cache, help',
   'Langue, mode télécommande, téléviseur, stockage':
       'Language, remote control mode, TV, storage',
   'Le code a été annulé. Rien n\'a été connecté.':
@@ -1853,6 +1850,7 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} {1} de cet appareil. Ils restent disponibles sur le serveur.':
       '{0} {1} from this device. They stay available on the server.',
   '{0} · Saison {1}': '{0} · Season {1}',
+  '{0} · Onyx {1}': '{0} · Onyx {1}',
   '{0} · créée par {1}': '{0} · created by {1}',
   '{0} · demandée': '{0} · requested',
   '{0} · début {1}': '{0} · started {1}',
@@ -1917,6 +1915,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Épisode suivant': 'Next episode',
   'Épisode {0}': 'Episode {0}',
   'Épisode {0} sur {1}': 'Episode {0} of {1}',
+  'Épisodes · {0}': 'Episodes · {0}',
   'Épisodes': 'Episodes',
   'Épisodes différents': 'Different episodes',
   'Épisodes d’avance': 'Episodes ahead',
@@ -3192,10 +3191,8 @@ const Map<String, String> kEnglish = <String, String>{
       '+ {0} more release arrived recently',
   '+ {0} autres releases arrivées depuis peu':
       '+ {0} more releases arrived recently',
-  '{0} release':
-      '{0} release',
-  '{0} releases':
-      '{0} releases',
+  '{0} release': '{0} release',
+  '{0} releases': '{0} releases',
   'Après un premier téléchargement': 'After a first download',
   'Au bout de 5 secondes ; un geste annule le saut.':
       'After 5 seconds; any input cancels the skip.',
@@ -3229,6 +3226,8 @@ const Map<String, String> kEnglish = <String, String>{
       'Files arrive in their original quality',
   'Les épisodes s’enchaînent jusqu’à la fin de la saison.':
       'Episodes keep playing until the end of the season.',
+  'L’affichage, les téléchargements et l’aide de cet appareil. Rien ici ne suit votre compte.':
+      'This device’s display, downloads and help. Nothing here follows your account.',
   'L’affichage, la langue et les notifications de cet appareil. Rien ici ne suit votre compte.':
       'Display, language and notifications for this device. Nothing here follows your account.',
   'Pas de question': 'No question',
@@ -3342,9 +3341,11 @@ const Map<String, String> kEnglish = <String, String>{
   'Liens terminés, ouvrir un lien reçu': 'Ended links, open one you received',
   // Administration pleine largeur (ADR 2026-12-02-tsuky-administration-pleine-largeur).
   'Appareils de {0}': '{0}’s devices',
-  'Ce que le serveur règle pour tous ses comptes : services, sécurité, journaux, message à tous, serveurs liés.': 'What the server sets for all its accounts: services, security, logs, message to everyone, linked servers.',
+  'Ce que le serveur règle pour tous ses comptes : services, sécurité, journaux, message à tous, serveurs liés.':
+      'What the server sets for all its accounts: services, security, logs, message to everyone, linked servers.',
   'Ce qui attend une décision': 'Waiting for a decision',
-  'Chaque lecture de plus de 30 secondes': 'Every playback longer than 30 seconds',
+  'Chaque lecture de plus de 30 secondes':
+      'Every playback longer than 30 seconds',
   'Coche tous les droits': 'Turns on every right',
   'Compte': 'Account',
   'Des appareils attendent un compte': 'Devices are waiting for an account',
@@ -3359,110 +3360,71 @@ const Map<String, String> kEnglish = <String, String>{
   'Mémoire': 'Memory',
   'Méthode': 'Method',
   'Regarde {0}': 'Watching {0}',
-  '{0} à {1}':
-      '{0} to {1}',
-  'Approuvées':
-      'Approved',
-  'Partielles':
-      'Partial',
+  '{0} à {1}': '{0} to {1}',
+  'Approuvées': 'Approved',
+  'Partielles': 'Partial',
   'Une partie est là, le reste attend':
       'Part of it is here, the rest is waiting',
-  'Redemander':
-      'Request again',
-  'Désélectionner':
-      'Deselect',
-  'Sélectionner':
-      'Select',
-  'Supprimer la sélection ({0})':
-      'Delete selection ({0})',
-  '{0} série':
-      '{0} show',
-  '{0} séries':
-      '{0} shows',
+  'Redemander': 'Request again',
+  'Désélectionner': 'Deselect',
+  'Sélectionner': 'Select',
+  'Supprimer la sélection ({0})': 'Delete selection ({0})',
+  '{0} série': '{0} show',
+  '{0} séries': '{0} shows',
   'La suppression continue : interrompez-la pour fermer.':
       'Deletion is still running: stop it to close.',
-  'Suppression en cours':
-      'Deleting',
-  'Supprimé':
-      'Deleted',
-  'En échec':
-      'Failed',
-  'Non traité':
-      'Not processed',
+  'Suppression en cours': 'Deleting',
+  'Supprimé': 'Deleted',
+  'En échec': 'Failed',
+  'Non traité': 'Not processed',
   'Suppression interrompue : {0} sur {1} supprimés.':
       'Deletion stopped: {0} of {1} deleted.',
-  'Suppression en cours…':
-      'Deleting…',
-  'Suppression interrompue':
-      'Deletion stopped',
-  'Suppression terminée':
-      'Deletion finished',
+  'Suppression en cours…': 'Deleting…',
+  'Suppression interrompue': 'Deletion stopped',
+  'Suppression terminée': 'Deletion finished',
   'Vous êtes sur le point de supprimer {0}, soit {1}.':
       'You are about to delete {0}, {1} in total.',
-  '{0} en échec':
-      '{0} failed',
-  'Espace récupéré':
-      'Space freed',
-  'Arrêt après le média en cours…':
-      'Stopping after the current title…',
-  'Finalisation…':
-      'Finishing…',
-  'Suppression de {0}':
-      'Deleting {0}',
-  'Supprimer ({0})':
-      'Delete ({0})',
+  '{0} en échec': '{0} failed',
+  'Espace récupéré': 'Space freed',
+  'Arrêt après le média en cours…': 'Stopping after the current title…',
+  'Finalisation…': 'Finishing…',
+  'Suppression de {0}': 'Deleting {0}',
+  'Supprimer ({0})': 'Delete ({0})',
   'Termine le média en cours puis s’arrête':
       'Finishes the current title, then stops',
-  'Interrompre':
-      'Stop',
-  '{0} média supprimé':
-      '{0} title deleted',
-  '{0} médias supprimés':
-      '{0} titles deleted',
-  'Supprimer {0} média':
-      'Delete {0} title',
-  'Supprimer {0} médias':
-      'Delete {0} titles',
-  '{0} série complète':
-      '{0} complete show',
-  '{0} séries complètes':
-      '{0} complete shows',
+  'Interrompre': 'Stop',
+  '{0} média supprimé': '{0} title deleted',
+  '{0} médias supprimés': '{0} titles deleted',
+  'Supprimer {0} média': 'Delete {0} title',
+  'Supprimer {0} médias': 'Delete {0} titles',
+  '{0} série complète': '{0} complete show',
+  '{0} séries complètes': '{0} complete shows',
   '{0} média en cours de lecture ne peut pas être supprimé.':
       '{0} title is being watched and can’t be deleted.',
   '{0} médias en cours de lecture ne peuvent pas être supprimés.':
       '{0} titles are being watched and can’t be deleted.',
-  '{0} non traité':
-      '{0} not processed',
-  '{0} non traités':
-      '{0} not processed',
+  '{0} non traité': '{0} not processed',
+  '{0} non traités': '{0} not processed',
   'Les fichiers ({0}) seront effacés du disque et retirés d’Onyx, pour tous les comptes.':
       'The files ({0}) will be erased from disk and removed from Onyx for every account.',
-  'Suppression des fichiers…':
-      'Deleting files…',
+  'Suppression des fichiers…': 'Deleting files…',
   'Suppression des fichiers et arrêt du suivi…':
       'Deleting files and stopping tracking…',
-  'Suppression…':
-      'Deleting…',
+  'Suppression…': 'Deleting…',
   'Cette action est irréversible et supprimera les fichiers.':
       'This can’t be undone and will delete the files.',
-  'Arrêter le suivi (recommandé)':
-      'Stop tracking (recommended)',
+  'Arrêter le suivi (recommandé)': 'Stop tracking (recommended)',
   'Retire aussi la surveillance du gestionnaire (Sorraa, Radarr ou Sonarr) pour éviter le retéléchargement.':
       'Also stops the manager (Sorraa, Radarr or Sonarr) from monitoring it, so it isn’t downloaded again.',
   'La suppression est en cours : attendez qu’elle se termine.':
       'Deletion in progress: wait for it to finish.',
-  'Note : {0} sur 10':
-      'Rating: {0} out of 10',
-  'Voir plus':
-      'Show more',
-  'Emplacement':
-      'Location',
-  'Dernière lecture {0}':
-      'Last played {0}',
+  'Note : {0} sur 10': 'Rating: {0} out of 10',
+  'Voir plus': 'Show more',
+  'Emplacement': 'Location',
+  'Dernière lecture {0}': 'Last played {0}',
   'Saison {0} : {1} épisodes vus sur {2}':
       'Season {0}: {1} of {2} episodes watched',
-  'Regardé':
-      'Watched',
+  'Regardé': 'Watched',
   'Rien en attente.': 'Nothing waiting.',
   'Réinitialiser les deux étapes': 'Reset two-step verification',
   'Sans code à la connexion': 'No code at sign-in',
@@ -3477,119 +3439,75 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} appareil connecté': '{0} device signed in',
   '{0} appareils connectés': '{0} devices signed in',
   '{0} de contenu': '{0} of content',
-  '{0} fiche mal identifiée ou incomplète': '{0} title misidentified or incomplete',
-  '{0} fiches mal identifiées ou incomplètes': '{0} titles misidentified or incomplete',
+  '{0} fiche mal identifiée ou incomplète':
+      '{0} title misidentified or incomplete',
+  '{0} fiches mal identifiées ou incomplètes':
+      '{0} titles misidentified or incomplete',
   'À traiter': 'To do',
-  'Ajouté':
-      'Added',
-  'Réinitialiser ({0})':
-      'Reset ({0})',
-  'Filtre {0}':
-      '{0} filter',
-  'peu importe':
-      'any',
-  '{0} résultat':
-      '{0} result',
-  '{0} résultats':
-      '{0} results',
-  'Un mois de moins':
-      'One month less',
-  'Nombre de mois':
-      'Number of months',
-  'Un mois de plus':
-      'One month more',
-  '{1} sur {0} média':
-      '{1} of {0} title',
-  '{1} sur {0} médias':
-      '{1} of {0} titles',
-  'par {0}':
-      'by {0}',
-  'il y a {0} h':
-      '{0} h ago',
-  'hier':
-      'yesterday',
-  'Jamais':
-      'Never',
-  'Jamais regardé':
-      'Never watched',
-  'Regardé {0}':
-      'Watched {0}',
-  'Jamais demandé':
-      'Never requested',
-  'Demandé {0}':
-      'Requested {0}',
-  'Demandé {0} par {1}':
-      'Requested {0} by {1}',
-  'Jamais ou il y a plus de':
-      'Never or more than',
-  'Il y a plus de':
-      'More than',
-  'Dans les derniers':
-      'Within the last',
-  'Aucun filtre':
-      'No filter',
-  'Jamais lu par aucun utilisateur':
-      'Never played by any user',
+  'Ajouté': 'Added',
+  'Réinitialiser ({0})': 'Reset ({0})',
+  'Filtre {0}': '{0} filter',
+  'peu importe': 'any',
+  '{0} résultat': '{0} result',
+  '{0} résultats': '{0} results',
+  'Un mois de moins': 'One month less',
+  'Nombre de mois': 'Number of months',
+  'Un mois de plus': 'One month more',
+  '{1} sur {0} média': '{1} of {0} title',
+  '{1} sur {0} médias': '{1} of {0} titles',
+  'par {0}': 'by {0}',
+  'il y a {0} h': '{0} h ago',
+  'hier': 'yesterday',
+  'Jamais': 'Never',
+  'Jamais regardé': 'Never watched',
+  'Regardé {0}': 'Watched {0}',
+  'Jamais demandé': 'Never requested',
+  'Demandé {0}': 'Requested {0}',
+  'Demandé {0} par {1}': 'Requested {0} by {1}',
+  'Jamais ou il y a plus de': 'Never or more than',
+  'Il y a plus de': 'More than',
+  'Dans les derniers': 'Within the last',
+  'Aucun filtre': 'No filter',
+  'Jamais lu par aucun utilisateur': 'Never played by any user',
   'Jamais regardé, ou pas depuis {0} mois':
       'Never watched, or not in the last {0} month(s)',
   'Regardé, mais pas depuis {0} mois':
       'Watched, but not in the last {0} month(s)',
-  'Regardé au cours des {0} derniers mois':
-      'Watched in the last {0} month(s)',
-  'Présent sans aucune demande':
-      'Here without any request',
+  'Regardé au cours des {0} derniers mois': 'Watched in the last {0} month(s)',
+  'Présent sans aucune demande': 'Here without any request',
   'Jamais demandé, ou demandé il y a plus de {0} mois':
       'Never requested, or requested more than {0} month(s) ago',
-  'Demandé il y a plus de {0} mois':
-      'Requested more than {0} month(s) ago',
+  'Demandé il y a plus de {0} mois': 'Requested more than {0} month(s) ago',
   'Demandé au cours des {0} derniers mois':
       'Requested in the last {0} month(s)',
   'Ajouté au serveur il y a plus de {0} mois':
       'Added to the server more than {0} month(s) ago',
-  'Ajouté au cours des {0} derniers mois':
-      'Added in the last {0} month(s)',
-  '{0} Go et plus':
-      '{0} GB and over',
-  'jamais':
-      'never',
-  'jamais ou > {0} mois':
-      'never or > {0} mo',
-  '> {0} mois':
-      '> {0} mo',
-  '< {0} mois':
-      '< {0} mo',
-  'Trier par taille':
-      'Sort by size',
-  'Trier par date de dernière lecture':
-      'Sort by last played date',
-  'Trier par date de demande':
-      'Sort by request date',
+  'Ajouté au cours des {0} derniers mois': 'Added in the last {0} month(s)',
+  '{0} Go et plus': '{0} GB and over',
+  'jamais': 'never',
+  'jamais ou > {0} mois': 'never or > {0} mo',
+  '> {0} mois': '> {0} mo',
+  '< {0} mois': '< {0} mo',
+  'Trier par taille': 'Sort by size',
+  'Trier par date de dernière lecture': 'Sort by last played date',
+  'Trier par date de demande': 'Sort by request date',
   'Le serveur actif a changé : rien n’a été supprimé.':
       'The active server has changed: nothing was deleted.',
   'Le serveur met trop de temps à répondre : la suppression se termine peut-être encore. Actualisez dans un instant.':
       'The server is taking too long to answer: the deletion may still be finishing. Refresh in a moment.',
-  'Le serveur ne répond pas.':
-      'The server isn’t responding.',
-  '{1} regarde ce contenu en ce moment':
-      '{1} is watching this right now',
-  '{1} regardent ce contenu en ce moment':
-      '{1} are watching this right now',
-  'Média':
-      'Title',
-  'Ordre décroissant':
-      'Descending order',
-  'Ordre croissant':
-      'Ascending order',
+  'Le serveur ne répond pas.': 'The server isn’t responding.',
+  '{1} regarde ce contenu en ce moment': '{1} is watching this right now',
+  '{1} regardent ce contenu en ce moment': '{1} are watching this right now',
+  'Média': 'Title',
+  'Ordre décroissant': 'Descending order',
+  'Ordre croissant': 'Ascending order',
   'Espace libéré si la sélection est supprimée':
       'Space freed if the selection is deleted',
-  '{0}, {1} à libérer':
-      '{0}, {1} to free',
-  'Supprimer la sélection':
-      'Delete selection',
+  '{0}, {1} à libérer': '{0}, {1} to free',
+  'Supprimer la sélection': 'Delete selection',
   'La connexion au serveur s’est coupée : la suppression se termine peut-être encore. Actualisez dans un instant.':
       'The connection to the server was lost: the deletion may still be finishing. Refresh in a moment.',
-  'Compte supprimé':
-      'Deleted account',
+  'Compte supprimé': 'Deleted account',
   'La réponse du serveur est illisible : le titre est peut-être déjà supprimé. Actualisez dans un instant.':
       'The server’s answer could not be read: the title may already be deleted. Refresh in a moment.',
   'Le proxy devant le serveur n’arrive pas à le joindre (code {0}) : rien n’a été supprimé.':
@@ -3600,195 +3518,122 @@ const Map<String, String> kEnglish = <String, String>{
       'A proxy answered {0} instead of the server, without saying why: the deletion may still be finishing. Refresh in a moment.',
   'La demande a été refusée sans explication (code {0}), sans doute par un proxy devant le serveur : rien n’a été supprimé.':
       'The request was refused without saying why (code {0}), probably by a proxy in front of the server: nothing was deleted.',
-  'Envoyer sur un appareil':
-      'Send to a device',
-  'Piloté depuis {0}':
-      'Controlled from {0}',
-  'Piloter un appareil':
-      'Control a device',
-  'Appareil piloté : {0}':
-      'Controlling {0}',
+  'Envoyer sur un appareil': 'Send to a device',
+  'Piloté depuis {0}': 'Controlled from {0}',
+  'Piloter un appareil': 'Control a device',
+  'Appareil piloté : {0}': 'Controlling {0}',
   'Les films et les épisodes que vous lancez ici passent sur l’appareil choisi.':
       'Films and episodes you start here play on the chosen device.',
   'Aucun appareil pour l’instant. Ouvrez Onyx sur une télé, un ordinateur ou un autre téléphone où ce compte est connecté : il apparaîtra ici.':
       'No device yet. Open Onyx on a TV, a computer or another phone signed in to this account: it will show up here.',
-  'Ne répond pas pour l’instant':
-      'Not responding right now',
-  'Connecté':
-      'Connected',
-  'Utilisé par quelqu’un d’autre':
-      'Used by someone else',
-  'Prête':
-      'Ready',
-  'Les lectures se lancent maintenant sur {0}.':
-      'Playback now starts on {0}.',
-  'La connexion n’a pas abouti. Réessayez.':
-      'Couldn’t connect. Try again.',
-  'Arrêter de piloter':
-      'Stop controlling',
-  'Télécommande':
-      'Remote',
-  'Lecture sur {0}':
-      'Playing on {0}',
-  'Lire ici':
-      'Play here',
+  'Ne répond pas pour l’instant': 'Not responding right now',
+  'Connecté': 'Connected',
+  'Utilisé par quelqu’un d’autre': 'Used by someone else',
+  'Prête': 'Ready',
+  'Les lectures se lancent maintenant sur {0}.': 'Playback now starts on {0}.',
+  'La connexion n’a pas abouti. Réessayez.': 'Couldn’t connect. Try again.',
+  'Arrêter de piloter': 'Stop controlling',
+  'Télécommande': 'Remote',
+  'Lecture sur {0}': 'Playing on {0}',
+  'Lire ici': 'Play here',
   'Cette vidéo n’existe que sur cet appareil : elle se lit ici.':
       'This video only exists on this device: it plays here.',
-  'Connectez-vous pour piloter un appareil.':
-      'Sign in to control a device.',
+  'Connectez-vous pour piloter un appareil.': 'Sign in to control a device.',
   'Mettez à jour le serveur Onyx pour piloter un appareil.':
       'Update the Onyx server to control a device.',
   'L’appareil {0} n’est plus connecté à ce compte.':
       '{0} is no longer signed in to this account.',
-  '{0} ne répond pas. Réessayez.':
-      '{0} isn’t answering. Try again.',
+  '{0} ne répond pas. Réessayez.': '{0} isn’t answering. Try again.',
   '{0} ne répond plus. Les lectures reviennent sur cet appareil.':
       '{0} stopped answering. Playback is back on this device.',
   'En lecture sur {0} : {1}. Ouvrir la télécommande.':
       'Playing on {0}: {1}. Open the remote.',
-  'Impossible d’ouvrir la fiche.':
-      'Couldn’t open the details.',
+  'Impossible d’ouvrir la fiche.': 'Couldn’t open the details.',
   '{0} affiche un autre profil. Lancez un titre pour la reprendre.':
       '{0} is showing another profile. Start a title to take it over.',
   'L’épisode suivant n’est pas dans la langue écoutée.':
       'The next episode isn’t in the language you’re listening to.',
-  'Attendre':
-      'Wait',
-  'Piste sans nom':
-      'Unnamed track',
-  'Piloter':
-      'Control',
+  'Attendre': 'Wait',
+  'Piste sans nom': 'Unnamed track',
+  'Piloter': 'Control',
   'Mettez à jour le serveur Onyx pour envoyer sur un appareil.':
       'Update the Onyx server to send to a device.',
-  'Impossible de chercher vos appareils.':
-      'Couldn’t look for your devices.',
-  'Onyx n’est plus ouvert sur {0}.':
-      'Onyx is no longer open on {0}.',
-  'L’envoi n’a pas abouti. Réessayez.':
-      'Sending failed. Try again.',
+  'Impossible de chercher vos appareils.': 'Couldn’t look for your devices.',
+  'Onyx n’est plus ouvert sur {0}.': 'Onyx is no longer open on {0}.',
+  'L’envoi n’a pas abouti. Réessayez.': 'Sending failed. Try again.',
   'Aucun autre appareil. Ouvrez Onyx sur votre télé ou votre ordinateur, avec ce compte.':
       'No other device. Open Onyx on your TV or computer, with this account.',
-  'Ouvrez Onyx sur cet appareil':
-      'Open Onyx on this device',
-  'En lecture : {0}':
-      'Playing: {0}',
-  'Prêt':
-      'Ready',
-  'Télécommande de {0}':
-      'Remote for {0}',
-  'Cet appareil n’est plus connecté.':
-      'This device is no longer signed in.',
+  'Ouvrez Onyx sur cet appareil': 'Open Onyx on this device',
+  'En lecture : {0}': 'Playing: {0}',
+  'Prêt': 'Ready',
+  'Télécommande de {0}': 'Remote for {0}',
+  'Cet appareil n’est plus connecté.': 'This device is no longer signed in.',
   'La lecture n’a pas démarré. Vérifiez qu’Onyx est ouvert sur {0}.':
       'Playback didn’t start. Check that Onyx is open on {0}.',
   'La commande n’a pas atteint l’appareil.':
       'The command didn’t reach the device.',
-  'Lancement sur {0}…':
-      'Starting on {0}…',
-  'Rien n’est en lecture sur {0}.':
-      'Nothing is playing on {0}.',
-  'Reculer de 10 secondes':
-      'Back 10 seconds',
-  'Avancer de 10 secondes':
-      'Forward 10 seconds',
-  'Arrêter la lecture':
-      'Stop playback',
+  'Lancement sur {0}…': 'Starting on {0}…',
+  'Rien n’est en lecture sur {0}.': 'Nothing is playing on {0}.',
+  'Reculer de 10 secondes': 'Back 10 seconds',
+  'Avancer de 10 secondes': 'Forward 10 seconds',
+  'Arrêter la lecture': 'Stop playback',
   'Sur {0}': 'On {0}',
   'Reprendre sur ce téléphone': 'Resume on this phone',
   'Plus d’options': 'More options',
-  'Ce navigateur':
-      'This browser',
-  'Ce téléphone':
-      'This phone',
-  'Cette tablette':
-      'This tablet',
-  'Cet ordinateur':
-      'This computer',
-  'Onyx ouvert · {0}':
-      'Onyx open · {0}',
+  'Ce navigateur': 'This browser',
+  'Ce téléphone': 'This phone',
+  'Cette tablette': 'This tablet',
+  'Cet ordinateur': 'This computer',
+  'Onyx ouvert · {0}': 'Onyx open · {0}',
   'Aucun autre appareil ouvert. Ouvrez Onyx sur une télé, un ordinateur ou un autre téléphone connecté à ce compte : il apparaîtra ici tout seul.':
       'No other device open. Open Onyx on a TV, a computer or another phone signed in to this account: it will show up here on its own.',
-  '{0} appareil hors ligne':
-      '{0} device offline',
-  '{0} appareils hors ligne':
-      '{0} devices offline',
+  '{0} appareil hors ligne': '{0} device offline',
+  '{0} appareils hors ligne': '{0} devices offline',
   'Ce que vous lancez ici passe sur l’appareil choisi.':
       'What you start here plays on the chosen device.',
-  'Les lectures restent ici':
-      'Playback stays here',
-  'Piloté':
-      'Controlled',
-  'Ouvrez Onyx dessus pour les piloter':
-      'Open Onyx on them to control them',
-  'Ouvrir la télécommande':
-      'Open the remote',
+  'Les lectures restent ici': 'Playback stays here',
+  'Piloté': 'Controlled',
+  'Ouvrez Onyx dessus pour les piloter': 'Open Onyx on them to control them',
+  'Ouvrir la télécommande': 'Open the remote',
   'Quelqu’un d’autre utilise cet appareil. Y lancer quand même ?':
       'Someone else is using this device. Start it there anyway?',
   'Remplacer la lecture en cours sur cet appareil ?':
       'Replace what is playing on this device?',
-  'Remplacer':
-      'Replace',
-  'Continuer sur…':
-      'Continue on…',
-  'Lire sur…':
-      'Play on…',
+  'Remplacer': 'Replace',
+  'Continuer sur…': 'Continue on…',
+  'Lire sur…': 'Play on…',
   'Reprend à {0} sur l’appareil choisi.':
       'Resumes at {0} on the chosen device.',
-  'En lecture ici':
-      'Playing here',
-  'Ouvrez Onyx dessus pour y lire':
-      'Open Onyx on them to play there',
-  'Ordre de la liste':
-      'List order',
-  'Date d’ajout':
-      'Date added',
-  'Z → A':
-      'Z → A',
-  'Plus anciens d’abord':
-      'Oldest first',
-  'Plus récents d’abord':
-      'Newest first',
-  'Ordre':
-      'Order',
-  'Sans catégorie':
-      'Uncategorized',
-  '{0} vu':
-      '{0} watched',
-  '{0} vus':
-      '{0} watched',
-  'Déplier {0}':
-      'Expand {0}',
-  'Replier {0}':
-      'Collapse {0}',
-  'Monter {0}':
-      'Move {0} up',
-  'Descendre {0}':
-      'Move {0} down',
-  'Renommer {0}':
-      'Rename {0}',
-  'Glissez un titre ici':
-      'Drag a title here',
+  'En lecture ici': 'Playing here',
+  'Ouvrez Onyx dessus pour y lire': 'Open Onyx on them to play there',
+  'Ordre de la liste': 'List order',
+  'Date d’ajout': 'Date added',
+  'Z → A': 'Z → A',
+  'Plus anciens d’abord': 'Oldest first',
+  'Plus récents d’abord': 'Newest first',
+  'Ordre': 'Order',
+  'Sans catégorie': 'Uncategorized',
+  '{0} vu': '{0} watched',
+  '{0} vus': '{0} watched',
+  'Déplier {0}': 'Expand {0}',
+  'Replier {0}': 'Collapse {0}',
+  'Monter {0}': 'Move {0} up',
+  'Descendre {0}': 'Move {0} down',
+  'Renommer {0}': 'Rename {0}',
+  'Glissez un titre ici': 'Drag a title here',
   'Glissez ici un titre pour le sortir de sa catégorie':
       'Drag a title here to take it out of its category',
   'Lâchez ici pour créer une catégorie avec ce titre':
       'Drop here to create a category with this title',
-  'Nom de la catégorie':
-      'Category name',
-  'Catégorie {0}':
-      'Category {0}',
-  'Aucun titre dans cette catégorie':
-      'No titles in this category',
-  'Nouvelle catégorie':
-      'New category',
-  'Nouvelle catégorie…':
-      'New category…',
-  'Phase 1':
-      'Phase 1',
-  'Ranger dans':
-      'File in',
-  'Ranger dans…':
-      'File in…',
-  'Ranger':
-      'File',
+  'Nom de la catégorie': 'Category name',
+  'Catégorie {0}': 'Category {0}',
+  'Aucun titre dans cette catégorie': 'No titles in this category',
+  'Nouvelle catégorie': 'New category',
+  'Nouvelle catégorie…': 'New category…',
+  'Phase 1': 'Phase 1',
+  'Ranger dans': 'File in',
+  'Ranger dans…': 'File in…',
+  'Ranger': 'File',
   'Son titre reste dans la liste, sans catégorie.':
       'Its title stays in the list, uncategorized.',
   'Ses {0} titres restent dans la liste, sans catégorie.':
@@ -3797,30 +3642,22 @@ const Map<String, String> kEnglish = <String, String>{
       'Press a poster, then drag it into a category: it goes to the end, or between two posters if you drop it there.',
   'Glissez une affiche dans une catégorie : elle va à la fin, ou entre deux affiches si vous l’y posez.':
       'Drag a poster into a category: it goes to the end, or between two posters if you drop it there.',
-  'Organiser la liste':
-      'Organize list',
-  'Catégories et ordre des titres':
-      'Categories and title order',
+  'Organiser la liste': 'Organize list',
+  'Catégories et ordre des titres': 'Categories and title order',
   'La catégorie n’a pas pu être créée. Réessayez.':
       'The category couldn’t be created. Try again.',
-  'La catégorie n’a pas pu être renommée.':
-      'The category couldn’t be renamed.',
+  'La catégorie n’a pas pu être renommée.': 'The category couldn’t be renamed.',
   'La catégorie n’a pas pu être supprimée.':
       'The category couldn’t be deleted.',
   'L’ordre des catégories n’a pas pu être enregistré.':
       'The category order couldn’t be saved.',
-  'Les titres n’ont pas pu être rangés.':
-      'The titles couldn’t be filed.',
-  'Le titre n’a pas pu être rangé.':
-      'The title couldn’t be filed.',
-  '{0} titre sorti de sa catégorie':
-      '{0} title removed from its category',
+  'Les titres n’ont pas pu être rangés.': 'The titles couldn’t be filed.',
+  'Le titre n’a pas pu être rangé.': 'The title couldn’t be filed.',
+  '{0} titre sorti de sa catégorie': '{0} title removed from its category',
   '{0} titres sortis de leur catégorie':
       '{0} titles removed from their category',
-  '{0} titre rangé dans « {1} »':
-      '{0} title filed in “{1}”',
-  '{0} titres rangés dans « {1} »':
-      '{0} titles filed in “{1}”',
+  '{0} titre rangé dans « {1} »': '{0} title filed in “{1}”',
+  '{0} titres rangés dans « {1} »': '{0} titles filed in “{1}”',
   'Processeur': 'CPU',
   'Disque': 'Disk',
   'Disque · {0}': 'Disk · {0}',
@@ -3837,50 +3674,34 @@ const Map<String, String> kEnglish = <String, String>{
   'Signaler un bug': 'Report a bug',
   'Ouvrir une issue sur GitHub': 'Open an issue on GitHub',
   'Lien copié : {0}': 'Link copied: {0}',
-  'Impossible d’ajouter ce titre.':
-      'This title couldn’t be added.',
-  'Impossible de retirer ce titre.':
-      'This title couldn’t be removed.',
-  'Derniers ajouts du serveur':
-      'Latest additions on the server',
-  'Sur ton serveur':
-      'On your server',
-  'Dans le catalogue':
-      'In the catalogue',
-  'Ajouter à « {0} »':
-      'Add to “{0}”',
-  'Rechercher un film ou une série':
-      'Search for a film or a series',
+  'Impossible d’ajouter ce titre.': 'This title couldn’t be added.',
+  'Impossible de retirer ce titre.': 'This title couldn’t be removed.',
+  'Derniers ajouts du serveur': 'Latest additions on the server',
+  'Sur ton serveur': 'On your server',
+  'Dans le catalogue': 'In the catalogue',
+  'Ajouter à « {0} »': 'Add to “{0}”',
+  'Rechercher un film ou une série': 'Search for a film or a series',
   'Chaque « + » ajoute le titre tout de suite.':
       'Each “+” adds the title right away.',
-  'Déjà dans la liste':
-      'Already in the list',
-  'Ajouter à la liste':
-      'Add to the list',
-  'Choisir la catégorie':
-      'Choose the category',
-  'Ranger dans : {0}':
-      'File in: {0}',
+  'Déjà dans la liste': 'Already in the list',
+  'Ajouter à la liste': 'Add to the list',
+  'Choisir la catégorie': 'Choose the category',
+  'Ranger dans : {0}': 'File in: {0}',
   'Aucun titre ne correspond à cette recherche.':
       'No title matches this search.',
   'Cherche un film ou une série pour l’ajouter.':
       'Search for a film or a series to add it.',
-  '{0} titre ajouté':
-      '{0} title added',
-  '{0} titres ajoutés':
-      '{0} titles added',
+  '{0} titre ajouté': '{0} title added',
+  '{0} titres ajoutés': '{0} titles added',
   'Limite du jour atteinte. Elle se remet à zéro demain.':
       'Daily limit reached. It resets tomorrow.',
   'Les titres sont vérifiés dans le catalogue avant d’être proposés.':
       'Titles are checked against the catalogue before being suggested.',
-  'Assistant de liste':
-      'List assistant',
-  'Ne travaille que sur « {0} »':
-      'Only works on “{0}”',
+  'Assistant de liste': 'List assistant',
+  'Ne travaille que sur « {0} »': 'Only works on “{0}”',
   'Tous les films Marvel dans l’ordre de sortie':
       'Every Marvel film in release order',
-  'Les films du Studio Ghibli, par année':
-      'Studio Ghibli films, by year',
+  'Les films du Studio Ghibli, par année': 'Studio Ghibli films, by year',
   'Dix séries de science-fiction à ne pas manquer':
       'Ten science fiction series not to miss',
   'Décris la liste que tu veux : une saga dans l’ordre, un réalisateur, un thème. Je propose les titres, rangés par catégorie, et tu gardes ceux que tu veux.':
@@ -3891,60 +3712,41 @@ const Map<String, String> kEnglish = <String, String>{
       'The assistant is searching and checking the titles…',
   'Décris ce que tu veux dans cette liste':
       'Describe what you want in this list',
-  'Envoyer':
-      'Send',
-  '{0} film demandé':
-      '{0} film requested',
-  '{0} films demandés':
-      '{0} films requested',
-  '{0} demande a échoué':
-      '{0} request failed',
-  '{0} demandes ont échoué':
-      '{0} requests failed',
+  'Envoyer': 'Send',
+  '{0} film demandé': '{0} film requested',
+  '{0} films demandés': '{0} films requested',
+  '{0} demande a échoué': '{0} request failed',
+  '{0} demandes ont échoué': '{0} requests failed',
   '{0} demande restante aujourd’hui · les titres sont vérifiés dans le catalogue.':
       '{0} request left today · titles are checked against the catalogue.',
   '{0} demandes restantes aujourd’hui · les titres sont vérifiés dans le catalogue.':
       '{0} requests left today · titles are checked against the catalogue.',
-  '{0} sur le serveur, {1} à demander':
-      '{0} on the server, {1} to request',
-  'Proposition remplacée · {0}':
-      'Suggestion replaced · {0}',
-  'Ajouté à la liste':
-      'Added to the list',
-  '{0} catégorie':
-      '{0} category',
-  '{0} catégories':
-      '{0} categories',
+  '{0} sur le serveur, {1} à demander': '{0} on the server, {1} to request',
+  'Proposition remplacée · {0}': 'Suggestion replaced · {0}',
+  'Ajouté à la liste': 'Added to the list',
+  '{0} catégorie': '{0} category',
+  '{0} catégories': '{0} categories',
   '{0} titre cité n’a pas été retrouvé dans le catalogue.':
       '{0} title mentioned wasn’t found in the catalogue.',
   '{0} titres cités n’ont pas été retrouvés dans le catalogue.':
       '{0} titles mentioned weren’t found in the catalogue.',
-  'Demander le film absent':
-      'Request the missing film',
-  'Demander les {0} films absents':
-      'Request the {0} missing films',
-  'Ajouter {0} titre à la liste':
-      'Add {0} title to the list',
-  'Ajouter {0} titres à la liste':
-      'Add {0} titles to the list',
+  'Demander le film absent': 'Request the missing film',
+  'Demander les {0} films absents': 'Request the {0} missing films',
+  'Ajouter {0} titre à la liste': 'Add {0} title to the list',
+  'Ajouter {0} titres à la liste': 'Add {0} titles to the list',
   'L’assistant n’a pas répondu. Réessayez dans un instant.':
       'The assistant didn’t answer. Try again in a moment.',
-  'Impossible d’ajouter ces titres.':
-      'These titles couldn’t be added.',
-  'Impossible d’annuler cet ajout.':
-      'This addition couldn’t be undone.',
-  'Assistant de liste enregistré.':
-      'List assistant saved.',
+  'Impossible d’ajouter ces titres.': 'These titles couldn’t be added.',
+  'Impossible d’annuler cet ajout.': 'This addition couldn’t be undone.',
+  'Assistant de liste enregistré.': 'List assistant saved.',
   'Gratuit, sans carte bancaire, avec un quota par jour. Le plus simple à régler.':
       'Free, no credit card, with a daily quota. The easiest to set up.',
   'Palier gratuit de Google. Dans l’Espace économique européen, en Suisse et au Royaume-Uni, ses conditions réservent aux offres payantes une app ouverte à d’autres personnes.':
       'Google’s free tier. In the European Economic Area, Switzerland and the United Kingdom, its terms restrict an app open to other people to paid plans.',
   'Passe par les modèles gratuits d’OpenRouter, avec un quota par jour.':
       'Uses OpenRouter’s free models, with a daily quota.',
-  'Le service répond avec cette clé.':
-      'The service answers with this key.',
-  'Le service refuse cette clé.':
-      'The service rejects this key.',
+  'Le service répond avec cette clé.': 'The service answers with this key.',
+  'Le service refuse cette clé.': 'The service rejects this key.',
   'Le quota de cette clé est épuisé pour le moment.':
       'This key’s quota is used up for now.',
   'Le service ne propose aucun modèle utilisable avec cette clé.':
@@ -3955,8 +3757,7 @@ const Map<String, String> kEnglish = <String, String>{
       'In a list, you describe what you want in it and the assistant suggests the titles. With nothing set up, it goes through a keyless, limited service; a free key from another service lifts those limits.',
   'Ce serveur est trop ancien pour l’assistant de liste. Mettez-le à jour.':
       'This server is too old for the list assistant. Update it.',
-  'Activer l’assistant de liste':
-      'Enable the list assistant',
+  'Activer l’assistant de liste': 'Enable the list assistant',
   'Le bouton « Assistant » n’apparaît ni dans les listes ni dans la recherche.':
       'The “Assistant” button appears neither in lists nor in search.',
   'Le bouton « Assistant » apparaît dans les listes et dans la recherche.':
@@ -3965,36 +3766,22 @@ const Map<String, String> kEnglish = <String, String>{
       'A saved key is still missing: the button stays hidden.',
   'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Changer de service efface la clé du précédent.':
       'What leaves the server: the typed request; for a list, its name, its categories and its titles; for a recommendation, titles from the library and, if the account leaves it ticked, the last titles it finished. Never account names or files. Switching service erases the previous one’s key.',
-  'Créer une clé : {0}':
-      'Create a key: {0}',
-  'Clé d’API':
-      'API key',
-  'Modèle':
-      'Model',
-  'Qui peut l’utiliser':
-      'Who can use it',
+  'Créer une clé : {0}': 'Create a key: {0}',
+  'Clé d’API': 'API key',
+  'Modèle': 'Model',
+  'Qui peut l’utiliser': 'Who can use it',
   'Un administrateur peut toujours l’ouvrir. Chacun ne l’utilise que dans les listes qu’il peut remplir.':
       'An administrator can always open it. Everyone only uses it in the lists they can fill.',
-  'Ouvert à':
-      'Open to',
-  'Administrateurs':
-      'Administrators',
-  'Personnes choisies':
-      'Chosen people',
-  'Limite par personne':
-      'Limit per person',
-  'Moins de demandes par jour':
-      'Fewer requests per day',
-  'Plus de demandes par jour':
-      'More requests per day',
-  '{0} demande par jour':
-      '{0} request per day',
-  '{0} demandes par jour':
-      '{0} requests per day',
-  'Assistant':
-      'Assistant',
-  'Ajouter des titres':
-      'Add titles',
+  'Ouvert à': 'Open to',
+  'Administrateurs': 'Administrators',
+  'Personnes choisies': 'Chosen people',
+  'Limite par personne': 'Limit per person',
+  'Moins de demandes par jour': 'Fewer requests per day',
+  'Plus de demandes par jour': 'More requests per day',
+  '{0} demande par jour': '{0} request per day',
+  '{0} demandes par jour': '{0} requests per day',
+  'Assistant': 'Assistant',
+  'Ajouter des titres': 'Add titles',
   'Sans clé ni compte : rien à régler. Service communautaire, sans garantie : une réponse toutes les 45 secondes et 100 par jour pour tout le serveur, 70 titres au plus par proposition. Un service avec clé n’a pas ces limites.':
       'No key, no account: nothing to set up. Community service, no guarantee: one answer every 45 seconds and 100 a day for the whole server, 70 titles at most per suggestion. A service with a key has none of these limits.',
   'Ce service ne répond plus sans clé.':
@@ -4033,17 +3820,21 @@ const Map<String, String> kEnglish = <String, String>{
   'Tu as déjà vu tout ce que j’ai trouvé. Redemande en précisant ce que tu cherches pour d’autres idées.':
       'You’ve already watched everything I found. Ask again with more detail about what you want for other ideas.',
   'Assistant : que regarder ?': 'Assistant: what to watch?',
-  'Décris ce que tu as envie de regarder': 'Describe what you feel like watching',
+  'Décris ce que tu as envie de regarder':
+      'Describe what you feel like watching',
   'Revenir à la recherche': 'Back to search',
   'Mise à jour d’Onyx': 'Onyx update',
   'Annuler la mise à jour': 'Cancel the update',
   'Redémarrage…': 'Restarting…',
   'Onyx {0} est disponible': 'Onyx {0} is available',
-  'Android demandera de confirmer l’installation.': 'Android will ask you to confirm the install.',
-  'Installation et redémarrage automatiques.': 'Installs and restarts on its own.',
+  'Android demandera de confirmer l’installation.':
+      'Android will ask you to confirm the install.',
+  'Installation et redémarrage automatiques.':
+      'Installs and restarts on its own.',
   'Préparation des fichiers…': 'Preparing files…',
   'Installation dans {0} s': 'Installing in {0} s',
-  'Onyx se ferme, s’installe, puis se rouvre.': 'Onyx closes, installs, then reopens.',
+  'Onyx se ferme, s’installe, puis se rouvre.':
+      'Onyx closes, installs, then reopens.',
   'Redémarrage dans {0} s': 'Restarting in {0} s',
   // Centre des serveurs et partie serveurs du menu du compte.
   'Revenir': 'Go back',
@@ -4086,8 +3877,7 @@ const Map<String, String> kEnglish = <String, String>{
   // 2026-12-08-fytroz-l-assistant-prend-tout-l-ecran).
   'Annuler l’envoi automatique': 'Cancel automatic sending',
   'Envoi automatique dans {0} seconde': 'Sending automatically in {0} second',
-  'Envoi automatique dans {0} secondes':
-      'Sending automatically in {0} seconds',
+  'Envoi automatique dans {0} secondes': 'Sending automatically in {0} seconds',
   'Le service sans clé espace ses réponses : ta demande part seule dans {0} seconde. Tu peux la retoucher dans le champ d’ici là.':
       'The keyless service spaces out its answers: your request goes out by itself in {0} second. You can edit it in the field until then.',
   'Le service sans clé espace ses réponses : ta demande part seule dans {0} secondes. Tu peux la retoucher dans le champ d’ici là.':
@@ -4097,28 +3887,30 @@ const Map<String, String> kEnglish = <String, String>{
   'Diffuser sur un téléviseur': 'Cast to a TV',
   'Diffusion en cours sur {0}': 'Casting to {0}',
   'Diffuser sur…': 'Cast to…',
-  'Le téléviseur lit lui-même : ce téléphone devient la télécommande.': 'The TV plays it by itself: this phone becomes the remote.',
+  'Le téléviseur lit lui-même : ce téléphone devient la télécommande.':
+      'The TV plays it by itself: this phone becomes the remote.',
   'Chromecast': 'Chromecast',
   'AirPlay': 'AirPlay',
   'Recherche des téléviseurs…': 'Looking for TVs…',
-  'Aucun Chromecast trouvé. Vérifiez qu’il est allumé et sur le même Wi-Fi que ce téléphone.': 'No Chromecast found. Check that it is on and on the same Wi-Fi as this phone.',
-  'La diffusion sur {0} n’a pas démarré. Vérifiez que le téléviseur est allumé et sur le même réseau que le serveur, puis réessayez.': 'Casting to {0} did not start. Check that the TV is on and on the same network as the server, then try again.',
+  'Aucun Chromecast trouvé. Vérifiez qu’il est allumé et sur le même Wi-Fi que ce téléphone.':
+      'No Chromecast found. Check that it is on and on the same Wi-Fi as this phone.',
+  'La diffusion sur {0} n’a pas démarré. Vérifiez que le téléviseur est allumé et sur le même réseau que le serveur, puis réessayez.':
+      'Casting to {0} did not start. Check that the TV is on and on the same network as the server, then try again.',
   'Choisir un écran AirPlay': 'Choose an AirPlay screen',
   'Ce bouton change d’écran AirPlay.': 'This button switches AirPlay screens.',
-  'Choisissez d’abord une Apple TV avec ce bouton : elle apparaîtra ici.': 'First pick an Apple TV with this button: it will show up here.',
+  'Choisissez d’abord une Apple TV avec ce bouton : elle apparaîtra ici.':
+      'First pick an Apple TV with this button: it will show up here.',
   'Diffusion': 'Casting',
   'La diffusion est terminée.': 'Casting has ended.',
   'Préparation sur le téléviseur…': 'Getting the TV ready…',
   'Mise en mémoire tampon…': 'Buffering…',
-  'Le téléviseur n’arrive pas à lire ce flux. Vérifiez qu’il joint le serveur à la même adresse que ce téléphone.': 'The TV cannot play this stream. Check that it reaches the server at the same address as this phone.',
+  'Le téléviseur n’arrive pas à lire ce flux. Vérifiez qu’il joint le serveur à la même adresse que ce téléphone.':
+      'The TV cannot play this stream. Check that it reaches the server at the same address as this phone.',
   'Lecture terminée.': 'Playback finished.',
   'Arrêter la diffusion': 'Stop casting',
-  'Éteint':
-      'Off',
-  'À régler':
-      'Needs setup',
-  'Assistant IA':
-      'AI assistant',
+  'Éteint': 'Off',
+  'À régler': 'Needs setup',
+  'Assistant IA': 'AI assistant',
   'On décrit ce qu’on veut, une liste à composer ou quoi regarder, et l’assistant propose les titres. Plusieurs services peuvent lui répondre : classez-les, le suivant prend le relais quand le premier atteint son quota.':
       'You describe what you want, a list to build or something to watch, and the assistant suggests the titles. Several services can answer it: rank them, and the next one takes over when the first reaches its quota.',
   'Ce qui sort du serveur : la demande tapée ; pour une liste, son nom, ses catégories et ses titres ; pour une recommandation, des titres de la bibliothèque et, si le compte le laisse coché, les derniers titres qu’il a terminés. Jamais les noms des comptes ni les fichiers. Un administrateur peut toujours ouvrir l’assistant ; chacun ne l’utilise que dans les listes qu’il peut remplir.':
@@ -4129,64 +3921,39 @@ const Map<String, String> kEnglish = <String, String>{
       'This server only uses one service at a time. Update it to rank several and chain them.',
   'Ce que le serveur règle pour tous ses comptes : les services et API d’un côté, les comptes et l’administration de l’autre.':
       'What the server sets for all its accounts: services and APIs on one side, accounts and administration on the other.',
-  'Services et API':
-      'Services and APIs',
-  'Comptes et administration':
-      'Accounts and administration',
+  'Services et API': 'Services and APIs',
+  'Comptes et administration': 'Accounts and administration',
   'Services, assistant, sécurité, journaux, message à tous, serveurs liés':
       'Services, assistant, security, logs, message to everyone, linked servers',
-  'Glisser pour reclasser':
-      'Drag to reorder',
-  'Utiliser ce service':
-      'Use this service',
-  'Monter dans le classement':
-      'Move up in the ranking',
-  'Descendre dans le classement':
-      'Move down in the ranking',
-  'Service principal':
-      'Main service',
+  'Glisser pour reclasser': 'Drag to reorder',
+  'Utiliser ce service': 'Use this service',
+  'Monter dans le classement': 'Move up in the ranking',
+  'Descendre dans le classement': 'Move down in the ranking',
+  'Service principal': 'Main service',
   'Aucun service ne peut répondre : réglez-en un ci-dessous, ou rallumez celui qui répond sans clé.':
       'No service can answer: set one up below, or turn the keyless one back on.',
   'Relais, dans l’ordre · glissez la poignée pour reclasser':
       'Fallbacks, in order · drag the handle to reorder',
-  'Relais, dans l’ordre':
-      'Fallbacks, in order',
-  'Sans clé ou éteints, donc ignorés':
-      'No key or turned off, so skipped',
-  'Rétablir l’ordre conseillé':
-      'Restore the recommended order',
-  'Sans clé':
-      'No key',
-  'Modèle à choisir':
-      'Model to choose',
-  'Clé gratuite à créer':
-      'Free key to create',
-  'En service':
-      'In use',
-  'Quota atteint · reprise dans {0}':
-      'Quota reached · back in {0}',
-  'Pause entre deux réponses · {0}':
-      'Pause between two answers · {0}',
-  'Clé refusée':
-      'Key rejected',
-  'Modèle refusé':
-      'Model rejected',
-  'Injoignable · nouvel essai dans {0}':
-      'Unreachable · retrying in {0}',
-  'Depuis toujours':
-      'All time',
-  'Dernière réponse':
-      'Last answer',
-  'aucune depuis le démarrage':
-      'none since startup',
-  'Réponses par modèle':
-      'Answers per model',
-  '{0} réponse':
-      '{0} answer',
-  '{0} réponses':
-      '{0} answers',
-  '{0} demande':
-      '{0} request',
-  '{0} demandes':
-      '{0} requests',
+  'Relais, dans l’ordre': 'Fallbacks, in order',
+  'Sans clé ou éteints, donc ignorés': 'No key or turned off, so skipped',
+  'Rétablir l’ordre conseillé': 'Restore the recommended order',
+  'Sans clé': 'No key',
+  'Modèle à choisir': 'Model to choose',
+  'Clé gratuite à créer': 'Free key to create',
+  'En service': 'In use',
+  'Quota atteint · reprise dans {0}': 'Quota reached · back in {0}',
+  'Pause entre deux réponses · {0}': 'Pause between two answers · {0}',
+  'Clé refusée': 'Key rejected',
+  'Modèle refusé': 'Model rejected',
+  'Injoignable · nouvel essai dans {0}': 'Unreachable · retrying in {0}',
+  'Depuis toujours': 'All time',
+  'Dernière réponse': 'Last answer',
+  'aucune depuis le démarrage': 'none since startup',
+  'Réponses par modèle': 'Answers per model',
+  '{0} réponse': '{0} answer',
+  '{0} réponses': '{0} answers',
+  '{0} demande': '{0} request',
+  '{0} demandes': '{0} requests',
+  'Quitter Onyx ?': 'Quit Onyx?',
+  'Voulez-vous fermer l’application ?': 'Do you want to close the app?',
 };

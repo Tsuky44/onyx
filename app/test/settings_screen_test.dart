@@ -9,6 +9,9 @@ import 'package:onyx/models/server_activity.dart';
 import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/screens/settings/settings_categories.dart';
 import 'package:onyx/screens/settings/settings_screen.dart';
+import 'package:onyx/services/download_manager.dart';
+import 'package:onyx/services/download_preferences.dart';
+import 'package:onyx/services/network_status.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/utils/store_build.dart';
 
@@ -151,6 +154,13 @@ void main() {
       providers: [
         Provider<ApiClient>.value(value: api),
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        // « Cet appareil » porte les téléchargements (ADR
+        // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+        ChangeNotifierProvider<DownloadManager>.value(
+            value: DownloadManager.instance),
+        ChangeNotifierProvider<DownloadPreferences>.value(
+            value: DownloadPreferences.instance),
+        ChangeNotifierProvider<NetworkStatus>(create: (_) => NetworkStatus()),
       ],
       child: MaterialApp(home: SettingsScreen(initialSection: initialSection)),
     ));
@@ -287,6 +297,25 @@ void main() {
     expect(api.statsCalls, 1);
     expect(find.text('Titres les plus regardés'), findsOneWidget);
     expect(find.text('Vue d’ensemble'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Les téléchargements ne concernent que cet appareil (ADR-0100) : leur page
+  // a rejoint « Cet appareil », et son ancienne adresse y mène (ADR
+  // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+  testWidgets('l’adresse des téléchargements ouvre Cet appareil',
+      (tester) async {
+    await pump(tester,
+        width: 1400,
+        permissions: const Permissions(),
+        initialSection: SettingsSections.downloads);
+
+    expect(find.text('Cet appareil'), findsWidgets);
+    expect(find.text('TÉLÉCHARGEMENTS ET STOCKAGE', skipOffstage: false),
+        findsOneWidget);
+    expect(find.text('Épisodes suivants', skipOffstage: false), findsOneWidget);
+    expect(find.text('Téléchargements et stockage'), findsNothing,
+        reason: 'plus d’entrée à part dans la navigation');
     expect(tester.takeException(), isNull);
   });
 

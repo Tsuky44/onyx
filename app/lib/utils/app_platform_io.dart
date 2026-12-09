@@ -8,6 +8,13 @@ abstract final class AppPlatform {
   /// Un téléviseur LG n'ouvre que l'app web — voir `app_platform_web.dart`.
   static const bool isWebOS = false;
 
+  /// Un téléviseur Samsung Tizen n'ouvre que l'app web — voir
+  /// `app_platform_web.dart`.
+  static const bool isTizen = false;
+
+  /// Un téléviseur qui exécute le client web (LG webOS ou Samsung Tizen).
+  static const bool isWebTv = false;
+
   static bool get isMacOS => io.Platform.isMacOS;
   static bool get isWindows => io.Platform.isWindows;
   static bool get isLinux => io.Platform.isLinux;

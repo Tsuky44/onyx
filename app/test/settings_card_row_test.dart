@@ -95,4 +95,44 @@ void main() {
     expect(cardTopLeft(tester, 'Deux').dy,
         greaterThan(cardTopLeft(tester, 'Une').dy));
   });
+
+  // Trois colonnes qui ne tiennent plus se replient en deux plutôt que de
+  // s'empiler toutes (ADR 2026-12-09-tsuky-parametres-utilisateur-pleine-
+  // largeur) : la troisième passe sous la première.
+  testWidgets('les colonnes trop étroites se regroupent avant de s’empiler',
+      (tester) async {
+    Widget columns() => SettingsCardColumns(
+          minColumnWidth: 340,
+          columns: [
+            [group('A', 1)],
+            [group('B', 1)],
+            [group('C', 1)],
+          ],
+        );
+
+    await pump(tester, columns(), width: 1200);
+    expect(cardTopLeft(tester, 'A').dy, cardTopLeft(tester, 'C').dy);
+    expect(
+        cardTopLeft(tester, 'C').dx, greaterThan(cardTopLeft(tester, 'B').dx));
+
+    await pump(tester, columns(), width: 900);
+    expect(cardTopLeft(tester, 'C').dx, cardTopLeft(tester, 'A').dx);
+    expect(
+        cardTopLeft(tester, 'C').dy, greaterThan(cardTopLeft(tester, 'A').dy));
+    expect(cardTopLeft(tester, 'B').dy, cardTopLeft(tester, 'A').dy);
+    expect(
+        cardTopLeft(tester, 'B').dx, greaterThan(cardTopLeft(tester, 'A').dx));
+
+    await pump(tester, columns(), width: 600);
+    expect(cardTopLeft(tester, 'B').dx, cardTopLeft(tester, 'A').dx);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('une colonne d’une part est la première à manquer de place', () {
+    int fit(double width) => SettingsCardColumns.fitting(width,
+        count: 3, flex: const [2, 1, 1], minColumnWidth: 340, gap: 20);
+    expect(fit(1500), 3);
+    expect(fit(1200), 2, reason: '1160 / 4 = 290 : trop étroit à trois');
+    expect(fit(600), 1);
+  });
 }

@@ -73,6 +73,10 @@ on:
         description: "Lanceur LG webOS (.ipk)"
         type: boolean
         default: true
+      tizen:
+        description: "Samsung TV Tizen (.wgt autonome)"
+        type: boolean
+        default: false
 
 # Deux publications simultanees calculeraient la meme version a partir du meme
 # dernier tag : la seconde attend la fin de la premiere.
@@ -129,6 +133,7 @@ jobs:
           BUILD_IOS: ${{ inputs.ios }}
           BUILD_TVOS: ${{ inputs.tvos }}
           BUILD_WEBOS: ${{ inputs.webos }}
+          BUILD_TIZEN: ${{ inputs.tizen }}
         run: |
           set -euo pipefail
 
@@ -182,7 +187,7 @@ jobs:
 
           # Un tag pousse n'a pas de cases a cocher : il reconstruit tout.
           BUILDS=()
-          for p in android windows macos ios tvos webos; do
+          for p in android windows macos ios tvos webos tizen; do
             var="BUILD_$(printf '%s' "$p" | tr '[:lower:]' '[:upper:]')"
             if [ "$EVENT_NAME" = "push" ] || [ "${!var:-}" = "true" ]; then
               BUILDS+=("\"$p\"")
@@ -793,6 +798,38 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # ---------------------------------------------------------------------------
+  # Televiseurs Samsung — paquet autonome Tizen (.wgt)
+  # ---------------------------------------------------------------------------
+  # Embarque le bundle Flutter Web (STORE_BUILD=true) + $WEBAPIS + hls.min.js.
+  # Le .wgt produit ici n'est pas signe (le certificat Samsung Distributor vit
+  # dans Tizen Studio) : il sert d'artefact pret a signer avant soumission sur
+  # le Samsung Apps TV Seller Office.
+  build-tizen:
+    needs: prepare
+    if: contains(fromJSON(needs.prepare.outputs.builds), 'tizen')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Build du .wgt Samsung Tizen
+        env:
+          ONYX_VERSION: ${{ needs.prepare.outputs.version }}
+        run: bash scripts/build-tizen.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-tizen
+          path: app/build/tizen/*.wgt
+          retention-days: 7
+          if-no-files-found: error
+
   test:
     uses: ./.github/workflows/ci.yml
 
@@ -800,7 +837,7 @@ jobs:
   # Bundle web + image Docker + GitHub Release
   # ---------------------------------------------------------------------------
   publish:
-    needs: [prepare, test, build-android, build-macos, build-ios, build-tvos, build-windows, build-webos]
+    needs: [prepare, test, build-android, build-macos, build-ios, build-tvos, build-windows, build-webos, build-tizen]
     # Un job decoche est « skipped », ce qui suffirait a sauter celui-ci par
     # defaut : on accepte donc skipped, mais toujours pas un echec. Apple TV
     # reste a part (continue-on-error) : en echec, son IPA precedent est repris.
@@ -813,6 +850,7 @@ jobs:
       && contains(fromJSON('["success","skipped"]'), needs.build-ios.result)
       && contains(fromJSON('["success","skipped"]'), needs.build-windows.result)
       && contains(fromJSON('["success","skipped"]'), needs.build-webos.result)
+      && contains(fromJSON('["success","skipped"]'), needs.build-tizen.result)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

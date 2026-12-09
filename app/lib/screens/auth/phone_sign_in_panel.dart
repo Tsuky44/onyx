@@ -58,7 +58,7 @@ class PhoneSignInPanel extends StatefulWidget {
 
   /// How this device is named on the phone that approves it.
   static String get deviceName {
-    if (AppPlatform.isWebOS) return TvMode.deviceName;
+    if (AppPlatform.isWebTv) return TvMode.deviceName;
     if (AppPlatform.isWeb) return tr('Navigateur web');
     final host = AppPlatform.hostName;
     return host.isEmpty ? AppPlatform.label : '${AppPlatform.label} · $host';

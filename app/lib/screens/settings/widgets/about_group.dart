@@ -14,7 +14,11 @@ import 'settings_ui.dart';
 /// contenu (ADR-0046), plus les raccourcis communautaires et le diagnostic
 /// anonymisé pour faciliter les retours bêta.
 class AboutGroup extends StatelessWidget {
-  const AboutGroup({super.key});
+  const AboutGroup({super.key, this.showIdentity = true});
+
+  /// Faux quand la page nomme déjà l'appareil et sa version au-dessus
+  /// (`DeviceSummaryCard`) : la carte ne les répète pas.
+  final bool showIdentity;
 
   static const String discordUrl = 'https://discord.gg/27e498duuy';
   static const String issuesUrl =
@@ -73,18 +77,21 @@ class AboutGroup extends StatelessWidget {
       title: tr('À propos'),
       footer: '${tr(responsibility)}\n${tr(tmdbAttribution)}',
       children: [
-        SettingsTile(
-          title: tr('Onyx {0}', [ClientIdentity.version]),
-          subtitle: ClientIdentity.platform,
-          showChevron: false,
-        ),
-        SettingsTile(
-          icon: Icons.badge_outlined,
-          title: ClientIdentity.deviceName,
-          subtitle: tr('Le nom sous lequel cet appareil apparaît dans la liste '
-              'des appareils connectés.'),
-          showChevron: false,
-        ),
+        if (showIdentity) ...[
+          SettingsTile(
+            title: tr('Onyx {0}', [ClientIdentity.version]),
+            subtitle: ClientIdentity.platform,
+            showChevron: false,
+          ),
+          SettingsTile(
+            icon: Icons.badge_outlined,
+            title: ClientIdentity.deviceName,
+            subtitle:
+                tr('Le nom sous lequel cet appareil apparaît dans la liste '
+                    'des appareils connectés.'),
+            showChevron: false,
+          ),
+        ],
         SettingsTile(
           icon: Icons.copy_rounded,
           title: tr('Copier le diagnostic'),

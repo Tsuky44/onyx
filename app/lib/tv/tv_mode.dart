@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/tizen_host.dart';
 import '../utils/app_platform.dart';
 import '../l10n/tr.dart';
 import 'nav/tv_nav_engine.dart';
@@ -57,11 +58,18 @@ abstract final class TvMode {
     // what turns TV mode on for one plugged into a television. The Apple TV
     // needs no question — see [_resolve] — but still gives its name.
     if (AppPlatform.isTvOS) _detected = true;
-    // Un téléviseur LG ouvre l'app web (ADR-0076) : l'agent utilisateur l'a
-    // déjà dit. Ses touches sont nommées avant Flutter, par
-    // `web/webos_remote.js` ; reste à ne pas la laisser prisonnière d'un champ.
-    if (AppPlatform.isWebOS) {
+    // Un téléviseur LG (ADR-0076) ou Samsung (Tizen) ouvre l'app web :
+    // l'agent utilisateur l'a déjà dit. Ses touches sont nommées avant Flutter
+    // par `webos_remote.js` / `tizen_remote.js` ; reste à ne pas la laisser
+    // prisonnière d'un champ.
+    if (AppPlatform.isWebTv) {
       _detected = true;
+      if (AppPlatform.isTizen) {
+        final tizenName = TizenHost.readDeviceName();
+        if (tizenName != null && tizenName.isNotEmpty) {
+          _deviceName = tizenName;
+        }
+      }
       // Sous dpad, Haut et Bas sortent d'un champ d'une ligne et Gauche et
       // Droite à ses bords, sans filet (ADR-0110, phase 4).
       if (TvNavEngine.current == TvNavEngine.legacy) {

@@ -74,6 +74,7 @@ abstract final class LiteMode {
       isIOS: AppPlatform.isIOS,
       isTvOS: AppPlatform.isTvOS,
       isWebOS: AppPlatform.isWebOS,
+      isTizen: AppPlatform.isTizen,
       totalMemoryMb: DeviceHardware.totalMemoryMb,
       isLowRamDevice: DeviceHardware.isLowRamDevice,
       model: DeviceHardware.model,
@@ -195,8 +196,8 @@ abstract final class LiteMode {
 
   /// Si le matériel suffit, à lui seul, à décider du mode léger.
   ///
-  /// - Un téléviseur LG (ADR-0076) : CanvasKit y dessine en WebGL sur le
-  ///   processeur graphique du téléviseur.
+  /// - Un téléviseur LG (ADR-0076) ou Samsung (Tizen) : CanvasKit y dessine en
+  ///   WebGL sur le processeur graphique du téléviseur.
   /// - Une Apple TV HD (`AppleTV5,x`, A8) : c'est l'appareil où l'interface
   ///   a été vue ramer. Une Apple TV 4K (A10X et après) garde tout.
   /// - Moins de 2,5 Go de mémoire, ou un Android qui se dit `isLowRamDevice` :
@@ -216,12 +217,13 @@ abstract final class LiteMode {
     required bool isIOS,
     required bool isTvOS,
     required bool isWebOS,
+    bool isTizen = false,
     required int totalMemoryMb,
     required bool isLowRamDevice,
     required String model,
     int processorCount = 0,
   }) {
-    if (isWebOS) return true;
+    if (isWebOS || isTizen) return true;
     if (isTvOS && model.startsWith('AppleTV5,')) return true;
     if (!isAndroid && !isIOS && !isTvOS) {
       return processorCount > 0 && processorCount <= _modestProcessorCount;

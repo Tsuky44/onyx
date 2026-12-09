@@ -485,10 +485,11 @@ class WebOSPlaybackSession implements PlaybackSession {
 /// hls.js, chargé une fois par page.
 ///
 /// Ailleurs sur le web c'est media_kit qui l'injecte ; il n'est pas construit
-/// ici. Même fichier et même version que lui, pour que la passerelle de
-/// `WebPlayback` (qui intercepte `window.Hls`) parle au hls.js qu'elle connaît.
+/// ici. On privilégie une copie locale (`hls.min.js`, embarquée dans le `.wgt`
+/// Samsung pour éviter toute dépendance CDN) avant de retomber sur cdnjs.
 abstract final class _HlsScript {
-  static const _url =
+  static const _localUrl = 'hls.min.js';
+  static const _cdnUrl =
       'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.4.10/hls.js';
 
   static bool _injected = false;
@@ -496,9 +497,19 @@ abstract final class _HlsScript {
   static void ensureLoaded() {
     if (_injected) return;
     _injected = true;
-    final script = web.HTMLScriptElement()
-      ..src = _url
+    // Déjà chargé (ex. balise <script src="hls.min.js"> du paquet Tizen).
+    if (globalContext.has('Hls')) return;
+    final head = web.document.head ?? web.document.documentElement;
+    if (head == null) return;
+    final local = web.HTMLScriptElement()
+      ..src = _localUrl
       ..async = true;
-    (web.document.head ?? web.document.documentElement!).append(script);
+    local.onerror = (JSAny? _) {
+      final cdn = web.HTMLScriptElement()
+        ..src = _cdnUrl
+        ..async = true;
+      head.append(cdn);
+    }.toJS;
+    head.append(local);
   }
 }

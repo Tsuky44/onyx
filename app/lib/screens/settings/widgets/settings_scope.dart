@@ -36,20 +36,38 @@ class SettingsScopeHeading extends StatelessWidget {
   final SettingsScope scope;
 
   @override
+  Widget build(BuildContext context) =>
+      SettingsHeading(scope.label, icon: scope.icon);
+}
+
+/// Un intertitre en petites capitales au-dessus d'une colonne de cartes : ce
+/// dont elles parlent (« Téléchargements »), ou à qui elles s'appliquent
+/// ([SettingsScopeHeading]).
+class SettingsHeading extends StatelessWidget {
+  const SettingsHeading(this.label, {super.key, this.icon});
+
+  final String label;
+  final IconData? icon;
+
+  @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 0, 2, 16),
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 12),
       child: Row(
         children: [
-          Icon(scope.icon, size: 14, color: AppColors.textMuted),
-          const SizedBox(width: 6),
-          Text(
-            scope.label.toUpperCase(),
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: AppType.caption,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: AppColors.textMuted),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label.toUpperCase(),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: AppType.caption,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
         ],

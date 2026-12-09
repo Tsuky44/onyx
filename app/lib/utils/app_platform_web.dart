@@ -1,5 +1,6 @@
 import 'package:web/web.dart' as web;
 
+import 'tizen_user_agent.dart';
 import 'webos_user_agent.dart';
 
 /// Web implementation of the platform predicates — see `app_platform.dart`.
@@ -14,6 +15,13 @@ abstract final class AppPlatform {
   /// par le décodeur du téléviseur (ADR-0076). Lu une fois : l'agent
   /// utilisateur ne change pas en cours de route.
   static final bool isWebOS = isWebOSUserAgent(web.window.navigator.userAgent);
+
+  /// Le navigateur d'un téléviseur Samsung (Tizen), où l'app empaquetée en
+  /// `.wgt` lit le fichier en Direct Play via AVPlay.
+  static final bool isTizen = isTizenUserAgent(web.window.navigator.userAgent);
+
+  /// Un téléviseur qui exécute le client web (LG webOS ou Samsung Tizen).
+  static bool get isWebTv => isWebOS || isTizen;
 
   static const bool isMacOS = false;
   static const bool isWindows = false;
@@ -31,7 +39,7 @@ abstract final class AppPlatform {
   /// en main (ADR-0139). Jamais un téléviseur LG, dont la télécommande est
   /// aussi un pointeur grossier.
   static final bool isTouchBrowser =
-      !isWebOS && web.window.matchMedia('(pointer: coarse)').matches;
+      !isWebTv && web.window.matchMedia('(pointer: coarse)').matches;
 
   /// Un navigateur ne dit pas combien de processeurs il a : 0, « inconnu ».
   static const int processorCount = 0;

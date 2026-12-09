@@ -172,12 +172,24 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Asks the server whether it is still pristine. Unauthenticated and cheap;
   /// on failure we simply keep the sign-up form hidden.
   Future<void> _probeSetupState() async {
+    final raw = _serverController.text.trim();
+    if (raw.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _setupRequired = false;
+          _setupCodeRequired = false;
+          _pairingServer = null;
+          _probing = false;
+        });
+      }
+      return;
+    }
     final apiClient = context.read<ApiClient>();
     // Assigned, not set: the first probe runs from didChangeDependencies, and
     // the answer below rebuilds either way.
     _probing = true;
     try {
-      await apiClient.setConnection(_serverController.text.trim());
+      await apiClient.setConnection(raw);
       final state = await apiClient.getSetupState();
       final required = state.required;
       if (mounted) {

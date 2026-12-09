@@ -647,7 +647,7 @@ extension PlayerControllerTracks on PlayerController {
       debugPrint(
           "SUB: #$reqId lang=$lang fetched ${vtt.length} chars, $cueCount cues");
       try {
-        if (AppPlatform.isWebOS) {
+        if (AppPlatform.isWebTv) {
           liveSubtitles.showCues(vtt,
               positions: session.positions, from: session.position);
           return;

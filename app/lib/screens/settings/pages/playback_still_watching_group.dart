@@ -34,7 +34,7 @@ class StillWatchingSettingsGroup extends StatelessWidget {
     return SettingsGroup(
       icon: Icons.bedtime_outlined,
       title: tr('Vous regardez encore ?'),
-      scope: SettingsScope.account,
+      // La portée est dite par l'intertitre de la colonne (Lecture).
       footer: value.enabled
           ? tr('Le moindre geste — souris, touche, télécommande, doigt sur '
               'l’écran — remet le compte à zéro.')

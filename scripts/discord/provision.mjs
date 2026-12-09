@@ -180,7 +180,7 @@ const CATEGORIES = [
       { name: 'général', icon: '💬', topic: "Discussion libre autour d'Onyx." },
       { name: 'vos-installations', icon: '🍿', topic: 'Montre ton installation : serveur, salon, écran.' },
       {
-        name: 'aide', icon: '🆘', type: FORUM, flags: REQUIRE_TAG, reaction: '👍',
+        name: 'aide', icon: '🆘', type: FORUM, flags: REQUIRE_TAG, reaction: '🆘',
         topic: "Une question par post. Indique ta plateforme, la version d'Onyx et ce que tu as déjà essayé. Masque les adresses de serveur, jetons et mots de passe dans tes captures et tes logs.",
         tags: [guideTag, ...platformTags, staffTag('Résolu', '✅')],
       },
@@ -190,8 +190,8 @@ const CATEGORIES = [
         tags: [guideTag, ...platformTags, staffTag('Confirmé', '🔎'), staffTag("Besoin d'infos", '❓'), staffTag('Corrigé', '✅')],
       },
       {
-        name: 'suggestions', icon: '💡', type: FORUM, reaction: '👍',
-        topic: "Une idée par post. Décris le besoin avant la solution. Vote avec 👍 sur les idées des autres plutôt que d'ouvrir un doublon.",
+        name: 'suggestions', icon: '💡', type: FORUM, reaction: '💡',
+        topic: "Une idée par post. Décris le besoin avant la solution. Vote avec 💡 sur les idées des autres plutôt que d'ouvrir un doublon.",
         tags: [
           guideTag,
           { name: 'Lecteur', emoji_name: '🎬' }, { name: 'Médiathèque', emoji_name: '📚' },
@@ -210,7 +210,7 @@ const CATEGORIES = [
       { name: 'general', icon: '💬', topic: 'General chat about Onyx.' },
       { name: 'show-your-setup', icon: '🍿', topic: 'Show off your setup: server, living room, screen.' },
       {
-        name: 'help', icon: '🆘', type: FORUM, flags: REQUIRE_TAG, reaction: '👍',
+        name: 'help', icon: '🆘', type: FORUM, flags: REQUIRE_TAG, reaction: '🆘',
         topic: 'One question per post. Include your platform, Onyx version, and what you already tried. Redact server URLs, tokens, and passwords in screenshots and logs.',
         tags: [enGuideTag, ...enPlatformTags, staffTag('Solved', '✅')],
       },
@@ -220,8 +220,8 @@ const CATEGORIES = [
         tags: [enGuideTag, ...enPlatformTags, staffTag('Confirmed', '🔎'), staffTag('Need info', '❓'), staffTag('Fixed', '✅')],
       },
       {
-        name: 'feature-requests', icon: '💡', type: FORUM, reaction: '👍',
-        topic: 'One idea per post. Describe the problem before the solution. Upvote existing posts with 👍 instead of opening duplicates.',
+        name: 'feature-requests', icon: '💡', type: FORUM, reaction: '💡',
+        topic: 'One idea per post. Describe the problem before the solution. Upvote existing posts with 💡 instead of opening duplicates.',
         tags: [
           enGuideTag,
           { name: 'Player', emoji_name: '🎬' }, { name: 'Library', emoji_name: '📚' },

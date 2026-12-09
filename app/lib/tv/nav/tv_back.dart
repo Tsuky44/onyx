@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 
+import '../tizen_exit_dialog.dart';
 import '../tv_deferred_keyboard.dart';
 import '../tv_mode.dart';
+import '../../utils/app_platform.dart';
 
 /// D'où vient un Retour.
 enum TvBackOrigin {
@@ -77,6 +79,14 @@ class TvBack extends StatefulWidget {
   /// Remplace l'horloge dans les tests.
   @visibleForTesting
   static Duration Function()? debugClock;
+
+  /// Remplace [AppPlatform.isTizen] dans les tests (hôte non navigateur).
+  @visibleForTesting
+  static bool? debugIsTizenOverride;
+
+  /// Remplace l'action de sortie confirmée dans les tests.
+  @visibleForTesting
+  static VoidCallback? debugExitAppOverride;
 
   static TvBackState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<TvBackState>();
@@ -171,6 +181,14 @@ class TvBackState extends State<TvBack> with WidgetsBindingObserver {
       if (step.isCurrent && step.widget.onBack()) return true;
     }
     // 4. La racine.
+    // Sur Samsung Tizen, la QA du Store refuse qu'un Retour racine reste sans
+    // effet ou quitte sans prévenir : on affiche la confirmation de sortie.
+    if (TvBack.debugIsTizenOverride ?? AppPlatform.isTizen) {
+      return TizenExitDialog.show(
+        navigator.context,
+        onConfirmExit: TvBack.debugExitAppOverride,
+      );
+    }
     return false;
   }
 

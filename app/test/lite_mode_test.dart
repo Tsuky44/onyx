@@ -19,6 +19,7 @@ void main() {
       bool ios = false,
       bool tvos = false,
       bool webos = false,
+      bool tizen = false,
       int memory = 0,
       bool lowRam = false,
       String model = '',
@@ -29,6 +30,7 @@ void main() {
           isIOS: ios,
           isTvOS: tvos,
           isWebOS: webos,
+          isTizen: tizen,
           totalMemoryMb: memory,
           isLowRamDevice: lowRam,
           model: model,
@@ -54,6 +56,10 @@ void main() {
 
     test('un téléviseur LG, toujours', () {
       expect(modest(webos: true), isTrue);
+    });
+
+    test('un téléviseur Samsung Tizen, toujours', () {
+      expect(modest(tizen: true), isTrue);
     });
 
     test(

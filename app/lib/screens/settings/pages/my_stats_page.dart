@@ -102,7 +102,10 @@ class _MyStatsPageState extends State<MyStatsPage> {
       title: tr('Mes stats'),
       description: tr('Ce que vous avez regardé, sur tous vos appareils. '
           'Vous seul les voyez.'),
+      // Seule, hors de l'écran des paramètres, la page garde sa colonne.
       maxWidth: SettingsPage.cardsMaxWidth,
+      fill: true,
+      inlineDescription: true,
       onRefresh: _load,
       headerTrailing: _PeriodPicker(
         periods: _periods,
@@ -142,27 +145,30 @@ class _MyStatsPageState extends State<MyStatsPage> {
                 children: [HourWatchChart(stats.hourOfDay)],
               ),
           ]),
-          SettingsCardRow(
-              flex: personal == null ? null : const [2, 1],
-              children: [
-                MyTopTitlesGroup(stats.topMedia),
-                if (personal != null)
+          // Des colonnes plutôt que des rangées : un classement de dix
+          // titres ne laisse plus un grand vide sous les genres ou les
+          // décennies (ADR
+          // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+          if (personal == null)
+            MyTopTitlesGroup(stats.topMedia)
+          else
+            SettingsCardColumns(
+              minColumnWidth: SettingsPage.userColumnMinWidth,
+              flex: const [2, 1, 1],
+              columns: [
+                [MyTopTitlesGroup(stats.topMedia), MyShowsGroup(personal)],
+                [
+                  MyDecadesGroup(personal.decades),
+                  MyDevicesGroup(personal.devices),
+                  MyLifetimeGroup(personal, retroYear: _retroYear),
+                ],
+                // Repliée en deux colonnes, elle passe sous les titres.
+                [
                   MyGenresGroup(personal.genres, hasPlays: stats.plays > 0),
-              ]),
-          if (personal != null) ...[
-            SettingsCardRow(flex: const [
-              2,
-              1
-            ], children: [
-              MyShowsGroup(personal),
-              MyMoviesGroup(personal),
-            ]),
-            SettingsCardRow(children: [
-              MyDecadesGroup(personal.decades),
-              MyDevicesGroup(personal.devices),
-              MyLifetimeGroup(personal, retroYear: _retroYear),
-            ]),
-          ],
+                  MyMoviesGroup(personal),
+                ],
+              ],
+            ),
         ],
       ],
     );

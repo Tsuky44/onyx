@@ -355,4 +355,37 @@ void main() {
       expect(caps.hdr, isFalse);
     });
   });
+
+  group('téléviseur Samsung (Tizen)', () {
+    test('AVPlay déclare HEVC 10 bits HDR et 5.1 AC-3/E-AC-3', () {
+      final caps = PlaybackCapabilities.tizenFrom(
+        mseVideo: const {},
+        mseAudio: const {},
+        fileAudio: const {},
+      );
+      expect(caps.videoCodecs, containsAll(['h264', 'hevc']));
+      expect(caps.audioCodecs, containsAll(['aac', 'ac3', 'eac3']));
+      expect(caps.maxVideoBitDepth, 10);
+      expect(caps.hdr, isTrue);
+      expect(caps.maxAudioChannels, 6);
+      expect(caps.decodesInDirectPlay('eac3'), isTrue);
+      expect(caps.decodesInDirectPlay('ac3'), isTrue);
+    });
+
+    test('Samsung exclut toujours Dolby Vision, DTS et TrueHD du Direct Play',
+        () {
+      // Même si une sonde navigateur répond positivement sur DTS/TrueHD, les
+      // téléviseurs Samsung depuis 2018 ne décodent ni DTS ni TrueHD ni DV.
+      final caps = PlaybackCapabilities.tizenFrom(
+        mseVideo: {'hevc', 'vp9', 'av1'},
+        mseAudio: {'ac3', 'eac3'},
+        fileAudio: {'ac3', 'eac3', 'dts', 'truehd'},
+      );
+      expect(caps.dolbyVision, isFalse);
+      expect(caps.dolbyVisionInDirectPlay, isFalse);
+      expect(caps.decodesInDirectPlay('dts'), isFalse);
+      expect(caps.decodesInDirectPlay('truehd'), isFalse);
+      expect(caps.decodesInDirectPlay('eac3'), isTrue);
+    });
+  });
 }

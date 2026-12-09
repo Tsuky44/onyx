@@ -108,14 +108,22 @@ class SettingsPage extends StatelessWidget {
     this.maxWidth = listMaxWidth,
     this.headerTrailing,
     this.fill = false,
+    this.inlineDescription = false,
   });
 
-  /// Une page d'administration : elle prend toute la largeur à côté de la
-  /// navigation, avec des marges et des écarts serrés, et son titre, ses
-  /// onglets et ses commandes tiennent sur une ligne. Les pages de
-  /// l'utilisateur gardent leur colonne bornée et leur phrase d'introduction
-  /// (ADR 2026-12-02-tsuky-administration-pleine-largeur).
+  /// La page prend toute la largeur à côté de la navigation, avec des marges
+  /// et des écarts serrés, et son titre, ses onglets et ses commandes tiennent
+  /// sur une ligne (ADR 2026-12-02-tsuky-administration-pleine-largeur). Les
+  /// pages de l'utilisateur aussi, depuis l'ADR
+  /// 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur. Hors de l'écran
+  /// large des paramètres, la page garde sa colonne de [maxWidth].
   final bool fill;
+
+  /// Une page de l'utilisateur en pleine largeur garde sa phrase, posée au
+  /// bout du titre : elle dit à qui s'appliquent les réglages (ADR-0100). Une
+  /// page d'administration s'en passe sur un écran large (ADR
+  /// 2026-12-02-tsuky-administration-pleine-largeur).
+  final bool inlineDescription;
 
   /// Une page en une colonne de groupes : au-delà, les lignes s'étirent et
   /// l'œil perd la commande au bout de son libellé.
@@ -124,6 +132,11 @@ class SettingsPage extends StatelessWidget {
   /// Une page en rangées de cartes ([SettingsCardRow]) : trois cartes côte à
   /// côte sur un écran de bureau.
   static const double cardsMaxWidth = 1200;
+
+  /// La largeur d'une colonne de cartes d'une page de l'utilisateur en
+  /// pleine largeur ([SettingsCardColumns.minColumnWidth]) : la place d'un
+  /// libellé et de trois segments sur la même ligne.
+  static const double userColumnMinWidth = 340;
 
   /// La largeur au-delà de laquelle la page ne s'étire plus.
   final double maxWidth;
@@ -260,12 +273,27 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             if (tabs != null) SettingsInlineTabs(child: tabs),
+            if (inlineDescription && description.isNotEmpty)
+              Text(
+                description,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: AppType.subhead,
+                  height: 1.4,
+                ),
+              ),
           ],
         ),
       ),
     );
     final trailing = [
-      if (headerTrailing != null) headerTrailing!,
+      // Borné : une commande qui se replie (les périodes de « Mes stats »,
+      // des segments dans un Flexible) a besoin de savoir sa place.
+      if (headerTrailing != null)
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: headerTrailing!,
+        ),
       ...actions,
     ];
     Widget scroll = ListView(

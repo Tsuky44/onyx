@@ -189,14 +189,17 @@ List<_Setting> _settings(Permissions p) {
 
     // — Général
     if (!AppPlatform.isTvOS)
-      _s(SettingsSections.device, tr('Affichage'), tr('Mode télécommande'),
-          'tv television remote telecommande dpad'),
-    _s(SettingsSections.device, tr('Affichage'), tr('Mode léger'),
+      _s(SettingsSections.device, tr('Affichage et langue'),
+          tr('Mode télécommande'), 'tv television remote telecommande dpad'),
+    _s(SettingsSections.device, tr('Affichage et langue'), tr('Mode léger'),
         'lite performance animations lent fluide'),
     if (TvNavigationSound.supported)
       _s(SettingsSections.device, tr('Son'), tr('Sons de navigation'),
           'son clic clics click sound bruit focus telecommande muet'),
-    _s(SettingsSections.device, tr('Langue'), tr('Langue de l’interface'),
+    _s(
+        SettingsSections.device,
+        tr('Affichage et langue'),
+        tr('Langue de l’interface'),
         'language francais english langue traduction'),
     if (NewEpisodeAlerts.supported) ...[
       _s(SettingsSections.device, tr('Notifications'), tr('Nouveaux épisodes'),
@@ -208,8 +211,8 @@ List<_Setting> _settings(Permissions p) {
     _s(SettingsSections.device, tr('Aide'), tr('Revoir la présentation'),
         'tour tutoriel onboarding visite guide'),
     if (HoverPreviewPreference.supported && !isTv)
-      _s(SettingsSections.device, tr('Affichage'), tr('Aperçu au survol'),
-          'hover souris preview reprendre'),
+      _s(SettingsSections.device, tr('Affichage et langue'),
+          tr('Aperçu au survol'), 'hover souris preview reprendre'),
     if (AppPlatform.isMobile && !isTv)
       _s(SettingsSections.account, tr('Ajouter un appareil'),
           tr('Connecter un appareil'), 'qr code scanner lier link tv'),

@@ -5,7 +5,9 @@ import '../../l10n/tr.dart';
 import '../../services/notices/notices.dart';
 import '../../tv/nav/onyx_dpad.dart' show TvNavScope;
 import '../../tv/nav/tv_back.dart';
+import '../../tv/tizen_exit_dialog.dart';
 import '../../tv/tv_deferred_keyboard.dart';
+import '../../utils/app_platform.dart';
 
 /// Le Retour d'une télécommande sur l'écran principal, selon le système de
 /// navigation monté (ADR-0110).
@@ -79,6 +81,10 @@ class _ShellTvBackState extends State<ShellTvBack> {
     if (widget.selectedTab != widget.homeTab) {
       widget.selectTab(widget.homeTab);
       widget.focusTab(widget.homeTab);
+      return;
+    }
+    if (AppPlatform.isTizen) {
+      TizenExitDialog.show(context);
       return;
     }
     final now = DateTime.now();

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../theme/app_motion.dart';
+import '../../../utils/app_platform.dart';
 import 'video_thumbnail.dart';
 
 /// L'image du film, qui cède la place à une page de fin sans jamais cesser
@@ -139,7 +140,9 @@ class _PlayerVideoStageState extends State<PlayerVideoStage>
         child: AnimatedPhysicalModel(
           duration: _duration,
           curve: Curves.easeOutCubic,
-          color: Colors.black,
+          color: AppPlatform.isTizen && scale >= 1
+              ? Colors.transparent
+              : Colors.black,
           shadowColor: Colors.black,
           elevation: scale < 1 ? 24 / scale : 0,
           borderRadius: BorderRadius.circular(cornerRadius),

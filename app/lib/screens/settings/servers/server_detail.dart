@@ -31,7 +31,13 @@ class ServerDetail extends StatelessWidget {
     required this.board,
     required this.onMoved,
     required this.onRemoved,
+    this.compact = false,
   });
+
+  /// Une fiche parmi d'autres, côte à côte sur un écran large : une seule
+  /// colonne, l'état, l'adresse et le démarrage réunis dans une carte
+  /// « Connexion ». Sinon, la fiche seule en page, sur deux colonnes.
+  final bool compact;
 
   /// Un compte du serveur, qui sert de repère.
   final ServerAccount server;
@@ -59,17 +65,112 @@ class ServerDetail extends StatelessWidget {
     final actions = ServerActions(context);
     final status = board.statusOf(server.url);
 
+    final header = _Header(
+      server: server,
+      here: activeHere != null,
+      startsHere: startsHere,
+      busy: auth.isLoading,
+      onRename: () => actions.rename(server),
+      onOpen: () => openServer(context, server),
+    );
+    final statusTile = SettingsTile(
+      leading: SizedBox.square(
+        dimension: 34,
+        child: Center(child: ServerStatusDot(status: status, size: 12)),
+      ),
+      title: serverStatusText(status, checking: board.isChecking(server.url)),
+      subtitle: status?.version == null
+          ? null
+          : tr('Version {0}', [status!.version!]),
+      showChevron: false,
+      trailing: compact
+          ? TextButton(
+              onPressed: () => board.refresh([server.url], force: true),
+              child: Text(tr('Réessayer')),
+            )
+          : null,
+    );
+    final startupTile = SettingsSwitchTile(
+      icon: AppIcons.rating,
+      title: tr('Ouvrir Onyx sur ce serveur'),
+      subtitle: tr('S’il ne répond pas, Onyx vous demandera où aller.'),
+      value: startsHere,
+      onChanged: (on) => actions.setStartup(own, on: on),
+    );
+    final addressHint = tr('Utile quand le serveur change d’adresse (IP '
+        'locale, nom de domaine) : votre session est conservée.');
+    final profiles = SettingsGroup(
+      title: tr('Profils sur cet appareil'),
+      icon: AppIcons.switchUser,
+      children: [
+        for (final user in users)
+          SettingsTile(
+            leading: ProfileDisc(account: user, size: 34),
+            title: user.username,
+            subtitle: user.id == active?.id ? tr('Profil actif') : null,
+            onTap: user.id == active?.id
+                ? null
+                : () => switchToAccount(context, user),
+          ),
+        SettingsTile(
+          icon: AppIcons.add,
+          title: tr('Ajouter un profil'),
+          onTap: () => addUserAndSwitch(Navigator.of(context), auth, server),
+        ),
+      ],
+    );
+    final shared = _SharedProgress(users: users, actions: actions);
+    final remove = distinct.length > 1
+        ? SettingsGroup(
+            children: [
+              SettingsTile(
+                icon: AppIcons.delete,
+                title: tr('Retirer de cet appareil'),
+                subtitle: tr('Le compte reste sur le serveur.'),
+                destructive: true,
+                onTap: () async {
+                  if (await actions.forget(server)) onRemoved();
+                },
+              ),
+            ],
+          )
+        : null;
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          SettingsGroup(
+            title: tr('Connexion'),
+            icon: AppIcons.link,
+            footer: addressHint,
+            children: [
+              statusTile,
+              SettingsTile(
+                title: server.url,
+                subtitle: tr('Adresse'),
+                showChevron: false,
+                onTap: () => _editAddress(actions),
+                trailing: TextButton(
+                  onPressed: () => _editAddress(actions),
+                  child: Text(tr('Modifier')),
+                ),
+              ),
+              startupTile,
+            ],
+          ),
+          profiles,
+          shared,
+          if (remove != null) remove,
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(
-          server: server,
-          here: activeHere != null,
-          startsHere: startsHere,
-          busy: auth.isLoading,
-          onRename: () => actions.rename(server),
-          onOpen: () => openServer(context, server),
-        ),
+        header,
         SettingsCardColumns(
           columns: [
             [
@@ -80,22 +181,7 @@ class ServerDetail extends StatelessWidget {
                   onPressed: () => board.refresh([server.url], force: true),
                   child: Text(tr('Réessayer')),
                 ),
-                children: [
-                  SettingsTile(
-                    leading: SizedBox.square(
-                      dimension: 34,
-                      child: Center(
-                        child: ServerStatusDot(status: status, size: 12),
-                      ),
-                    ),
-                    title: serverStatusText(status,
-                        checking: board.isChecking(server.url)),
-                    subtitle: status?.version == null
-                        ? null
-                        : tr('Version {0}', [status!.version!]),
-                    showChevron: false,
-                  ),
-                ],
+                children: [statusTile],
               ),
               SettingsGroup(
                 title: tr('Adresse'),
@@ -104,9 +190,7 @@ class ServerDetail extends StatelessWidget {
                   onPressed: () => _editAddress(actions),
                   child: Text(tr('Modifier')),
                 ),
-                footer: tr('Utile quand le serveur change d’adresse (IP '
-                    'locale, nom de domaine) : votre session est '
-                    'conservée.'),
+                footer: addressHint,
                 children: [
                   SettingsTile(
                     title: server.url,
@@ -115,58 +199,9 @@ class ServerDetail extends StatelessWidget {
                   ),
                 ],
               ),
-              SettingsGroup(
-                children: [
-                  SettingsSwitchTile(
-                    icon: AppIcons.rating,
-                    title: tr('Ouvrir Onyx sur ce serveur'),
-                    subtitle: tr('S’il ne répond pas, Onyx vous demandera '
-                        'où aller.'),
-                    value: startsHere,
-                    onChanged: (on) => actions.setStartup(own, on: on),
-                  ),
-                ],
-              ),
+              SettingsGroup(children: [startupTile]),
             ],
-            [
-              SettingsGroup(
-                title: tr('Profils sur cet appareil'),
-                icon: AppIcons.switchUser,
-                children: [
-                  for (final user in users)
-                    SettingsTile(
-                      leading: ProfileDisc(account: user, size: 34),
-                      title: user.username,
-                      subtitle:
-                          user.id == active?.id ? tr('Profil actif') : null,
-                      onTap: user.id == active?.id
-                          ? null
-                          : () => switchToAccount(context, user),
-                    ),
-                  SettingsTile(
-                    icon: AppIcons.add,
-                    title: tr('Ajouter un profil'),
-                    onTap: () =>
-                        addUserAndSwitch(Navigator.of(context), auth, server),
-                  ),
-                ],
-              ),
-              _SharedProgress(users: users, actions: actions),
-              if (distinct.length > 1)
-                SettingsGroup(
-                  children: [
-                    SettingsTile(
-                      icon: AppIcons.delete,
-                      title: tr('Retirer de cet appareil'),
-                      subtitle: tr('Le compte reste sur le serveur.'),
-                      destructive: true,
-                      onTap: () async {
-                        if (await actions.forget(server)) onRemoved();
-                      },
-                    ),
-                  ],
-                ),
-            ],
+            [profiles, shared, if (remove != null) remove],
           ],
         ),
       ],

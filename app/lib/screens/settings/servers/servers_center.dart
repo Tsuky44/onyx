@@ -13,7 +13,8 @@ import '../../../theme/app_colors.dart';
 import '../../../tv/tv_mode.dart';
 import '../../../utils/on_screen.dart';
 import '../servers_support.dart';
-import '../widgets/settings_page.dart';
+import '../../../theme/app_icons.dart';
+import '../widgets/settings_ui.dart';
 import 'server_actions.dart';
 import 'server_detail.dart';
 import 'server_list.dart';
@@ -23,9 +24,11 @@ import 'server_list.dart';
 ///
 /// Remplace deux écrans qui faisaient la même chose de deux façons (la grille
 /// « Quel serveur ? » et sa mode « Gérer », la liste des paramètres et ses
-/// menus ⋮). Sur un écran large, la fiche est à côté de la liste ; sur un
-/// téléphone et un téléviseur, elle s'ouvre en page, pour que Haut et Bas
-/// parcourent les réglages dans l'ordre (ADR-0121).
+/// menus ⋮). Sur un écran large, chaque serveur a sa fiche, côte à côte, sans
+/// liste à côté (ADR 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur) :
+/// une liste et une seule fiche laissaient l'écran à moitié vide. Sur un
+/// téléphone et un téléviseur, la liste reste et la fiche s'ouvre en page,
+/// pour que Haut et Bas parcourent les réglages dans l'ordre (ADR-0121).
 ///
 /// Basculer ne renégocie rien : chaque compte garde son jeton (ADR-0013). Les
 /// liens entre comptes sont tenus par les serveurs (ADR-0017).
@@ -35,7 +38,7 @@ class ServersCenter extends StatefulWidget {
   /// Le tableau des états ; celui de l'app quand il est nul.
   final ServerStatusBoard? board;
 
-  /// En dessous, la fiche s'ouvre en page plutôt qu'à côté de la liste.
+  /// En dessous, la liste revient et la fiche s'ouvre en page.
   static const double sideBySideMinWidth = 820;
 
   @override
@@ -43,8 +46,6 @@ class ServersCenter extends StatefulWidget {
 }
 
 class _ServersCenterState extends State<ServersCenter> with OnScreenState {
-  String? _selectedId;
-
   /// Le sondage des demandes en attente pendant que l'écran est vu : c'est
   /// exactement le moment où quelqu'un regarde si on lui a répondu.
   Timer? _poll;
@@ -112,19 +113,9 @@ class _ServersCenterState extends State<ServersCenter> with OnScreenState {
       builder: (context, _) => LayoutBuilder(builder: (context, constraints) {
         final sideBySide = sideBySideAllowed &&
             constraints.maxWidth >= ServersCenter.sideBySideMinWidth;
-        final selected = registry.accountById(_selectedId ?? '') ??
-            (servers.isEmpty ? null : servers.first);
-        final list = ServerList(
-          servers: servers,
-          activeServer: auth.activeServer,
-          selectedId: sideBySide ? selected?.id : null,
-          board: _board,
-          usersOf: (server) => registry.usersOf(server.id),
+        final toFinish = ServersToFinish(
           pending: auth.pendingAccessRequests,
           elsewhere: serversNotOnThisDevice(api),
-          onSelect: (server) => sideBySide
-              ? setState(() => _selectedId = server.id)
-              : _openPage(server),
           onAbandon: (request) async {
             await auth.abandonAccessRequest(request);
             if (mounted) setState(() {});
@@ -132,23 +123,52 @@ class _ServersCenterState extends State<ServersCenter> with OnScreenState {
           onSignInToLinked: (link) async {
             if (await actions.signInToLinked(link) && mounted) setState(() {});
           },
-          onAdd: () async {
-            if (await actions.addServer() && mounted) setState(() {});
-          },
         );
-        if (!sideBySide || selected == null) return list;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Future<void> add() async {
+          if (await actions.addServer() && mounted) setState(() {});
+        }
+
+        if (!sideBySide) {
+          return ServerList(
+            servers: servers,
+            activeServer: auth.activeServer,
+            selectedId: null,
+            board: _board,
+            usersOf: (server) => registry.usersOf(server.id),
+            pending: toFinish.pending,
+            elsewhere: toFinish.elsewhere,
+            onSelect: _openPage,
+            onAbandon: toFinish.onAbandon,
+            onSignInToLinked: toFinish.onSignInToLinked,
+            onAdd: add,
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: 340, child: list),
-            const SizedBox(width: 20),
-            Expanded(
-              child: ServerDetail(
-                key: ValueKey(selected.id),
-                server: selected,
-                board: _board,
-                onMoved: (moved) => setState(() => _selectedId = moved.id),
-                onRemoved: () => setState(() => _selectedId = null),
+            SettingsCardColumns(
+              minColumnWidth: SettingsPage.userColumnMinWidth,
+              columns: [
+                for (final server in servers)
+                  [
+                    ServerDetail(
+                      key: ValueKey(server.id),
+                      server: server,
+                      board: _board,
+                      compact: true,
+                      onMoved: (_) => setState(() {}),
+                      onRemoved: () => setState(() {}),
+                    ),
+                  ],
+              ],
+            ),
+            toFinish,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: add,
+                icon: const Icon(AppIcons.add),
+                label: Text(tr('Ajouter un serveur')),
               ),
             ),
           ],

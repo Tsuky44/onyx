@@ -20,7 +20,7 @@ import 'client_log.dart';
 import 'install_origin.dart';
 import 'playback_capabilities.dart';
 import 'playback_access.dart';
-
+import '../utils/tizen_user_agent.dart';
 import 'server_registry.dart';
 import 'media_failover.dart';
 import '../models/media_request.dart';
@@ -117,7 +117,7 @@ class ApiClient
     // On web the Go server serves this very bundle, so the page origin is
     // already the API root. Hardcoding a host here would turn every call into a
     // cross-origin request against whatever machine the user is browsing from.
-    if (AppPlatform.isWeb) return Uri.base.origin;
+    if (AppPlatform.isWeb) return webDefaultBaseUrl(Uri.base);
     return AppPlatform.isAndroid
         ? 'http://10.0.2.2:8080'
         : 'http://127.0.0.1:8080';

@@ -38,6 +38,9 @@ class DeviceTile extends StatelessWidget {
         details.join(' · '),
         if (device.nowPlaying.isNotEmpty) '▶ ${device.nowPlaying}',
       ].join('\n'),
+      // Une pastille et une icône : à côté du nom même dans une colonne de
+      // Mon compte (ADR 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+      compactTrailing: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -28,6 +28,7 @@ class SettingsTile extends StatefulWidget {
     this.onTap,
     this.destructive = false,
     this.showChevron,
+    this.compactTrailing = false,
   });
 
   final IconData? icon;
@@ -39,6 +40,11 @@ class SettingsTile extends StatefulWidget {
   final VoidCallback? onTap;
   final bool destructive;
   final bool? showChevron;
+
+  /// Ce qui est à droite est petit (une pastille, une icône) : il reste sur
+  /// la ligne même dans une colonne étroite. Sinon, sous 440 px, un menu ou
+  /// des segments passent sous le titre pour lui laisser la place.
+  final bool compactTrailing;
 
   @override
   State<SettingsTile> createState() => _SettingsTileState();
@@ -117,7 +123,8 @@ class _SettingsTileState extends State<SettingsTile> {
           child: LayoutBuilder(builder: (context, constraints) {
             final stackControl = constraints.maxWidth < 440 &&
                 trailing != null &&
-                trailing is! Switch;
+                trailing is! Switch &&
+                !widget.compactTrailing;
             final keyed = trailing == null
                 ? null
                 : KeyedSubtree(key: _trailingKey, child: trailing);

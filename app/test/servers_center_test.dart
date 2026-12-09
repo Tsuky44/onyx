@@ -8,6 +8,7 @@ import 'package:onyx/models/models.dart';
 import 'package:onyx/models/server_account.dart';
 import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/screens/settings/add_server_screen.dart';
+import 'package:onyx/screens/settings/servers/server_detail.dart';
 import 'package:onyx/screens/settings/servers/servers_center.dart';
 import 'package:onyx/screens/settings/servers/servers_center_screen.dart';
 import 'package:onyx/services/api_client.dart';
@@ -119,20 +120,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-      'les serveurs sont listés avec leur état, celui où l’on est marqué Ici',
+  // Une liste et une seule fiche laissaient l'écran à moitié vide : sur un
+  // écran large, chaque serveur a sa fiche, côte à côte (ADR
+  // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
+  testWidgets('sur un écran large, chaque serveur a sa fiche, côte à côte',
       (tester) async {
     final auth = await buildAuth(tester);
     await pumpCenter(tester, auth);
 
-    expect(find.text('En ligne · 12 ms · 2 profils'), findsOneWidget);
-    expect(find.text('Hors ligne · lea'), findsOneWidget,
-        reason: 'on voit avant de cliquer qu’un serveur ne répond pas');
-    expect(find.text('Ici'), findsOneWidget);
-    // La fiche du serveur actif est ouverte à côté.
-    expect(find.text('Vous êtes ici'), findsOneWidget);
+    Finder sheetOf(String url) =>
+        find.byWidgetPredicate((w) => w is ServerDetail && w.server.url == url);
+    expect(find.byType(ServerDetail), findsNWidgets(2));
+    final maison = tester.getRect(sheetOf('http://maison.local'));
+    final paul = tester.getRect(sheetOf('http://paul.local'));
+    expect(paul.top, maison.top);
+    expect(paul.left, greaterThan(maison.right));
+
+    expect(find.text('En ligne · 12 ms'), findsOneWidget);
+    expect(find.text('Hors ligne'), findsOneWidget,
+        reason: 'on voit sans cliquer qu’un serveur ne répond pas');
     expect(find.text('Version 1.14.2'), findsOneWidget);
+    // Le serveur où l'on est change de profil ; l'autre s'ouvre.
+    expect(find.text('Vous êtes ici'), findsOneWidget);
     expect(find.text('Changer de profil'), findsOneWidget);
+    expect(find.text('Aller sur ce serveur'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -193,6 +205,8 @@ void main() {
     ]);
     await pumpCenter(tester, auth);
 
+    await tester.ensureVisible(find.text('Ajouter un serveur'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ajouter un serveur'));
     await tester.pumpAndSettle();
 

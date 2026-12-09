@@ -5,6 +5,7 @@ import 'aether_playback_session.dart';
 import 'exo_playback_session.dart';
 import 'mpv_playback_session.dart';
 import 'playback_session.dart';
+import 'tizen_playback_session.dart';
 import 'webos_playback_session.dart';
 
 /// Construit la session pour cette plateforme.
@@ -18,8 +19,9 @@ PlaybackSession createPlaybackSession() {
   // l'ADR-0038.
   if (AppPlatform.isApple) return AetherPlaybackSession();
   // Un téléviseur LG lit le fichier par son propre pipeline : voir
-  // l'ADR-0076.
+  // l'ADR-0076. Un téléviseur Samsung Tizen passe par webapis.avplay.
   if (AppPlatform.isWebOS) return createWebOSPlaybackSession();
+  if (AppPlatform.isTizen) return createTizenPlaybackSession();
   return MpvPlaybackSession();
 }
 
@@ -30,7 +32,7 @@ PlaybackSession createPlaybackSession() {
 /// de pistes indique. Tous les moteurs natifs ouvrent le fichier — AetherEngine
 /// compris (ADR-0038) — et le navigateur d'un téléviseur LG aussi, dont le
 /// `<video>` confie le fichier aux décodeurs du téléviseur (ADR-0076).
-bool get engineOpensFiles => !AppPlatform.isWeb || AppPlatform.isWebOS;
+bool get engineOpensFiles => !AppPlatform.isWeb || AppPlatform.isWebTv;
 
 /// Si le moteur d'ici voit les sous-titres du fichier.
 ///
@@ -56,10 +58,10 @@ bool get engineSwitchesHlsAudio => !AppPlatform.isApple;
 /// À lire pour savoir où tombe l'image à l'écran, avec
 /// `NativeVideoFraming.pictureRect`.
 bool get engineFramesActiveArea =>
-    !AppPlatform.isAndroid && !AppPlatform.isApple && !AppPlatform.isWebOS;
+    !AppPlatform.isAndroid && !AppPlatform.isApple && !AppPlatform.isWebTv;
 
 /// Le cadrage que le moteur d'ici applique vraiment quand on lui demande
-/// [fit] : le `<video>` d'un téléviseur LG ne sait pas remplir la hauteur, et
-/// garde l'image entière.
+/// [fit] : les téléviseurs web (LG webOS et Samsung Tizen) ne remplissent pas
+/// la hauteur en conservant le recadrage, et gardent l'image entière.
 BoxFit engineVideoFit(BoxFit fit) =>
-    AppPlatform.isWebOS && fit == BoxFit.fitHeight ? BoxFit.contain : fit;
+    AppPlatform.isWebTv && fit == BoxFit.fitHeight ? BoxFit.contain : fit;

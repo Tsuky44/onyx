@@ -368,6 +368,49 @@ class PlaybackCapabilities {
     );
   }
 
+  /// Un téléviseur Samsung (Tizen), qui embarque l'app web dans un `.wgt`
+  /// autonome et lit en Direct Play matériel via `webapis.avplay`.
+  ///
+  /// Les téléviseurs Samsung depuis Tizen 5.5 (2020+) décodent matériellement
+  /// le H.264, le HEVC 10 bits HDR10/HDR10+, l'AAC, l'AC-3 et l'E-AC-3 jusqu'en
+  /// 5.1. En revanche, Samsung ne prend en charge **ni le Dolby Vision**
+  /// (remplacé par HDR10+), **ni le DTS** (supprimé depuis les modèles 2018),
+  /// **ni le TrueHD** : ces pistes doivent partir en HLS pour éviter un film
+  /// muet ou aux couleurs inversées.
+  factory PlaybackCapabilities.tizen() => PlaybackCapabilities.tizenFrom(
+        mseVideo: supportedMseVideoCodecs(),
+        mseAudio: supportedMseAudioCodecs(),
+        fileAudio: supportedFileAudioCodecs(),
+      );
+
+  /// [tizen], à partir des réponses du navigateur.
+  @visibleForTesting
+  factory PlaybackCapabilities.tizenFrom({
+    required Set<String> mseVideo,
+    required Set<String> mseAudio,
+    required Set<String> fileAudio,
+  }) {
+    final video = <String>{'h264', 'hevc', ...mseVideo};
+    final audio = <String>{'aac', 'ac3', 'eac3', ...mseAudio};
+    // DTS et TrueHD sont toujours absents des téléviseurs Samsung : on ne les
+    // laisse jamais passer en Direct Play même si une sonde navigateur répond
+    // « maybe ».
+    final supportedAudio = {...audio, ...fileAudio}
+      ..removeAll(const {'dts', 'truehd'});
+    return PlaybackCapabilities(
+      container: 'fmp4',
+      videoCodecs: video,
+      audioCodecs: audio,
+      maxAudioChannels: 6,
+      maxVideoBitDepth: 10,
+      hdr: true,
+      dolbyVision: false,
+      dolbyVisionInDirectPlay: false,
+      missingDirectPlayAudio: _needsDeviceSupport.difference(supportedAudio),
+      label: 'Tizen (${video.join('+')}, audio: ${audio.join('+')})',
+    );
+  }
+
   /// Les paramètres à ajouter à `/start`.
   ///
   /// Les noms sont ceux que `ParseCapabilities` lit côté serveur. Chacun est
@@ -498,6 +541,8 @@ abstract final class PlaybackCapabilitiesResolver {
 
     if (AppPlatform.isWebOS) {
       _current = PlaybackCapabilities.webOS();
+    } else if (AppPlatform.isTizen) {
+      _current = PlaybackCapabilities.tizen();
     } else if (AppPlatform.isWeb) {
       _current = PlaybackCapabilities.browser();
     } else if (AppPlatform.isAndroid) {

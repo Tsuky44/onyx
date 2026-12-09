@@ -8,7 +8,6 @@ import 'pages/activity_page.dart';
 import 'pages/admin_devices_page.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/device_page.dart';
-import 'pages/downloads_page.dart';
 import 'pages/library_page.dart';
 import 'pages/my_stats_page.dart';
 import 'pages/playback_page.dart';
@@ -74,8 +73,9 @@ class SettingsCategory {
 /// disparaît. Ce qui n'est pas dessiné ne produit pas de 403.
 ///
 /// Les entrées se rangent selon à qui le réglage s'applique (ADR-0100).
-/// « Mon espace » : le compte (Mon compte, Lecture), puis ce qui reste sur cet
-/// appareil (Cet appareil, Téléchargements et stockage, Serveurs).
+/// « Mon espace » : le compte (Mon compte, Mes stats, Lecture), puis ce qui
+/// reste sur cet appareil (Cet appareil, qui porte aussi les téléchargements,
+/// puis Serveurs).
 /// « Administration » : l'activité, les comptes, le catalogue, puis les
 /// réglages du serveur lui-même.
 List<SettingsCategory> settingsCategoriesFor(Permissions p) {
@@ -138,12 +138,24 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
         ),
       ],
     ),
+    // L'affichage, les téléchargements et le stockage ne règlent que cet
+    // appareil : une seule entrée, en trois colonnes (ADR
+    // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur). L'adresse de
+    // l'ancienne page « Téléchargements et stockage » ouvre celle-ci.
     SettingsCategory(
       id: SettingsSections.device,
       label: tr('Cet appareil'),
       icon: Icons.tune_rounded,
-      hint: tr('Langue, affichage, notifications, aide'),
+      hint: AppPlatform.isWeb
+          ? tr('Langue, affichage, notifications, aide')
+          : AppPlatform.isTvOS
+              ? tr('Langue, affichage, cache des images, aide')
+              : tr('Affichage, téléchargements, stockage, aide'),
       admin: false,
+      anchors: {
+        if (!AppPlatform.isWeb)
+          SettingsSections.downloads: tr('Téléchargements et stockage'),
+      },
       sections: [
         SettingsSection(
           id: SettingsSections.device,
@@ -152,26 +164,6 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
         ),
       ],
     ),
-    // Un navigateur garde ses images et n'a pas de dossier privé où garder un
-    // film. Une Apple TV n'en a qu'un que le système vide à sa guise : la
-    // page n'y propose que le cache des images.
-    if (!AppPlatform.isWeb)
-      SettingsCategory(
-        id: SettingsSections.downloads,
-        label: tr('Téléchargements et stockage'),
-        icon: Icons.download_rounded,
-        hint: AppPlatform.isTvOS
-            ? tr('Cache des images')
-            : tr('Épisodes d’avance, réseau autorisé, place occupée'),
-        admin: false,
-        sections: [
-          SettingsSection(
-            id: SettingsSections.downloads,
-            label: tr('Téléchargements et stockage'),
-            builder: (_) => const DownloadsPage(),
-          ),
-        ],
-      ),
     SettingsCategory(
       id: SettingsSections.servers,
       label: tr('Serveurs'),
