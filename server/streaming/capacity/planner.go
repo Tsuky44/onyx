@@ -457,14 +457,10 @@ func recipeCost(p *Profile, pipe Pipeline, heavy, needsScale bool, srcRate, outR
 		return true
 	}
 
-	decodeCPU := DecodeH264CPU
-	decodeHW := DecodeH264VAAPI
-	if heavy {
-		decodeCPU, decodeHW = DecodeHEVC10CPU, DecodeHEVC10VAAPI
-	}
+	decodeCPU := decodeVariant(heavy, "cpu")
 	decoded := false
 	if pipe.Decode != "cpu" {
-		if c, ok := p.StageCost(StageDecode, decodeHW, true); ok && !c.Estimated {
+		if c, ok := p.StageCost(StageDecode, decodeVariant(heavy, pipe.Decode), true); ok && !c.Estimated {
 			total = total.Plus(c.Cost.Times(srcRate))
 			decoded = true
 		}

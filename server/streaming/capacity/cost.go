@@ -101,6 +101,17 @@ const (
 	ToneMapLibplacebo = "libplacebo"
 )
 
+// decodeVariant est la variante de décodage d'une source, légère ou lourde,
+// sur un chemin : `cpu` ou la surface d'un circuit (`vaapi`, `cuda`). La
+// chaîne CUDA ne doit pas prendre le décodage VAAPI que le banc a mesuré sur
+// l'iGPU de la même machine : ce n'est pas la même puce.
+func decodeVariant(heavy bool, path string) string {
+	if heavy {
+		return "hevc10/" + path
+	}
+	return "h264/" + path
+}
+
 // EncodeVariant est la variante d'encodage d'un encodeur, avec son preset
 // pour un encodeur logiciel.
 func EncodeVariant(encoder, preset string) string {
@@ -144,7 +155,6 @@ var referenceCosts = []StageCost{
 	{Stage: StageDecode, Variant: DecodeH264VAAPI, Cost: Cost{CPU: 0.0002, Decode: 0.0012}},
 	{Stage: StageDecode, Variant: DecodeHEVC10VAAPI, Cost: Cost{CPU: 0.0003, Decode: 0.0018}},
 	{Stage: StageScale, Variant: ScaleSoftware, Cost: Cost{CPU: 0.00085}},
-	{Stage: StageScale, Variant: ScaleVAAPI, Cost: Cost{CPU: 0.0001, Compute: 0.0005}},
 	{Stage: StageToneMap, Variant: ToneMapZscale, Cost: Cost{CPU: 0.0153}},
 	{Stage: StageEncode, Variant: "libx264/veryfast", Cost: Cost{CPU: 0.0177}},
 	{Stage: StageEncode, Variant: "libx264/superfast", Cost: Cost{CPU: 0.0106}},
@@ -158,6 +168,12 @@ var (
 	referenceLibplaceboGPU      = Cost{CPU: 0.001, Compute: 0.019}
 	// referenceHardwareEncode vaut pour tout encodeur du circuit.
 	referenceHardwareEncode = Cost{CPU: 0.0009, Encode: 0.0023}
+	// referenceHardwareScale vaut pour la mise à l'échelle de tout circuit
+	// (`scale_vaapi`, `scale_cuda`). Le banc ne mesure que VAAPI ; sans ce
+	// chiffre, la chaîne CUDA de h264_nvenc n'avait aucun coût et sa recette
+	// disparaissait : sur la P2200 de fytroz, du 2026-12-07 au 2026-12-09,
+	// toutes les sessions sont parties en libx264 (« 3 recettes »).
+	referenceHardwareScale = Cost{CPU: 0.0001, Compute: 0.0005}
 )
 
 // anchorVariant est l'étape qui sert d'étalon : sa mesure, rapportée à sa
@@ -166,7 +182,8 @@ var (
 var anchorVariant = EncodeVariant("libx264", "veryfast")
 
 // referenceCost rend la valeur de référence d'une variante, ou faux. Un
-// encodeur matériel inconnu de la table prend referenceHardwareEncode.
+// encodeur ou une mise à l'échelle du circuit inconnus de la table prennent
+// referenceHardwareEncode ou referenceHardwareScale.
 func referenceCost(stage Stage, variant string, hardware bool) (Cost, bool) {
 	if stage == StageToneMap && variant == ToneMapLibplacebo {
 		if hardware {
@@ -181,6 +198,9 @@ func referenceCost(stage Stage, variant string, hardware bool) (Cost, bool) {
 	}
 	if stage == StageEncode && hardware {
 		return referenceHardwareEncode, true
+	}
+	if stage == StageScale && hardware {
+		return referenceHardwareScale, true
 	}
 	return Cost{}, false
 }
