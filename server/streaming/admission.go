@@ -17,8 +17,10 @@ import (
 //   - l'Auto (le client envoie auto=1) descend de barreau, jusqu'au plus haut
 //     qui tient, et la réponse le dit (capacity_warning: degraded) ;
 //   - un choix manuel, ou un client qui ne connaît pas auto=1, est servi tel
-//     quel, avec capacity_warning: too_heavy. Un client déjà installé ne voit
-//     jamais sa qualité baisser ;
+//     quel tant qu'il suit la lecture (hardLimitSpeed), avec capacity_warning:
+//     too_heavy. Sous la lecture, il descend comme l'Auto : servi tel quel, il
+//     saccadait jusqu'à la fin du film et prenait toute la machine (ADR
+//     2026-12-12-fytroz-une-lecture-ne-sature-plus-le-serveur) ;
 //   - le 503 server_busy ne sert qu'à la limite dure : aucun barreau ne tient
 //     la lecture (hardLimitSpeed). Ouvrir quand même ferait saccader toutes
 //     les sessions en cours, pas seulement la nouvelle.
@@ -28,7 +30,7 @@ import (
 
 // Les avertissements de /start (StartResponse.CapacityWarning).
 const (
-	// CapacityDegraded : l'Auto a demandé plus que ce que le serveur tient ;
+	// CapacityDegraded : le client a demandé plus que ce que le serveur tient ;
 	// le barreau servi est plus bas (StartResponse.RequestedQuality dit
 	// lequel était demandé).
 	CapacityDegraded = "degraded"
@@ -79,8 +81,8 @@ type admission struct {
 }
 
 // admit décide quel barreau servir. try planifie un barreau sous la charge
-// du moment ; below liste, du plus haut au plus bas, les barreaux que l'Auto
-// peut prendre à la place de requested (rungsBelow).
+// du moment ; below liste, du plus haut au plus bas, les barreaux qui peuvent
+// remplacer requested (rungsBelow).
 func admit(requested string, auto bool, below []string, try func(quality string) rungOption) admission {
 	first := try(requested)
 	if first.speed >= admitSpeed {
@@ -94,23 +96,15 @@ func admit(requested string, auto bool, below []string, try func(quality string)
 	fastest := first
 	for _, quality := range below {
 		option := try(quality)
-		if auto && option.speed >= admitSpeed {
+		if option.speed >= admitSpeed {
 			return admission{served: option, requested: requested, warning: CapacityDegraded}
 		}
 		if option.speed > fastest.speed {
 			fastest = option
 		}
-		// En manuel, il suffit de savoir qu'un barreau tient la lecture : le
-		// demandé sera servi tel quel.
-		if !auto && option.speed >= hardLimitSpeed {
-			break
-		}
 	}
 	if fastest.speed < hardLimitSpeed {
 		return admission{served: first, requested: requested, refused: busyReason(first, fastest)}
-	}
-	if !auto {
-		return admission{served: first, requested: requested, warning: CapacityTooHeavy}
 	}
 	warning := CapacityDegraded
 	if fastest.options.Quality == requested {

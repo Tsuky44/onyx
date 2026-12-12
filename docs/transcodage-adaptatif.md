@@ -22,7 +22,7 @@
 2. **Périmètre :** tout le côté serveur, du lot rapide de Tsuky jusqu'à la phase 5. Les changements de contrat qu'elles imposent vont jusqu'au modèle Dart et à `api_contract_test.dart` (ADR-0051). L'UI du client (mention dans le menu, `chooseAutoSource`) et les phases 6 à 8 viennent après.
 3. **Le lot de fytroz** (HDR10 par libplacebo sur le circuit) reste à fytroz : il a la machine pour le mesurer.
 4. **Pistes audio :** une petite machine en publie 2 (la piste choisie et la VO), une grosse jusqu'à 8.
-5. **Auto ou manuel, vu par le serveur :** c'est le client qui dit `auto=1` quand l'Auto choisit. Sans ce paramètre (clients actuels, choix manuel), le barreau demandé est servi tel quel, avec un `capacity_warning` s'il est trop lourd. Un client déjà installé ne voit donc jamais sa qualité baisser. Ce point remplace le `manual=1` des phases 3 et 4.
+5. **Auto ou manuel, vu par le serveur :** c'est le client qui dit `auto=1` quand l'Auto choisit. Sans ce paramètre (clients actuels, choix manuel), le barreau demandé est servi tel quel, avec un `capacity_warning` s'il est trop lourd. Un client déjà installé ne voit donc jamais sa qualité baisser. Ce point remplace le `manual=1` des phases 3 et 4. **Depuis le 2026-12-12**, un barreau manuel prévu sous 1× descend comme en Auto (ADR `2026-12-12-fytroz-une-lecture-ne-sature-plus-le-serveur`).
 6. **La meilleure image d'abord, même avec un circuit** (Tsuky, 2026-11-25). Au repos, x264 garde la main. Le circuit ne prend le relais que quand le processeur ne suit plus, c'est-à-dire quand la recette x264 ne tient plus 1,5× avec la charge du moment. Le critère 4 se lit donc « sous charge ».
 
 ## 1. Pourquoi

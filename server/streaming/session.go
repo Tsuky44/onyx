@@ -150,6 +150,9 @@ type TranscodeSession struct {
 	// edge tient le rythme qui garde la playlist vivante une fois l'avance
 	// prise (session_live_edge.go).
 	edge liveEdge
+	// space est la place qui reste dans l'espace de travail, relue à chaque
+	// tic du bridage (workspace_pressure.go).
+	space spacePressure
 }
 
 // SessionHealth est ce qu'une session dit de son encodeur.
@@ -298,6 +301,7 @@ func (s *TranscodeSession) throttle() {
 				return
 			}
 			produced := s.countVideoSegments()
+			s.noteSpace(workspacePressure(s.TmpDir))
 			s.purgeBehind()
 
 			s.throttleStepWith(produced, s.videoDurations(), time.Now())
@@ -324,7 +328,8 @@ func (s *TranscodeSession) throttleStepWith(produced int, durations []float64, n
 	if s.frozen {
 		return
 	}
-	run := s.edge.encoderRuns(now, produced, durations, s.lastRequestedSegment)
+	run := s.edge.encoderRuns(now, produced, durations, s.lastRequestedSegment) &&
+		s.space.allows(produced, s.lastRequestedSegment)
 	switch {
 	case !run && !s.paused:
 		s.signal(syscall.SIGSTOP)
@@ -405,15 +410,17 @@ func (s *TranscodeSession) countVideoSegments() int {
 
 // purgeBehind efface les segments plus vieux que RetainSegments derrière le
 // dernier demandé, dans toutes les séries. Le client qui a demandé la purge
-// ouvre une nouvelle session pour reculer plus loin.
+// ouvre une nouvelle session pour reculer plus loin. Quand la place manque, la
+// purge vaut pour tous (spacePressure.retain).
 func (s *TranscodeSession) purgeBehind() {
-	if s.RetainSegments <= 0 {
+	s.mu.Lock()
+	retain := s.space.retain(s.RetainSegments)
+	from := s.purgedBelow
+	to := s.lastRequestedSegment - retain
+	s.mu.Unlock()
+	if retain <= 0 {
 		return
 	}
-	s.mu.Lock()
-	from := s.purgedBelow
-	to := s.lastRequestedSegment - s.RetainSegments
-	s.mu.Unlock()
 	if to <= from {
 		return
 	}

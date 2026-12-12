@@ -28,7 +28,7 @@ type StartResponse struct {
 	// diffère de Quality (CapacityDegraded).
 	RequestedQuality string `json:"requested_quality,omitempty"`
 	// CapacityWarning dit que le serveur ne prévoit pas de tenir ce barreau
-	// avec la marge voulue : CapacityDegraded (l'Auto a été descendu) ou
+	// avec la marge voulue : CapacityDegraded (un barreau plus bas est servi) ou
 	// CapacityTooHeavy (servi tel quel, peut saccader). Absent sinon, et
 	// toujours absent d'un serveur d'avant le budget (admission.go).
 	CapacityWarning string `json:"capacity_warning,omitempty"`
