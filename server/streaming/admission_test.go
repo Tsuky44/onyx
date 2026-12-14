@@ -46,9 +46,16 @@ func TestAdmit_Rules(t *testing.T) {
 			wantQuality: "720p", wantWarning: CapacityDegraded,
 		},
 		{
-			name:        "manuel : servi tel quel, avec l'avertissement",
+			// Un 4K à 40 Mbit/s prévu à 0,87× et servi tel quel a saccadé et
+			// pris toute la machine (2026-12-12).
+			name:        "manuel sous la lecture : descend jusqu'au plus haut qui tient 1,3×",
 			speeds:      map[string]float64{"1080p": 0.8, "720p-6m": 1.1, "720p": 1.4, "480p": 3},
-			wantQuality: "1080p", wantWarning: CapacityTooHeavy,
+			wantQuality: "720p", wantWarning: CapacityDegraded,
+		},
+		{
+			name:        "manuel sous la lecture, rien ne tient 1,3× : le plus rapide qui la suit",
+			speeds:      map[string]float64{"1080p": 0.7, "720p-6m": 0.9, "720p": 1.1, "480p": 1.2, "360p": 1.2},
+			wantQuality: "480p", wantWarning: CapacityDegraded,
 		},
 		{
 			name:        "manuel entre 1× et 1,3× : servi tel quel, avec l'avertissement",
@@ -193,10 +200,14 @@ func TestAdmission_SecondHeavySessionIsDegradedInsteadOfSaturatingTheFirst(t *te
 		t.Errorf("%.2f cœurs réservés sur 2", used)
 	}
 
-	// Un choix manuel au même moment est servi tel quel, avec l'avertissement.
+	// Un choix manuel au même moment ne réserve pas plus que la machine : servi
+	// tel quel, il prenait leur part aux deux autres.
 	manual := startAs(m, profile, "carol", "1080p", false)
-	if manual.served.options.Quality != "1080p" || manual.warning != CapacityTooHeavy {
-		t.Errorf("manuel : %s (%q), attendu 1080p (too_heavy)", manual.served.options.Quality, manual.warning)
+	if manual.refused == "" && manual.served.speed < hardLimitSpeed {
+		t.Errorf("manuel : %s admis à %.2f×, sous la lecture", manual.served.options.Quality, manual.served.speed)
+	}
+	if used := m.budget.Load("").Used.CPU; used > 2 {
+		t.Errorf("avec le choix manuel, %.2f cœurs réservés sur 2", used)
 	}
 }
 

@@ -78,7 +78,17 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 			return
 		}
 	}
-	if brief.Library, brief.LibraryComplete, err = libraryTitles(); err != nil {
+	if brief.Library, brief.LibraryComplete, err = libraryTitles(userID); err != nil {
+		fail(err)
+		return
+	}
+	index, err := loadLibraryTMDBIndex()
+	if err != nil {
+		fail(fmt.Errorf("load library index: %w", err))
+		return
+	}
+	seen, err := watchedTitles(userID)
+	if err != nil {
 		fail(err)
 		return
 	}
@@ -95,12 +105,15 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 
 	ctx, cancel := context.WithTimeout(r.Context(), listAssistantTimeout)
 	defer cancel()
-	var draft listassistant.Draft
-	provider, err := askListAssistantChain(ctx, settings, func(ctx context.Context, c listassistant.Client) error {
-		var err error
-		draft, err = c.Recommend(ctx, brief, history)
-		return err
-	})
+	ask := func(history []listassistant.Message) (draft listassistant.Draft, provider listassistant.Provider, err error) {
+		provider, err = askListAssistantChain(ctx, settings, func(ctx context.Context, c listassistant.Client) error {
+			var err error
+			draft, err = c.Recommend(ctx, brief, history)
+			return err
+		})
+		return draft, provider, err
+	}
+	draft, provider, err := ask(history)
 	if err != nil {
 		// Le fournisseur n'a rien donné : la demande n'est pas comptée.
 		if refundErr := usage.Refund(userID); refundErr != nil {
@@ -116,24 +129,52 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 			return tmdb.GetContext(ctx, listAssistantTMDBClient, pathAndQuery)
 		},
 	}
+	answer := pickRecommendations(ctx, resolver, draft, req.ServerOnly, index, seen)
+	if len(answer.Titles) == 0 && len(answer.seen) > 0 {
+		// Tout ce qu'il a cité a été vu : on le lui dit et on redemande une
+		// fois, dans la même demande du jour. Sans cela, la réponse restait
+		// vide, et la suivante aussi.
+		retry := append(append([]listassistant.Message{}, history...),
+			listassistant.Message{Role: "assistant", Content: draft.RecommendContext()},
+			listassistant.AlreadySeenRetry(answer.seen))
+		if again, _, err := ask(retry); err != nil {
+			log.Printf("AskRecommendations: relance après les titres déjà vus : %v", err)
+		} else {
+			first := answer.seen
+			answer = pickRecommendations(ctx, resolver, again, req.ServerOnly, index, seen)
+			// Un titre vu recité à la relance ne compte qu'une fois.
+			distinct := map[string]bool{}
+			for _, title := range append(first, answer.seen...) {
+				distinct[title] = true
+			}
+			answer.AlreadySeen = len(distinct)
+		}
+	}
+	if answer.Remaining, err = usage.Remaining(userID, settings.DailyLimit); err != nil {
+		log.Printf("AskRecommendations: %v", err)
+	}
+	writeWatchListJSON(w, http.StatusOK, answer.RecommendationAnswer)
+}
+
+// picked est une réponse et, à part, les titres déjà vus qu'elle a écartés.
+type picked struct {
+	models.RecommendationAnswer
+	seen []string
+}
+
+// pickRecommendations vérifie une proposition dans TMDB et garde ce que le
+// compte peut regarder : pas ce qu'il a déjà vu, et seulement ce que le serveur
+// a quand la demande s'y tient.
+func pickRecommendations(ctx context.Context, resolver listassistant.Resolver, draft listassistant.Draft,
+	serverOnly bool, index libraryTMDBIndex, seen map[string]bool) picked {
 	sections, unresolved := resolver.Resolve(ctx, draft)
-	index, err := loadLibraryTMDBIndex()
-	if err != nil {
-		fail(fmt.Errorf("load library index: %w", err))
-		return
-	}
-	seen, err := watchedMediaIDs(userID)
-	if err != nil {
-		fail(err)
-		return
-	}
-	answer := models.RecommendationAnswer{
+	out := picked{RecommendationAnswer: models.RecommendationAnswer{
 		Reply:      draft.Reply,
 		Titles:     []models.ListAssistantTitle{},
-		Context:    draft.RecommendContext(),
-		ServerOnly: req.ServerOnly || draft.ServerOnly(),
+		ServerOnly: serverOnly || draft.ServerOnly(),
 		Unresolved: unresolved,
-	}
+	}}
+	var kept []listassistant.Title
 	for _, sec := range sections {
 		for _, t := range sec.Titles {
 			held := index.Movies
@@ -141,29 +182,29 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 				held = index.Shows
 			}
 			mediaID := held[strconv.Itoa(t.TMDBID)]
-			if answer.ServerOnly && mediaID == 0 {
+			if out.ServerOnly && mediaID == 0 {
 				// Le modèle ne connaît pas toute la bibliothèque : c'est ici
 				// que « sur le serveur » est tenu.
-				answer.NotOnServer++
+				out.NotOnServer++
 				continue
 			}
-			if mediaID != 0 && seen[mediaID] {
+			if seen[watchedKey(t.MediaType, t.TMDBID)] {
 				// La consigne le demande déjà au modèle, qui ne voit qu'une
 				// partie de l'historique et passe outre : c'est ici que « pas
 				// ce qu'elle a déjà vu » est tenu.
-				answer.AlreadySeen++
+				out.AlreadySeen++
+				out.seen = append(out.seen, titleWithYear(t.Title, t.ReleaseDate))
 				continue
 			}
-			answer.Titles = append(answer.Titles, models.ListAssistantTitle{
+			kept = append(kept, t)
+			out.Titles = append(out.Titles, models.ListAssistantTitle{
 				TMDBID: t.TMDBID, MediaType: t.MediaType, Title: t.Title,
 				ReleaseDate: t.ReleaseDate, PosterPath: t.PosterPath, MediaID: mediaID,
 			})
 		}
 	}
-	if answer.Remaining, err = usage.Remaining(userID, settings.DailyLimit); err != nil {
-		log.Printf("AskRecommendations: %v", err)
-	}
-	writeWatchListJSON(w, http.StatusOK, answer)
+	out.Context = listassistant.ShownContext(draft.Reply, draft.Scope, kept)
+	return out
 }
 
 // titleWithYear écrit « Titre (année) », comme la consigne cite un titre.
@@ -210,11 +251,13 @@ func recentlyWatchedTitles(userID int) ([]string, error) {
 	return out, rows.Err()
 }
 
-// watchedMediaIDs rend les films que le compte a terminés et les séries dont
-// il a terminé au moins un épisode : des titres à ne plus lui recommander.
-// L'historique entier, pas seulement les MaxWatched derniers cités au modèle.
-func watchedMediaIDs(userID int) (map[int]bool, error) {
-	rows, err := database.DB.Query(`
+// watchedCTE nomme « watched » les films que le compte a terminés et les séries
+// dont il a terminé au moins un épisode, et « seen » leurs identifiants TMDB :
+// une autre copie du même titre compte comme vue. L'historique entier, pas
+// seulement les MaxWatched derniers cités au modèle. Deux paramètres : le
+// compte, deux fois.
+const watchedCTE = `
+	WITH watched(id) AS (
 		SELECT m.id
 		FROM progressions p
 		JOIN medias m ON m.id = p.media_id AND m.type = 'movie'
@@ -224,31 +267,51 @@ func watchedMediaIDs(userID int) (map[int]bool, error) {
 		FROM progressions p
 		JOIN medias e ON e.id = p.media_id AND e.type = 'episode'
 		JOIN medias sn ON sn.id = e.parent_id AND sn.type = 'season'
-		WHERE p.user_id = ? AND p.is_finished = 1 AND sn.parent_id IS NOT NULL`, userID, userID)
+		WHERE p.user_id = ? AND p.is_finished = 1 AND sn.parent_id IS NOT NULL
+	),
+	seen(type, tmdb_id) AS (
+		SELECT m.type, m.tmdb_id FROM medias m JOIN watched w ON w.id = m.id
+		WHERE m.tmdb_id IS NOT NULL
+	)`
+
+// watchedTitles rend, par « type:tmdb_id » (« show:1399 »), les titres que le
+// compte a vus : des titres à ne plus lui recommander.
+func watchedTitles(userID int) (map[string]bool, error) {
+	rows, err := database.DB.Query(watchedCTE+`
+		SELECT type, tmdb_id FROM seen`, userID, userID)
 	if err != nil {
 		return nil, fmt.Errorf("load watched medias: %w", err)
 	}
 	defer rows.Close()
-	seen := map[int]bool{}
+	seen := map[string]bool{}
 	for rows.Next() {
-		var id int
-		if err := rows.Scan(&id); err != nil {
+		var kind string
+		var tmdbID int
+		if err := rows.Scan(&kind, &tmdbID); err != nil {
 			return nil, fmt.Errorf("scan watched medias: %w", err)
 		}
-		seen[id] = true
+		seen[watchedKey(kind, tmdbID)] = true
 	}
 	return seen, rows.Err()
 }
 
-// libraryTitles rend les films et séries du serveur que la consigne peut
-// citer, les derniers arrivés d'abord, et dit s'ils y sont tous.
-func libraryTitles() (titles []string, complete bool, err error) {
-	rows, err := database.DB.Query(`
+func watchedKey(mediaType string, tmdbID int) string {
+	return mediaType + ":" + strconv.Itoa(tmdbID)
+}
+
+// libraryTitles rend les films et séries du serveur que le compte n'a pas
+// encore vus, les derniers arrivés d'abord, et dit s'ils y sont tous. Ce qu'il
+// a vu n'y est pas : le modèle partait de cette liste et ne proposait plus que
+// cela, que le serveur écartait ensuite.
+func libraryTitles(userID int) (titles []string, complete bool, err error) {
+	rows, err := database.DB.Query(watchedCTE+`
 		SELECT title, COALESCE(release_date, '') FROM medias
 		WHERE type IN ('movie', 'show')
+		  AND id NOT IN (SELECT id FROM watched)
+		  AND NOT EXISTS (SELECT 1 FROM seen s WHERE s.type = medias.type AND s.tmdb_id = medias.tmdb_id)
 		GROUP BY type, title, COALESCE(release_date, '')
 		ORDER BY MAX(created_at) DESC, MAX(id) DESC
-		LIMIT ?`, listassistant.MaxLibrary+1)
+		LIMIT ?`, userID, userID, listassistant.MaxLibrary+1)
 	if err != nil {
 		return nil, false, fmt.Errorf("load library titles: %w", err)
 	}

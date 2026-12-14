@@ -29,7 +29,7 @@ import (
 //     ce qui reste ;
 //  2. sinon, au plus rapide ou sur le circuit, le barreau : sa vitesse prévue
 //     passe sous 1,3×, et l'Auto (auto=1) descend à l'admission ; un choix
-//     manuel est servi tel quel, avec capacity_warning: too_heavy.
+//     manuel descend aussi, mais seulement sous 1×.
 //
 // La correction du profil (session_feedback.go) apprend la même chose par
 // classe de recette, lentement et pour tous les fichiers ; cette mémoire est

@@ -3,7 +3,11 @@ version = "1.0-SNAPSHOT"
 
 // Une seule version pour tous les modules media3 : les mélanger produit des
 // erreurs de lien que rien n'annonce à la compilation.
-val media3Version = "1.11.0"
+//
+// 1.11.1 au moins : avant, un MKV dont les pistes sont écrites après l'image
+// (HandBrake 1.11) passait pour non navigable, reprise et recherche
+// retombaient à 0. Voir l'ADR 2026-12-14-fytroz-media3-1-11-1-pistes-en-fin-de-mkv.
+val media3Version = "1.11.1"
 
 buildscript {
     val kotlinVersion = "2.4.20"
@@ -92,7 +96,7 @@ dependencies {
     // sans lui, TrueHD, DTS et (E-)AC-3 sont muets sur tout appareil qui n'a ni
     // décodeur matériel ni passthrough vers un ampli. La version suit media3
     // (`<media3>-<nextlib>`), et doit la suivre à chaque montée.
-    implementation("io.github.anilbeesetti:nextlib-media3ext:$media3Version-0.15.0")
+    implementation("io.github.anilbeesetti:nextlib-media3ext:$media3Version-0.16.0")
 
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.mockito:mockito-core:5.0.0")
