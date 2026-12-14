@@ -51,6 +51,11 @@ internal class ResyncingExtractorsFactory(
         return this
     }
 
+    override fun setParseHagcMetadata(parseHagcMetadata: Boolean): ExtractorsFactory {
+        delegate.setParseHagcMetadata(parseHagcMetadata)
+        return this
+    }
+
     private fun wrap(extractors: Array<Extractor>): Array<Extractor> =
         Array(extractors.size) { i ->
             val extractor = extractors[i]
