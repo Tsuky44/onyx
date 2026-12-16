@@ -40,6 +40,19 @@ void main() {
     expect(announced.of(Duration.zero), target);
   });
 
+  // Le démarrage au point de reprise : la barre y est posée, puis le moteur
+  // rapporte 0:00 en chargeant, puis le point lui-même une fois lancé.
+  test('au démarrage, le 0:00 du chargement ne ramène pas la barre au début',
+      () {
+    announced.begin(target);
+    expect(announced.of(Duration.zero), target, reason: 'ouverture en cours');
+    announced.settle();
+    expect(announced.of(Duration.zero), target, reason: 'pas encore chargé');
+    expect(announced.of(target), target, reason: 'en pause, au point même');
+    final playing = target + const Duration(milliseconds: 250);
+    expect(announced.of(playing), playing, reason: 'la lecture est partie');
+  });
+
   test('le moteur arrivé, sa position fait foi', () {
     announced
       ..begin(target)
@@ -109,6 +122,15 @@ void main() {
         matches(RegExp(r'announced\.hold\([\s\S]*_reopenSource\(seconds\)')));
     expect(read('player_controller_transport.dart'),
         contains('position: announced.of(position)'));
+    // La barre de lecture aussi : ouverte au point de reprise, elle retombait
+    // une seconde à 0:00 pendant que le moteur chargeait.
+    final startup = read('player_controller_startup.dart');
+    expect(startup, contains('position = announced.of('),
+        reason: 'la position affichée passe par le même filtre');
+    expect(startup, contains('announced.begin(position);'),
+        reason: 'la première ouverture au point de reprise le tient');
+    expect(startup, contains('announced.settle();'));
+    expect(startup, contains('announced.release();'));
 
     final opening = <String>[];
     for (final file in Directory(hooks).listSync().whereType<File>()) {
@@ -120,7 +142,7 @@ void main() {
       unorderedEquals([
         'player_controller_hls.dart',
         'player_controller_cut.dart',
-        // La première ouverture : rien n'a encore été annoncé.
+        // La première ouverture, tenue quand elle part d'un point de reprise.
         'player_controller_startup.dart',
       ]),
       reason: 'Un nouveau chemin rouvre la source : il doit tenir la position '

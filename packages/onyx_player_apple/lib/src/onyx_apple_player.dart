@@ -4,6 +4,9 @@ import 'messages.g.dart' as pigeon show engineLog;
 export 'messages.g.dart'
     show
         OnyxAppleDeviceCapabilities,
+        OnyxAppleNowPlayingInfo,
+        OnyxAppleRemoteCommand,
+        OnyxAppleRemoteCommandKind,
         OnyxApplePlaybackState,
         OnyxApplePictureInPicture,
         OnyxApplePlaybackStats,
@@ -27,6 +30,7 @@ Stream<OnyxApplePlayerStatus>? _sharedStatuses;
 Stream<OnyxAppleSubtitleFrame>? _sharedSubtitles;
 Stream<OnyxApplePictureInPicture>? _sharedPictureInPicture;
 Stream<List<String>>? _sharedEngineLog;
+Stream<OnyxAppleRemoteCommand>? _sharedRemoteCommands;
 
 Stream<OnyxApplePlayerStatus> _nativeStatuses() =>
     _sharedStatuses ??= statusChanged().asBroadcastStream();
@@ -36,6 +40,9 @@ Stream<OnyxApplePictureInPicture> _nativePictureInPicture() =>
 
 Stream<OnyxAppleSubtitleFrame> _nativeSubtitles() =>
     _sharedSubtitles ??= subtitlesChanged().asBroadcastStream();
+
+Stream<OnyxAppleRemoteCommand> _nativeRemoteCommands() =>
+    _sharedRemoteCommands ??= remoteCommandReceived().asBroadcastStream();
 
 /// Un lecteur AetherEngine, vu de Dart.
 ///
@@ -100,6 +107,18 @@ class OnyxApplePlayer {
   /// Les sous-titres de *ce* lecteur, à chaque changement de réplique.
   Stream<OnyxAppleSubtitleFrame> get subtitles =>
       _nativeSubtitles().where((frame) => frame.playerId == _id);
+
+  /// Les commandes de la carte « À l'écoute » de *ce* lecteur (écran
+  /// verrouillé, centre de contrôle, écouteurs), une fois [setNowPlaying]
+  /// posé. iPhone et iPad seulement.
+  Stream<OnyxAppleRemoteCommand> get remoteCommands =>
+      _nativeRemoteCommands().where((command) => command.playerId == _id);
+
+  /// Ce que la carte « À l'écoute » montre de ce lecteur, ou null pour la
+  /// rendre au moteur. Tient d'une ouverture à l'autre. Sans effet sur Mac et
+  /// Apple TV.
+  Future<void> setNowPlaying(OnyxAppleNowPlayingInfo? info) =>
+      _api.setNowPlaying(_id, info);
 
   /// Charge [url] (fichier du serveur, chemin d'un téléchargement ou session
   /// HLS) en se plaçant à [startPosition] dans le même geste.

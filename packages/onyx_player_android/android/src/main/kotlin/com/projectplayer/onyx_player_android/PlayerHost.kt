@@ -363,6 +363,11 @@ internal class PlayerInstance(
         audioCodec = null
         audioSourceChannels = null
         audioOutputChannels = null
+        // La durée imposée appartient au média qui l'a reçue : une session HLS
+        // qui grandit encore. Gardée, elle masquait celle du fichier rouvert en
+        // Direct Play, qui n'était alors jamais publiée — barre vide, plus
+        // d'heure de fin. mpv l'oublie de même à chaque fichier (`length`).
+        forcedDurationMs = 0
         val exo = ensurePlayer()
         exo.setMediaItem(buildMediaItem(url), startPositionMs)
         exo.prepare()
@@ -384,6 +389,7 @@ internal class PlayerInstance(
         subtitleFile = null
         currentUrl = null
         cues = emptyList()
+        forcedDurationMs = 0
         withPlayer { it.stop() }
         emit()
     }

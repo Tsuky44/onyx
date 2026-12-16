@@ -1,7 +1,6 @@
 import AVFoundation
 import AetherEngine
 import Combine
-import CoreMedia
 import Foundation
 
 #if os(iOS)
@@ -9,12 +8,13 @@ import Foundation
 
   /// La fenêtre d'image dans l'image d'un lecteur, sur iPhone et iPad.
   ///
-  /// AetherEngine fournit la matière, pas le contrôleur : c'est à l'hôte de
-  /// bâtir l'`AVPictureInPictureController`, autour de la couche AVPlayer
-  /// quand la lecture passe par AVPlayer (`nativePlayerLayer`), ou autour de la
-  /// couche d'images décodées quand c'est FFmpeg qui décode
-  /// (`softwarePiPSource`). Les deux changent à chaque ouverture, d'où le
-  /// contrôleur reconstruit quand la couche n'est plus la même.
+  /// Un `AVPictureInPictureController` autour de la couche AVPlayer quand la
+  /// lecture passe par AVPlayer (`nativePlayerLayer`), ou celui que fabrique
+  /// le moteur autour de la couche d'images décodées quand c'est FFmpeg qui
+  /// décode (`softwarePiPSource.makePictureInPictureController()`). Le pont
+  /// garde le contrôleur et ses rappels de cycle de vie. Les deux couches
+  /// changent à chaque ouverture, d'où le contrôleur reconstruit quand la
+  /// couche n'est plus la même.
   ///
   /// La fenêtre est *armée*, pas ouverte : iOS ne laisse pas l'app la demander
   /// après coup, c'est le système qui l'ouvre au geste d'accueil
@@ -101,9 +101,10 @@ import Foundation
       if let nativeLayer {
         controller = AVPictureInPictureController(playerLayer: nativeLayer)
       } else if let software {
-        let source = AVPictureInPictureController.ContentSource(
-          sampleBufferDisplayLayer: software.layer, playbackDelegate: delegate)
-        controller = AVPictureInPictureController(contentSource: source)
+        // Le moteur bâtit lui-même le contrôleur du chemin logiciel (depuis
+        // la 7.56) : son transport répond hors du thread principal, rafraîchit
+        // l'état lecture/pause de la fenêtre et borne les sauts à la durée.
+        controller = software.makePictureInPictureController()
       }
       controller?.delegate = delegate
       controller?.canStartPictureInPictureAutomaticallyFromInline = armed
@@ -147,32 +148,11 @@ import Foundation
       // La couche a pu changer pendant la fenêtre (épisode suivant).
       scheduleRefresh()
     }
-
-    // MARK: - Transport du chemin logiciel
-
-    fileprivate func setPlaying(_ playing: Bool) {
-      engine.softwarePiPSource?.setPlaying(playing)
-    }
-
-    fileprivate func skip(by seconds: Double) {
-      engine.softwarePiPSource?.skip(by: seconds)
-    }
-
-    fileprivate var timeRange: CMTimeRange {
-      engine.softwarePiPSource?.timeRange()
-        ?? CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
-    }
-
-    fileprivate var isPaused: Bool {
-      engine.softwarePiPSource?.isPaused ?? true
-    }
   }
 
   /// Les rappels d'AVKit arrivent sur le thread principal mais ne sont pas
   /// isolés ; chacun le vérifie au lieu de le supposer, comme `PlayerHost`.
-  private final class PictureInPictureDelegate: NSObject,
-    AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate
-  {
+  private final class PictureInPictureDelegate: NSObject, AVPictureInPictureControllerDelegate {
     weak var bridge: PictureInPictureBridge?
 
     func pictureInPictureControllerWillStartPictureInPicture(
@@ -208,44 +188,6 @@ import Foundation
       _ controller: AVPictureInPictureController
     ) {
       MainActor.assumeIsolated { bridge?.didStop() }
-    }
-
-    // MARK: AVPictureInPictureSampleBufferPlaybackDelegate
-
-    func pictureInPictureController(
-      _ controller: AVPictureInPictureController, setPlaying playing: Bool
-    ) {
-      MainActor.assumeIsolated { bridge?.setPlaying(playing) }
-    }
-
-    func pictureInPictureControllerTimeRangeForPlayback(
-      _ controller: AVPictureInPictureController
-    ) -> CMTimeRange {
-      MainActor.assumeIsolated {
-        bridge?.timeRange ?? CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
-      }
-    }
-
-    func pictureInPictureControllerIsPlaybackPaused(
-      _ controller: AVPictureInPictureController
-    ) -> Bool {
-      MainActor.assumeIsolated { bridge?.isPaused ?? true }
-    }
-
-    func pictureInPictureController(
-      _ controller: AVPictureInPictureController,
-      didTransitionToRenderSize newRenderSize: CMVideoDimensions
-    ) {
-      // Le moteur n'a rien à faire de la taille de la fenêtre.
-    }
-
-    func pictureInPictureController(
-      _ controller: AVPictureInPictureController,
-      skipByInterval skipInterval: CMTime,
-      completion completionHandler: @escaping @Sendable () -> Void
-    ) {
-      MainActor.assumeIsolated { bridge?.skip(by: skipInterval.seconds) }
-      completionHandler()
     }
   }
 #else

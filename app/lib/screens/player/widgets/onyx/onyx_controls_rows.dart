@@ -63,15 +63,21 @@ extension _OnyxControlsRows on OnyxControlsLayer {
     );
   }
 
-  /// Le logo du titre, en haut à gauche. Voir [_buildTitleMark].
+  /// Le logo du titre, en haut à gauche (voir [_buildTitleMark]), et l'heure
+  /// au milieu ([OnyxTopRow]).
   Widget _buildTvTop(OnyxChromeMetrics m) {
     return OnyxScrim(
       gradient: OnyxChromeTheme.topScrim,
       child: Padding(
         padding: EdgeInsets.fromLTRB(m.gutter, m.topInset, m.gutter, 64),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: _buildTitleMark(m),
+        child: OnyxTopRow(
+          metrics: m,
+          clockTicking: visible,
+          leadMin: OnyxTopRow.logoMin(m),
+          lead: Align(
+            alignment: Alignment.centerLeft,
+            child: _buildTitleMark(m),
+          ),
         ),
       ),
     );

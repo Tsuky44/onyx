@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../theme/app_motion.dart';
 import '../../utils/app_platform.dart';
 import '../../utils/window_controls.dart';
 import '../../widgets/global/optimistic_volume.dart';
@@ -73,6 +74,7 @@ import 'widgets/onyx/onyx_chrome_theme.dart';
 import 'widgets/onyx/onyx_controls_layer.dart';
 import 'widgets/onyx/onyx_settings_menu.dart';
 import 'widgets/onyx/onyx_tabs.dart';
+import 'widgets/onyx/onyx_top_row.dart';
 import 'widgets/player_popups.dart';
 import 'widgets/player_tab_sheet.dart';
 import 'widgets/player_tv_scale.dart';
@@ -92,6 +94,7 @@ import 'widgets/watch_party_overlay.dart';
 import 'widgets/player_invite_overlay.dart';
 import 'playback/live_subtitles.dart';
 import 'playback/native_video_framing.dart';
+import 'playback/now_playing.dart';
 import 'playback/playback_engine.dart';
 import 'playback/resume_settle.dart';
 import 'playback/relay_trigger.dart';
@@ -492,12 +495,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _playerController,
       filePath: _info.media.filePath,
     );
-    _mediaKeys = PlayerMediaKeysBinding(
-      onPlayPause: _togglePlayPause,
-      onRewind: () => _seekRelative(-10),
-      onFastForward: _handleMediaFastForward,
-      isPlaying: () => _playerController.wantsPlay,
-    );
+    _mediaKeys = _newMediaKeys();
     _init().catchError((Object error) {
       debugPrint(
           'Player initialization failed: ${redactPlaybackDiagnostic(error)}');

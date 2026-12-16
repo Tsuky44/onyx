@@ -13,6 +13,7 @@ final class PlayerHost: NSObject, OnyxApplePlayerApi {
   let statuses = StatusStream()
   let subtitles = SubtitleStream()
   let pictureInPicture = PictureInPictureStream()
+  let remoteCommands = RemoteCommandStream()
   let engineLog = EngineLogRelay()
 
   private var players: [Int64: AetherPlayer] = [:]
@@ -44,11 +45,13 @@ final class PlayerHost: NSObject, OnyxApplePlayerApi {
       let statuses = self.statuses
       let subtitles = self.subtitles
       let pictureInPicture = self.pictureInPicture
+      let remoteCommands = self.remoteCommands
       players[id] = try AetherPlayer(
         id: id,
         onStatus: { statuses.send($0) },
         onSubtitles: { subtitles.send($0) },
-        onPictureInPicture: { pictureInPicture.send($0) })
+        onPictureInPicture: { pictureInPicture.send($0) },
+        onRemoteCommand: { remoteCommands.send($0) })
       return id
     }
   }
@@ -122,6 +125,10 @@ final class PlayerHost: NSObject, OnyxApplePlayerApi {
 
   func setPictureInPictureArmed(playerId: Int64, armed: Bool) throws {
     try onMain { try require(playerId).setPictureInPictureArmed(armed) }
+  }
+
+  func setNowPlaying(playerId: Int64, info: OnyxAppleNowPlayingInfo?) throws {
+    try onMain { try require(playerId).setNowPlaying(info) }
   }
 
   /// La même question que pose AetherEngine avant de choisir sa route

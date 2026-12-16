@@ -11,6 +11,7 @@ import 'aether_tracks.dart';
 import 'aether_video_fit.dart';
 import 'gained_volume.dart';
 import 'native_video_framing.dart';
+import 'now_playing.dart';
 import 'playback_session.dart';
 import 'screen_awake.dart';
 import 'subtitle_bitmap_overlay.dart';
@@ -28,7 +29,7 @@ import 'subtitle_overlay.dart';
 /// Tout le reste (reprise, sessions HLS, heartbeat, pistes, préférences)
 /// appartient au contrôleur partagé. Comme pour ExoPlayer, cette classe ne
 /// fait que traduire.
-class AetherPlaybackSession implements PlaybackSession {
+class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
   /// Construite tout de suite, prête un peu après : le contrôleur construit sa
   /// session dans son constructeur, et l'écran demande la surface avant que
   /// quoi que ce soit ne soit chargé. Même montage qu'`ExoPlaybackSession`.
@@ -253,6 +254,35 @@ class AetherPlaybackSession implements PlaybackSession {
 
   @override
   Future<void> play() => _run((p) => p.play());
+
+  // --- Carte « À l'écoute » (iPhone et iPad) ---------------------------------
+
+  @override
+  Future<void> setNowPlaying(NowPlayingInfo? info) => _run(
+        (p) => p.setNowPlaying(info == null
+            ? null
+            : OnyxAppleNowPlayingInfo(
+                title: info.title,
+                subtitle: info.subtitle,
+                artwork: info.artwork,
+              )),
+      );
+
+  @override
+  Stream<RemoteMediaCommand> get remoteCommands => Stream.fromFuture(_ready)
+      .asyncExpand((p) => p.remoteCommands)
+      .map((command) => RemoteMediaCommand(
+            switch (command.kind) {
+              OnyxAppleRemoteCommandKind.play => RemoteMediaCommandKind.play,
+              OnyxAppleRemoteCommandKind.pause => RemoteMediaCommandKind.pause,
+              OnyxAppleRemoteCommandKind.togglePlayPause =>
+                RemoteMediaCommandKind.togglePlayPause,
+              OnyxAppleRemoteCommandKind.skip => RemoteMediaCommandKind.skip,
+              OnyxAppleRemoteCommandKind.seekTo =>
+                RemoteMediaCommandKind.seekTo,
+            },
+            seconds: command.seconds,
+          ));
 
   @override
   Future<void> pause() => _run((p) => p.pause());

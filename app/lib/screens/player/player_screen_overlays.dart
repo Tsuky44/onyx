@@ -228,6 +228,26 @@ extension _PlayerOverlays on _PlayerScreenState {
     );
   }
 
+  /// Où se pose l'annonce de « Regarder ensemble ». En haut au centre ; sous
+  /// la barre du haut quand le chrome est à l'image, parce que l'heure y est
+  /// au milieu (`OnyxTopRow`). Un écran tenu en main n'a pas l'heure : rien
+  /// ne bouge.
+  double _partyToastTop(bool isTv) {
+    const rest = 20.0;
+    if (!_controlsVisible || _handheld) return macOSWindowControlsTopInset + rest;
+    final screen = MediaQuery.sizeOf(context);
+    final unit = PlayerTvScale.factorFor(screen.width, isTv: isTv);
+    final m = OnyxChromeTheme.metricsFor(
+      screen.width / unit,
+      scale: _chromeScale,
+      tv: isTv,
+    );
+    // La barre du haut est mise en page à l'échelle du lecteur, l'annonce
+    // non : sa place se mesure à l'écran.
+    final rowBottom = (m.topInset + OnyxTopRow.heightFor(m)) * unit;
+    return macOSWindowControlsTopInset + rowBottom + 12;
+  }
+
   /// Tout ce que la pile du lecteur pose entre le chrome et les voiles de
   /// chargement.
   List<Widget> _buildOverChrome(bool isTv) {
@@ -247,8 +267,10 @@ extension _PlayerOverlays on _PlayerScreenState {
       // Regarder ensemble : les annonces (« alex a mis en pause ») et l'attente
       // d'un participant qui charge, en haut au centre.
       if (party != null || _party.noticeVisible)
-        Positioned(
-          top: macOSWindowControlsTopInset + 20,
+        AnimatedPositioned(
+          duration: AppMotion.move(context),
+          curve: AppMotion.curve,
+          top: _partyToastTop(isTv),
           left: 0,
           right: 0,
           child: SafeArea(

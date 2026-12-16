@@ -365,6 +365,21 @@ extension _PlayerRemote on _PlayerScreenState {
         .register(event, (_) => _adjustVolume(delta));
   }
 
+  /// Les touches média du système, et sur iPhone la carte « À l'écoute » de
+  /// l'écran verrouillé, branchées sur les mêmes gestes que l'écran.
+  PlayerMediaKeysBinding _newMediaKeys() => PlayerMediaKeysBinding(
+        onPlayPause: _togglePlayPause,
+        onRewind: () => _seekRelative(-10),
+        onFastForward: _handleMediaFastForward,
+        isPlaying: () => _playerController.wantsPlay,
+        onSeekRelative: _seekRelative,
+        onSeekTo: (seconds) => unawaited(_seekTo(seconds)),
+        nowPlaying: () => switch (_playerController.session) {
+          final NowPlayingSurface surface => surface,
+          _ => null,
+        },
+      );
+
   void _handleMediaFastForward() {
     if (_episodeNav?.nextEpisode != null) {
       _goToNextEpisode();

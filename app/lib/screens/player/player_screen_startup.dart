@@ -273,6 +273,11 @@ extension _PlayerStartup on _PlayerScreenState {
     _scheduleSubtitlePaddingSync();
     unawaited(_mediaKeys.attach(
       title: _info.playerTitle,
+      // L'affiche de la série pour un épisode, comme pour la diffusion.
+      artworkUrl: resolvePosterUrl(
+        _info.item?.displayPosterUrl ?? _info.media.posterUrl,
+        serverBaseUrl: _apiClient?.baseUrl,
+      ),
       durationSeconds: _playerController.duration.inSeconds,
       positionSeconds: _playerController.position.inSeconds,
     ));

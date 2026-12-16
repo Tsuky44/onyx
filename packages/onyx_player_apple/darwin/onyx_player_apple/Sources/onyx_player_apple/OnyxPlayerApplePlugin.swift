@@ -26,6 +26,8 @@ public final class OnyxPlayerApplePlugin: NSObject, FlutterPlugin {
     SubtitlesChangedStreamHandler.register(with: messenger, streamHandler: host.subtitles)
     PictureInPictureChangedStreamHandler.register(
       with: messenger, streamHandler: host.pictureInPicture)
+    RemoteCommandReceivedStreamHandler.register(
+      with: messenger, streamHandler: host.remoteCommands)
     EngineLogStreamHandler.register(with: messenger, streamHandler: host.engineLog)
 
     // Global au processus, comme le journal d'AetherEngine lui-même : un seul

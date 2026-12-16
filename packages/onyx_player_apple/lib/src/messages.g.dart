@@ -132,6 +132,18 @@ enum OnyxAppleVideoFit {
   cover,
 }
 
+/// Une commande reçue de l'écran verrouillé, du centre de contrôle ou des
+/// écouteurs.
+enum OnyxAppleRemoteCommandKind {
+  play,
+  pause,
+  togglePlayPause,
+  /// Un saut relatif de [OnyxAppleRemoteCommand.seconds], négatif en arrière.
+  skip,
+  /// Une position absolue, en secondes : la barre de la carte.
+  seekTo,
+}
+
 /// Une piste qu'AetherEngine a énumérée.
 class OnyxAppleTrack {
   OnyxAppleTrack({
@@ -773,6 +785,121 @@ class OnyxApplePictureInPicture {
   }
 }
 
+/// Ce que la carte « À l'écoute » montre du média (écran verrouillé, centre de
+/// contrôle). La position, la durée et la vitesse viennent du moteur.
+class OnyxAppleNowPlayingInfo {
+  OnyxAppleNowPlayingInfo({
+    required this.title,
+    this.subtitle,
+    this.artwork,
+  });
+
+  /// Le film, ou la série pour un épisode.
+  String title;
+
+  /// L'épisode (code et titre), sous le titre.
+  String? subtitle;
+
+  /// L'affiche, encodée (JPEG, PNG). Décodée une fois côté natif.
+  Uint8List? artwork;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      title,
+      subtitle,
+      artwork,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static OnyxAppleNowPlayingInfo decode(Object result) {
+    result as List<Object?>;
+    return OnyxAppleNowPlayingInfo(
+      title: result[0]! as String,
+      subtitle: result[1] as String?,
+      artwork: result[2] as Uint8List?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! OnyxAppleNowPlayingInfo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(title, other.title) && _deepEquals(subtitle, other.subtitle) && _deepEquals(artwork, other.artwork);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'OnyxAppleNowPlayingInfo(title: $title, subtitle: $subtitle, artwork: $artwork)';
+  }
+}
+
+class OnyxAppleRemoteCommand {
+  OnyxAppleRemoteCommand({
+    required this.playerId,
+    required this.kind,
+    this.seconds,
+  });
+
+  int playerId;
+
+  OnyxAppleRemoteCommandKind kind;
+
+  double? seconds;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      playerId,
+      kind,
+      seconds,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static OnyxAppleRemoteCommand decode(Object result) {
+    result as List<Object?>;
+    return OnyxAppleRemoteCommand(
+      playerId: result[0]! as int,
+      kind: result[1]! as OnyxAppleRemoteCommandKind,
+      seconds: result[2] as double?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! OnyxAppleRemoteCommand || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(playerId, other.playerId) && _deepEquals(kind, other.kind) && _deepEquals(seconds, other.seconds);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'OnyxAppleRemoteCommand(playerId: $playerId, kind: $kind, seconds: $seconds)';
+  }
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -790,29 +917,38 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is OnyxAppleVideoFit) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    }    else if (value is OnyxAppleTrack) {
+    }    else if (value is OnyxAppleRemoteCommandKind) {
       buffer.putUint8(132);
-      writeValue(buffer, value.encode());
-    }    else if (value is OnyxAppleVideoSize) {
+      writeValue(buffer, value.index);
+    }    else if (value is OnyxAppleTrack) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    }    else if (value is OnyxApplePlayerStatus) {
+    }    else if (value is OnyxAppleVideoSize) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    }    else if (value is OnyxAppleDeviceCapabilities) {
+    }    else if (value is OnyxApplePlayerStatus) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is OnyxAppleSubtitleBitmap) {
+    }    else if (value is OnyxAppleDeviceCapabilities) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    }    else if (value is OnyxAppleSubtitleFrame) {
+    }    else if (value is OnyxAppleSubtitleBitmap) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    }    else if (value is OnyxApplePlaybackStats) {
+    }    else if (value is OnyxAppleSubtitleFrame) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    }    else if (value is OnyxApplePictureInPicture) {
+    }    else if (value is OnyxApplePlaybackStats) {
       buffer.putUint8(139);
+      writeValue(buffer, value.encode());
+    }    else if (value is OnyxApplePictureInPicture) {
+      buffer.putUint8(140);
+      writeValue(buffer, value.encode());
+    }    else if (value is OnyxAppleNowPlayingInfo) {
+      buffer.putUint8(141);
+      writeValue(buffer, value.encode());
+    }    else if (value is OnyxAppleRemoteCommand) {
+      buffer.putUint8(142);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -832,21 +968,28 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : OnyxAppleVideoFit.values[value];
       case 132:
-        return OnyxAppleTrack.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : OnyxAppleRemoteCommandKind.values[value];
       case 133:
-        return OnyxAppleVideoSize.decode(readValue(buffer)!);
+        return OnyxAppleTrack.decode(readValue(buffer)!);
       case 134:
-        return OnyxApplePlayerStatus.decode(readValue(buffer)!);
+        return OnyxAppleVideoSize.decode(readValue(buffer)!);
       case 135:
-        return OnyxAppleDeviceCapabilities.decode(readValue(buffer)!);
+        return OnyxApplePlayerStatus.decode(readValue(buffer)!);
       case 136:
-        return OnyxAppleSubtitleBitmap.decode(readValue(buffer)!);
+        return OnyxAppleDeviceCapabilities.decode(readValue(buffer)!);
       case 137:
-        return OnyxAppleSubtitleFrame.decode(readValue(buffer)!);
+        return OnyxAppleSubtitleBitmap.decode(readValue(buffer)!);
       case 138:
-        return OnyxApplePlaybackStats.decode(readValue(buffer)!);
+        return OnyxAppleSubtitleFrame.decode(readValue(buffer)!);
       case 139:
+        return OnyxApplePlaybackStats.decode(readValue(buffer)!);
+      case 140:
         return OnyxApplePictureInPicture.decode(readValue(buffer)!);
+      case 141:
+        return OnyxAppleNowPlayingInfo.decode(readValue(buffer)!);
+      case 142:
+        return OnyxAppleRemoteCommand.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1238,6 +1381,28 @@ class OnyxApplePlayerApi {
     )
     ;
   }
+
+  /// Ce que la carte « À l'écoute » montre de ce lecteur, sur iPhone et iPad.
+  /// Posé, les commandes de la carte arrivent par [remoteCommandReceived] au
+  /// lieu d'agir seules sur le moteur ; null le retire. Sans effet sur Mac et
+  /// Apple TV.
+  Future<void> setNowPlaying(int playerId, OnyxAppleNowPlayingInfo? info) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.setNowPlaying$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, info]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
 }
 
 /// Un flux unique pour tous les lecteurs ; [OnyxApplePlayerStatus.playerId]
@@ -1295,6 +1460,26 @@ Stream<OnyxApplePictureInPicture> pictureInPictureChanged( {String instanceName 
       EventChannel('dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerEventApi.pictureInPictureChanged$instanceName', pigeonMethodCodec);
   return pictureInPictureChangedChannel.receiveBroadcastStream().map((dynamic event) {
     return event as OnyxApplePictureInPicture;
+  });
+}
+    
+/// Les commandes de la carte « À l'écoute », pour un lecteur qui en a posé
+/// une ([OnyxApplePlayerApi.setNowPlaying]).
+///
+/// Returns a broadcast [Stream] of events from the `remoteCommandReceived` event channel.
+///
+/// Each call to this method creates a new [EventChannel], so it should
+/// not be called multiple times for the same `instanceName`. To deliver
+/// events to multiple listeners, call this method once and listen to the
+/// returned broadcast stream multiple times instead.
+Stream<OnyxAppleRemoteCommand> remoteCommandReceived( {String instanceName = ''}) {
+  if (instanceName.isNotEmpty) {
+    instanceName = '.$instanceName';
+  }
+  final EventChannel remoteCommandReceivedChannel =
+      EventChannel('dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerEventApi.remoteCommandReceived$instanceName', pigeonMethodCodec);
+  return remoteCommandReceivedChannel.receiveBroadcastStream().map((dynamic event) {
+    return event as OnyxAppleRemoteCommand;
   });
 }
     

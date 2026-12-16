@@ -30,6 +30,7 @@ final class AetherPlayer {
   private let onSubtitles: (OnyxAppleSubtitleFrame) -> Void
   private let onPictureInPicture: (OnyxApplePictureInPicture) -> Void
   private var pictureInPicture: PictureInPictureBridge?
+  private let nowPlaying: NowPlayingCard
   private var subscriptions = Set<AnyCancellable>()
 
   private var loadTask: Task<Void, Never>?
@@ -63,13 +64,16 @@ final class AetherPlayer {
     id: Int64,
     onStatus: @escaping (OnyxApplePlayerStatus) -> Void,
     onSubtitles: @escaping (OnyxAppleSubtitleFrame) -> Void,
-    onPictureInPicture: @escaping (OnyxApplePictureInPicture) -> Void
+    onPictureInPicture: @escaping (OnyxApplePictureInPicture) -> Void,
+    onRemoteCommand: @escaping (OnyxAppleRemoteCommand) -> Void
   ) throws {
+    let engine = try AetherEngine()
     self.id = id
-    self.engine = try AetherEngine()
+    self.engine = engine
     self.onStatus = onStatus
     self.onSubtitles = onSubtitles
     self.onPictureInPicture = onPictureInPicture
+    self.nowPlaying = NowPlayingCard(engine: engine, playerId: id, send: onRemoteCommand)
     observe()
     pictureInPicture = PictureInPictureBridge(engine: engine) { [weak self] active, closed in
       self?.pictureInPictureChanged(active: active, closed: closed)
@@ -90,6 +94,7 @@ final class AetherPlayer {
     // fichier de l'ancienne ne sert plus à rien.
     forgetExternalSubtitle()
     clearSubtitleFrame()
+    nowPlaying.reapply()
 
     wantsPlay = play
     var options = LoadOptions(preferredAudioLanguages: preferredAudioLanguages, autoplay: play)
@@ -114,6 +119,18 @@ final class AetherPlayer {
     // Le HLS de transcodage du serveur n'est pas concerné : AVPlayer parle
     // directement au serveur. Voir ADR-0092.
     options.progressiveSegmentDelivery = isRawFile
+    // Après un saut, AVPlayer retient l'image comme au démarrage, jusqu'à ce
+    // que son estimation fasse confiance au lien. Le moteur sait lever cette
+    // attente une fois 1,5 s en réserve, remplie à 1,5 fois la vitesse de
+    // lecture (AetherEngine 7.83, `VODPromptStart`). `FastStart` reste armé
+    // pour le démarrage, avec ses propres seuils mesurés sur Onyx : le premier
+    // des deux qui juge la réserve suffisante lance la lecture.
+    options.vodStartsPromptly = isRawFile
+    // Un MKV range son index (les Cues) à la fin du fichier, et le moteur le
+    // lit avant de découper ses segments. Par défaut il en prend 64 Ko avec la
+    // tête ; l'index d'un film de trois heures dépasse souvent, et c'est un
+    // aller-retour de plus avant la première image. 512 Ko le couvrent.
+    options.sourceTailPrefetchBytes = isRawFile ? 512 * 1024 : nil
     // Une session HLS du serveur va droit à AVPlayer. Sans ceci, le moteur
     // tente d'abord de la démultiplexer comme un fichier, échoue (FFmpeg ne
     // lit pas une playlist ici), relit la playlist et télécharge la tête du
@@ -246,6 +263,10 @@ final class AetherPlayer {
     restoreAfterBackground(at: max(positionMs, 0))
   }
 
+  func setNowPlaying(_ info: OnyxAppleNowPlayingInfo?) {
+    nowPlaying.set(info)
+  }
+
   func setPictureInPictureArmed(_ armed: Bool) {
     pictureInPicture?.setArmed(armed)
   }
@@ -280,6 +301,7 @@ final class AetherPlayer {
     subscriptions.removeAll()
     pictureInPicture?.release()
     pictureInPicture = nil
+    nowPlaying.release()
     engine.stop()
   }
 

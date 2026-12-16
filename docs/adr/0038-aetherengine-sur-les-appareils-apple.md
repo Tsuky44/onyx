@@ -54,7 +54,8 @@ plus qu'à la qualité réduite choisie à la main, qu'AetherEngine lit comme n'
   de `darwin/`, écrite par `tool/sync_tvos.dart` et gardée identique par
   `app/test/onyx_player_apple_sources_test.dart`. Le même script corrige la garde d'import de
   Pigeon, qui oublie tvOS.
-- **AetherEngine est épinglé sur sa mineure** (`7.42.x`), parce qu'il embarque son FFmpeg
+- **AetherEngine est épinglé sur sa mineure** (`7.83.x` depuis le 2026-12-15, voir
+  [la montée](2026-12-15-tsuky-aetherengine-7-83.md) ; `7.42.x` avant), parce qu'il embarque son FFmpeg
   précompilé : une mineure qui flotte changerait le FFmpeg qui tourne. Monté de `7.17` à `7.42` le
   2026-10-24 après un plantage sur Apple TV (« Source segment could not be produced », MKV aux
   images clés très espacées) : les API que le plugin appelle sont les mêmes dans les deux versions,
@@ -64,6 +65,8 @@ plus qu'à la qualité réduite choisie à la main, qu'AetherEngine lit comme n'
   un pointeur `codecpar` dans une fermeture (`forcesSoftware`), et Xcode 26.6 (celui de la CI)
   refuse de compiler (« sending 'codecpar' risks causing data races »), sur iOS, macOS et tvOS.
   La 7.47.0 a échoué à la CI de cette façon. À retenter quand le moteur publie un correctif.
+  *Levé le 2026-12-15 :* la 7.49.0 appelle `codecpar` sur place et le moteur compile chaque
+  semaine sous Xcode 26.3 ; montée à la 7.83.0, à confirmer par le premier build de la CI.
 
 ## Conséquences
 

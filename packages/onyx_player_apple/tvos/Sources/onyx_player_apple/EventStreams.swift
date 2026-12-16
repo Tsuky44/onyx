@@ -57,6 +57,24 @@ final class PictureInPictureStream: PictureInPictureChangedStreamHandler {
   }
 }
 
+final class RemoteCommandStream: RemoteCommandReceivedStreamHandler {
+  private var sink: PigeonEventSink<OnyxAppleRemoteCommand>?
+
+  override func onListen(
+    withArguments arguments: Any?, sink: PigeonEventSink<OnyxAppleRemoteCommand>
+  ) {
+    self.sink = sink
+  }
+
+  override func onCancel(withArguments arguments: Any?) {
+    sink = nil
+  }
+
+  func send(_ command: OnyxAppleRemoteCommand) {
+    sink?.success(command)
+  }
+}
+
 /// Le journal d'AetherEngine, relayé vers Dart par paquets.
 ///
 /// `EngineLog.handler` est appelé depuis n'importe quel thread, parfois des

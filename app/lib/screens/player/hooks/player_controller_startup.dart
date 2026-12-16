@@ -76,9 +76,12 @@ extension PlayerControllerStartup on PlayerController {
       // absolute position that belongs to neither — large enough, on a big
       // seek, to exceed the media duration and blow up the progress bar.
       if (_hlsSwapInFlight) return;
-      position = (currentQuality != null && _hlsStartOffset > 0)
+      // Pendant une ouverture, la barre montre l'endroit où l'on va, comme ce
+      // qui part au serveur : le moteur rapporte encore 0:00 en chargeant, et
+      // la barre posée au point de reprise y retombait une seconde.
+      position = announced.of((currentQuality != null && _hlsStartOffset > 0)
           ? pos + Duration(seconds: _hlsStartOffset)
-          : pos;
+          : pos);
       // The clock advancing is the first moment the user is genuinely watching.
       if (isPlaying) {
         _notePlaying();
@@ -349,6 +352,13 @@ extension PlayerControllerStartup on PlayerController {
   /// Ouvre le fichier lui-même à [startAt] ; négatif : point de reprise pas
   /// encore connu, l'ouverture se fait au début et `startPlayback` cherchera.
   Future<void> _openDirect(String url, int startAt, {bool play = false}) async {
+    // Le point de reprise tient tant que le moteur n'y est pas : ce qu'il
+    // rapporte en chargeant (0:00) ne passe ni à l'écran ni au serveur.
+    if (startAt > 0) {
+      position = Duration(seconds: startAt);
+      announced.begin(position);
+      _onPositionChanged?.call();
+    }
     try {
       await session.open(
         url,
@@ -359,7 +369,9 @@ extension PlayerControllerStartup on PlayerController {
         _openedAtSeconds = startAt;
         if (startAt > 0) position = Duration(seconds: startAt);
       }
+      announced.settle();
     } catch (e) {
+      announced.release();
       ClientLog.error(
           "Player: failed to open stream: ${redactPlaybackDiagnostic(e)}");
     }

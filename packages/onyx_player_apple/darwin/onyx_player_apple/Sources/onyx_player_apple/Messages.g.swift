@@ -219,6 +219,18 @@ enum OnyxAppleVideoFit: Int, CaseIterable {
   case cover = 1
 }
 
+/// Une commande reçue de l'écran verrouillé, du centre de contrôle ou des
+/// écouteurs.
+enum OnyxAppleRemoteCommandKind: Int, CaseIterable {
+  case play = 0
+  case pause = 1
+  case togglePlayPause = 2
+  /// Un saut relatif de [OnyxAppleRemoteCommand.seconds], négatif en arrière.
+  case skip = 3
+  /// Une position absolue, en secondes : la barre de la carte.
+  case seekTo = 4
+}
+
 /// Une piste qu'AetherEngine a énumérée.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
@@ -787,6 +799,102 @@ struct OnyxApplePictureInPicture: Hashable, CustomStringConvertible {
   }
 }
 
+/// Ce que la carte « À l'écoute » montre du média (écran verrouillé, centre de
+/// contrôle). La position, la durée et la vitesse viennent du moteur.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct OnyxAppleNowPlayingInfo: Hashable, CustomStringConvertible {
+  /// Le film, ou la série pour un épisode.
+  var title: String
+  /// L'épisode (code et titre), sous le titre.
+  var subtitle: String? = nil
+  /// L'affiche, encodée (JPEG, PNG). Décodée une fois côté natif.
+  var artwork: FlutterStandardTypedData? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> OnyxAppleNowPlayingInfo? {
+    let title = pigeonVar_list[0] as! String
+    let subtitle: String? = nilOrValue(pigeonVar_list[1])
+    let artwork: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[2])
+
+    return OnyxAppleNowPlayingInfo(
+      title: title,
+      subtitle: subtitle,
+      artwork: artwork
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      title,
+      subtitle,
+      artwork,
+    ]
+  }
+  static func == (lhs: OnyxAppleNowPlayingInfo, rhs: OnyxAppleNowPlayingInfo) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.title, rhs.title) && MessagesPigeonInternal.deepEquals(lhs.subtitle, rhs.subtitle) && MessagesPigeonInternal.deepEquals(lhs.artwork, rhs.artwork)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("OnyxAppleNowPlayingInfo")
+    MessagesPigeonInternal.deepHash(value: title, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: subtitle, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: artwork, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "OnyxAppleNowPlayingInfo(title: \(String(describing: title)), subtitle: \(String(describing: subtitle)), artwork: \(String(describing: artwork)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct OnyxAppleRemoteCommand: Hashable, CustomStringConvertible {
+  var playerId: Int64
+  var kind: OnyxAppleRemoteCommandKind
+  var seconds: Double? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> OnyxAppleRemoteCommand? {
+    let playerId = pigeonVar_list[0] as! Int64
+    let kind = pigeonVar_list[1] as! OnyxAppleRemoteCommandKind
+    let seconds: Double? = nilOrValue(pigeonVar_list[2])
+
+    return OnyxAppleRemoteCommand(
+      playerId: playerId,
+      kind: kind,
+      seconds: seconds
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      playerId,
+      kind,
+      seconds,
+    ]
+  }
+  static func == (lhs: OnyxAppleRemoteCommand, rhs: OnyxAppleRemoteCommand) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.playerId, rhs.playerId) && MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.seconds, rhs.seconds)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("OnyxAppleRemoteCommand")
+    MessagesPigeonInternal.deepHash(value: playerId, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: kind, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: seconds, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "OnyxAppleRemoteCommand(playerId: \(String(describing: playerId)), kind: \(String(describing: kind)), seconds: \(String(describing: seconds)))"
+  }
+}
+
 private class MessagesPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -809,21 +917,31 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 132:
-      return OnyxAppleTrack.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return OnyxAppleRemoteCommandKind(rawValue: enumResultAsInt)
+      }
+      return nil
     case 133:
-      return OnyxAppleVideoSize.fromList(self.readValue() as! [Any?])
+      return OnyxAppleTrack.fromList(self.readValue() as! [Any?])
     case 134:
-      return OnyxApplePlayerStatus.fromList(self.readValue() as! [Any?])
+      return OnyxAppleVideoSize.fromList(self.readValue() as! [Any?])
     case 135:
-      return OnyxAppleDeviceCapabilities.fromList(self.readValue() as! [Any?])
+      return OnyxApplePlayerStatus.fromList(self.readValue() as! [Any?])
     case 136:
-      return OnyxAppleSubtitleBitmap.fromList(self.readValue() as! [Any?])
+      return OnyxAppleDeviceCapabilities.fromList(self.readValue() as! [Any?])
     case 137:
-      return OnyxAppleSubtitleFrame.fromList(self.readValue() as! [Any?])
+      return OnyxAppleSubtitleBitmap.fromList(self.readValue() as! [Any?])
     case 138:
-      return OnyxApplePlaybackStats.fromList(self.readValue() as! [Any?])
+      return OnyxAppleSubtitleFrame.fromList(self.readValue() as! [Any?])
     case 139:
+      return OnyxApplePlaybackStats.fromList(self.readValue() as! [Any?])
+    case 140:
       return OnyxApplePictureInPicture.fromList(self.readValue() as! [Any?])
+    case 141:
+      return OnyxAppleNowPlayingInfo.fromList(self.readValue() as! [Any?])
+    case 142:
+      return OnyxAppleRemoteCommand.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -841,29 +959,38 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? OnyxAppleVideoFit {
       super.writeByte(131)
       super.writeValue(value.rawValue)
-    } else if let value = value as? OnyxAppleTrack {
+    } else if let value = value as? OnyxAppleRemoteCommandKind {
       super.writeByte(132)
-      super.writeValue(value.toList())
-    } else if let value = value as? OnyxAppleVideoSize {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? OnyxAppleTrack {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? OnyxApplePlayerStatus {
+    } else if let value = value as? OnyxAppleVideoSize {
       super.writeByte(134)
       super.writeValue(value.toList())
-    } else if let value = value as? OnyxAppleDeviceCapabilities {
+    } else if let value = value as? OnyxApplePlayerStatus {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? OnyxAppleSubtitleBitmap {
+    } else if let value = value as? OnyxAppleDeviceCapabilities {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? OnyxAppleSubtitleFrame {
+    } else if let value = value as? OnyxAppleSubtitleBitmap {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? OnyxApplePlaybackStats {
+    } else if let value = value as? OnyxAppleSubtitleFrame {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? OnyxApplePictureInPicture {
+    } else if let value = value as? OnyxApplePlaybackStats {
       super.writeByte(139)
+      super.writeValue(value.toList())
+    } else if let value = value as? OnyxApplePictureInPicture {
+      super.writeByte(140)
+      super.writeValue(value.toList())
+    } else if let value = value as? OnyxAppleNowPlayingInfo {
+      super.writeByte(141)
+      super.writeValue(value.toList())
+    } else if let value = value as? OnyxAppleRemoteCommand {
+      super.writeByte(142)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -932,6 +1059,11 @@ protocol OnyxApplePlayerApi {
   /// lui-même quand l'utilisateur quitte l'app en cours de film : iOS ne
   /// laisse pas l'app la demander après coup, comme Android.
   func setPictureInPictureArmed(playerId: Int64, armed: Bool) throws
+  /// Ce que la carte « À l'écoute » montre de ce lecteur, sur iPhone et iPad.
+  /// Posé, les commandes de la carte arrivent par [remoteCommandReceived] au
+  /// lieu d'agir seules sur le moteur ; null le retire. Sans effet sur Mac et
+  /// Apple TV.
+  func setNowPlaying(playerId: Int64, info: OnyxAppleNowPlayingInfo?) throws
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -1257,6 +1389,26 @@ class OnyxApplePlayerApiSetup {
     } else {
       setPictureInPictureArmedChannel.setMessageHandler(nil)
     }
+    /// Ce que la carte « À l'écoute » montre de ce lecteur, sur iPhone et iPad.
+    /// Posé, les commandes de la carte arrivent par [remoteCommandReceived] au
+    /// lieu d'agir seules sur le moteur ; null le retire. Sans effet sur Mac et
+    /// Apple TV.
+    let setNowPlayingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.setNowPlaying\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setNowPlayingChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        let infoArg: OnyxAppleNowPlayingInfo? = nilOrValue(args[1])
+        do {
+          try api.setNowPlaying(playerId: playerIdArg, info: infoArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setNowPlayingChannel.setMessageHandler(nil)
+    }
   }
 }
 
@@ -1346,6 +1498,20 @@ class PictureInPictureChangedStreamHandler: PigeonEventChannelWrapper<OnyxAppleP
       channelName += ".\(instanceName)"
     }
     let internalStreamHandler = PigeonStreamHandler<OnyxApplePictureInPicture>(wrapper: streamHandler)
+    let channel = FlutterEventChannel(name: channelName, binaryMessenger: messenger, codec: messagesPigeonMethodCodec)
+    channel.setStreamHandler(internalStreamHandler)
+  }
+}
+      
+class RemoteCommandReceivedStreamHandler: PigeonEventChannelWrapper<OnyxAppleRemoteCommand> {
+  static func register(with messenger: FlutterBinaryMessenger,
+                      instanceName: String = "",
+                      streamHandler: RemoteCommandReceivedStreamHandler) {
+    var channelName = "dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerEventApi.remoteCommandReceived"
+    if !instanceName.isEmpty {
+      channelName += ".\(instanceName)"
+    }
+    let internalStreamHandler = PigeonStreamHandler<OnyxAppleRemoteCommand>(wrapper: streamHandler)
     let channel = FlutterEventChannel(name: channelName, binaryMessenger: messenger, codec: messagesPigeonMethodCodec)
     channel.setStreamHandler(internalStreamHandler)
   }

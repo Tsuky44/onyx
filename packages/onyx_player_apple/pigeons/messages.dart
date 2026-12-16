@@ -295,6 +295,47 @@ class OnyxApplePictureInPicture {
   final bool closed;
 }
 
+/// Ce que la carte « À l'écoute » montre du média (écran verrouillé, centre de
+/// contrôle). La position, la durée et la vitesse viennent du moteur.
+class OnyxAppleNowPlayingInfo {
+  OnyxAppleNowPlayingInfo({required this.title, this.subtitle, this.artwork});
+
+  /// Le film, ou la série pour un épisode.
+  final String title;
+
+  /// L'épisode (code et titre), sous le titre.
+  final String? subtitle;
+
+  /// L'affiche, encodée (JPEG, PNG). Décodée une fois côté natif.
+  final Uint8List? artwork;
+}
+
+/// Une commande reçue de l'écran verrouillé, du centre de contrôle ou des
+/// écouteurs.
+enum OnyxAppleRemoteCommandKind {
+  play,
+  pause,
+  togglePlayPause,
+
+  /// Un saut relatif de [OnyxAppleRemoteCommand.seconds], négatif en arrière.
+  skip,
+
+  /// Une position absolue, en secondes : la barre de la carte.
+  seekTo,
+}
+
+class OnyxAppleRemoteCommand {
+  OnyxAppleRemoteCommand({
+    required this.playerId,
+    required this.kind,
+    this.seconds,
+  });
+
+  final int playerId;
+  final OnyxAppleRemoteCommandKind kind;
+  final double? seconds;
+}
+
 @HostApi()
 abstract class OnyxApplePlayerApi {
   /// Crée un lecteur et rend son identifiant. La vue s'y rattache par cet
@@ -334,7 +375,6 @@ abstract class OnyxApplePlayerApi {
   /// (une demi-seconde d'image noire).
   void setPreferredAudioLanguages(int playerId, List<String> priorities);
 
-
   void selectAudioTrack(int playerId, String trackId);
 
   /// Une piste de sous-titres du média, ou aucune si [trackId] est nul.
@@ -364,6 +404,12 @@ abstract class OnyxApplePlayerApi {
   /// lui-même quand l'utilisateur quitte l'app en cours de film : iOS ne
   /// laisse pas l'app la demander après coup, comme Android.
   void setPictureInPictureArmed(int playerId, bool armed);
+
+  /// Ce que la carte « À l'écoute » montre de ce lecteur, sur iPhone et iPad.
+  /// Posé, les commandes de la carte arrivent par [remoteCommandReceived] au
+  /// lieu d'agir seules sur le moteur ; null le retire. Sans effet sur Mac et
+  /// Apple TV.
+  void setNowPlaying(int playerId, OnyxAppleNowPlayingInfo? info);
 }
 
 @EventChannelApi()
@@ -377,6 +423,10 @@ abstract class OnyxApplePlayerEventApi {
 
   /// L'ouverture et la fermeture de la fenêtre d'image dans l'image.
   OnyxApplePictureInPicture pictureInPictureChanged();
+
+  /// Les commandes de la carte « À l'écoute », pour un lecteur qui en a posé
+  /// une ([OnyxApplePlayerApi.setNowPlaying]).
+  OnyxAppleRemoteCommand remoteCommandReceived();
 
   /// Le journal d'AetherEngine, par paquets de lignes, pour le journal par
   /// lecture de l'app (ADR-0026). Les secrets (ticket de lecture) y sont

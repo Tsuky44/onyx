@@ -18,6 +18,7 @@ import 'onyx_progress_bar.dart';
 import 'onyx_scrim.dart';
 import 'onyx_skip_intro_button.dart';
 import 'onyx_tabs.dart';
+import 'onyx_top_row.dart';
 import 'onyx_tv_tabs.dart';
 import '../../../../l10n/tr.dart';
 import '../../../../theme/app_icons.dart';

@@ -194,6 +194,11 @@ class ExoPlaybackSession implements PlaybackSession {
 
   @override
   Future<void> open(String url, {Duration? start, bool play = false}) {
+    // La durée du média rouvert doit être republiée, même égale à la
+    // précédente : en revenant du transcodage au Direct Play, le contrôleur
+    // a remis la sienne à zéro et attend celle-ci. Filtrée comme inchangée,
+    // la barre restait vide jusqu'à la fin de l'épisode.
+    _lastDuration = Duration.zero;
     return _run(
       (p) => p.open(url, startPosition: start ?? Duration.zero, play: play),
     );

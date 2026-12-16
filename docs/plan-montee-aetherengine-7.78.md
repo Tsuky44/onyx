@@ -1,7 +1,8 @@
 # Plan — monter AetherEngine de 7.42.0 à 7.78.0
 
 - **Date :** 2026-12-03
-- **Statut :** préparé, rien n'est modifié ni compilé.
+- **Statut :** remplacé le 2026-12-15 par la montée directe à la 7.83.0
+  ([ADR](adr/2026-12-15-tsuky-aetherengine-7-83.md)). Gardé pour son analyse.
 - **Portée :** `packages/onyx_player_apple` (iPhone, iPad, Mac, Apple TV). Android, Windows, web
   et serveur ne changent pas.
 - **Hors portée :** l'upscaling. C'est un second chantier (voir à la fin).

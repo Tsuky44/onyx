@@ -15,8 +15,8 @@ import '../../../theme/app_type.dart';
 import '../../../utils/on_screen.dart';
 import '../request_stage.dart';
 import '../request_transfer_words.dart';
-import 'request_journey_track.dart';
-import 'request_waiting_note.dart';
+import 'request_episode_group.dart';
+import 'request_journey_card.dart';
 
 /// Ce qui est en route pour un titre, sous les boutons d'une demande : une
 /// carte par release, sur le parcours demandé, téléchargement, import,
@@ -81,6 +81,11 @@ class RequestProgressPanel extends StatefulWidget {
 
   /// Au-delà, le reste est compté : une saison entière fait vingt releases.
   static const int maxShown = 8;
+
+  /// À partir de combien de releases d'un épisode chacune la série tient en
+  /// un seul bloc dépliable ([RequestEpisodeGroup]) au lieu d'une carte par
+  /// épisode.
+  static const int groupFrom = 2;
 
   /// La largeur d'écran à partir de laquelle les quatre étapes ont leur nom.
   static const double labelsFromScreen = 600;
@@ -260,15 +265,43 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     final message = widget.waitingMessage;
     final labels = MediaQuery.sizeOf(context).width >=
         RequestProgressPanel.labelsFromScreen;
-    final List<Widget> inFlight = progress == null
+    final transfers = progress?.transfers ?? const <RequestTransfer>[];
+    final landed = progress?.finished ?? const <RequestFinishedTransfer>[];
+    // Une série prise épisode par épisode : ses releases, en route ou
+    // arrivées, tiennent dans un seul bloc au lieu d'une carte chacune.
+    final episodeTransfers = transfers.where(_isEpisode).toList();
+    final episodeLanded =
+        landed.where((item) => _byEpisode(item.season, item.episode)).toList();
+    final grouped = episodeTransfers.length + episodeLanded.length >=
+        RequestProgressPanel.groupFrom;
+    final List<Widget> loose = progress == null
         ? const []
-        : progress.transfers.isNotEmpty
-            ? _transferCards(progress.transfers, labels)
+        : transfers.isNotEmpty
+            ? _transferCards(
+                grouped
+                    ? transfers.where((item) => !_isEpisode(item)).toList()
+                    : transfers,
+                labels)
             : _summaryCards(progress, labels);
-    final arrived = progress?.finished ?? const <RequestFinishedTransfer>[];
+    final List<Widget> inFlight = [
+      if (grouped)
+        RequestEpisodeGroup(
+          // Le bloc garde son dépliage d'un sondage à l'autre.
+          key: const ValueKey('episodes'),
+          lines: _episodeLines(episodeTransfers, episodeLanded),
+        ),
+      ...loose,
+    ];
+    final arrived = grouped
+        ? landed
+            .where((item) => !_byEpisode(item.season, item.episode))
+            .toList()
+        : landed;
     // Rien n'est en route et le compagnon dit pourquoi : le parcours
     // s'arrête entre « Demandé » et « Téléchargement », la raison dessous.
-    final waits = inFlight.isEmpty && message != null;
+    final enRoute =
+        loose.isNotEmpty || (grouped && episodeTransfers.isNotEmpty);
+    final waits = !enRoute && message != null;
     if (inFlight.isEmpty && arrived.isEmpty && !waits) {
       return const SizedBox.shrink();
     }
@@ -282,7 +315,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (waits)
-            _JourneyCard(
+            RequestJourneyCard(
               label: tr('En attente'),
               steps: RequestTimeline.waitingSteps(),
               progress: 0,
@@ -329,25 +362,90 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     ];
   }
 
+  static bool _byEpisode(int? season, int? episode) =>
+      season != null && episode != null;
+
+  static bool _isEpisode(RequestTransfer transfer) =>
+      _byEpisode(transfer.season, transfer.episode);
+
+  /// La dernière étape d'une release arrivée, qui suit la bibliothèque
+  /// d'Onyx : en cours tant qu'elle indexe le fichier, franchie quand le
+  /// titre est lisible, en attente si elle tarde.
+  (String, RequestStepState) _libraryStep(RequestFinishedTransfer finished) {
+    if (widget.available) return (tr('Disponible'), RequestStepState.done);
+    if (_isFresh(finished)) {
+      return (tr('Ajout à la bibliothèque'), RequestStepState.active);
+    }
+    return (tr('Importé'), RequestStepState.waiting);
+  }
+
+  /// Les épisodes du bloc, en route et arrivés, rangés par saison puis par
+  /// épisode : l'ordre où on les regarde, pas celui où ils arrivent.
+  List<RequestEpisodeLine> _episodeLines(
+    List<RequestTransfer> transfers,
+    List<RequestFinishedTransfer> landed,
+  ) {
+    final lines = <RequestEpisodeLine>[
+      for (final transfer in transfers) _transferLine(transfer),
+      for (final finished in landed) _finishedLine(finished),
+    ];
+    lines.sort((a, b) {
+      final bySeason = a.season.compareTo(b.season);
+      return bySeason != 0 ? bySeason : (a.episode ?? 0) - (b.episode ?? 0);
+    });
+    return lines;
+  }
+
+  RequestEpisodeLine _transferLine(RequestTransfer transfer) {
+    final words = RequestTransferWords.of(transfer);
+    final failed = transfer.state == RequestTransferState.failed;
+    return RequestEpisodeLine(
+      season: transfer.season!,
+      episode: transfer.episode,
+      label: words.label,
+      phase: failed
+          ? RequestEpisodePhase.failed
+          : transfer.step == RequestTransferStep.importing
+              ? RequestEpisodePhase.importing
+              : RequestEpisodePhase.downloading,
+      state: switch (transfer.state) {
+        RequestTransferState.active => RequestStepState.active,
+        RequestTransferState.waiting => RequestStepState.waiting,
+        RequestTransferState.stuck => RequestStepState.stuck,
+        RequestTransferState.failed => RequestStepState.failed,
+      },
+      progress: transfer.progress / 100,
+      details: words.details,
+      note: words.note,
+      action: _retryButton(transfer),
+    );
+  }
+
+  RequestEpisodeLine _finishedLine(RequestFinishedTransfer finished) {
+    final (label, state) = _libraryStep(finished);
+    final when = RequestTransferWords.arrived(finished);
+    return RequestEpisodeLine(
+      season: finished.season!,
+      episode: finished.episode,
+      label: label,
+      phase: RequestEpisodePhase.arrived,
+      state: state,
+      progress: 1,
+      details: [
+        if (when != null) when,
+        ...RequestTransferWords.recap(finished),
+      ],
+    );
+  }
+
   /// Une release arrivée : ses étapes franchies et le temps mis à chacune.
   /// La dernière, « Disponible », suit la bibliothèque d'Onyx : en cours tant
   /// qu'elle indexe le fichier, franchie quand le titre est lisible.
   Widget _finishedCard(RequestFinishedTransfer finished, bool labels) {
     final indexed = widget.available;
     final fresh = _isFresh(finished);
-    final String label;
-    final RequestStepState library;
-    if (indexed) {
-      label = tr('Disponible');
-      library = RequestStepState.done;
-    } else if (fresh) {
-      label = tr('Ajout à la bibliothèque');
-      library = RequestStepState.active;
-    } else {
-      label = tr('Importé');
-      library = RequestStepState.waiting;
-    }
-    return _JourneyCard(
+    final (label, library) = _libraryStep(finished);
+    return RequestJourneyCard(
       unit: RequestTransferWords.unitLabel(finished.season, finished.episode),
       title: finished.releaseName,
       label: label,
@@ -392,10 +490,20 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     }
   }
 
+  /// Qui règle le serveur relance d'ici un import échoué, une fois sa cause
+  /// levée (chemin, place, droits). Null pour les autres.
+  Widget? _retryButton(RequestTransfer transfer) {
+    if (_canRetry != true || !_retryable(transfer)) return null;
+    return TextButton.icon(
+      onPressed: _retrying == null ? () => _retryImport(transfer) : null,
+      icon: const Icon(AppIcons.refresh, size: 16),
+      label: Text(tr('Relancer l’import')),
+    );
+  }
+
   Widget _transferCard(RequestTransfer transfer, bool labels) {
     final words = RequestTransferWords.of(transfer);
-    final retry = _canRetry == true && _retryable(transfer);
-    return _JourneyCard(
+    return RequestJourneyCard(
       unit: RequestTransferWords.unit(transfer),
       title: transfer.releaseName,
       label: words.label,
@@ -406,16 +514,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
       origin: RequestTransferWords.origin(transfer),
       failed: transfer.state == RequestTransferState.failed,
       labels: labels,
-      // Qui règle le serveur relance d'ici un import échoué, une fois sa
-      // cause levée (chemin, place, droits).
-      action: !retry
-          ? null
-          : TextButton.icon(
-              onPressed:
-                  _retrying == null ? () => _retryImport(transfer) : null,
-              icon: const Icon(AppIcons.refresh, size: 16),
-              label: Text(tr('Relancer l’import')),
-            ),
+      action: _retryButton(transfer),
     );
   }
 
@@ -435,7 +534,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
     final downloaded = download != null && download.progress >= 100;
     return [
       if (download != null && !downloaded)
-        _JourneyCard(
+        RequestJourneyCard(
           title: download.releaseTitle,
           label: tr('Téléchargement'),
           steps: RequestTimeline.transferSteps(
@@ -450,7 +549,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
           labels: labels,
         )
       else if (download != null && progress.imports.isEmpty)
-        _JourneyCard(
+        RequestJourneyCard(
           title: download.releaseTitle,
           label: tr('En attente d’import'),
           steps: RequestTimeline.transferSteps(
@@ -460,7 +559,7 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
           labels: labels,
         ),
       for (final item in progress.imports)
-        _JourneyCard(
+        RequestJourneyCard(
           title: item.releaseName,
           label: item.failed ? tr('Import échoué') : tr('Import en cours'),
           steps: RequestTimeline.transferSteps(
@@ -488,177 +587,5 @@ class _RequestProgressPanelState extends State<RequestProgressPanel>
           labels: labels,
         ),
     ];
-  }
-}
-
-/// Une release sur son parcours : son nom, où elle en est, ses quatre points
-/// et ses chiffres.
-class _JourneyCard extends StatelessWidget {
-  const _JourneyCard({
-    required this.label,
-    required this.steps,
-    required this.progress,
-    required this.details,
-    required this.labels,
-    this.unit,
-    this.title,
-    this.waiting,
-    this.note,
-    this.origin,
-    this.failed = false,
-    this.done = false,
-    this.action,
-  });
-
-  /// Ce qu'on peut faire de la release d'ici : relancer un import échoué.
-  final Widget? action;
-
-  /// « S02E05 » ou « Saison 2 » ; null pour un film.
-  final String? unit;
-  final String? title;
-
-  /// L'étape en quelques mots : « Téléchargement », « Copie », « Bloqué »…
-  final String label;
-  final List<RequestStep> steps;
-
-  /// De 0 à 1 : l'avancement de l'étape en cours.
-  final double progress;
-  final List<String> details;
-
-  /// Pourquoi rien ne se télécharge encore, sous le parcours arrêté.
-  final String? waiting;
-
-  /// Le fichier en cours de copie, ou la raison d'un blocage ou d'un échec.
-  final String? note;
-
-  /// L'indexeur, le client et le protocole.
-  final String? origin;
-  final bool failed;
-
-  /// Tout est franchi : la release est arrivée et le titre est lisible.
-  final bool done;
-  final bool labels;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = failed
-        ? AppColors.error
-        : done
-            ? AppColors.success
-            : AppColors.warning;
-    const muted = TextStyle(
-      color: AppColors.textMuted,
-      fontSize: AppType.micro,
-    );
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (unit case final unitName?) ...[
-                Text(
-                  unitName,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: AppType.footnote,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: Text(
-                  title ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: muted,
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Bornée : « Réservation de l’espace disque » sur un téléphone,
-              // ou un texte agrandi, pousserait la ligne hors de la carte.
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 190),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: ink,
-                    fontWeight: FontWeight.w700,
-                    fontSize: AppType.footnote,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Semantics(
-            container: true,
-            label: tr('Étape : {0}', [label]),
-            child: ExcludeSemantics(
-              child: RequestJourneyTrack(
-                steps: steps,
-                progress: progress,
-                labels: labels,
-              ),
-            ),
-          ),
-          if (details.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              details.join(' • '),
-              style: const TextStyle(
-                color: AppColors.textMuted,
-                fontSize: AppType.footnote,
-              ),
-            ),
-          ],
-          if (waiting case final reason?) ...[
-            const SizedBox(height: 10),
-            // Sur la fiche, la raison se lit entière : ce qui bloque, la
-            // date attendue, puis la prochaine recherche.
-            RequestWaitingNote(
-              message: reason,
-              dotCenter: RequestJourneyTrack.firstDotCenter(labels: labels),
-              maxLines: 6,
-            ),
-          ],
-          if (note case final noteText?) ...[
-            const SizedBox(height: 4),
-            Text(
-              noteText,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: failed ? AppColors.error : AppColors.textMuted,
-                fontSize: AppType.footnote,
-              ),
-            ),
-          ],
-          if (origin case final originText?) ...[
-            const SizedBox(height: 4),
-            Text(
-              originText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: muted,
-            ),
-          ],
-          if (action case final button?) ...[
-            const SizedBox(height: 6),
-            button,
-          ],
-        ],
-      ),
-    );
   }
 }

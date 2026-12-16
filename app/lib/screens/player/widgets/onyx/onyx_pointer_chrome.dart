@@ -96,58 +96,70 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
         // La barre de titre de Windows qui sort au bord haut pousse la
         // rangée vers le bas au lieu de la recouvrir.
         child: CaptionPeekInset(
-          child: Row(
-            children: [
-              OnyxIconButton(
-                key: const ValueKey('onyx-back'),
-                icon: Icons.arrow_back_ios_new_rounded,
-                tooltip: tr('Retour'),
-                metrics: m,
-                glass: true,
-                onPressed: onBack,
-              ),
-              const SizedBox(width: 8),
-              // Transparent aux clics ([_buildTitleMark]) : on déplace la
-              // fenêtre en la tirant par son titre comme par l'image.
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _buildTitleMark(m),
-                ),
-              ),
-              if (onSendToDevice != null)
+          // L'heure au milieu, si la fenêtre en a la place ([OnyxTopRow]).
+          child: OnyxTopRow(
+            metrics: m,
+            clockTicking: visible,
+            // Retour, son écart, puis le logo.
+            leadMin: m.hitSize + 8 + OnyxTopRow.logoMin(m),
+            lead: Row(
+              children: [
                 OnyxIconButton(
-                  key: const ValueKey('onyx-send'),
-                  icon: AppIcons.sendToDevice,
-                  tooltip: tr('Envoyer sur un appareil'),
+                  key: const ValueKey('onyx-back'),
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  tooltip: tr('Retour'),
                   metrics: m,
                   glass: true,
-                  onPressed: onSendToDevice!,
+                  onPressed: onBack,
                 ),
-              if (onCast != null)
-                OnyxIconButton(
-                  key: const ValueKey('onyx-cast'),
-                  icon: AppIcons.cast,
-                  tooltip: tr('Diffuser sur un téléviseur'),
+                const SizedBox(width: 8),
+                // Transparent aux clics ([_buildTitleMark]) : on déplace la
+                // fenêtre en la tirant par son titre comme par l'image.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildTitleMark(m),
+                  ),
+                ),
+              ],
+            ),
+            trail: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (onSendToDevice != null)
+                  OnyxIconButton(
+                    key: const ValueKey('onyx-send'),
+                    icon: AppIcons.sendToDevice,
+                    tooltip: tr('Envoyer sur un appareil'),
+                    metrics: m,
+                    glass: true,
+                    onPressed: onSendToDevice!,
+                  ),
+                if (onCast != null)
+                  OnyxIconButton(
+                    key: const ValueKey('onyx-cast'),
+                    icon: AppIcons.cast,
+                    tooltip: tr('Diffuser sur un téléviseur'),
+                    metrics: m,
+                    glass: true,
+                    onPressed: onCast!,
+                  ),
+                if (showVolume)
+                  OnyxVolumeControl(
+                    volume: volume,
+                    onChanged: onVolumeChanged,
+                    metrics: m,
+                    glass: true,
+                    showSlider: width >= _volumeSliderFrom,
+                  ),
+                ...onyxWindowButtons(
                   metrics: m,
                   glass: true,
-                  onPressed: onCast!,
+                  onToggleFullscreen: onToggleFullscreen,
+                  onTogglePictureInPicture: onTogglePictureInPicture,
                 ),
-              if (showVolume)
-                OnyxVolumeControl(
-                  volume: volume,
-                  onChanged: onVolumeChanged,
-                  metrics: m,
-                  glass: true,
-                  showSlider: width >= _volumeSliderFrom,
-                ),
-              ...onyxWindowButtons(
-                metrics: m,
-                glass: true,
-                onToggleFullscreen: onToggleFullscreen,
-                onTogglePictureInPicture: onTogglePictureInPicture,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -221,5 +233,4 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
       ),
     );
   }
-
 }

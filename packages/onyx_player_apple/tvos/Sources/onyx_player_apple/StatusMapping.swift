@@ -33,6 +33,12 @@ enum StatusMapping {
     case .noPlayableTrackWithinBudget, .dolbyVisionRequiresHardware, .nativeItemFailed,
       .softwarePipelineFailed, .audioBridgeProducedNoOutput:
       return .unsupported
+    // Un intermédiaire qui répond aux requêtes par plages avec d'autres octets
+    // que ceux demandés (AE#958) : le fichier brut ne se lit plus au-delà de
+    // son début, mais le HLS du serveur, fait de segments entiers, ne demande
+    // aucune plage. Le repli s'en sort, pas une relance.
+    case .sourceFabricatesRanges:
+      return .unsupported
     default:
       return .unknown
     }
