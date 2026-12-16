@@ -69,8 +69,8 @@ func TestLighterRecipe_PresetFirstThenRung(t *testing.T) {
 		t.Errorf("Auto : %s (%q), attendu un barreau plus bas", auto.served.options.Quality, auto.warning)
 	}
 	m.Budget().Release("s")
-	if manual := decide(false); manual.served.options.Quality != "1080p" || manual.warning != CapacityTooHeavy {
-		t.Errorf("manuel : %s (%q), attendu 1080p tel quel, prévenu", manual.served.options.Quality, manual.warning)
+	if manual := decide(false); manual.served.options.Quality == "1080p" || manual.warning != CapacityDegraded {
+		t.Errorf("manuel, vu à 0,9× : %s (%q), attendu un barreau plus bas", manual.served.options.Quality, manual.warning)
 	}
 }
 

@@ -105,7 +105,7 @@ func TestRecommendationsSayWhatTheServerHoldsAndWhatIsLeftToRequest(t *testing.T
 	sent := world.sent()
 	if len(sent) != 1 || !strings.Contains(sent[0], "une comédie pour ce soir") ||
 		!strings.Contains(sent[0], "The Office (2005)") || !strings.Contains(sent[0], "Alien (1979)") ||
-		!strings.Contains(sent[0], "exactement ces titres") {
+		!strings.Contains(sent[0], "exactement les titres qu'elle n'a pas encore vus : SuperGrave (2007).") {
 		t.Fatalf("requête au fournisseur = %v", sent)
 	}
 	if strings.Contains(sent[0], "alice") {
@@ -191,30 +191,60 @@ func TestARecommendationFromWhatWasWatchedGetsAnAnswer(t *testing.T) {
 }
 
 // Le modèle propose ce que le compte a déjà vu malgré la consigne : le serveur
-// l'écarte, pour ce compte seulement. Un film terminé, ou une série dont un
-// épisode est terminé.
+// l'écarte, pour ce compte seulement (un film terminé, ou une série dont un
+// épisode est terminé), puis redemande une fois en nommant ce qui a été vu.
 func TestRecommendationsLeaveOutWhatTheAccountHasSeen(t *testing.T) {
 	world, alice := setupRecommendations(t)
-	world.provider = func(string, string) (int, string) {
-		return 200, assistantCompletion(`{"reply":"Des valeurs sûres.","scope":"any","titles":[
-			{"title":"The Office","year":2005,"type":"tv","season":2},
-			{"title":"Superbad","year":2007,"type":"movie"}]}`)
-	}
+	seenDraft := `{"reply":"Des valeurs sûres.","scope":"any","titles":[
+		{"title":"The Office","year":2005,"type":"tv","season":2},
+		{"title":"Superbad","year":2007,"type":"movie"}]}`
+	world.provider = func(string, string) (int, string) { return 200, assistantCompletion(seenDraft) }
 	if _, err := database.DB.Exec(
 		`INSERT INTO progressions (user_id, media_id, is_finished) VALUES (?, 10, 1)`, alice); err != nil {
 		t.Fatal(err)
 	}
 	code, answer := recommend(t, alice, `{"messages":[{"role":"user","content":"une série courte"}]}`)
+	// Le modèle s'entête : la relance rend les mêmes titres, comptés une fois.
 	if code != http.StatusOK || len(answer.Titles) != 0 || answer.AlreadySeen != 2 {
 		t.Fatalf("alice : HTTP %d, %+v : The Office et SuperGrave déjà vus, écartés même sans l'historique", code, answer)
 	}
+	sent := world.sent()
+	if len(sent) != 2 || !strings.Contains(sent[1], "J'ai déjà vu tout ce que tu proposes (The Office (2005) ; SuperGrave (2007))") {
+		t.Fatalf("requêtes = %v : une relance qui nomme ce qui a été vu", sent)
+	}
+	// Tout le serveur est vu : la consigne ne cite plus la bibliothèque.
+	if strings.Contains(sent[0], "pas encore vus") {
+		t.Fatalf("la consigne cite des titres vus comme à voir : %s", sent[0])
+	}
+	if strings.Contains(answer.Context, "The Office") || strings.Contains(answer.Context, "SuperGrave") {
+		t.Fatalf("contexte = %s : le tour renvoyé au modèle ne cite pas ce qui a été écarté", answer.Context)
+	}
+
+	// La relance trouve autre chose : c'est cela qui revient.
+	world.provider = func(_, body string) (int, string) {
+		if strings.Contains(body, "Propose d'autres titres") {
+			return 200, assistantCompletion(`{"reply":"Une comédie.","scope":"any","titles":[{"title":"Hot Fuzz","year":2007,"type":"movie"}]}`)
+		}
+		return 200, assistantCompletion(seenDraft)
+	}
+	code, answer = recommend(t, alice, `{"messages":[{"role":"user","content":"une série courte"}]}`)
+	if code != http.StatusOK || len(answer.Titles) != 1 || answer.Titles[0].TMDBID != 4638 || answer.AlreadySeen != 2 {
+		t.Fatalf("relance : HTTP %d, %+v : Hot Fuzz, et les deux vus comptés", code, answer)
+	}
+	if answer.Remaining != 18 {
+		t.Fatalf("reste = %d : la relance ne compte pas une demande de plus", answer.Remaining)
+	}
 
 	bob := createTestUser(t, "bob", false, models.Permissions{})
+	world.provider = func(string, string) (int, string) { return 200, assistantCompletion(seenDraft) }
 	code, answer = recommend(t, bob, `{"messages":[{"role":"user","content":"une série courte"}]}`)
 	if code != http.StatusOK || len(answer.Titles) != 2 || answer.AlreadySeen != 0 {
 		t.Fatalf("bob : HTTP %d, %+v : il n'a rien vu", code, answer)
 	}
 	if office := answer.Titles[0]; office.MediaID != 20 || office.MediaType != "show" || office.SeasonNumber != 0 {
 		t.Fatalf("The Office = %+v : la série entière, pas une saison", office)
+	}
+	if !strings.Contains(answer.Context, `"title":"The Office"`) {
+		t.Fatalf("contexte = %s : ce que bob a reçu", answer.Context)
 	}
 }
