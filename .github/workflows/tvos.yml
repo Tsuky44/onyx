@@ -63,7 +63,8 @@ jobs:
 
   build:
     needs: test
-    runs-on: macos-latest
+    # Image Xcode 27, comme release.yml (ADR-0143).
+    runs-on: xcode-27
     permissions:
       contents: write # noter la version envoyee par un tag build/tvos/X.Y.Z
     env:
@@ -126,6 +127,12 @@ jobs:
             xcodebuild -downloadPlatform tvOS
           fi
           xcodebuild -showsdks | grep appletv
+          SDK="$(xcrun --sdk appletvos --show-sdk-version)"
+          echo "SDK tvOS $SDK"
+          if [ "${SDK%%.*}" -lt 27 ]; then
+            echo "::error::SDK tvOS $SDK : Xcode 27 ou plus requis (AetherEngine, App Store Connect)."
+            exit 1
+          fi
 
       - name: Installer flutter-tvos
         run: |

@@ -39,5 +39,10 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_macos_build_settings(target)
+    # Meme plancher que l'app pour tous les Pods : Xcode 27 refuse les
+    # planchers trop anciens (ADR-0143).
+    target.build_configurations.each do |config|
+      config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '15.0'
+    end
   end
 end

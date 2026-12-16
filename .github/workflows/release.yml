@@ -357,7 +357,9 @@ jobs:
   build-macos:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.builds), 'macos')
-    runs-on: macos-latest
+    # Image Xcode 27 (ADR-0143) : AetherEngine ne compile plus sous Xcode 26.6
+    # depuis la 7.67, son Xcode supporte est le 27.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
 
@@ -377,6 +379,19 @@ jobs:
       # Android et iOS le passent deja ; l'oublier ici veut dire que l'app
       # tournante croit toujours etre en version pubspec.yaml (1.0.0, jamais
       # remontee), quelle que soit la version reellement publiee.
+      # Echoue plutot que de construire en silence avec un Xcode plus ancien
+      # si l'image change de Xcode par defaut.
+      - name: Xcode 27
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK="$(xcrun --sdk macosx --show-sdk-version)"
+          echo "SDK macOS $SDK"
+          if [ "${SDK%%.*}" -lt 27 ]; then
+            echo "::error::SDK macOS $SDK : Xcode 27 ou plus requis (AetherEngine)."
+            exit 1
+          fi
+
       - name: Build macOS
         working-directory: app
         run: |
@@ -441,8 +456,10 @@ jobs:
   build-ios:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.builds), 'ios')
-    # Xcode 26.6 : le passage a Xcode 27 est suspendu (ADR-0143).
-    runs-on: macos-latest
+    # Image Xcode 27 (ADR-0143) : AetherEngine ne compile plus sous Xcode 26.6,
+    # et App Store Connect refuse, a partir d'avril 2027, les apps construites
+    # avant le SDK iOS 27 (avertissement 90725).
+    runs-on: xcode-27
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -459,6 +476,19 @@ jobs:
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
+
+      # Echoue plutot que de construire en silence avec un SDK plus ancien si
+      # l'image change de Xcode par defaut.
+      - name: Xcode 27
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "SDK iOS $SDK"
+          if [ "${SDK%%.*}" -lt 27 ]; then
+            echo "::error::SDK iOS $SDK : Xcode 27 ou plus requis (AetherEngine, App Store Connect)."
+            exit 1
+          fi
 
       - name: Build iOS
         working-directory: app
@@ -548,7 +578,8 @@ jobs:
   build-tvos:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.builds), 'tvos')
-    runs-on: macos-latest
+    # Meme image que l'iPhone (ADR-0143).
+    runs-on: xcode-27
     continue-on-error: true
     env:
       FLUTTER_TVOS_VERSION: v3.50.1-tvos.1.12.2
@@ -569,6 +600,12 @@ jobs:
             xcodebuild -downloadPlatform tvOS
           fi
           xcodebuild -showsdks | grep appletv
+          SDK="$(xcrun --sdk appletvos --show-sdk-version)"
+          echo "SDK tvOS $SDK"
+          if [ "${SDK%%.*}" -lt 27 ]; then
+            echo "::error::SDK tvOS $SDK : Xcode 27 ou plus requis (AetherEngine, App Store Connect)."
+            exit 1
+          fi
 
       - name: Installer flutter-tvos
         run: |

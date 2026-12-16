@@ -74,7 +74,8 @@ Le plugin s'adapte sur trois points :
 ## À valider
 
 1. **Build** : `flutter build ios --release --no-codesign`, `flutter build macos --release`,
-   `flutter-tvos build tvos --release`, sous Xcode 26.6. Un build peut réécrire les
+   `flutter-tvos build tvos --release`, sous Xcode 27 : Xcode 26.6 refuse la 7.83.0
+   (`keyFramePacket`, ADR-0143, reprise du 2026-12-16). Un build peut réécrire les
    `Package.resolved` : committer ce qu'il écrit.
 2. **Appareils**, en plus de `docs/validation-lecture.md` :
 

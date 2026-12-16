@@ -1,13 +1,12 @@
 # ADR-0143 — Les builds iPhone et Apple TV passent sur Xcode 27
 
-- **Statut :** **suspendu** le 2026-11-18. Demandé par l'utilisateur (« fais le passage à Xcode 27
-  dans le workflow »), le premier build sous Xcode 27 a cassé (release run 154, job `build-ios`) ;
-  consigne de l'utilisateur : « si le build avec xcode 27 casse ne cherche pas a trouvé de solution
-  reste sur 26.6 on verra ca plus tard ». Les jobs Apple sont revenus sur `macos-latest`
-  (Xcode 26.6) et les gardes de SDK sont retirées. **À reprendre avant avril 2027.**
+- **Statut :** **accepté** le 2026-12-16, après une suspension du 2026-11-18 au 2026-12-16 (voir
+  « Reprise »). Le premier build sous Xcode 27 avait cassé (release run 154, job `build-ios`) ; les
+  jobs Apple étaient revenus sur `macos-latest` (Xcode 26.6) à la demande de l'utilisateur.
 - **Date :** 2026-11-18
-- **Portée :** `.github/workflows/release.yml` (jobs `build-ios` et `build-tvos`),
-  `.github/workflows/tvos.yml`, `docs/release-ci.md`.
+- **Portée :** `.github/workflows/release.yml` (jobs `build-ios`, `build-tvos` et, depuis la
+  reprise, `build-macos`), `.github/workflows/tvos.yml`, `app/ios/Podfile`, `app/macos/Podfile`,
+  `docs/release-ci.md`.
 
 ## Contexte
 
@@ -56,3 +55,27 @@ demande de l'utilisateur. La décision ci-dessus reste celle à appliquer quand 
   le premier build le vérifie. Le job Apple TV de la release garde son `continue-on-error`.
 - Si `xcode-27` attend un runner plus longtemps que `macos-latest`, c'est la capacité de l'image
   qui le veut, pas le workflow.
+
+## Reprise (2026-12-16)
+
+La montée d'AetherEngine à la 7.83.0 (ADR `2026-12-15-tsuky-aetherengine-7-83`) a cassé les trois
+builds Apple sous Xcode 26.6 (release run 49769158699) : Swift 6.3 abandonne la vérification de
+types de `keyFramePacket` (`Diagnostics/PerFrameBenchmark.swift`, ligne 406), « unable to
+type-check this expression in reasonable time ». L'expression est dans le moteur depuis la 7.67 et
+la 7.83.1 la garde. Le moteur se construit avec Xcode 27 (sa CI principale tourne sur l'image
+`xcode-27`) ; il ne vérifie Xcode 26 qu'en « best effort », sous la 26.3.
+
+Écarté : redescendre sous la 7.67 (perd le son en arrière-plan de la 7.69.1 et des API du plugin),
+un fork du moteur avec l'expression découpée, ou relever le budget du solveur Swift dans la CI
+(sans garantie de suffire). Décision de l'utilisateur : passer à Xcode 27.
+
+1. **La décision ci-dessus s'applique**, et `build-macos` passe aussi sur `xcode-27` : resté sous
+   Xcode 26.6, le DMG casserait sur la même expression. Sa garde lit le SDK `macosx`.
+2. **Les Pods prennent le plancher de l'app.** L'échec du run 154 venait d'un Pod au plancher
+   iOS 13.0, qu'Xcode 27 refuse (15.0 au minimum). Les `post_install` de `app/ios/Podfile` et
+   `app/macos/Podfile` posent `IPHONEOS_DEPLOYMENT_TARGET = 18.0` et
+   `MACOSX_DEPLOYMENT_TARGET = 15.0` sur chaque Pod, comme `app/tvos/Podfile` le faisait déjà
+   pour tvOS. Les `Podfile.lock` gardent l'ancienne somme de contrôle du `Podfile` jusqu'au
+   prochain `pod install` sur un Mac.
+3. **À vérifier par le premier run** : flutter-tvos `v3.50.1-tvos.1.12.2` n'a jamais construit
+   sous Xcode 27 ; d'autres refus de l'intégrité des cibles qu'Xcode 27 ajouterait.
