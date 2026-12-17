@@ -46,12 +46,12 @@ void main() {
         // Sans le crénage, qui ne fait que resserrer des chiffres de Manrope.
         final advances =
             digits.fold<double>(0, (sum, digit) => sum + font.advance(digit));
-        final tightened = advances + PauseClock.gap;
-        longest = math.max(longest, tightened - 4 * PauseClock.tightening);
+        final tightened = advances + font.advance(_Font.colon);
+        longest = math.max(longest, tightened - 5 * PauseClock.tightening);
         widest = math.max(
           widest,
           tightened -
-              3 * PauseClock.tightening -
+              4 * PauseClock.tightening -
               font.left(digits.first) -
               font.right(digits.last),
         );
@@ -73,6 +73,12 @@ void main() {
         PauseClock.drop,
         closeTo((font.ascent + font.descent) / 2 - (top + bottom) / 2, 0.0005),
       );
+    });
+
+    test('les deux-points remontent au milieu des chiffres', () {
+      final digits = (font.top(0) + font.bottom(0)) / 2;
+      final colon = (font.top(_Font.colon) + font.bottom(_Font.colon)) / 2;
+      expect(PauseClock.colonLift, closeTo(digits - colon, 0.005));
     });
   });
 
@@ -156,6 +162,10 @@ class _Font {
 
   final ByteData _data;
   final Map<String, int> _tables = {};
+
+  /// « : » suit « 9 » dans la table des caractères : il se mesure comme un
+  /// dixième chiffre.
+  static const int colon = 10;
 
   double get ascent => _em(_data.getInt16(_table('hhea') + 4));
 

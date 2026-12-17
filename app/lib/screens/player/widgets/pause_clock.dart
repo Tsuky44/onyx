@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/tr.dart';
 import 'onyx/onyx_chrome_theme.dart';
 
-/// L'heure qu'il est, sur l'écran de pause : les heures en blanc, les minutes
-/// en gris, en chiffres gras serrés, sur une ligne et sans deux-points. C'est
-/// la couleur qui les sépare. Voir
-/// `docs/adr/2026-12-01-fytroz-pause-l-heure-decoupee-dans-l-image.md`.
+/// L'heure qu'il est, sur l'écran de pause, dans le lecteur et dans l'en-tête
+/// de l'app : les heures en blanc, les deux-points et les minutes en gris, en
+/// chiffres gras serrés, sur une ligne. Voir
+/// `docs/adr/2026-12-01-fytroz-pause-l-heure-decoupee-dans-l-image.md`, et
+/// `docs/adr/2026-12-17-tsuky-l-heure-dans-l-en-tete.md` pour les deux-points.
 ///
 /// Tout son dessin est ici : on en change sans toucher au reste de l'écran,
 /// qui ne connaît d'elle que l'heure, sa taille, et la place que cette taille
@@ -25,9 +26,9 @@ class PauseClock extends StatelessWidget {
   /// Le corps des chiffres, en points.
   final double size;
 
-  /// Ce que prend l'heure la plus large, « 00 00 ». Toutes s'écrivent au même
+  /// Ce que prend l'heure la plus large, « 00:00 ». Toutes s'écrivent au même
   /// corps : mesuré sur l'heure affichée, il sauterait d'une minute à l'autre.
-  static double widthFor(double size) => size * 2.485;
+  static double widthFor(double size) => size * 2.737;
 
   /// Du haut au bas des chiffres ronds, qui dépassent les droits de chaque
   /// côté.
@@ -46,18 +47,17 @@ class PauseClock extends StatelessWidget {
   /// Les chiffres se touchent presque : une seule forme, pas quatre.
   static const double tightening = 0.045;
 
-  /// L'écart entre les heures et les minutes, en plus du resserrement que le
-  /// dernier chiffre des heures porte à sa droite. Sans deux-points, il aide
-  /// la couleur à les séparer.
-  static const double gap = 0.06;
+  /// Ce dont les deux-points remontent : la police les pose sur la hauteur
+  /// des minuscules, sous le milieu des chiffres.
+  static const double colonLift = 0.09;
 
   /// Ce dont le milieu des chiffres tombe sous le milieu de leur ligne : la
   /// police réserve plus de place aux accents qu'aux jambages.
   static const double drop = 0.023;
 
-  /// La chasse de « 00 00 », resserrement et écart compris : plus que son
-  /// encre, des blancs du premier et du dernier chiffre.
-  static const double advance = 2.576;
+  /// La chasse de « 00:00 », resserrement compris : plus que son encre, des
+  /// blancs du premier et du dernier chiffre.
+  static const double advance = 2.828;
 
   /// Le blanc à gauche de l'heure, repris pour que son encre tombe d'aplomb
   /// avec le logo et le texte, quel que soit son premier chiffre. Le moteur
@@ -86,7 +86,7 @@ class PauseClock extends StatelessWidget {
           minWidth: 0,
           minHeight: 0,
           // Deux points de plus : le moteur de texte arrondit au-dessus la
-          // largeur de chaque moitié, et « 00 00 » aurait rétréci d'un rien.
+          // largeur de chaque morceau, et « 00:00 » aurait rétréci d'un rien.
           maxWidth: size * advance + 2,
           maxHeight: double.infinity,
           // Une autre police (un téléviseur sans la nôtre) est plus large :
@@ -101,7 +101,10 @@ class PauseClock extends StatelessWidget {
                 children: [
                   _digits(parts.first, OnyxChromeTheme.title),
                   if (parts.length > 1) ...[
-                    SizedBox(width: size * gap),
+                    Transform.translate(
+                      offset: Offset(0, -size * colonLift),
+                      child: _digits(':', minutesColor),
+                    ),
                     _digits(parts[1], minutesColor),
                   ],
                 ],

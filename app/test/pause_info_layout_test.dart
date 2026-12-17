@@ -243,8 +243,8 @@ void main() {
     final square = layoutOf(const Size(1280, 1024), 16 / 9);
     expect(square.scale, closeTo(wide.scale, 0.001));
     expect(square.clockSize, closeTo(wide.clockSize, 0.01));
-    // De la marge du texte au bord droit de son cadre, pour « 00 00 ».
-    expect(wide.clockSize, closeTo(175.13, 0.01));
+    // De la marge du texte au bord droit de son cadre, pour « 00:00 ».
+    expect(wide.clockSize, closeTo(159.01, 0.01));
     // Sur un grand écran tout grandit, moins vite que l'image.
     final huge = layoutOf(const Size(3440, 1440), 2.39);
     expect(huge.scale, greaterThan(1.8));
@@ -410,7 +410,7 @@ void main() {
       expect(inside(clock, traced), isTrue, reason: '$clock');
       expect(clock.right, greaterThan(traced.right - 2));
       expect(clock.center.dy, closeTo(traced.center.dy, 1.5));
-      expect(layout.clockSize, closeTo(262.4, 0.1));
+      expect(layout.clockSize, closeTo(238.26, 0.1));
 
       // Ce que l'écran montrait avant que l'heure ne bouge.
       const before = {

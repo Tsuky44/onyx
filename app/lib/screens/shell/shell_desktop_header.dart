@@ -22,6 +22,7 @@ import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/interface_tour/tour_anchor.dart';
 import '../../widgets/global/window_caption_buttons.dart';
 import 'desktop_header_search.dart';
+import 'shell_header_clock.dart';
 import 'shell_indexer_status.dart';
 import 'shell_tabs.dart';
 import '../../widgets/global/notices/notice_bell.dart';
@@ -159,6 +160,7 @@ class ShellDesktopHeader extends StatelessWidget {
             const AppDownloadButton(),
             const NoticeBell(),
             AccountMenu(authProvider: authProvider),
+            const ShellHeaderClock(),
             if (useDesktopCaptionBar) const _WindowControlsCluster(),
           ],
         ),
@@ -194,12 +196,7 @@ class _WindowControlsCluster extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 1,
-            height: 20,
-            margin: const EdgeInsets.only(left: 18, right: 14),
-            color: Colors.white.withValues(alpha: 0.16),
-          ),
+          const HeaderDivider(left: 18, right: 14),
           const WindowCaptionButtons(),
         ],
       ),

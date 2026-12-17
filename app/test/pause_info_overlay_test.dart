@@ -302,12 +302,13 @@ void main() {
     expect(tester.getRect(key('clock')), place);
   });
 
-  testWidgets('les heures en blanc, les minutes en gris, sans deux-points',
+  testWidgets('les heures en blanc, les minutes en gris, deux-points entre les deux',
       (tester) async {
     await pump(tester);
     Finder digits(String text) => find.descendant(
         of: find.byType(PauseClock), matching: find.text(text));
-    expect(digits('22:16'), findsNothing);
+    expect(tester.widget<Text>(digits(':')).style?.color,
+        PauseClock.minutesColor);
     expect(tester.widget<Text>(digits('22')).style?.color, Colors.white);
     expect(tester.widget<Text>(digits('16')).style?.color,
         PauseClock.minutesColor);

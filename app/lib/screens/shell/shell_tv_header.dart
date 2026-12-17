@@ -14,6 +14,7 @@ import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/interface_tour/tour_anchor.dart';
 import '../../widgets/global/remote_playback_header_button.dart';
 import '../../widgets/global/tv_tab_bar.dart';
+import 'shell_header_clock.dart';
 import 'shell_indexer_status.dart';
 import 'shell_tabs.dart';
 import '../../widgets/global/notices/notice_bell.dart';
@@ -163,6 +164,7 @@ class ShellTvHeader extends StatelessWidget {
                     const AppDownloadButton(),
                     const NoticeBell(),
                     AccountMenu(authProvider: authProvider),
+                    const ShellHeaderClock(),
                   ],
                 ),
               ),
