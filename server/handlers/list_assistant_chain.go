@@ -120,7 +120,7 @@ func listAssistantStatus(settings config.ListAssistant, health *listassistant.He
 		if used := health.LastUsed(client); !used.IsZero() {
 			out.LastAnswerAt = used.UTC().Format(time.RFC3339)
 		}
-		if failure, at := health.LastFailure(client); failure != nil {
+		if at, failure := health.LastFailure(client); failure != nil {
 			out.LastError = listassistant.Cause(failure)
 			out.LastErrorDetail = listassistant.Describe(failure)
 			out.LastErrorAt = at.UTC().Format(time.RFC3339)

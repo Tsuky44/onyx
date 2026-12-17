@@ -204,7 +204,7 @@ func TestTheChainKeepsEveryFailureAndItsCause(t *testing.T) {
 	if _, ok := health.Resting(clients[1]); ok {
 		t.Fatal("une demande refusée ne met pas le service au repos")
 	}
-	if last, _ := health.LastFailure(clients[1]); !errors.Is(last, ErrRejected) {
+	if _, last := health.LastFailure(clients[1]); !errors.Is(last, ErrRejected) {
 		t.Fatalf("dernier échec de Pollinations = %v", last)
 	}
 
@@ -220,7 +220,7 @@ func TestTheChainKeepsEveryFailureAndItsCause(t *testing.T) {
 	if _, err := chain.Do(context.Background(), answers(&called, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if last, _ := health.LastFailure(clients[0]); last != nil {
+	if _, last := health.LastFailure(clients[0]); last != nil {
 		t.Fatalf("dernier échec après une réponse = %v", last)
 	}
 }

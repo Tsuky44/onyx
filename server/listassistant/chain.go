@@ -123,13 +123,13 @@ func (h *Health) LastUsed(c Client) time.Time {
 
 // LastFailure rend le dernier échec de ce service et son heure, tant qu'il
 // n'a pas répondu depuis.
-func (h *Health) LastFailure(c Client) (error, time.Time) {
+func (h *Health) LastFailure(c Client) (time.Time, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if e, ok := h.entries[healthKey(c)]; ok {
-		return e.lastErr, e.lastErrAt
+		return e.lastErrAt, e.lastErr
 	}
-	return nil, time.Time{}
+	return time.Time{}, nil
 }
 
 // Record retient l'issue d'une demande à ce service.
@@ -226,7 +226,7 @@ func (e *ChainError) Unwrap() error { return e.Attempts[len(e.Attempts)-1].Err }
 // restFailure nomme un service sauté parce qu'il se repose : son dernier
 // échec quand il est connu, sinon la raison de son repos.
 func (h *Health) restFailure(c Client, rest Rest) error {
-	if err, _ := h.LastFailure(c); err != nil {
+	if _, err := h.LastFailure(c); err != nil {
 		return err
 	}
 	switch rest.Reason {
