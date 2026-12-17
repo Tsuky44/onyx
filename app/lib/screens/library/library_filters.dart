@@ -8,6 +8,11 @@ enum LibrarySort { recent, title, progress, release }
 /// Où en est le compte avec un titre.
 enum LibraryWatchFilter { all, unwatched, inProgress, watched }
 
+/// Le genre TMDB Animation, dessins animés pour enfants compris : tous les
+/// titres, seulement ceux-là, ou tous sauf eux. Voir l'ADR
+/// 2026-12-15-tsuky-filtre-animation.
+enum LibraryAnimationFilter { all, only, without }
+
 /// Le tri et les filtres d'une bibliothèque. Tout se fait sur la liste déjà
 /// chargée : le serveur envoie le catalogue entier d'une bibliothèque
 /// (`getLibraryMovies`, `getLibraryShows`), il n'y a rien à redemander.
@@ -20,6 +25,7 @@ class LibraryFilters {
   const LibraryFilters({
     this.sort = LibrarySort.recent,
     this.watch = LibraryWatchFilter.all,
+    this.animation = LibraryAnimationFilter.all,
     this.from = '',
     this.to = '',
     this.minDuration = '',
@@ -30,6 +36,7 @@ class LibraryFilters {
 
   final LibrarySort sort;
   final LibraryWatchFilter watch;
+  final LibraryAnimationFilter animation;
   final String from;
   final String to;
 
@@ -44,6 +51,7 @@ class LibraryFilters {
   /// bouton « Filtres ».
   int get activeCount => [
         watch != LibraryWatchFilter.all,
+        animation != LibraryAnimationFilter.all,
         hasPeriod,
         hasDuration,
       ].where((set) => set).length;
@@ -54,6 +62,7 @@ class LibraryFilters {
   LibraryFilters copyWith({
     LibrarySort? sort,
     LibraryWatchFilter? watch,
+    LibraryAnimationFilter? animation,
     String? from,
     String? to,
     String? minDuration,
@@ -62,6 +71,7 @@ class LibraryFilters {
       LibraryFilters(
         sort: sort ?? this.sort,
         watch: watch ?? this.watch,
+        animation: animation ?? this.animation,
         from: from ?? this.from,
         to: to ?? this.to,
         minDuration: minDuration ?? this.minDuration,
@@ -74,9 +84,14 @@ class LibraryFilters {
     List<LibraryEntry> entries, {
     required String Function(String title) titleKey,
   }) {
+    // Sans aucun titre d'animation, le choix n'est pas proposé (serveur plus
+    // ancien, bibliothèque de concerts) : un choix resté posé ne vide pas la
+    // grille sans qu'on voie pourquoi.
+    final byAnimation =
+        animation != LibraryAnimationFilter.all && offersAnimation(entries);
     final kept = [
       for (final e in entries)
-        if (_keeps(e)) e
+        if (_keeps(e, byAnimation: byAnimation)) e
     ];
     switch (sort) {
       case LibrarySort.title:
@@ -99,8 +114,18 @@ class LibraryFilters {
     return kept;
   }
 
-  bool _keeps(LibraryEntry entry) {
+  /// Le choix Animation n'a de sens que si la liste en contient : le serveur
+  /// ne dit `animation` que pour ces titres, et un serveur plus ancien ne le
+  /// dit jamais.
+  static bool offersAnimation(Iterable<LibraryEntry> entries) =>
+      entries.any((e) => e.media.isAnimation);
+
+  bool _keeps(LibraryEntry entry, {required bool byAnimation}) {
     if (watch != LibraryWatchFilter.all && _watchOf(entry) != watch) {
+      return false;
+    }
+    if (byAnimation &&
+        entry.media.isAnimation != (animation == LibraryAnimationFilter.only)) {
       return false;
     }
     if (hasPeriod) {
@@ -141,6 +166,7 @@ class LibraryFilters {
       other is LibraryFilters &&
       other.sort == sort &&
       other.watch == watch &&
+      other.animation == animation &&
       other.from == from &&
       other.to == to &&
       other.minDuration == minDuration &&
@@ -148,5 +174,5 @@ class LibraryFilters {
 
   @override
   int get hashCode =>
-      Object.hash(sort, watch, from, to, minDuration, maxDuration);
+      Object.hash(sort, watch, animation, from, to, minDuration, maxDuration);
 }

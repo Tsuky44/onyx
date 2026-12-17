@@ -160,6 +160,7 @@ func RematchMediaByID(id int, overrideTitle string, overrideTMDBID int) bool {
 		return false
 	}
 	log.Printf("TMDB: rematched %s %q (id=%d, tmdb=%d)", mediaType, displayTitle, id, tmdbID)
+	wakeGenreFiller()
 	return true
 }
 

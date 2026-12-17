@@ -57,6 +57,14 @@ func GetMovies(w http.ResponseWriter, r *http.Request, _ httprouter.Params, user
 		writeJSONError(w, http.StatusInternalServerError, "Impossible de charger les versions")
 		return
 	}
+	movies := make([]*models.Media, len(results))
+	for i := range results {
+		movies[i] = &results[i].Media
+	}
+	if err := markAnimation(movies); err != nil {
+		// Perdre l'indicateur coûte le filtre Animation, pas le catalogue.
+		log.Printf("Movies: %v", err)
+	}
 	languageOf(r).itemList(results)
 	writeETaggedJSON(w, r, results)
 }
@@ -132,6 +140,10 @@ func GetShows(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userI
 	shows := make([]*models.Media, len(items))
 	for i := range items {
 		shows[i] = &items[i].Media
+	}
+	if err := markAnimation(shows); err != nil {
+		// Perdre l'indicateur coûte le filtre Animation, pas le catalogue.
+		log.Printf("Shows: %v", err)
 	}
 	languageOf(r).media(shows...)
 	writeETaggedJSON(w, r, items)

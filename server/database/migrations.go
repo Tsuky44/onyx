@@ -1102,6 +1102,16 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   44,
+		name: "media genres by genre",
+		// Voir l'ADR 2026-12-15-tsuky-filtre-animation. Les listes de films
+		// et de séries cherchent les titres d'un genre (Animation) à chaque
+		// chargement ; la clé primaire commence par media_id et n'y sert pas.
+		stmts: []string{
+			`CREATE INDEX IF NOT EXISTS idx_media_genres_genre ON media_genres(genre_id, media_id);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

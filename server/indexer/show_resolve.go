@@ -174,6 +174,9 @@ func findOrCreateShow(displayTitle, tmdbSearchKey, showFolderPath string) (int, 
 	}
 
 	insertID, err := res.LastInsertId()
+	if tmdbID > 0 {
+		wakeGenreFiller()
+	}
 	if err == nil {
 		if identity.Matched {
 			log.Printf("Indexer: created show %q (tmdb=%d via %s, conf=%.2f)", displayTitle, tmdbID, identity.Source, identity.Confidence)

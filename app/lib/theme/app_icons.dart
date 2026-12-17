@@ -194,6 +194,11 @@ abstract final class AppIcons {
       IconData(0xe434, fontFamily: _regular); // slidersHorizontal
   static const IconData filter =
       IconData(0xe268, fontFamily: _regular); // funnelSimple
+
+  /// Le choix Animation d'un catalogue (ADR
+  /// 2026-12-15-tsuky-filtre-animation) : l'étincelle de [isNew], au trait.
+  static const IconData animation =
+      IconData(0xe6a2, fontFamily: _regular); // sparkle
   static const IconData sortOrder =
       IconData(0xe444, fontFamily: _regular); // sortAscending
   static const IconData calendar =

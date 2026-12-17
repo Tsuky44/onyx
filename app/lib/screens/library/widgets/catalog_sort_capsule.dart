@@ -23,11 +23,19 @@ class CatalogSortCapsule<T> extends StatefulWidget {
     required this.sortOptions,
     required this.sort,
     required this.onSortChanged,
+    this.icon = AppIcons.sortOrder,
+    this.semanticLabel = 'Trier',
   });
 
   final Map<T, String> sortOptions;
   final T sort;
   final ValueChanged<T> onSortChanged;
+
+  /// L'icône et le nom lu par `tr()` pour un lecteur d'écran : le tri par
+  /// défaut. Le choix Animation reprend la capsule (ADR
+  /// 2026-12-15-tsuky-filtre-animation).
+  final IconData icon;
+  final String semanticLabel;
 
   /// La hauteur de la capsule, en pixels de la page TV (1280 de large).
   static const double height = 36;
@@ -87,7 +95,7 @@ class _CatalogSortCapsuleState<T> extends State<CatalogSortCapsule<T>> {
 
     return Semantics(
       button: true,
-      label: tr('Trier'),
+      label: tr(widget.semanticLabel),
       child: TvFocusable(
         onSelect: _open,
         onFocusChange: (focused) => setState(() => _focused = focused),
@@ -128,7 +136,7 @@ class _CatalogSortCapsuleState<T> extends State<CatalogSortCapsule<T>> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(AppIcons.sortOrder, size: 17, color: quiet),
+                    Icon(widget.icon, size: 17, color: quiet),
                     const SizedBox(width: 9),
                     Text(
                       tr(widget.sortOptions[widget.sort] ?? ''),

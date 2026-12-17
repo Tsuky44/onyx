@@ -7,6 +7,7 @@ import '../../../widgets/global/filter_panel/onyx_filter_chip.dart';
 import '../../../widgets/global/filter_panel/onyx_filter_panel.dart';
 import '../../../widgets/global/onyx_menu.dart';
 import '../library_filters.dart';
+import 'animation_filter_button.dart';
 
 /// Les libellés du tri d'une bibliothèque, lus par `tr()` à l'affichage.
 const Map<LibrarySort, String> librarySortOptions = {
@@ -30,10 +31,15 @@ class LibraryFiltersPanel extends StatefulWidget {
     required this.isShows,
     required this.onChanged,
     required this.onClose,
+    this.offersAnimation = false,
     this.sheet = false,
   });
 
   final LibraryFilters filters;
+
+  /// La bibliothèque compte des titres d'animation : le choix Animation est
+  /// proposé (`LibraryFilters.offersAnimation`).
+  final bool offersAnimation;
 
   /// Une série n'a ni position de lecture à elle ni durée : le tri « En
   /// cours » et la durée ne valent que pour les films.
@@ -48,6 +54,7 @@ class LibraryFiltersPanel extends StatefulWidget {
     required LibraryFilters filters,
     required bool isShows,
     required ValueChanged<LibraryFilters> onChanged,
+    bool offersAnimation = false,
   }) =>
       showModalBottomSheet<void>(
         context: context,
@@ -58,6 +65,7 @@ class LibraryFiltersPanel extends StatefulWidget {
         builder: (sheetContext) => LibraryFiltersPanel(
           filters: filters,
           isShows: isShows,
+          offersAnimation: offersAnimation,
           onChanged: onChanged,
           onClose: () => Navigator.of(sheetContext).pop(),
           sheet: true,
@@ -132,6 +140,26 @@ class _LibraryFiltersPanelState extends State<LibraryFiltersPanel> {
               ),
           ]),
         ),
+        if (widget.offersAnimation)
+          OnyxFilterSection(
+            title: tr('Animation'),
+            value: tr(libraryAnimationOptions[f.animation] ?? ''),
+            active: f.animation != LibraryAnimationFilter.all,
+            onClear: () =>
+                _update(f.copyWith(animation: LibraryAnimationFilter.all)),
+            child: OnyxFilterPills(choices: [
+              for (final e in libraryAnimationOptions.entries)
+                if (e.key != LibraryAnimationFilter.all)
+                  (
+                    label: tr(e.value),
+                    selected: e.key == f.animation,
+                    onTap: () => _update(f.copyWith(
+                        animation: e.key == f.animation
+                            ? LibraryAnimationFilter.all
+                            : e.key)),
+                  ),
+            ]),
+          ),
         OnyxFilterSection(
           title: tr('Date de sortie'),
           value: filterRangeLabel(

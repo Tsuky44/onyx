@@ -1,4 +1,3 @@
-
 /// TMDB discover filters — same fields as MediaHub MediaFiltersValue.
 class RequestCatalogFilters {
   final String sortBy;
@@ -24,6 +23,23 @@ class RequestCatalogFilters {
   });
 
   static const defaults = RequestCatalogFilters();
+
+  /// Le genre Animation de TMDB, le même pour les films et les séries. La
+  /// capsule rapide « Animation » des Demandes le coche parmi les genres
+  /// (ADR 2026-12-15-tsuky-filtre-animation).
+  static const animationGenre = 16;
+
+  bool get hasAnimation => genres.contains(animationGenre);
+
+  /// Coche ou décoche Animation, sans toucher aux autres genres.
+  RequestCatalogFilters toggleAnimation() => copyWith(
+        genres: hasAnimation
+            ? [
+                for (final g in genres)
+                  if (g != animationGenre) g
+              ]
+            : [...genres, animationGenre],
+      );
 
   bool get isDefault =>
       sortBy == defaults.sortBy &&
@@ -133,10 +149,9 @@ class RequestWatchProvider {
     );
   }
 
-  String? get logoUrl =>
-      logoPath == null || logoPath!.isEmpty
-          ? null
-          : 'https://image.tmdb.org/t/p/w92$logoPath';
+  String? get logoUrl => logoPath == null || logoPath!.isEmpty
+      ? null
+      : 'https://image.tmdb.org/t/p/w92$logoPath';
 }
 
 const requestCatalogSortOptions = <({String value, String label})>[

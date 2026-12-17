@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"project-player/server/database"
 )
@@ -98,5 +99,50 @@ func TestGenreFillerReadsEachTitleOnceAndRetriesFailures(t *testing.T) {
 	asked = nil
 	if done, _ := FillMissingGenres(context.Background(), 10); done != 0 || len(asked) != 0 {
 		t.Fatalf("troisième passe : %d, %v", done, asked)
+	}
+}
+
+// Un titre identifié réveille la tâche de fond : ses genres sont lus sans
+// attendre la passe suivante, pour que le filtre Animation le prenne tout de
+// suite (ADR 2026-12-15-tsuky-filtre-animation).
+func TestGenreFillerWakesForANewTitle(t *testing.T) {
+	if _, err := database.InitDB(filepath.Join(t.TempDir(), "genres.db")); err != nil {
+		t.Fatalf("InitDB: %v", err)
+	}
+	res, err := database.DB.Exec(`INSERT INTO medias (type, title, tmdb_id) VALUES ('show', 'Frieren', 209867)`)
+	if err != nil {
+		t.Fatalf("insert media: %v", err)
+	}
+	id, _ := res.LastInsertId()
+
+	saved := fetchGenreIDs
+	t.Cleanup(func() { fetchGenreIDs = saved })
+	fetchGenreIDs = func(context.Context, string, int) ([]int, error) { return []int{16}, nil }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		RunGenreFiller(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+
+	wakeGenreFiller()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var checked int
+		if err := database.DB.QueryRow(`SELECT COUNT(*) FROM medias WHERE id = ? AND genres_checked_at IS NOT NULL`, id).Scan(&checked); err != nil {
+			t.Fatal(err)
+		}
+		if checked == 1 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("les genres n'ont pas été lus après le réveil (genreStart vaut 2 minutes)")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

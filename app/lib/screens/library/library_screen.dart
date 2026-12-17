@@ -17,6 +17,7 @@ import '../../widgets/global/skeleton.dart';
 import '../shell/shell_tabs.dart';
 import '../../tv/tv_mode.dart';
 import 'library_filters.dart';
+import 'widgets/animation_filter_button.dart';
 import 'widgets/catalog_header.dart';
 import 'widgets/catalog_sort_capsule.dart';
 import 'widgets/library_desktop_spotlight.dart';
@@ -98,18 +99,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
     });
   }
 
-  List<LibraryEntry> _entries(LibraryProvider lp) {
-    final List<LibraryEntry> entries = _isShows
-        ? [
-            for (final show in lp.showsOf(widget.library))
-              (media: show, movie: null)
-          ]
-        : [
-            for (final item in lp.moviesOf(widget.library))
-              (media: item.media, movie: item),
-          ];
-    return _filters.apply(entries, titleKey: titleSortKey);
-  }
+  /// Tout le catalogue de la bibliothèque, avant le tri et les filtres.
+  List<LibraryEntry> _catalog(LibraryProvider lp) => _isShows
+      ? [
+          for (final show in lp.showsOf(widget.library))
+            (media: show, movie: null)
+        ]
+      : [
+          for (final item in lp.moviesOf(widget.library))
+            (media: item.media, movie: item),
+        ];
+
+  void _setAnimation(LibraryAnimationFilter value) =>
+      setState(() => _filters = _filters.copyWith(animation: value));
 
   /// Le bouton « Filtres » de l'en-tête : le panneau à droite sur grand
   /// écran, une feuille du bas sur téléphone.
@@ -118,10 +120,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
       setState(() => _filtersOpen = true);
       return;
     }
+    final lp = Provider.of<LibraryProvider>(context, listen: false);
     LibraryFiltersPanel.show(
       context,
       filters: _filters,
       isShows: _isShows,
+      offersAnimation: LibraryFilters.offersAnimation(_catalog(lp)),
       onChanged: (f) => setState(() => _filters = f),
     );
   }
@@ -137,7 +141,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     // Rien de reçu encore se lit comme un chargement, pas comme « vide ».
     final loading =
         lp.isLoadingLibrary(library) || !lp.hasLoadedLibrary(library);
-    final entries = _entries(lp);
+    final catalog = _catalog(lp);
+    // Le choix Animation ne paraît que si la bibliothèque en a (ADR
+    // 2026-12-15-tsuky-filtre-animation).
+    final offersAnimation = LibraryFilters.offersAnimation(catalog);
+    final entries = _filters.apply(catalog, titleKey: titleSortKey);
     final count = entries.length;
     final sortOptions = {
       for (final option in librarySortOptions.entries)
@@ -162,11 +170,26 @@ class _LibraryScreenState extends State<LibraryScreen> {
           entries: loading ? const [] : entries,
           order: _filters.sort,
           embedded: widget.embedded,
-          sortControl: CatalogSortCapsule<LibrarySort>(
-            sortOptions: sortOptions,
-            sort: _filters.sort,
-            onSortChanged: (v) =>
-                setState(() => _filters = _filters.copyWith(sort: v)),
+          sortControl: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (offersAnimation) ...[
+                CatalogSortCapsule<LibraryAnimationFilter>(
+                  sortOptions: libraryAnimationOptions,
+                  sort: _filters.animation,
+                  onSortChanged: _setAnimation,
+                  icon: AppIcons.animation,
+                  semanticLabel: 'Animation',
+                ),
+                const SizedBox(width: 12),
+              ],
+              CatalogSortCapsule<LibrarySort>(
+                sortOptions: sortOptions,
+                sort: _filters.sort,
+                onSortChanged: (v) =>
+                    setState(() => _filters = _filters.copyWith(sort: v)),
+              ),
+            ],
           ),
         ),
       );
@@ -193,6 +216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               final grid = KeyedSubtree(
                 key: _gridKey,
                 child: _grid(context, lp, entries, loading, count, sortOptions,
+                    offersAnimation: offersAnimation,
                     spotlight: spotlight,
                     // À côté du volet, les affiches du mur d'un téléviseur
                     // (ADR-0156).
@@ -217,6 +241,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ? LibraryFiltersPanel(
                         filters: _filters,
                         isShows: _isShows,
+                        offersAnimation: offersAnimation,
                         onChanged: (f) => setState(() => _filters = f),
                         onClose: close,
                       )
@@ -233,6 +258,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     bool loading,
     int count,
     Map<LibrarySort, String> sortOptions, {
+    required bool offersAnimation,
     required bool spotlight,
     double tileScale = 1,
   }) {
@@ -275,6 +301,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   // ouvre pas.
                   onFilters: TvMode.isTv ? null : _openFilters,
                   activeFilters: _filters.activeCount,
+                  quickFilter: offersAnimation
+                      ? AnimationFilterButton(
+                          value: _filters.animation,
+                          onChanged: _setAnimation,
+                          compact: compact,
+                        )
+                      : null,
                 ),
               ),
             ),

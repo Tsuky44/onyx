@@ -115,6 +115,24 @@ void main() {
     expect(find.text('Tout effacer'), findsOneWidget);
   });
 
+  testWidgets(
+      'la capsule Animation coche le genre 16 parmi les Genres, puis le '
+      'décoche (ADR 2026-12-15-tsuky-filtre-animation)', (tester) async {
+    final api = await _pumpScreen(tester);
+    expect(_chipWidget(tester, 'Animation').active, isFalse);
+
+    await tester.tap(_chip('Animation'));
+    await _settleReload(tester);
+    expect(api.calls.last.genres, [16]);
+    expect(_chipWidget(tester, 'Animation').active, isTrue);
+    expect(_chipWidget(tester, 'Genres · 1').active, isTrue);
+
+    await tester.tap(_chip('Animation'));
+    await _settleReload(tester);
+    expect(api.calls.last.genres, isEmpty);
+    expect(_chipWidget(tester, 'Animation').active, isFalse);
+  });
+
   testWidgets('le ✕ d’une capsule active retire son filtre et recharge',
       (tester) async {
     final api = await _pumpScreen(tester);

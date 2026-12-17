@@ -7,6 +7,7 @@ import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/providers/home_provider.dart';
 import 'package:onyx/providers/library_provider.dart';
 import 'package:onyx/screens/library/library_screen.dart';
+import 'package:onyx/screens/library/widgets/catalog_sort_capsule.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/tv/nav/tv_focusable.dart';
 import 'package:onyx/tv/nav/tv_region.dart';
@@ -35,12 +36,13 @@ class _Api extends ApiClient {
       movies.future;
 }
 
-HomeMediaItem _movie(int id) => HomeMediaItem(
+HomeMediaItem _movie(int id, {bool animation = false}) => HomeMediaItem(
       media: Media(
         id: id,
         type: MediaType.movie,
         title: 'Film $id',
         duration: 6000,
+        isAnimation: animation,
         // Le plus récent d'abord : le film 1 est le premier de la grille.
         createdAt: DateTime(2026, 1, 30 - id),
       ),
@@ -109,6 +111,24 @@ void main() {
       await tester.pumpAndSettle();
 
       // La grille arrivée, Bas y entre par le haut, sous l'onglet.
+      await nav.press(TraversalDirection.down);
+      expect(_focused(), 'Film 1');
+    });
+
+    testWidgets(
+        'avec de l’animation, sa capsule rejoint celle du tri sans '
+        'prendre le premier Bas (ADR 2026-12-15-tsuky-filtre-animation)',
+        (tester) async {
+      final api = _Api();
+      final nav = await TvNavHarness.pump(tester, _tab(api), engine: engine);
+      api.movies.complete(
+          [for (var i = 1; i <= 12; i++) _movie(i, animation: i.isEven)]);
+      await tester.pumpAndSettle();
+
+      expect(find.byWidgetPredicate((w) => w is CatalogSortCapsule),
+          findsNWidgets(2));
+      expect(find.text('Tous les titres'), findsOneWidget);
+
       await nav.press(TraversalDirection.down);
       expect(_focused(), 'Film 1');
     });

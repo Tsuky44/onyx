@@ -287,6 +287,9 @@ func scanMovieScope(scope scanScope) *scanOutcome {
 			outcome.added = append(outcome.added, int(id))
 			adoptCarriedProgress(int(id))
 		}
+		if tmdbID > 0 {
+			wakeGenreFiller()
+		}
 
 		// Rien à identifier dans une bibliothèque « autre » : ses vidéos ne
 		// comptent pas parmi les films restés sans correspondance.

@@ -65,7 +65,24 @@ var fetchGenreIDs = func(ctx context.Context, kind string, tmdbID int) ([]int, e
 	return ids, nil
 }
 
-// RunGenreFiller lit les genres manquants tant qu'il en reste, puis attend.
+// genreWake réveille la tâche de fond dès qu'un titre identifié arrive ou
+// change de fiche. Les genres servent aussi au filtre Animation (ADR
+// 2026-12-15-tsuky-filtre-animation) : un animé tout juste importé ne doit
+// pas attendre la passe suivante, jusqu'à genreIdle plus tard, pour y entrer.
+// Un seul signal en attente suffit : la passe lit tout ce qui manque.
+var genreWake = make(chan struct{}, 1)
+
+// wakeGenreFiller demande une passe tout de suite, sans jamais bloquer
+// l'indexeur qui l'appelle.
+func wakeGenreFiller() {
+	select {
+	case genreWake <- struct{}{}:
+	default:
+	}
+}
+
+// RunGenreFiller lit les genres manquants tant qu'il en reste, puis attend la
+// passe suivante ou un titre nouveau (wakeGenreFiller).
 func RunGenreFiller(ctx context.Context) {
 	wait := genreStart
 	for {
@@ -73,6 +90,7 @@ func RunGenreFiller(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
+		case <-genreWake:
 		}
 		filled, err := FillMissingGenres(ctx, genreBatch)
 		switch {

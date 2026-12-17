@@ -493,6 +493,10 @@ const Map<String, String> kEnglish = <String, String>{
   'Suède': 'Sweden',
   'Tous les genres': 'All genres',
   'Tous les titres': 'All titles',
+  // Le choix Animation de Films et Séries (ADR
+  // 2026-12-15-tsuky-filtre-animation).
+  'Animation seulement': 'Animation only',
+  'Sans animation': 'No animation',
   'Tout cocher': 'Select all',
   'Tout décocher': 'Clear all',
   'Ta demande est arrivée sur le serveur.':

@@ -201,6 +201,11 @@ type Media struct {
 	OutroStart    int            `json:"outro_start"`
 	OutroEnd      int            `json:"outro_end"`
 	CreatedAt     time.Time      `json:"created_at"`
+	// Animation dit que le titre est du genre TMDB Animation. Seules les
+	// listes de films et de séries le remplissent (GET /api/movies,
+	// /api/shows) ; ailleurs il reste absent. Voir l'ADR
+	// 2026-12-15-tsuky-filtre-animation.
+	Animation bool `json:"animation,omitempty"`
 }
 
 // CatalogCastMember is an actor entry fetched live from TMDB for a detail page.

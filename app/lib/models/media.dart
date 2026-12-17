@@ -63,6 +63,11 @@ class Media {
   /// Épisodes commencés mais pas terminés.
   final int? startedEpisodeCount;
 
+  /// Le titre est du genre TMDB Animation. Seules les listes de films et de
+  /// séries le disent : ailleurs, il reste faux. Voir l'ADR
+  /// 2026-12-15-tsuky-filtre-animation.
+  final bool isAnimation;
+
   final DateTime createdAt;
 
   Media({
@@ -86,6 +91,7 @@ class Media {
     this.availableEpisodeCount,
     this.watchedEpisodeCount,
     this.startedEpisodeCount,
+    this.isAnimation = false,
     required this.createdAt,
   });
 
@@ -144,6 +150,7 @@ class Media {
       availableEpisodeCount: availableEpisodeCount,
       watchedEpisodeCount: watchedEpisodeCount,
       startedEpisodeCount: startedEpisodeCount,
+      isAnimation: isAnimation,
       createdAt: createdAt,
     );
   }
@@ -185,6 +192,7 @@ class Media {
       availableEpisodeCount: json['available_episode_count'] as int?,
       watchedEpisodeCount: json['watched_episode_count'] as int?,
       startedEpisodeCount: json['started_episode_count'] as int?,
+      isAnimation: json['animation'] as bool? ?? false,
       createdAt: _parseOptionalDateTime(json['created_at']) ?? DateTime.now(),
     );
   }
@@ -210,6 +218,7 @@ class Media {
       'available_episode_count': availableEpisodeCount,
       'watched_episode_count': watchedEpisodeCount,
       'started_episode_count': startedEpisodeCount,
+      'animation': isAnimation,
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -438,7 +447,8 @@ class HomeMediaItem {
   }) {
     return HomeMediaItem(
       media: media,
-      currentPositionSeconds: currentPositionSeconds ?? this.currentPositionSeconds,
+      currentPositionSeconds:
+          currentPositionSeconds ?? this.currentPositionSeconds,
       duration: duration ?? this.duration,
       isFinished: isFinished ?? this.isFinished,
       updatedAt: updatedAt ?? this.updatedAt,

@@ -110,6 +110,15 @@ class _RequestFilterBarState extends State<RequestFilterBar> {
           child: VerticalDivider(width: 9, color: AppColors.border),
         ),
       ],
+      // Un raccourci vers le genre Animation, coché parmi les Genres : un
+      // geste pour ne voir que l'animation (ADR
+      // 2026-12-15-tsuky-filtre-animation).
+      OnyxFilterChip(
+        label: tr('Animation'),
+        active: f.hasAnimation,
+        chevron: false,
+        onTap: () => _update((c) => c.toggleAnimation()),
+      ),
       OnyxFilterChip(
         key: _genresKey,
         label: f.genres.isEmpty

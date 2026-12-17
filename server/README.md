@@ -850,12 +850,12 @@ Capacité `setup_wizard` sur `GET /api/ping` (ADR-0164).
 #### ➡️ Liste des Films
 * **Route :** `GET /api/movies`
 * **Paramètre :** `library=ID` (optionnel) limite la liste à une bibliothèque ; sans lui, tout le serveur. `404` pour une bibliothèque inconnue.
-* **Réponse (JSON) :** Liste des films avec la progression de l'utilisateur connecté sous chaque film (si commencée).
+* **Réponse (JSON) :** Liste des films avec la progression de l'utilisateur connecté sous chaque film (si commencée). `animation: true` marque un film du genre TMDB Animation (lu dans `media_genres`) ; absent sinon, et tant que ses genres n'ont pas été lus. L'app en tire son filtre Animation (ADR 2026-12-15-tsuky-filtre-animation).
 
 #### ➡️ Liste des Séries
 * **Route :** `GET /api/shows`
 * **Paramètre :** `library=ID` (optionnel) : les séries dont au moins un épisode se trouve dans cette bibliothèque.
-* **Réponse (JSON) :** Liste des séries TV indexées.
+* **Réponse (JSON) :** Liste des séries TV indexées. `animation: true` marque une série du genre TMDB Animation, comme pour les films.
 
 #### ➡️ Liste des Saisons d'une Série
 * **Route :** `GET /api/shows/:id/seasons`

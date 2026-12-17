@@ -18,6 +18,7 @@
       "outro_start": 9,
       "outro_end": 10,
       "created_at": "2026-01-02T03:04:05Z",
+      "animation": true,
       "current_position_seconds": 11,
       "duration": 12,
       "is_finished": true,

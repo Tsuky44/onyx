@@ -31,6 +31,10 @@ class CatalogHeader<T> extends StatelessWidget {
   /// Le nombre de familles de filtres posées, le tri mis à part.
   final int activeFilters;
 
+  /// Un choix rapide posé juste avant « Filtres » ou le tri : le choix
+  /// Animation (ADR 2026-12-15-tsuky-filtre-animation). Null : rien.
+  final Widget? quickFilter;
+
   const CatalogHeader({
     super.key,
     required this.title,
@@ -41,6 +45,7 @@ class CatalogHeader<T> extends StatelessWidget {
     this.compact = false,
     this.onFilters,
     this.activeFilters = 0,
+    this.quickFilter,
   });
 
   @override
@@ -86,6 +91,10 @@ class CatalogHeader<T> extends StatelessWidget {
             ],
           ),
         ),
+        if (quickFilter != null) ...[
+          quickFilter!,
+          SizedBox(width: compact ? 4 : 12),
+        ],
         if (onFilters != null)
           _FiltersButton(
             onPressed: onFilters!,
