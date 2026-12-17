@@ -69,7 +69,12 @@ func TestEachProviderFailureIsNamedByItsRealCause(t *testing.T) {
 		// citent : un 400 ou un 404 était lu « Modèle refusé ».
 		{"400 de Pollinations qui cite son modèle", "pollinations", 400, nil,
 			`{"error":"Bad Request","details":{"model":"openai-fast","message":"model returned an error"}}`, ErrRejected, "Bad Request"},
-		{"404 de Pollinations", "pollinations", 404, nil, `{"error":"Model not found"}`, ErrRejected, "HTTP 404"},
+		// Mais un modèle qu'il ne trouve plus, lui qui le choisit seul, est sa
+		// panne (le 2026-12-17, pour toute demande).
+		{"404 de Pollinations", "pollinations", 404, nil, `{"error":"Model not found"}`, ErrDown, "HTTP 404"},
+		{"400 de Pollinations dont le modèle par défaut est cassé", "pollinations", 400, nil,
+			`{"success":false,"error":{"message":"Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias.","code":"BAD_REQUEST"},"status":400}`,
+			ErrDown, "Invalid model or alias"},
 		{"413 de Pollinations : demande trop longue", "pollinations", 413, nil, `Prompt too long`, ErrRejected, "Prompt too long"},
 		{"402 de Pollinations au-delà de sa limite", "pollinations", 402, http.Header{"Retry-After": {"45"}}, `{"error":"Payment Required"}`, ErrQuota, "HTTP 402"},
 	} {
