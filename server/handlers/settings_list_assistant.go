@@ -34,10 +34,18 @@ const (
 	assistantReasonUnreachable = "unreachable"
 	// assistantReasonNeedsKey : un service sans clé refuse l'accès anonyme.
 	assistantReasonNeedsKey = "needs_key"
+	// Les causes qui ne sont ni la clé, ni le quota, ni le modèle (ADR
+	// 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause). Une app plus ancienne
+	// les lit comme « unreachable » et montre le message, qui dit la cause.
+	assistantReasonTimeout   = "timeout"
+	assistantReasonDown      = "down"
+	assistantReasonRejected  = "rejected"
+	assistantReasonBadAnswer = "bad_answer"
 )
 
-// assistantTestTimeout : la liste des modèles puis une réponse d'un mot.
-const assistantTestTimeout = 25 * time.Second
+// assistantTestTimeout : la liste des modèles puis une réponse d'un mot. 25 s
+// ne suffisaient pas à un Gemini 4 qui réfléchit ; l'app attend 60 s.
+const assistantTestTimeout = 50 * time.Second
 
 type listAssistantTestRequest struct {
 	// Provider, APIKey et Model sont ceux du formulaire, pas encore
@@ -56,6 +64,14 @@ type listAssistantTestResult struct {
 	// retenu, à enregistrer avec la clé.
 	Models []string `json:"models"`
 	Model  string   `json:"model"`
+	// Detail : le code HTTP et le message du fournisseur, ou la cause réseau,
+	// quand le test échoue.
+	Detail string `json:"detail,omitempty"`
+	// Saveable : le test a échoué, mais la clé est acceptée et le modèle
+	// existe ; l'échec (lenteur, panne, quota) ne tient pas aux réglages, qui
+	// peuvent s'enregistrer. Sans lui, « Enregistrer », qui teste d'abord,
+	// refusait d'ajouter un service dont le modèle avait mis trop longtemps.
+	Saveable bool `json:"saveable"`
 }
 
 // TestListAssistant teste un fournisseur et une clé pour l'assistant de liste
@@ -97,8 +113,8 @@ func TestListAssistant(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 	_ = json.NewEncoder(w).Encode(checkListAssistant(r.Context(), i18n.FromRequest(r), client, model))
 }
 
-func checkListAssistant(ctx context.Context, lang string, client listassistant.Client, wanted string) listAssistantTestResult {
-	ctx, cancel := context.WithTimeout(ctx, assistantTestTimeout)
+func checkListAssistant(parent context.Context, lang string, client listassistant.Client, wanted string) listAssistantTestResult {
+	ctx, cancel := context.WithTimeout(parent, assistantTestTimeout)
 	defer cancel()
 
 	result := listAssistantTestResult{Models: []string{}}
@@ -127,11 +143,19 @@ func checkListAssistant(ctx context.Context, lang string, client listassistant.C
 		log.Printf("TestListAssistant: %v", err)
 	}
 	_, err := client.Complete(ctx, []listassistant.Message{{Role: "user", Content: "Réponds par le seul mot : OK"}}, false)
-	if ctx.Err() == nil {
+	// Le délai du test compte comme un échec du service ; une page fermée
+	// pendant le test, non.
+	if parent.Err() == nil {
 		listAssistantHealth.Record(client, err)
 	}
 	if err != nil {
-		return failedListAssistantTest(lang, client.Provider, result, err)
+		result = failedListAssistantTest(lang, client.Provider, result, err)
+		switch listassistant.Cause(err) {
+		case listassistant.CauseTimeout, listassistant.CauseDown, listassistant.CauseNetwork,
+			listassistant.CauseQuota, listassistant.CauseRejected, listassistant.CauseBadAnswer:
+			result.Saveable = !client.Provider.Keyless()
+		}
+		return result
 	}
 	result.OK = true
 	result.Reason = assistantReasonOK
@@ -140,6 +164,7 @@ func checkListAssistant(ctx context.Context, lang string, client listassistant.C
 }
 
 func failedListAssistantTest(lang string, provider listassistant.Provider, result listAssistantTestResult, err error) listAssistantTestResult {
+	model := result.Model
 	switch {
 	case errors.Is(err, listassistant.ErrNeedsKey):
 		result.Reason = assistantReasonNeedsKey
@@ -160,12 +185,28 @@ func failedListAssistantTest(lang string, provider listassistant.Provider, resul
 		result.Reason = assistantReasonNoModel
 		result.Model = ""
 		result.Message = i18n.T(lang, "Ce modèle ne répond pas à cette clé. Choisissez-en un autre dans la liste.")
+	case errors.Is(err, listassistant.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
+		result.Reason = assistantReasonTimeout
+		result.Message = i18n.T(lang, "Le fournisseur n'a pas répondu à temps : ce modèle réfléchit sans doute trop longtemps. Choisissez un modèle plus rapide (un « flash », par exemple), ou réessayez.")
+	case errors.Is(err, listassistant.ErrDown):
+		result.Reason = assistantReasonDown
+		result.Message = i18n.T(lang, "Le fournisseur est en panne, ou ce modèle est surchargé chez lui. Réessayez plus tard, ou choisissez un autre modèle (un « flash », par exemple).")
+	case errors.Is(err, listassistant.ErrRejected):
+		result.Reason = assistantReasonRejected
+		result.Message = i18n.T(lang, "Le fournisseur refuse la demande de test.")
+	case errors.Is(err, listassistant.ErrBadAnswer):
+		result.Reason = assistantReasonBadAnswer
+		result.Message = i18n.T(lang, "Le fournisseur répond, mais sa réponse est illisible.")
 	default:
-		// Réseau, DNS, délai, ou fournisseur en panne. L'erreur ne cite pas la
-		// clé (paquet listassistant).
-		log.Printf("TestListAssistant: %v", err)
+		// Réseau : DNS, connexion, TLS. Seul ce cas-là parle d'Internet.
 		result.Reason = assistantReasonUnreachable
 		result.Message = i18n.T(lang, "Le serveur ne joint pas ce fournisseur : vérifiez que le conteneur a accès à Internet, puis réessayez.")
+	}
+	// L'erreur ne cite pas la clé (paquet listassistant).
+	log.Printf("TestListAssistant: %s (%s): %v", provider.ID, model, err)
+	if detail := listassistant.Describe(err); detail != "" {
+		result.Detail = detail
+		result.Message = i18n.T(lang, "{0} Détail : {1}", result.Message, detail)
 	}
 	return result
 }

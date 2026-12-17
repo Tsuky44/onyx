@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,6 +23,10 @@ const (
 	RestRefused     = "refused"
 	RestModel       = "model"
 	RestUnreachable = "unreachable"
+	// RestTimeout : le service n'a pas répondu dans le délai.
+	RestTimeout = "timeout"
+	// RestDown : le service répond par une erreur de son côté (5xx).
+	RestDown = "down"
 	// RestSpacing : le service espace lui-même ses réponses (Pollinations) ;
 	// le serveur ne lui envoie pas une demande qu'il refuserait, et qui lui
 	// compterait quand même.
@@ -38,11 +43,12 @@ const (
 	// seuls. Le service est sauté sans être rappelé à chaque demande ; une
 	// nouvelle clé ou un nouveau modèle n'ont pas cette trace (healthKey).
 	refusedRest = 15 * time.Minute
-	// unreachableRest : un service en panne ou injoignable.
+	// unreachableRest : un service en panne, injoignable ou trop lent.
 	unreachableRest = time.Minute
 	// AttemptTimeout borne la réponse d'un service : au-delà, le suivant a
-	// encore le temps de répondre dans l'échéance de la demande.
-	AttemptTimeout = 30 * time.Second
+	// encore le temps de répondre dans l'échéance de la demande (75 s). 30 s
+	// coupaient un modèle qui réfléchit au milieu d'une recommandation.
+	AttemptTimeout = 40 * time.Second
 )
 
 // Rest est l'état d'un service au repos.
@@ -56,6 +62,10 @@ type healthEntry struct {
 	// strikes : les quotas d'affilée sans Retry-After.
 	strikes  int
 	lastUsed time.Time
+	// lastErr : le dernier échec, effacé par une réponse. C'est lui que
+	// l'administrateur lit sous le service, avec sa vraie cause.
+	lastErr   error
+	lastErrAt time.Time
 }
 
 // Health retient, en mémoire, quels services se reposent et jusqu'à quand. Un
@@ -111,6 +121,17 @@ func (h *Health) LastUsed(c Client) time.Time {
 	return time.Time{}
 }
 
+// LastFailure rend le dernier échec de ce service et son heure, tant qu'il
+// n'a pas répondu depuis.
+func (h *Health) LastFailure(c Client) (time.Time, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if e, ok := h.entries[healthKey(c)]; ok {
+		return e.lastErrAt, e.lastErr
+	}
+	return time.Time{}, nil
+}
+
 // Record retient l'issue d'une demande à ce service.
 func (h *Health) Record(c Client, err error) {
 	h.mu.Lock()
@@ -125,12 +146,14 @@ func (h *Health) Record(c Client, err error) {
 	if err == nil {
 		e.strikes = 0
 		e.lastUsed = now
+		e.lastErr, e.lastErrAt = nil, time.Time{}
 		e.rest = Rest{}
 		if c.Provider.spacing > 0 {
 			e.rest = Rest{Reason: RestSpacing, Until: now.Add(c.Provider.spacing)}
 		}
 		return
 	}
+	e.lastErr, e.lastErrAt = err, now
 	var quota QuotaError
 	switch {
 	case errors.As(err, &quota) && quota.RetryAfter > 0:
@@ -147,9 +170,13 @@ func (h *Health) Record(c Client, err error) {
 		e.rest = Rest{Reason: RestRefused, Until: now.Add(refusedRest)}
 	case errors.Is(err, ErrModel):
 		e.rest = Rest{Reason: RestModel, Until: now.Add(refusedRest)}
-	case errors.Is(err, ErrBadAnswer):
+	case errors.Is(err, ErrBadAnswer), errors.Is(err, ErrRejected):
 		// Le service répond : une autre demande lui réussira peut-être. Pas
 		// de repos, le suivant tente seulement celle-ci.
+	case errors.Is(err, ErrTimeout), errors.Is(err, context.DeadlineExceeded):
+		e.rest = Rest{Reason: RestTimeout, Until: now.Add(unreachableRest)}
+	case errors.Is(err, ErrDown):
+		e.rest = Rest{Reason: RestDown, Until: now.Add(unreachableRest)}
 	default:
 		e.rest = Rest{Reason: RestUnreachable, Until: now.Add(unreachableRest)}
 	}
@@ -165,6 +192,54 @@ type Chain struct {
 	// OnAnswer, quand il est là, compte la réponse du service qui a servi la
 	// demande : le total de chaque modèle.
 	OnAnswer func(Client)
+	// OnFailure, quand il est là, reçoit l'échec de chaque service essayé :
+	// sans lui, seul le dernier se lisait, et un relais qui échouait à son
+	// tour cachait la panne du premier.
+	OnFailure func(Client, error)
+}
+
+// Attempt est l'échec d'un service pendant une demande.
+type Attempt struct {
+	Provider Provider
+	Model    string
+	Err      error
+}
+
+// ChainError dit qu'aucun service n'a répondu, et pourquoi chacun. Il se lit
+// comme l'échec du dernier (errors.Is, errors.As) : c'est lui qui décide de
+// la réponse, les autres ne servent qu'à l'expliquer.
+type ChainError struct {
+	Attempts []Attempt
+}
+
+func (e *ChainError) Error() string {
+	parts := make([]string, 0, len(e.Attempts))
+	for _, a := range e.Attempts {
+		parts = append(parts, a.Provider.ID+": "+a.Err.Error())
+	}
+	return strings.Join(parts, "; ")
+}
+
+// Unwrap rend l'échec du dernier service essayé.
+func (e *ChainError) Unwrap() error { return e.Attempts[len(e.Attempts)-1].Err }
+
+// restFailure nomme un service sauté parce qu'il se repose : son dernier
+// échec quand il est connu, sinon la raison de son repos.
+func (h *Health) restFailure(c Client, rest Rest) error {
+	if _, err := h.LastFailure(c); err != nil {
+		return err
+	}
+	switch rest.Reason {
+	case RestRefused:
+		return c.Provider.refused()
+	case RestModel:
+		return ErrModel
+	case RestTimeout:
+		return ErrTimeout
+	case RestDown:
+		return ErrDown
+	}
+	return ErrNetwork
 }
 
 // Do passe call au premier service qui n'est pas au repos, puis au suivant
@@ -174,19 +249,23 @@ type Chain struct {
 func (ch Chain) Do(ctx context.Context, call func(context.Context, Client) error) (Client, error) {
 	var (
 		last     Client
-		lastErr  error
+		failed   []Attempt
+		resting  []Attempt
 		soonest  Client
+		soonRest Rest
 		soonWait time.Duration
 	)
 	for _, client := range ch.Clients {
 		if ctx.Err() != nil {
 			break
 		}
-		if rest, resting := ch.Health.Resting(client); resting {
+		if rest, isResting := ch.Health.Resting(client); isResting {
 			wait := rest.Until.Sub(ch.Health.now())
 			if soonest.Provider.ID == "" || wait < soonWait {
-				soonest, soonWait = client, wait
+				soonest, soonRest, soonWait = client, rest, wait
 			}
+			resting = append(resting, Attempt{Provider: client.Provider, Model: client.Model,
+				Err: ch.Health.restFailure(client, rest)})
 			continue
 		}
 		if ch.OnAttempt != nil {
@@ -202,18 +281,28 @@ func (ch Chain) Do(ctx context.Context, call func(context.Context, Client) error
 			}
 			return client, nil
 		}
+		if ch.OnFailure != nil {
+			ch.OnFailure(client, err)
+		}
+		failed = append(failed, Attempt{Provider: client.Provider, Model: client.Model, Err: err})
 		if ctx.Err() != nil {
 			// L'échéance de la demande, ou la personne partie : ce n'est pas
 			// la faute du service.
-			return client, err
+			return client, &ChainError{Attempts: failed}
 		}
 		ch.Health.Record(client, err)
-		last, lastErr = client, err
+		last = client
 	}
-	if lastErr != nil {
-		return last, lastErr
+	if len(failed) > 0 {
+		return last, &ChainError{Attempts: failed}
 	}
 	if soonest.Provider.ID != "" {
+		// Tous se reposent. Un quota ou un espacement se décompte : l'app
+		// attend puis renvoie seule. Toute autre raison se dit telle quelle ;
+		// avant, elle se disait « quota atteint » elle aussi.
+		if soonRest.Reason != RestQuota && soonRest.Reason != RestSpacing {
+			return soonest, &ChainError{Attempts: resting}
+		}
 		if soonWait < time.Second {
 			soonWait = time.Second
 		}

@@ -15,7 +15,10 @@
           "answers": 4
         }
       ],
-      "last_answer_at": "last_answer_at-value"
+      "last_answer_at": "last_answer_at-value",
+      "last_error": "last_error-value",
+      "last_error_detail": "last_error_detail-value",
+      "last_error_at": "last_error_at-value"
     }
   ]
 }

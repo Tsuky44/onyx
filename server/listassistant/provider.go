@@ -30,7 +30,9 @@ import (
 // « chat completions » d'OpenAI. Tous ceux retenus le parlent : un seul client
 // les sert.
 type Provider struct {
-	ID      string
+	ID string
+	// label : le nom que lisent les personnes, dans un message d'échec.
+	label   string
 	baseURL string
 	// chatPath : le chemin des « chat completions » quand ce n'est pas celui
 	// du protocole.
@@ -48,6 +50,22 @@ type Provider struct {
 	// partie plus tôt serait refusée et lui compterait quand même : la chaîne
 	// passe au suivant (Health.Record).
 	spacing time.Duration
+	// reasoningEffort : l'effort de réflexion demandé à un modèle qui réfléchit
+	// avant de répondre (vide : celui du fournisseur).
+	reasoningEffort string
+	// noTemperature : le fournisseur ne veut plus de température. Google la
+	// déclare obsolète pour les Gemini 3.5 à 3.8 Flash et tous les Gemini 4
+	// (« Remove these parameters from all requests »,
+	// aistudio.google.com/docs/whats-new-gemini-3.6, décembre 2026), et ses
+	// guides des Gemini 3 voyaient un modèle sous 1.0 boucler : le
+	// 2026-12-17, gemini-3.8-flash n'avait pas fini « Réponds OK » en 50 s,
+	// avec nos 0.2.
+	noTemperature bool
+	// maxTokens borne la réponse, réflexion comprise (0 : la borne du
+	// fournisseur). Chez Google, 64 000 jetons par défaut : un modèle qui
+	// boucle écrivait jusqu'à ce que notre délai tombe, et l'échec se lisait
+	// « trop lent » au lieu de « réponse coupée ».
+	maxTokens int
 	// preferred : les modèles à proposer d'office, du meilleur au repli. Un nom
 	// de modèle vit quelques mois (celui que tous les guides citaient pour Groq
 	// a été retiré en août 2026) : la liste réelle se lit chez le fournisseur,
@@ -66,6 +84,7 @@ var providers = []Provider{
 		// par jour par adresse IP, 16 000 caractères par demande et 1 500
 		// jetons par réponse. Au-delà : 402 avec Retry-After.
 		ID:       "pollinations",
+		label:    "Pollinations",
 		baseURL:  "https://text.pollinations.ai",
 		chatPath: "/openai",
 		keyless:  true,
@@ -79,14 +98,27 @@ var providers = []Provider{
 	},
 	{
 		ID:        "groq",
+		label:     "Groq",
 		baseURL:   "https://api.groq.com/openai/v1",
 		preferred: []string{"openai/gpt-oss-120b"},
 		keep:      without("whisper", "tts", "guard"),
 	},
 	{
 		ID:        "gemini",
+		label:     "Google Gemini",
 		baseURL:   "https://generativelanguage.googleapis.com/v1beta/openai",
 		preferred: []string{"gemini-2.5-flash"},
+		// Les Gemini 3 et 4 réfléchissent toujours, et par défaut longtemps :
+		// le 2026-12-17, gemini-4-hydrogen n'avait pas fini « Réponds OK » en
+		// 25 s, alors que Google comptait la demande comme réussie. « low »
+		// est accepté par les 2.5, 3 et 4 (aistudio.google.com/docs/openai,
+		// décembre 2026) ; un modèle qui le refuse reçoit la demande sans lui
+		// (Complete).
+		reasoningEffort: "low",
+		noTemperature:   true,
+		// Une liste de vingt titres en JSON tient en un millier de jetons, la
+		// réflexion « low » en quelques centaines.
+		maxTokens: 4096,
 		keep: func(model string) bool {
 			return strings.HasPrefix(model, "gemini-") &&
 				without("embedding", "image", "tts", "audio", "live")(model)
@@ -94,6 +126,7 @@ var providers = []Provider{
 	},
 	{
 		ID:        "openrouter",
+		label:     "OpenRouter",
 		baseURL:   "https://openrouter.ai/api/v1",
 		preferred: []string{"openrouter/free"},
 		// Un modèle payant choisi par mégarde facturerait le compte : seuls les
@@ -129,6 +162,14 @@ const DefaultProvider = "pollinations"
 // sert donc que Pollinations.
 func DefaultOrder() []string {
 	return []string{"groq", "gemini", "openrouter", "pollinations"}
+}
+
+// Label est le nom du service pour une personne.
+func (p Provider) Label() string {
+	if p.label == "" {
+		return p.ID
+	}
+	return p.label
 }
 
 // Keyless dit si le service répond sans clé. Il ne laisse alors pas non plus
@@ -251,9 +292,10 @@ func (c Client) do(ctx context.Context, method, path string, body []byte) (int, 
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
+	op := method + " " + path
 	req, err := http.NewRequestWithContext(ctx, method, c.Provider.baseURL+path, reader)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("listassistant: %s %s: invalid request", method, path)
+		return 0, nil, nil, fmt.Errorf("listassistant: %s: invalid request", op)
 	}
 	if !c.Provider.keyless {
 		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(c.Key))
@@ -261,14 +303,17 @@ func (c Client) do(ctx context.Context, method, path string, body []byte) (int, 
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	start := time.Now()
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("listassistant: %s %s: %w", method, path, withoutURL(err))
+		return 0, nil, nil, waited(transportFailure(op, err), start, "no response")
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("listassistant: %s %s: read: %w", method, path, err)
+		// Le délai tombe souvent ici : les en-têtes arrivent, le corps attend
+		// que le modèle ait fini.
+		return 0, nil, nil, waited(transportFailure(op, err), start, fmt.Sprintf("HTTP %d received, body unfinished", resp.StatusCode))
 	}
 	return resp.StatusCode, resp.Header, data, nil
 }
@@ -294,16 +339,18 @@ func (c Client) Models(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case status == http.StatusOK:
-	case status == http.StatusBadRequest, status == http.StatusUnauthorized, status == http.StatusForbidden:
-		// La requête ne porte rien d'autre que la clé : un 400 parle d'elle
-		// (c'est la réponse de Gemini à une clé inconnue).
-		return nil, ErrInvalidKey
-	case status == http.StatusTooManyRequests:
-		return nil, quota(header)
-	default:
-		return nil, fmt.Errorf("listassistant: GET /models: HTTP %d", status)
+	if status != http.StatusOK {
+		f := c.failure("GET /models", status, header, data)
+		switch {
+		case status == http.StatusBadRequest:
+			// La requête ne porte rien d'autre que la clé : un 400 parle
+			// d'elle (c'est la réponse de Gemini à une clé inconnue).
+			f.Kind = ErrInvalidKey
+		case errors.Is(f.Kind, ErrModel):
+			// Aucun modèle n'est demandé ici : un 404 est l'adresse.
+			f.Kind = ErrRejected
+		}
+		return nil, f
 	}
 	var list struct {
 		Data []struct {
@@ -311,7 +358,7 @@ func (c Client) Models(ctx context.Context) ([]string, error) {
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(data, &list); err != nil {
-		return nil, fmt.Errorf("listassistant: GET /models: %w", err)
+		return nil, &Failure{Kind: ErrBadAnswer, Op: "GET /models", Status: status, Detail: providerDetail(data, c.Key)}
 	}
 	seen := map[string]bool{}
 	var out []string
@@ -330,10 +377,12 @@ func (c Client) Models(ctx context.Context) ([]string, error) {
 }
 
 type completionRequest struct {
-	Model          string          `json:"model,omitempty"`
-	Messages       []Message       `json:"messages"`
-	Temperature    *float64        `json:"temperature,omitempty"`
-	ResponseFormat *responseFormat `json:"response_format,omitempty"`
+	Model           string          `json:"model,omitempty"`
+	Messages        []Message       `json:"messages"`
+	Temperature     *float64        `json:"temperature,omitempty"`
+	MaxTokens       int             `json:"max_tokens,omitempty"`
+	ResponseFormat  *responseFormat `json:"response_format,omitempty"`
+	ReasoningEffort string          `json:"reasoning_effort,omitempty"`
 }
 
 // temperature : basse, une liste ne s'invente pas.
@@ -344,8 +393,9 @@ type responseFormat struct {
 }
 
 // Complete envoie la conversation et rend le texte de la réponse. asJSON
-// demande au fournisseur de garantir un objet JSON ; un modèle qui ne connaît
-// pas ce mode refuse la requête (400), elle repart alors sans lui : la
+// demande au fournisseur de garantir un objet JSON, et un service qui
+// réfléchit reçoit l'effort qui lui convient ; un modèle qui ne connaît pas
+// l'un ou l'autre refuse la requête (400), elle repart alors sans eux : la
 // consigne suffit à la plupart, et la lecture de la réponse tolère le reste.
 //
 // Un service sans clé ne reçoit que les messages : il n'a qu'un modèle, ignore
@@ -363,44 +413,95 @@ func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (
 		if strings.TrimSpace(c.Model) == "" {
 			return "", ErrModel
 		}
-		req.Model, req.Temperature = c.Model, &temperature
+		req.Model = c.Model
+		if !c.Provider.noTemperature {
+			req.Temperature = &temperature
+		}
+		req.ReasoningEffort = c.Provider.reasoningEffort
+		req.MaxTokens = c.Provider.maxTokens
 	}
 	if asJSON {
 		req.ResponseFormat = &responseFormat{Type: "json_object"}
 	}
-	body, err := json.Marshal(req)
-	if err != nil {
-		return "", fmt.Errorf("listassistant: encode request: %w", err)
+	op := "POST " + path
+	retriedDown := false
+	for {
+		body, err := json.Marshal(req)
+		if err != nil {
+			return "", fmt.Errorf("listassistant: encode request: %w", err)
+		}
+		status, header, data, err := c.do(ctx, http.MethodPost, path, body)
+		if err != nil {
+			return "", err
+		}
+		if status == http.StatusOK {
+			return c.readAnswer(op, header, data)
+		}
+		f := c.failure(op, status, header, data)
+		if status == http.StatusBadRequest && errors.Is(f, ErrRejected) &&
+			(req.ResponseFormat != nil || req.ReasoningEffort != "") {
+			req.ResponseFormat, req.ReasoningEffort = nil, ""
+			continue
+		}
+		// Un modèle surchargé (Gemini, le 2026-12-17 : 503 « This model is
+		// currently experiencing high demand ») se réessaie une fois après une
+		// courte pause : Google dit ces pics passagers et conseille de
+		// réessayer un 5xx. Pas un service sans clé, à qui chaque requête
+		// compte, même refusée.
+		if errors.Is(f, ErrDown) && !retriedDown && !c.Provider.keyless {
+			retriedDown = true
+			select {
+			case <-time.After(downRetryAfter):
+				continue
+			case <-ctx.Done():
+				return "", f
+			}
+		}
+		return "", f
 	}
-	status, header, data, err := c.do(ctx, http.MethodPost, path, body)
-	if err != nil {
-		return "", err
-	}
-	switch {
-	case status == http.StatusOK:
-	case status == http.StatusUnauthorized, status == http.StatusForbidden:
-		return "", c.Provider.refused()
-	// 402 : la réponse de Pollinations au-delà de ses limites.
-	case status == http.StatusTooManyRequests, status == http.StatusPaymentRequired:
-		return "", quota(header)
-	case status == http.StatusNotFound:
-		return "", ErrModel
-	case status == http.StatusBadRequest && asJSON:
-		return c.Complete(ctx, messages, false)
-	case status == http.StatusBadRequest && bytes.Contains(bytes.ToLower(data), []byte("model")):
-		return "", ErrModel
-	default:
-		return "", fmt.Errorf("listassistant: POST %s: HTTP %d", path, status)
-	}
+}
+
+// downRetryAfter : la pause avant de réessayer un fournisseur surchargé. Une
+// variable pour que les tests ne l'attendent pas.
+var downRetryAfter = 3 * time.Second
+
+// readAnswer lit le texte d'un 200. Certains fournisseurs (OpenRouter, quand
+// le modèle derrière lui échoue) rendent une erreur avec ce code : elle se
+// nomme comme si elle était arrivée avec le sien.
+func (c Client) readAnswer(op string, header http.Header, data []byte) (string, error) {
 	var answer struct {
 		Choices []struct {
 			Message struct {
 				Content string `json:"content"`
 			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
+		Error *struct {
+			Code json.RawMessage `json:"code"`
+		} `json:"error"`
 	}
-	if err := json.Unmarshal(data, &answer); err != nil || len(answer.Choices) == 0 {
-		return "", ErrBadAnswer
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return "", &Failure{Kind: ErrBadAnswer, Op: op, Status: http.StatusOK,
+			Detail: strconv.Quote(oneLine(string(data), maxDetail))}
 	}
-	return answer.Choices[0].Message.Content, nil
+	if len(answer.Choices) == 0 {
+		if answer.Error != nil {
+			if code, err := strconv.Atoi(strings.Trim(string(answer.Error.Code), `"`)); err == nil && code >= 400 {
+				return "", c.failure(op, code, header, data)
+			}
+		}
+		detail := providerDetail(data, c.Key)
+		if detail == "" {
+			detail = "no choices"
+		}
+		return "", &Failure{Kind: ErrBadAnswer, Op: op, Status: http.StatusOK, Detail: detail}
+	}
+	choice := answer.Choices[0]
+	if strings.TrimSpace(choice.Message.Content) == "" {
+		// Vu quand un modèle qui réfléchit épuise ses jetons avant d'écrire,
+		// ou quand un filtre coupe la réponse : finish_reason le dit.
+		return "", &Failure{Kind: ErrBadAnswer, Op: op, Status: http.StatusOK,
+			Detail: "empty answer, finish_reason=" + choice.FinishReason}
+	}
+	return choice.Message.Content, nil
 }

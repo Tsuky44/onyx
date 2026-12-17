@@ -15,12 +15,17 @@ import 'settings_ui.dart';
 /// Chaque service garde sa clé : régler celui-ci ne touche à aucun autre.
 /// « Enregistrer » teste d'abord, parce que c'est le service qui dit quels
 /// modèles il sert ; une clé qu'il refuse reste dans le champ, à corriger.
+/// Un échec qui ne tient pas aux réglages (modèle trop lent, panne, quota)
+/// n'empêche plus l'enregistrement : le serveur le dit par
+/// [ListAssistantTest.saveable] (ADR
+/// 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause).
 class ListAssistantServiceEditor extends StatefulWidget {
   const ListAssistantServiceEditor({
     super.key,
     required this.service,
     required this.busy,
     required this.onTest,
+    required this.onListModels,
     required this.onSave,
     required this.onClearKey,
   });
@@ -33,6 +38,10 @@ class ListAssistantServiceEditor extends StatefulWidget {
   /// Interroge le service avec la clé du champ, ou celle du serveur quand il
   /// est vide. Null quand le test n'a pas pu se faire (déjà dit à l'écran).
   final Future<ListAssistantTest?> Function(String apiKey, String model) onTest;
+
+  /// Les modèles que le service sert à la clé enregistrée, lus sans demande
+  /// au modèle. Null quand la liste n'a pas pu se lire.
+  final Future<ListAssistantTest?> Function() onListModels;
 
   /// Enregistre la clé (null : celle du serveur reste) et le modèle retenu.
   final Future<bool> Function(String? apiKey, String model) onSave;
@@ -47,6 +56,11 @@ class _ListAssistantServiceEditorState
     extends State<ListAssistantServiceEditor> {
   final _key = TextEditingController();
 
+  /// Le texte du menu des modèles : un nom tapé à la main compte autant
+  /// qu'un modèle choisi dans la liste. Avant, seul un choix dans la liste
+  /// changeait le modèle, et un nom tapé partait au test sous l'ancien.
+  late final _modelText = TextEditingController(text: widget.service.model);
+
   late String _model = widget.service.model;
   late List<String> _models = [
     if (widget.service.model.isNotEmpty) widget.service.model,
@@ -56,11 +70,32 @@ class _ListAssistantServiceEditorState
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Le menu propose d'emblée tous les modèles du service, pas seulement
+    // celui enregistré : changer un modèle saturé ne demande pas de test.
+    if (!widget.service.provider.keyless && widget.service.apiKeySet) {
+      _loadModels();
+    }
+  }
+
+  Future<void> _loadModels() async {
+    final result = await widget.onListModels();
+    if (!mounted || result == null || !result.ok || result.models.isEmpty) {
+      return;
+    }
+    setState(() => _models = [
+          ...result.models,
+          if (_model.isNotEmpty && !result.models.contains(_model)) _model,
+        ]);
+  }
+
+  @override
   void didUpdateWidget(ListAssistantServiceEditor old) {
     super.didUpdateWidget(old);
     final model = widget.service.model;
     if (model != old.service.model && model.isNotEmpty) {
-      _model = model;
+      _setModel(model);
       if (!_models.contains(model)) _models = [model, ..._models];
     }
   }
@@ -68,7 +103,19 @@ class _ListAssistantServiceEditorState
   @override
   void dispose() {
     _key.dispose();
+    _modelText.dispose();
     super.dispose();
+  }
+
+  void _setModel(String model) {
+    _model = model;
+    if (_modelText.text != model) _modelText.text = model;
+  }
+
+  /// Le modèle à tester ou enregistrer : celui tapé, sinon celui choisi.
+  String get _chosenModel {
+    final typed = _modelText.text.trim();
+    return typed.isNotEmpty ? typed : _model;
   }
 
   Future<ListAssistantTest?> _test() async {
@@ -76,24 +123,24 @@ class _ListAssistantServiceEditorState
       _testing = true;
       _result = null;
     });
-    final result = await widget.onTest(_key.text.trim(), _model);
+    final result = await widget.onTest(_key.text.trim(), _chosenModel);
     if (!mounted) return result;
     setState(() {
       _testing = false;
       if (result == null) return;
       _result = result;
       if (result.models.isNotEmpty) _models = result.models;
-      if (result.model.isNotEmpty) _model = result.model;
+      if (result.model.isNotEmpty) _setModel(result.model);
     });
     return result;
   }
 
   Future<void> _save() async {
     final result = await _test();
-    if (result == null || !result.ok || !mounted) return;
+    if (result == null || !(result.ok || result.saveable) || !mounted) return;
     setState(() => _saving = true);
     final key = _key.text.trim();
-    final saved = await widget.onSave(key.isEmpty ? null : key, _model);
+    final saved = await widget.onSave(key.isEmpty ? null : key, _chosenModel);
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -136,6 +183,14 @@ class _ListAssistantServiceEditorState
         tr('Le serveur n’arrive pas à joindre le service.'),
       ListAssistantTestReason.needsKey =>
         tr('Ce service ne répond plus sans clé.'),
+      ListAssistantTestReason.timeout =>
+        tr('Le modèle n’a pas répondu à temps. Choisissez-en un plus rapide.'),
+      ListAssistantTestReason.down =>
+        tr('Le service est en panne ou surchargé. Réessayez plus tard.'),
+      ListAssistantTestReason.rejected =>
+        tr('Le service refuse la demande de test.'),
+      ListAssistantTestReason.badAnswer =>
+        tr('Le service répond, mais sa réponse est illisible.'),
     };
   }
 
@@ -170,12 +225,13 @@ class _ListAssistantServiceEditorState
           const SizedBox(height: 12),
           DropdownMenu<String>(
             key: ValueKey('${provider.wire}:${_models.length}'),
+            controller: _modelText,
             initialSelection: _models.contains(_model) ? _model : null,
             label: Text(tr('Modèle')),
             leadingIcon: const Icon(Icons.memory_rounded),
             expandedInsets: EdgeInsets.zero,
             onSelected: (value) {
-              if (value != null) setState(() => _model = value);
+              if (value != null) setState(() => _setModel(value));
             },
             dropdownMenuEntries: [
               for (final model in _models)

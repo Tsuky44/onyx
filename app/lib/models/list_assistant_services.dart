@@ -132,6 +132,12 @@ enum ListAssistantRestReason {
   spacing,
   refused,
   model,
+
+  /// Il n'a pas répondu dans le délai.
+  timeout,
+
+  /// Il répond par une erreur de son côté (5xx).
+  down,
   unreachable;
 
   static ListAssistantRestReason parse(String? wire) => switch (wire) {
@@ -139,7 +145,40 @@ enum ListAssistantRestReason {
         'spacing' => ListAssistantRestReason.spacing,
         'refused' => ListAssistantRestReason.refused,
         'model' => ListAssistantRestReason.model,
+        'timeout' => ListAssistantRestReason.timeout,
+        'down' => ListAssistantRestReason.down,
         _ => ListAssistantRestReason.unreachable,
+      };
+}
+
+/// La cause d'un échec d'un service (`listassistant.Cause*`, ADR
+/// 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause).
+enum ListAssistantFailureCause {
+  noKey,
+  invalidKey,
+  needsKey,
+  quota,
+  model,
+  timeout,
+  network,
+  down,
+  rejected,
+  badAnswer,
+  unknown;
+
+  static ListAssistantFailureCause? parse(String? wire) => switch (wire) {
+        null || '' => null,
+        'no_key' => ListAssistantFailureCause.noKey,
+        'invalid_key' => ListAssistantFailureCause.invalidKey,
+        'needs_key' => ListAssistantFailureCause.needsKey,
+        'quota' => ListAssistantFailureCause.quota,
+        'model' => ListAssistantFailureCause.model,
+        'timeout' => ListAssistantFailureCause.timeout,
+        'network' => ListAssistantFailureCause.network,
+        'down' => ListAssistantFailureCause.down,
+        'rejected' => ListAssistantFailureCause.rejected,
+        'bad_answer' => ListAssistantFailureCause.badAnswer,
+        _ => ListAssistantFailureCause.unknown,
       };
 }
 
@@ -153,11 +192,15 @@ class ListAssistantServiceStatus {
     this.answersTotal = 0,
     this.models = const [],
     this.lastAnswerAt,
+    this.lastError,
+    this.lastErrorDetail = '',
+    this.lastErrorAt,
   });
 
   factory ListAssistantServiceStatus.fromJson(Map<String, dynamic> json) {
     final state = ListAssistantServiceState.parse(json['state'] as String?);
     final last = json['last_answer_at'] as String?;
+    final failedAt = json['last_error_at'] as String?;
     return ListAssistantServiceStatus(
       provider: ListAssistantProvider.parse(json['provider'] as String?),
       state: state,
@@ -175,6 +218,12 @@ class ListAssistantServiceStatus {
       ],
       lastAnswerAt:
           last == null || last.isEmpty ? null : DateTime.tryParse(last),
+      lastError:
+          ListAssistantFailureCause.parse(json['last_error'] as String?),
+      lastErrorDetail: json['last_error_detail'] as String? ?? '',
+      lastErrorAt: failedAt == null || failedAt.isEmpty
+          ? null
+          : DateTime.tryParse(failedAt),
     );
   }
 
@@ -194,6 +243,13 @@ class ListAssistantServiceStatus {
   /// Le détail de [answersTotal], du modèle le plus utilisé au moins utilisé.
   final List<ListAssistantModelUsage> models;
   final DateTime? lastAnswerAt;
+
+  /// La cause de son dernier échec depuis sa dernière réponse ; null s'il
+  /// n'a pas échoué depuis. [lastErrorDetail] : le code HTTP et le message du
+  /// fournisseur.
+  final ListAssistantFailureCause? lastError;
+  final String lastErrorDetail;
+  final DateTime? lastErrorAt;
 }
 
 /// Le total des réponses d'un modèle d'un service.

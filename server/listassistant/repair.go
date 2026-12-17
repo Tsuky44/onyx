@@ -3,14 +3,14 @@ package listassistant
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+	"strconv"
 	"strings"
 )
 
 // badAnswer nomme une réponse illisible par son début : de quoi comprendre,
 // dans le journal, ce que le modèle a écrit à la place de l'objet.
 func badAnswer(raw string) error {
-	return fmt.Errorf("%w: %q", ErrBadAnswer, oneLine(raw, 300))
+	return &Failure{Kind: ErrBadAnswer, Detail: strconv.Quote(oneLine(raw, 300))}
 }
 
 // decodeDraft lit l'objet d'une réponse que le modèle a pu abîmer. Vu chez

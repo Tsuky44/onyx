@@ -50,6 +50,7 @@ func listAssistantChain(settings config.ListAssistant) listassistant.Chain {
 				log.Printf("list assistant: %v", err)
 			}
 		},
+		OnFailure: logAssistantFailure,
 	}
 }
 
@@ -118,6 +119,11 @@ func listAssistantStatus(settings config.ListAssistant, health *listassistant.He
 		}
 		if used := health.LastUsed(client); !used.IsZero() {
 			out.LastAnswerAt = used.UTC().Format(time.RFC3339)
+		}
+		if at, failure := health.LastFailure(client); failure != nil {
+			out.LastError = listassistant.Cause(failure)
+			out.LastErrorDetail = listassistant.Describe(failure)
+			out.LastErrorAt = at.UTC().Format(time.RFC3339)
 		}
 		switch {
 		case !s.Enabled:
