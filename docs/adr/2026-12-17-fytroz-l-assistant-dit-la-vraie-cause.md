@@ -49,6 +49,13 @@ b0f47a05, qui ne touche que la consigne des recommandations) :
    est une réponse illisible, et un 200 d'OpenRouter qui porte une erreur se lit avec son code.
 3. **Gemini réfléchit peu.** Il reçoit `reasoning_effort: "low"`, accepté par les 2.5, 3 et 4 ;
    un modèle qui le refuse (400) reçoit la demande sans lui, comme pour le mode JSON.
+   Il ne reçoit plus de `temperature` : Google la déclare obsolète pour les Gemini 3.5 à 3.8 Flash
+   et tous les Gemini 4 (« Remove these parameters from all requests »), et ses guides des
+   Gemini 3 voyaient un modèle sous 1.0 boucler. Avec nos 0.2, `gemini-3.8-flash` n'avait pas fini
+   « Réponds OK » en 50 s, sur un réseau qui joint Google en 50 ms. Sa réponse est bornée à
+   4 096 jetons (`max_tokens`, réflexion comprise) : un modèle qui boucle s'arrête sur une réponse
+   coupée, nommée comme telle, au lieu d'écrire jusqu'au délai. Un délai dépassé dit enfin où en
+   était le fournisseur : rien reçu (`no response after 48 s`) ou une réponse commencée.
 4. **Un modèle surchargé se réessaie une fois.** Une fois le correctif en service, Gemini a
    répondu `HTTP 503 · This model is currently experiencing high demand` pour
    `gemini-4-hydrogen`. Google dit ces pics passagers et conseille de réessayer un 5xx : un

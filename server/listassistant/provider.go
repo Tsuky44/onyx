@@ -53,6 +53,19 @@ type Provider struct {
 	// reasoningEffort : l'effort de réflexion demandé à un modèle qui réfléchit
 	// avant de répondre (vide : celui du fournisseur).
 	reasoningEffort string
+	// noTemperature : le fournisseur ne veut plus de température. Google la
+	// déclare obsolète pour les Gemini 3.5 à 3.8 Flash et tous les Gemini 4
+	// (« Remove these parameters from all requests »,
+	// aistudio.google.com/docs/whats-new-gemini-3.6, décembre 2026), et ses
+	// guides des Gemini 3 voyaient un modèle sous 1.0 boucler : le
+	// 2026-12-17, gemini-3.8-flash n'avait pas fini « Réponds OK » en 50 s,
+	// avec nos 0.2.
+	noTemperature bool
+	// maxTokens borne la réponse, réflexion comprise (0 : la borne du
+	// fournisseur). Chez Google, 64 000 jetons par défaut : un modèle qui
+	// boucle écrivait jusqu'à ce que notre délai tombe, et l'échec se lisait
+	// « trop lent » au lieu de « réponse coupée ».
+	maxTokens int
 	// preferred : les modèles à proposer d'office, du meilleur au repli. Un nom
 	// de modèle vit quelques mois (celui que tous les guides citaient pour Groq
 	// a été retiré en août 2026) : la liste réelle se lit chez le fournisseur,
@@ -102,6 +115,10 @@ var providers = []Provider{
 		// décembre 2026) ; un modèle qui le refuse reçoit la demande sans lui
 		// (Complete).
 		reasoningEffort: "low",
+		noTemperature:   true,
+		// Une liste de vingt titres en JSON tient en un millier de jetons, la
+		// réflexion « low » en quelques centaines.
+		maxTokens: 4096,
 		keep: func(model string) bool {
 			return strings.HasPrefix(model, "gemini-") &&
 				without("embedding", "image", "tts", "audio", "live")(model)
@@ -286,16 +303,17 @@ func (c Client) do(ctx context.Context, method, path string, body []byte) (int, 
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	start := time.Now()
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, nil, nil, transportFailure(op, err)
+		return 0, nil, nil, waited(transportFailure(op, err), start, "no response")
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswerBytes))
 	if err != nil {
 		// Le délai tombe souvent ici : les en-têtes arrivent, le corps attend
 		// que le modèle ait fini.
-		return 0, nil, nil, transportFailure(op, err)
+		return 0, nil, nil, waited(transportFailure(op, err), start, fmt.Sprintf("HTTP %d received, body unfinished", resp.StatusCode))
 	}
 	return resp.StatusCode, resp.Header, data, nil
 }
@@ -362,6 +380,7 @@ type completionRequest struct {
 	Model           string          `json:"model,omitempty"`
 	Messages        []Message       `json:"messages"`
 	Temperature     *float64        `json:"temperature,omitempty"`
+	MaxTokens       int             `json:"max_tokens,omitempty"`
 	ResponseFormat  *responseFormat `json:"response_format,omitempty"`
 	ReasoningEffort string          `json:"reasoning_effort,omitempty"`
 }
@@ -394,8 +413,12 @@ func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (
 		if strings.TrimSpace(c.Model) == "" {
 			return "", ErrModel
 		}
-		req.Model, req.Temperature = c.Model, &temperature
+		req.Model = c.Model
+		if !c.Provider.noTemperature {
+			req.Temperature = &temperature
+		}
 		req.ReasoningEffort = c.Provider.reasoningEffort
+		req.MaxTokens = c.Provider.maxTokens
 	}
 	if asJSON {
 		req.ResponseFormat = &responseFormat{Type: "json_object"}

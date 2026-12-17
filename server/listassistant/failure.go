@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // Les échecs d'un fournisseur, nommés par ce qui s'est vraiment passé (ADR
@@ -142,6 +143,19 @@ func transportFailure(op string, err error) error {
 		return &Failure{Kind: ErrTimeout, Op: op}
 	}
 	return &Failure{Kind: ErrNetwork, Op: op, Detail: oneLine(cause.Error(), maxDetail)}
+}
+
+// waited dit, pour un délai dépassé, combien de temps le fournisseur a eu et
+// où il en était : rien reçu (file d'attente chez lui) ou une réponse
+// commencée (un modèle qui écrit trop longtemps). En anglais, comme les
+// détails des fournisseurs qu'il côtoie. Sans ça, le 2026-12-17,
+// « trop lent » ne disait pas laquelle des deux pannes chercher.
+func waited(err error, start time.Time, stage string) error {
+	var f *Failure
+	if errors.As(err, &f) && f.Kind == ErrTimeout && f.Detail == "" {
+		f.Detail = fmt.Sprintf("%s after %d s", stage, int(time.Since(start).Round(time.Second)/time.Second))
+	}
+	return err
 }
 
 // failure nomme une réponse qui n'est pas un 200. Un 400 ne parle du modèle

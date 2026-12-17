@@ -107,6 +107,9 @@ func TestATimeoutIsNotANetworkFailure(t *testing.T) {
 	if !errors.Is(err, ErrTimeout) || errors.Is(err, ErrNetwork) || Cause(err) != CauseTimeout {
 		t.Fatalf("délai : %v (%s), veut ErrTimeout", err, Cause(err))
 	}
+	if !strings.Contains(Describe(err), "no response after") {
+		t.Fatalf("détail du délai = %q, veut où en était le fournisseur", Describe(err))
+	}
 
 	// Le délai tombe aussi pendant la lecture du corps.
 	client = providerClient(t, "gemini", func(r *http.Request) (*http.Response, error) {
@@ -114,8 +117,9 @@ func TestATimeoutIsNotANetworkFailure(t *testing.T) {
 	})
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel2()
-	if _, err := client.Complete(ctx2, []Message{{Role: "user", Content: "OK"}}, false); !errors.Is(err, ErrTimeout) {
-		t.Fatalf("délai pendant le corps : %v, veut ErrTimeout", err)
+	if _, err := client.Complete(ctx2, []Message{{Role: "user", Content: "OK"}}, false); !errors.Is(err, ErrTimeout) ||
+		!strings.Contains(Describe(err), "HTTP 200 received, body unfinished after") {
+		t.Fatalf("délai pendant le corps : %v (%s), veut ErrTimeout détaillé", err, Describe(err))
 	}
 
 	client = providerClient(t, "gemini", func(*http.Request) (*http.Response, error) {
@@ -173,6 +177,35 @@ func TestGeminiAsksForALowReasoningEffortAndDropsItWhenRefused(t *testing.T) {
 	})
 	if _, err := groqClient.Complete(context.Background(), []Message{{Role: "user", Content: "OK"}}, false); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Gemini ne reçoit plus de température, que Google déclare obsolète et sous
+// laquelle ses modèles bouclaient jusqu'au délai, et sa réponse est bornée ;
+// les autres gardent leur température basse.
+func TestGeminiGetsNoTemperatureAndABoundedAnswer(t *testing.T) {
+	var body string
+	client := providerClient(t, "gemini", func(r *http.Request) (*http.Response, error) {
+		data, _ := io.ReadAll(r.Body)
+		body = string(data)
+		return answer(200, completion("OK")), nil
+	})
+	if _, err := client.Complete(context.Background(), []Message{{Role: "user", Content: "OK"}}, true); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(body, "temperature") || !strings.Contains(body, `"max_tokens":4096`) {
+		t.Fatalf("Gemini reçoit %s", body)
+	}
+	groq := providerClient(t, "groq", func(r *http.Request) (*http.Response, error) {
+		data, _ := io.ReadAll(r.Body)
+		body = string(data)
+		return answer(200, completion("OK")), nil
+	})
+	if _, err := groq.Complete(context.Background(), []Message{{Role: "user", Content: "OK"}}, true); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, `"temperature":0.2`) || strings.Contains(body, "max_tokens") {
+		t.Fatalf("Groq reçoit %s", body)
 	}
 }
 
