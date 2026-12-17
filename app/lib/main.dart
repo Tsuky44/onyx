@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:media_kit/media_kit.dart';
 import 'utils/app_platform.dart';
+import 'utils/dev_binding.dart';
 import 'services/background_memory_trim.dart';
 import 'widgets/global/background_motion_gate.dart';
 import 'utils/mpv_native_view.dart';
@@ -172,7 +173,7 @@ Future<void> _configureSystemUi() async {
 }
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  ensureAppBinding();
   // Avant tout le reste : ce qui s'écrit pendant le démarrage — les capacités
   // de l'appareil, le profil de lecture retenu, une requête qui échoue — est
   // précisément ce qu'on vient chercher dans le journal quand l'app ne va pas
