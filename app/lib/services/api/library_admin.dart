@@ -161,6 +161,24 @@ mixin _LibraryAdminEndpoints {
         Map<String, dynamic>.from(response.data as Map));
   }
 
+  /// Les modèles qu'un service sert à sa clé enregistrée, sans demande au
+  /// modèle (ADR 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause). Null pour
+  /// un serveur qui n'a pas cette route.
+  Future<ListAssistantTest?> listAssistantModels(
+      ListAssistantProvider provider) async {
+    try {
+      final response = await _dio.get(
+        '/api/settings/list-assistant/models',
+        queryParameters: {'provider': provider.wire},
+      );
+      return ListAssistantTest.fromJson(
+          Map<String, dynamic>.from(response.data as Map));
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   /// L'état en direct des services de l'assistant, dans l'ordre du
   /// classement (ADR 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services).
   /// Null pour un serveur d'avant le classement, qui n'a pas cette route.

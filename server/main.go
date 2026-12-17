@@ -203,6 +203,9 @@ func main() {
 	// Le test de l'assistant de liste fait appeler au serveur un fournisseur de
 	// modèles avec une clé saisie : manage_settings, comme l'écriture de la clé.
 	router.POST("/api/settings/list-assistant/test", handlers.RequirePermission(models.PermManageSettings, handlers.TestListAssistant))
+	// La liste des modèles d'un service, lue avec sa clé enregistrée : même
+	// accès que le test.
+	router.GET("/api/settings/list-assistant/models", handlers.RequirePermission(models.PermManageSettings, handlers.ListAssistantModels))
 	// L'état en direct des services de l'assistant : qui répond, qui se
 	// repose. Rien de secret, mais c'est la page des réglages : manage_settings.
 	router.GET("/api/settings/list-assistant/status", handlers.RequirePermission(models.PermManageSettings, handlers.GetListAssistantStatus))

@@ -164,6 +164,7 @@ func checkListAssistant(parent context.Context, lang string, client listassistan
 }
 
 func failedListAssistantTest(lang string, provider listassistant.Provider, result listAssistantTestResult, err error) listAssistantTestResult {
+	model := result.Model
 	switch {
 	case errors.Is(err, listassistant.ErrNeedsKey):
 		result.Reason = assistantReasonNeedsKey
@@ -202,7 +203,7 @@ func failedListAssistantTest(lang string, provider listassistant.Provider, resul
 		result.Message = i18n.T(lang, "Le serveur ne joint pas ce fournisseur : vérifiez que le conteneur a accès à Internet, puis réessayez.")
 	}
 	// L'erreur ne cite pas la clé (paquet listassistant).
-	log.Printf("TestListAssistant: %s: %v", provider.ID, err)
+	log.Printf("TestListAssistant: %s (%s): %v", provider.ID, model, err)
 	if detail := listassistant.Describe(err); detail != "" {
 		result.Detail = detail
 		result.Message = i18n.T(lang, "{0} Détail : {1}", result.Message, detail)

@@ -641,6 +641,9 @@ fois les titres cochés, qui écrit.
   50 s. Pour `pollinations`, ni clé ni modèle : le test est une seule demande, `models` est
   vide, et `needs_key` dit que le service a fermé son accès sans clé. Le test compte dans les
   demandes du jour du service et met à jour son état en direct.
+* `GET /api/settings/list-assistant/models?provider=gemini` (`manage_settings`) — les modèles que
+  le service sert à sa clé enregistrée, sans demande au modèle (rien ne compte au quota). Même
+  forme que le test : `ok`, `reason`, `message`, `models`, `model` (celui enregistré), `detail`.
 * `GET /api/settings/list-assistant/status` (`manage_settings`) — l'état en direct des services,
   dans l'ordre du classement (ADR `2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services`) :
   `{ "enabled", "active": "groq", "services": [{ "provider", "state":

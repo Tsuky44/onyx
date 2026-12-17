@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -139,5 +141,40 @@ func TestTheServiceTestSaysTheRealCauseAndWhatCanBeSaved(t *testing.T) {
 	if result.Reason != assistantReasonUnreachable || !strings.Contains(result.Message, "Internet") ||
 		!strings.Contains(result.Detail, "no route to host") || result.Saveable {
 		t.Fatalf("réseau : %+v", result)
+	}
+}
+
+// La liste des modèles se lit sans demande au modèle : changer un modèle
+// saturé ne coûte rien au quota et ne dépend pas de sa réponse.
+func TestTheModelListIsReadWithoutAskingTheModel(t *testing.T) {
+	world := setupAssistant(t)
+	rankGeminiThenPollinations(t)
+	world.provider = func(path, _ string) (int, string) {
+		if strings.HasSuffix(path, "/models") {
+			return 200, `{"data":[{"id":"models/gemini-4-hydrogen"},{"id":"models/gemini-3.8-flash"}]}`
+		}
+		t.Errorf("demande au modèle : %s", path)
+		return http.StatusServiceUnavailable, `{}`
+	}
+	rec := httptest.NewRecorder()
+	ListAssistantModels(rec, httptest.NewRequest(http.MethodGet, "/api/settings/list-assistant/models?provider=gemini", nil), nil, 1)
+	var result listAssistantTestResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("HTTP %d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), assistantSecretKey) {
+		t.Fatalf("la réponse cite la clé : %s", rec.Body.String())
+	}
+	if !result.OK || len(result.Models) != 2 || result.Model != "gemini-4-hydrogen" || len(world.sent()) != 1 {
+		t.Fatalf("modèles = %+v, %d requêtes", result, len(world.sent()))
+	}
+
+	world.provider = func(string, string) (int, string) {
+		return http.StatusBadRequest, `{"error":{"message":"API key not valid"}}`
+	}
+	rec = httptest.NewRecorder()
+	ListAssistantModels(rec, httptest.NewRequest(http.MethodGet, "/api/settings/list-assistant/models?provider=gemini", nil), nil, 1)
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || result.OK || result.Reason != assistantReasonInvalidKey {
+		t.Fatalf("clé refusée = %s", rec.Body.String())
 	}
 }

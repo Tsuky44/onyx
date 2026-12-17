@@ -28,6 +28,7 @@ class ListAssistantRanking extends StatefulWidget {
     required this.onReorder,
     required this.onEnable,
     required this.onTest,
+    required this.onListModels,
     required this.onSave,
     required this.onClearKey,
     required this.onRestOver,
@@ -55,6 +56,8 @@ class ListAssistantRanking extends StatefulWidget {
   final void Function(ListAssistantProvider provider, bool enabled) onEnable;
   final Future<ListAssistantTest?> Function(
       ListAssistantProvider provider, String apiKey, String model) onTest;
+  final Future<ListAssistantTest?> Function(ListAssistantProvider provider)
+      onListModels;
   final Future<bool> Function(
       ListAssistantProvider provider, String? apiKey, String model) onSave;
   final Future<void> Function(ListAssistantProvider provider) onClearKey;
@@ -271,6 +274,7 @@ class _ListAssistantRankingState extends State<ListAssistantRanking> {
           service: service,
           busy: widget.busy,
           onTest: (apiKey, model) => widget.onTest(provider, apiKey, model),
+          onListModels: () => widget.onListModels(provider),
           onSave: (apiKey, model) => widget.onSave(provider, apiKey, model),
           onClearKey: () => widget.onClearKey(provider),
         ),

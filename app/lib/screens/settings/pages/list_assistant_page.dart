@@ -218,6 +218,20 @@ class _ListAssistantPageState extends State<ListAssistantPage>
     }
   }
 
+  /// Les modèles d'un service à sa clé enregistrée, sans demande au modèle.
+  /// Null quand la liste n'a pas pu se lire : le menu garde alors le modèle
+  /// enregistré, et un test la rapporte.
+  Future<ListAssistantTest?> _listModels(ListAssistantProvider provider) async {
+    try {
+      return await _api.listAssistantModels(provider);
+    } catch (error) {
+      // Un plus : le modèle se tape aussi à la main, et « Tester » relit la
+      // liste.
+      debugPrint('ListAssistantPage: modèles de $provider inconnus ($error)');
+      return null;
+    }
+  }
+
   Future<bool> _saveService(
       ListAssistantProvider provider, String? apiKey, String model) async {
     final settings = _settings;
@@ -335,6 +349,7 @@ class _ListAssistantPageState extends State<ListAssistantPage>
                       onReorder: _reorder,
                       onEnable: _enable,
                       onTest: _test,
+                      onListModels: _listModels,
                       onSave: _saveService,
                       onClearKey: _clearKey,
                       onRestOver: _refreshStatus,
