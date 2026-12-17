@@ -61,6 +61,22 @@ void main() {
     expect(fits(360, 0), isFalse);
   });
 
+  // [PauseClock] prend la place de l'encre de ses chiffres : une découpe posée
+  // à ce ras-là leur mangeait le haut dès que la ligne de base s'arrondissait
+  // au pixel.
+  testWidgets('la découpe laisse de la marge autour des chiffres',
+      (tester) async {
+    await pumpChrome(tester, width: 1280);
+    final ink = tester.getRect(clock);
+    final clip = tester.getRect(
+      find.ancestor(of: clock, matching: find.byType(ClipRect)).first,
+    );
+    expect(clip.top, lessThanOrEqualTo(ink.top - 1));
+    expect(clip.bottom, greaterThanOrEqualTo(ink.bottom + 1));
+    expect(clip.left, lessThanOrEqualTo(ink.left - 1));
+    expect(clip.right, greaterThanOrEqualTo(ink.right + 1));
+  });
+
   test('l’heure est discrète : plus petite que le logo', () {
     final m = OnyxChromeTheme.metricsFor(1280);
     expect(

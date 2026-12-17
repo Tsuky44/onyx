@@ -55,8 +55,11 @@ class OnyxTopRow extends StatelessWidget {
       height: heightFor(metrics),
       child: CustomMultiChildLayout(
         delegate: OnyxTopRowLayout(
-          clockSize:
-              Size(PauseClock.widthFor(size), PauseClock.heightFor(size)),
+          // Plus que la place de l'heure, qui est celle de l'encre de ses
+          // chiffres : la découpe posée à ce ras-là en mangeait le haut dès
+          // que la ligne de base s'arrondissait au pixel. En hauteur, toute
+          // leur ligne ; en largeur, de quoi loger leur lissage.
+          clockSize: Size(PauseClock.widthFor(size) + 4, size),
           leadMin: leadMin,
         ),
         children: [
@@ -66,7 +69,9 @@ class OnyxTopRow extends StatelessWidget {
           LayoutId(
             id: OnyxTopRowLayout.clock,
             child: ClipRect(
-              child: OnyxChromeClock(metrics: metrics, ticking: clockTicking),
+              child: Center(
+                child: OnyxChromeClock(metrics: metrics, ticking: clockTicking),
+              ),
             ),
           ),
           if (trail case final trail?)
