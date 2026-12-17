@@ -189,7 +189,7 @@ func failedListAssistantTest(lang string, provider listassistant.Provider, resul
 		result.Message = i18n.T(lang, "Le fournisseur n'a pas répondu à temps : ce modèle réfléchit sans doute trop longtemps. Choisissez un modèle plus rapide (un « flash », par exemple), ou réessayez.")
 	case errors.Is(err, listassistant.ErrDown):
 		result.Reason = assistantReasonDown
-		result.Message = i18n.T(lang, "Le fournisseur est en panne ou surchargé. Réessayez plus tard.")
+		result.Message = i18n.T(lang, "Le fournisseur est en panne, ou ce modèle est surchargé chez lui. Réessayez plus tard, ou choisissez un autre modèle (un « flash », par exemple).")
 	case errors.Is(err, listassistant.ErrRejected):
 		result.Reason = assistantReasonRejected
 		result.Message = i18n.T(lang, "Le fournisseur refuse la demande de test.")

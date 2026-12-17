@@ -34,6 +34,9 @@ func answerWith(status int, header http.Header, body string) *http.Response {
 }
 
 func TestEachProviderFailureIsNamedByItsRealCause(t *testing.T) {
+	previous := downRetryAfter
+	downRetryAfter = 0
+	t.Cleanup(func() { downRetryAfter = previous })
 	for _, c := range []struct {
 		name     string
 		provider string
@@ -222,5 +225,46 @@ func TestTheChainKeepsEveryFailureAndItsCause(t *testing.T) {
 	}
 	if _, last := health.LastFailure(clients[0]); last != nil {
 		t.Fatalf("dernier échec après une réponse = %v", last)
+	}
+}
+
+// Un modèle surchargé se réessaie une fois : le pic de Gemini était
+// passager. Deux 503 de suite restent une panne ; un service sans clé n'est
+// jamais réessayé.
+func TestAnOverloadedModelIsTriedOnceMore(t *testing.T) {
+	previous := downRetryAfter
+	downRetryAfter = 0
+	t.Cleanup(func() { downRetryAfter = previous })
+	overloaded := `{"error":{"code":503,"message":"This model is currently experiencing high demand."}}`
+
+	calls := 0
+	client := providerClient(t, "gemini", func(*http.Request) (*http.Response, error) {
+		calls++
+		if calls == 1 {
+			return answer(503, overloaded), nil
+		}
+		return answer(200, completion("OK")), nil
+	})
+	if got, err := client.Complete(context.Background(), []Message{{Role: "user", Content: "OK"}}, false); err != nil || got != "OK" || calls != 2 {
+		t.Fatalf("Complete = %q, %v, %d appels", got, err, calls)
+	}
+
+	calls = 0
+	client = providerClient(t, "gemini", func(*http.Request) (*http.Response, error) {
+		calls++
+		return answer(503, overloaded), nil
+	})
+	_, err := client.Complete(context.Background(), []Message{{Role: "user", Content: "OK"}}, false)
+	if !errors.Is(err, ErrDown) || calls != 2 || !strings.Contains(Describe(err), "high demand") {
+		t.Fatalf("deux 503 : %v, %d appels", err, calls)
+	}
+
+	calls = 0
+	client = providerClient(t, "pollinations", func(*http.Request) (*http.Response, error) {
+		calls++
+		return answer(503, `{"error":"Service Unavailable"}`), nil
+	})
+	if _, err := client.Complete(context.Background(), []Message{{Role: "user", Content: "OK"}}, false); !errors.Is(err, ErrDown) || calls != 1 {
+		t.Fatalf("Pollinations : %v, %d appels", err, calls)
 	}
 }

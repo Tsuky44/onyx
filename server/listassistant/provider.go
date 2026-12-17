@@ -401,6 +401,7 @@ func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (
 		req.ResponseFormat = &responseFormat{Type: "json_object"}
 	}
 	op := "POST " + path
+	retriedDown := false
 	for {
 		body, err := json.Marshal(req)
 		if err != nil {
@@ -419,9 +420,27 @@ func (c Client) Complete(ctx context.Context, messages []Message, asJSON bool) (
 			req.ResponseFormat, req.ReasoningEffort = nil, ""
 			continue
 		}
+		// Un modèle surchargé (Gemini, le 2026-12-17 : 503 « This model is
+		// currently experiencing high demand ») se réessaie une fois après une
+		// courte pause : Google dit ces pics passagers et conseille de
+		// réessayer un 5xx. Pas un service sans clé, à qui chaque requête
+		// compte, même refusée.
+		if errors.Is(f, ErrDown) && !retriedDown && !c.Provider.keyless {
+			retriedDown = true
+			select {
+			case <-time.After(downRetryAfter):
+				continue
+			case <-ctx.Done():
+				return "", f
+			}
+		}
 		return "", f
 	}
 }
+
+// downRetryAfter : la pause avant de réessayer un fournisseur surchargé. Une
+// variable pour que les tests ne l'attendent pas.
+var downRetryAfter = 3 * time.Second
 
 // readAnswer lit le texte d'un 200. Certains fournisseurs (OpenRouter, quand
 // le modèle derrière lui échoue) rendent une erreur avec ce code : elle se

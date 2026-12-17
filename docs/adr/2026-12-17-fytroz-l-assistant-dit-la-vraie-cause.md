@@ -49,20 +49,25 @@ b0f47a05, qui ne touche que la consigne des recommandations) :
    est une réponse illisible, et un 200 d'OpenRouter qui porte une erreur se lit avec son code.
 3. **Gemini réfléchit peu.** Il reçoit `reasoning_effort: "low"`, accepté par les 2.5, 3 et 4 ;
    un modèle qui le refuse (400) reçoit la demande sans lui, comme pour le mode JSON.
-4. **Des délais qui laissent répondre.** 50 s pour le test (l'app en attend 60), 40 s par service
+4. **Un modèle surchargé se réessaie une fois.** Une fois le correctif en service, Gemini a
+   répondu `HTTP 503 · This model is currently experiencing high demand` pour
+   `gemini-4-hydrogen`. Google dit ces pics passagers et conseille de réessayer un 5xx : un
+   service avec clé reçoit un second essai après 3 s, pas un service sans clé (chaque requête lui
+   compte). Deux 503 de suite restent une panne, et le message du test propose un autre modèle.
+5. **Des délais qui laissent répondre.** 50 s pour le test (l'app en attend 60), 40 s par service
    dans la chaîne (75 s pour la demande entière).
-5. **Chaque service essayé est dit.** La chaîne rend un `ChainError` qui garde l'échec de chacun et
+6. **Chaque service essayé est dit.** La chaîne rend un `ChainError` qui garde l'échec de chacun et
    se lit comme le dernier (`errors.Is`). Le chat répond « L'assistant n'a pas pu répondre.
    Google Gemini : pas de réponse dans le délai (HTTP 504 · …) ; Pollinations : demande refusée
    (HTTP 400 · …). », suivi de « Réessayez dans un instant » ou, pour une clé ou un modèle, « Un
    administrateur doit revoir ses services ». Chaque échec part aussi dans le journal
    (`list assistant: <service> (<modèle>): …`). Quand tous se reposent pour une autre raison que
    le quota ou l'espacement, la réponse dit cette raison au lieu de « quota atteint ».
-6. **L'état garde le dernier échec.** `Health` retient le dernier échec de chaque service jusqu'à
+7. **L'état garde le dernier échec.** `Health` retient le dernier échec de chaque service jusqu'à
    sa prochaine réponse ; l'état (`last_error`, `last_error_detail`, `last_error_at`) le montre
    sous le service. Deux raisons de repos s'ajoutent : `timeout` et `down` (une minute, comme
    `unreachable`). Une demande refusée ou une réponse illisible ne mettent pas au repos.
-7. **Enregistrer malgré un échec qui ne tient pas aux réglages.** Le test rend `saveable` quand la
+8. **Enregistrer malgré un échec qui ne tient pas aux réglages.** Le test rend `saveable` quand la
    clé est acceptée (liste des modèles lue) et que l'échec est la lenteur, une panne, le quota, un
    refus de la demande ou une réponse illisible. L'app enregistre alors, et le bandeau garde
    l'erreur.
