@@ -77,6 +77,10 @@ on:
         description: "Samsung TV Tizen (.wgt autonome)"
         type: boolean
         default: false
+      tizen_test:
+        description: "Essai Samsung : ne construit que le .wgt signe, ne publie rien"
+        type: boolean
+        default: false
 
 # Deux publications simultanees calculeraient la meme version a partir du meme
 # dernier tag : la seconde attend la fin de la premiere.
@@ -134,6 +138,7 @@ jobs:
           BUILD_TVOS: ${{ inputs.tvos }}
           BUILD_WEBOS: ${{ inputs.webos }}
           BUILD_TIZEN: ${{ inputs.tizen }}
+          TIZEN_TEST: ${{ inputs.tizen_test }}
         run: |
           set -euo pipefail
 
@@ -193,6 +198,10 @@ jobs:
               BUILDS+=("\"$p\"")
             fi
           done
+          # Essai Samsung : les autres cases ne comptent pas, et `publish` est saute.
+          if [ "${TIZEN_TEST:-}" = "true" ]; then
+            BUILDS=('"tizen"')
+          fi
           BUILDS_JSON="[$(IFS=,; printf '%s' "${BUILDS[*]:-}")]"
 
           # Canal de diffusion (Docker + Discord) :
@@ -862,9 +871,10 @@ jobs:
   # Televiseurs Samsung — paquet autonome Tizen (.wgt)
   # ---------------------------------------------------------------------------
   # Embarque le bundle Flutter Web (STORE_BUILD=true) + $WEBAPIS + hls.min.js.
-  # Le .wgt produit ici n'est pas signe (le certificat Samsung Distributor vit
-  # dans Tizen Studio) : il sert d'artefact pret a signer avant soumission sur
-  # le Samsung Apps TV Seller Office.
+  # Le .wgt est signe avec le certificat Samsung des secrets TIZEN_* (non signe
+  # s'ils sont absents). Un certificat de developpement ne vaut que pour les TV
+  # dont le DUID y figure ; le Store demandera un Distributor public.
+  # Procedure : docs/tizen.md.
   build-tizen:
     needs: prepare
     if: contains(fromJSON(needs.prepare.outputs.builds), 'tizen')
@@ -883,6 +893,22 @@ jobs:
           ONYX_VERSION: ${{ needs.prepare.outputs.version }}
         run: bash scripts/build-tizen.sh
 
+      # Dans une publication, un echec de signature laisse le .wgt non signe
+      # plutot que de bloquer les autres plateformes. En essai, il fait echouer
+      # le run : le paquet signe est tout ce qu'on en attend.
+      - name: Signer le .wgt
+        continue-on-error: ${{ inputs.tizen_test != true }}
+        env:
+          TIZEN_AUTHOR_P12: ${{ secrets.TIZEN_AUTHOR_P12 }}
+          TIZEN_AUTHOR_PASSWORD: ${{ secrets.TIZEN_AUTHOR_PASSWORD }}
+          TIZEN_DISTRIBUTOR_P12: ${{ secrets.TIZEN_DISTRIBUTOR_P12 }}
+          TIZEN_DISTRIBUTOR_PASSWORD: ${{ secrets.TIZEN_DISTRIBUTOR_PASSWORD }}
+          TIZEN_ALLOW_TEST_CERT: ${{ inputs.tizen_test }}
+          ONYX_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          bash scripts/ci/sign-tizen.sh app/build/tizen/stage \
+            "app/build/tizen/Onyx-$ONYX_VERSION-tizen.wgt"
+
       - uses: actions/upload-artifact@v7
         with:
           name: store-tizen
@@ -891,6 +917,7 @@ jobs:
           if-no-files-found: error
 
   test:
+    if: ${{ inputs.tizen_test != true }}
     uses: ./.github/workflows/ci.yml
 
   # ---------------------------------------------------------------------------
@@ -903,6 +930,7 @@ jobs:
     # reste a part (continue-on-error) : en echec, son IPA precedent est repris.
     if: >-
       !cancelled()
+      && inputs.tizen_test != true
       && needs.prepare.result == 'success'
       && needs.test.result == 'success'
       && contains(fromJSON('["success","skipped"]'), needs.build-android.result)

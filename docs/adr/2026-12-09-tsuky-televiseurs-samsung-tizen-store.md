@@ -59,6 +59,12 @@ flutter build web --release --no-web-resources-cdn --pwa-strategy=none --dart-de
 - `TizenExitDialog.show` affiche un dialogue `AlertDialog` traduit (FR/EN) branché en règle 4 de `TvBack` (mode `dpad`) et dans `ShellTvBack` (mode `legacy`) uniquement sur `AppPlatform.isTizen`. Confirmer appelle `TizenHost.exitApp()` (`tizen.application.getCurrentApplication().exit()`).
 - Les autres plateformes (Apple TV, Android TV, LG webOS) conservent exactement leur comportement existant.
 
+### 5. Signature en CI et essai sans publication (ajout du 2026-12-17)
+
+- `scripts/ci/sign-tizen.sh` signe le `.wgt` dans le job `build-tizen`, avec le certificat Samsung des secrets `TIZEN_*`. Le CLI de Tizen Studio range les mots de passe dans le trousseau du bureau, absent d'un runner : le script les écrit dans `profiles.xml` et efface ce fichier en sortie.
+- Dans une publication normale, une signature ratée laisse le `.wgt` non signé et ne bloque pas les autres plateformes.
+- L'entrée `tizen_test` de `release.yml` ne construit que le `.wgt` et saute `test` et `publish`. Elle vit dans ce workflow parce qu'un `workflow_dispatch` doit exister sur `master` pour être lançable : un workflow séparé ne serait pas utilisable depuis `tsuky` avant une mise en production.
+
 ## Conséquences
 
 - Le paquet `.wgt` est autonome et prêt à être signé via Tizen Studio (`tizen package -t wgt -s <profil>`) pour installation `sdb` ou soumission sur le Samsung Apps TV Seller Office (`docs/tizen.md`).
