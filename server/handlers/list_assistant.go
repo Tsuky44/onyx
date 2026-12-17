@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -280,45 +279,6 @@ func listAssistantAnswer(detail models.WatchListDetail, draft listassistant.Draf
 		answer.Sections = append(answer.Sections, out)
 	}
 	return answer, nil
-}
-
-// writeListAssistantFailure dit pourquoi le fournisseur n'a rien donné. 424 :
-// la panne est chez lui, et la phrase doit arriver jusqu'à l'app
-// (json_errors.go). Le détail part dans le journal, sans la clé.
-func writeListAssistantFailure(w http.ResponseWriter, provider listassistant.Provider, err error) {
-	var quota listassistant.QuotaError
-	switch {
-	case errors.Is(err, listassistant.ErrNeedsKey):
-		writeJSONError(w, statusDependencyFailed,
-			"Le service sans clé refuse la demande : un administrateur doit régler un service avec clé.")
-	case provider.Keyless() && errors.As(err, &quota) && quota.RetryAfter <= keylessShortWait:
-		// Le service espace ses réponses pour tout le serveur : dire combien
-		// attendre vaut mieux qu'un « réessayez », et le dire en nombre pour
-		// que l'app décompte puis renvoie seule la demande.
-		writeAssistantWait(w, quota.RetryAfter)
-	case provider.Keyless() && errors.Is(err, listassistant.ErrQuota):
-		writeJSONError(w, statusDependencyFailed,
-			"Le service sans clé a atteint sa limite pour ce serveur. Réessayez plus tard, ou demandez à un administrateur de régler un service avec clé.")
-	case errors.Is(err, listassistant.ErrInvalidKey), errors.Is(err, listassistant.ErrNoKey):
-		writeJSONError(w, statusDependencyFailed,
-			"Le fournisseur de l'assistant refuse la clé du serveur : un administrateur doit la vérifier.")
-	case errors.Is(err, listassistant.ErrQuota):
-		writeJSONError(w, statusDependencyFailed,
-			"Le quota du fournisseur de l'assistant est atteint. Réessayez dans quelques minutes.")
-	case errors.Is(err, listassistant.ErrModel):
-		writeJSONError(w, statusDependencyFailed,
-			"Le modèle de l'assistant n'est plus disponible : un administrateur doit en choisir un autre.")
-	case errors.Is(err, listassistant.ErrBadAnswer):
-		// L'erreur porte le début de la réponse : sans lui, rien ne dit ce
-		// que le modèle a écrit.
-		log.Printf("assistant: %v", err)
-		writeJSONError(w, statusDependencyFailed,
-			"L'assistant n'a pas su répondre à cette demande. Reformulez-la.")
-	default:
-		log.Printf("AskListAssistant: %v", err)
-		writeJSONError(w, statusDependencyFailed,
-			"Le serveur ne joint pas le fournisseur de l'assistant. Réessayez dans un instant.")
-	}
 }
 
 // writeAssistantWait répond l'espacement d'un service sans clé : la phrase,

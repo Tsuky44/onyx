@@ -15,6 +15,10 @@ import 'settings_ui.dart';
 /// Chaque service garde sa clé : régler celui-ci ne touche à aucun autre.
 /// « Enregistrer » teste d'abord, parce que c'est le service qui dit quels
 /// modèles il sert ; une clé qu'il refuse reste dans le champ, à corriger.
+/// Un échec qui ne tient pas aux réglages (modèle trop lent, panne, quota)
+/// n'empêche plus l'enregistrement : le serveur le dit par
+/// [ListAssistantTest.saveable] (ADR
+/// 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause).
 class ListAssistantServiceEditor extends StatefulWidget {
   const ListAssistantServiceEditor({
     super.key,
@@ -90,7 +94,7 @@ class _ListAssistantServiceEditorState
 
   Future<void> _save() async {
     final result = await _test();
-    if (result == null || !result.ok || !mounted) return;
+    if (result == null || !(result.ok || result.saveable) || !mounted) return;
     setState(() => _saving = true);
     final key = _key.text.trim();
     final saved = await widget.onSave(key.isEmpty ? null : key, _model);
@@ -136,6 +140,14 @@ class _ListAssistantServiceEditorState
         tr('Le serveur n’arrive pas à joindre le service.'),
       ListAssistantTestReason.needsKey =>
         tr('Ce service ne répond plus sans clé.'),
+      ListAssistantTestReason.timeout =>
+        tr('Le modèle n’a pas répondu à temps. Choisissez-en un plus rapide.'),
+      ListAssistantTestReason.down =>
+        tr('Le service est en panne ou surchargé. Réessayez plus tard.'),
+      ListAssistantTestReason.rejected =>
+        tr('Le service refuse la demande de test.'),
+      ListAssistantTestReason.badAnswer =>
+        tr('Le service répond, mais sa réponse est illisible.'),
     };
   }
 

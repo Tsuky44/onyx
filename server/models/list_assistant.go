@@ -76,8 +76,8 @@ type ListAssistantServiceStatus struct {
 	Provider string `json:"provider"`
 	// State : "active", "ready", "resting", "no_key" ou "disabled".
 	State string `json:"state"`
-	// Reason, quand il se repose : "quota", "spacing", "refused", "model" ou
-	// "unreachable" (listassistant.Rest*).
+	// Reason, quand il se repose : "quota", "spacing", "refused", "model",
+	// "timeout", "down" ou "unreachable" (listassistant.Rest*).
 	Reason            string `json:"reason,omitempty"`
 	RetryAfterSeconds int    `json:"retry_after_seconds,omitempty"`
 	RequestsToday     int    `json:"requests_today"`
@@ -88,6 +88,12 @@ type ListAssistantServiceStatus struct {
 	// LastAnswerAt : sa dernière réponse depuis le démarrage du serveur
 	// (RFC 3339), vide s'il n'a pas répondu.
 	LastAnswerAt string `json:"last_answer_at,omitempty"`
+	// LastError : la cause de son dernier échec depuis sa dernière réponse
+	// (listassistant.Cause*), vide s'il n'a pas échoué depuis. Détail : le
+	// code HTTP et le message du fournisseur ; At : quand (RFC 3339).
+	LastError       string `json:"last_error,omitempty"`
+	LastErrorDetail string `json:"last_error_detail,omitempty"`
+	LastErrorAt     string `json:"last_error_at,omitempty"`
 }
 
 // RecommendationAnswer est ce que l'assistant recommande de regarder

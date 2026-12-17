@@ -283,7 +283,7 @@ func TestTheDailyLimitStopsAnAccountAndAProviderFailureCostsNothing(t *testing.T
 	for status, want := range map[int]string{
 		http.StatusTooManyRequests: "quota",
 		http.StatusUnauthorized:    "clé",
-		0:                          "ne joint pas",
+		0:                          "injoignable",
 	} {
 		world.provider = func(string, string) (int, string) { return status, `{}` }
 		rec := askAssistant(t, alice, list.ID, askMarvel)

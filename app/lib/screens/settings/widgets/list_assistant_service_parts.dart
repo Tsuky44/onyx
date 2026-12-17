@@ -187,6 +187,14 @@ class _ListAssistantStatePillState extends State<ListAssistantStatePill>
               tr('Modèle refusé'),
               AppColors.error,
             ),
+          ListAssistantRestReason.timeout => (
+              tr('Trop lent · nouvel essai dans {0}', [_left()]),
+              AppColors.warning,
+            ),
+          ListAssistantRestReason.down => (
+              tr('En panne · nouvel essai dans {0}', [_left()]),
+              AppColors.warning,
+            ),
           ListAssistantRestReason.unreachable => (
               tr('Injoignable · nouvel essai dans {0}', [_left()]),
               AppColors.warning,
@@ -202,8 +210,27 @@ class _ListAssistantStatePillState extends State<ListAssistantStatePill>
   }
 }
 
+/// La cause d'un échec, en quelques mots (ADR
+/// 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause).
+String listAssistantFailureText(ListAssistantFailureCause cause) =>
+    switch (cause) {
+      ListAssistantFailureCause.noKey => tr('aucune clé enregistrée'),
+      ListAssistantFailureCause.invalidKey => tr('clé refusée'),
+      ListAssistantFailureCause.needsKey =>
+        tr('n’accepte plus les demandes sans clé'),
+      ListAssistantFailureCause.quota => tr('quota atteint'),
+      ListAssistantFailureCause.model => tr('modèle inconnu ou retiré'),
+      ListAssistantFailureCause.timeout => tr('pas de réponse dans le délai'),
+      ListAssistantFailureCause.network => tr('injoignable depuis le serveur'),
+      ListAssistantFailureCause.down => tr('en panne ou surchargé'),
+      ListAssistantFailureCause.rejected => tr('demande refusée'),
+      ListAssistantFailureCause.badAnswer => tr('réponse illisible'),
+      ListAssistantFailureCause.unknown => tr('échec inattendu'),
+    };
+
 /// Ce qu'un service a servi : aujourd'hui, depuis toujours, et modèle par
-/// modèle.
+/// modèle ; et, tant qu'il n'a pas répondu depuis, son dernier échec avec sa
+/// vraie cause et ce que le fournisseur en a dit.
 class ListAssistantServiceStats extends StatelessWidget {
   const ListAssistantServiceStats({
     super.key,
@@ -214,9 +241,24 @@ class ListAssistantServiceStats extends StatelessWidget {
   final ListAssistantServiceStatus status;
   final ListAssistantProvider provider;
 
+  /// Le dernier échec ; null s'il a répondu depuis.
+  String? _failure() {
+    final cause = status.lastError;
+    if (cause == null) return null;
+    final at = status.lastErrorAt;
+    final detail = status.lastErrorDetail;
+    final what = detail.isEmpty
+        ? listAssistantFailureText(cause)
+        : '${listAssistantFailureText(cause)} ($detail)';
+    return at == null
+        ? tr('Dernier échec : {0}', [what])
+        : tr('Dernier échec, {0} : {1}', [relativeTime(at.toLocal()), what]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final last = status.lastAnswerAt;
+    final failure = _failure();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -243,6 +285,19 @@ class ListAssistantServiceStats extends StatelessWidget {
             ),
           ],
         ),
+        if (failure != null) ...[
+          const SizedBox(height: 10),
+          // Sélectionnable : le message du fournisseur se recopie pour le
+          // chercher chez lui.
+          SelectableText(
+            failure,
+            style: const TextStyle(
+              fontSize: AppType.subhead,
+              height: 1.4,
+              color: AppColors.error,
+            ),
+          ),
+        ],
         if (status.models.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(

@@ -5,5 +5,7 @@
   "models": [
     "models-value"
   ],
-  "model": "model-value"
+  "model": "model-value",
+  "detail": "detail-value",
+  "saveable": true
 }

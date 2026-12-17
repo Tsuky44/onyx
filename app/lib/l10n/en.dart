@@ -3954,6 +3954,30 @@ const Map<String, String> kEnglish = <String, String>{
   'Clé refusée': 'Key rejected',
   'Modèle refusé': 'Model rejected',
   'Injoignable · nouvel essai dans {0}': 'Unreachable · retrying in {0}',
+  'aucune clé enregistrée': 'no key saved',
+  'clé refusée': 'key rejected',
+  'n’accepte plus les demandes sans clé':
+      'no longer accepts requests without a key',
+  'quota atteint': 'quota reached',
+  'modèle inconnu ou retiré': 'model unknown or retired',
+  'pas de réponse dans le délai': 'no answer in time',
+  'injoignable depuis le serveur': 'unreachable from the server',
+  'en panne ou surchargé': 'failing or overloaded',
+  'demande refusée': 'request rejected',
+  'réponse illisible': 'unreadable answer',
+  'échec inattendu': 'unexpected failure',
+  'Dernier échec : {0}': 'Last failure: {0}',
+  'Dernier échec, {0} : {1}': 'Last failure, {0}: {1}',
+  'Trop lent · nouvel essai dans {0}': 'Too slow · retrying in {0}',
+  'En panne · nouvel essai dans {0}': 'Failing · retrying in {0}',
+  'Le modèle n’a pas répondu à temps. Choisissez-en un plus rapide.':
+      'The model didn’t answer in time. Pick a faster one.',
+  'Le service est en panne ou surchargé. Réessayez plus tard.':
+      'The service is failing or overloaded. Try again later.',
+  'Le service refuse la demande de test.':
+      'The service rejects the test request.',
+  'Le service répond, mais sa réponse est illisible.':
+      'The service answers, but its answer can’t be read.',
   'Depuis toujours': 'All time',
   'Dernière réponse': 'Last answer',
   'aucune depuis le démarrage': 'none since startup',

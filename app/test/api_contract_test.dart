@@ -442,6 +442,8 @@ void main() {
     expect(tested.message, 'message-value');
     expect(tested.models, ['models-value']);
     expect(tested.model, 'model-value');
+    expect(tested.detail, 'detail-value');
+    expect(tested.saveable, isTrue);
 
     // L'état en direct des services (ADR
     // 2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services). Les
@@ -457,6 +459,10 @@ void main() {
     expect(service.answersTotal, 3);
     expect(service.models.single.model, 'model-value');
     expect(service.models.single.answers, 4);
+    // La cause est une énumération : la valeur du générateur se lit comme
+    // inconnue, mais se lit.
+    expect(service.lastError, ListAssistantFailureCause.unknown);
+    expect(service.lastErrorDetail, 'last_error_detail-value');
   });
 
   test('assistant des demandes : capacité et recommandations', () {

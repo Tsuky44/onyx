@@ -614,8 +614,10 @@ fois les titres cochés, qui écrit.
   dans la liste, `unresolved` compte les titres cités que TMDB ne connaît pas. `context` se
   renvoie tel quel comme tour `assistant` de la demande suivante. `403` si l'assistant n'est pas
   ouvert au compte ou si la liste ne se remplit pas par lui, `429` une fois la limite du jour
-  atteinte, `503` sans clé TMDB, `424` quand le service d'IA refuse (clé, quota, panne) : la
-  demande n'est alors pas comptée.
+  atteinte, `503` sans clé TMDB, `424` quand aucun service d'IA n'a répondu : `error` nomme
+  chaque service essayé, sa cause (clé, quota, modèle, délai, réseau, panne, demande refusée,
+  réponse illisible) et le code HTTP et le message du fournisseur. La demande n'est alors pas
+  comptée.
 * `POST /api/assistant/recommendations` — l'assistant recommande quoi regarder (capacité
   `assistant_recommendations`). `{ "messages": [...], "server_only": false, "use_history": true }`,
   la conversation comme pour une liste. `use_history` joint à la consigne les derniers titres que
@@ -630,18 +632,27 @@ fois les titres cochés, qui écrit.
 * `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
   "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
   seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":
-  "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable"|"needs_key", "message", "models":
-  ["…"], "model" }` : les modèles que le service sert avec cette clé, et celui que le serveur
-  retient. Pour `pollinations`, ni clé ni modèle : le test est une seule demande, `models` est
+  "ok"|"no_key"|"invalid_key"|"quota"|"no_model"|"unreachable"|"needs_key"|"timeout"|"down"|"rejected"|"bad_answer",
+  "message", "models": ["…"], "model", "detail", "saveable" }` : les modèles que le service sert
+  avec cette clé, et celui que le serveur retient. `detail` : le code HTTP et le message du
+  fournisseur, ou la cause réseau ; `unreachable` ne veut plus dire qu'un échec réseau. `saveable` :
+  le test a échoué mais la clé est acceptée et le modèle existe (lenteur, panne, quota), les
+  réglages peuvent s'enregistrer (ADR `2026-12-17-fytroz-l-assistant-dit-la-vraie-cause`). Délai :
+  50 s. Pour `pollinations`, ni clé ni modèle : le test est une seule demande, `models` est
   vide, et `needs_key` dit que le service a fermé son accès sans clé. Le test compte dans les
   demandes du jour du service et met à jour son état en direct.
 * `GET /api/settings/list-assistant/status` (`manage_settings`) — l'état en direct des services,
   dans l'ordre du classement (ADR `2026-12-08-fytroz-l-assistant-enchaine-plusieurs-services`) :
   `{ "enabled", "active": "groq", "services": [{ "provider", "state":
-  "active"|"ready"|"resting"|"no_key"|"disabled", "reason": "quota"|"spacing"|"refused"|"model"|"unreachable",
-  "retry_after_seconds", "requests_today", "answers_total", "models": [{ "model", "answers" }],
-  "last_answer_at" }] }`. `answers_total` et `models` : les réponses depuis toujours, par modèle
-  (migration 43). Ne coûte aucune demande.
+  "active"|"ready"|"resting"|"no_key"|"disabled", "reason":
+  "quota"|"spacing"|"refused"|"model"|"timeout"|"down"|"unreachable", "retry_after_seconds",
+  "requests_today", "answers_total", "models": [{ "model", "answers" }], "last_answer_at",
+  "last_error", "last_error_detail", "last_error_at" }] }`. `answers_total` et `models` : les
+  réponses depuis toujours, par modèle (migration 43). `last_error` : la cause du dernier échec
+  depuis la dernière réponse (`no_key`, `invalid_key`, `needs_key`, `quota`, `model`, `timeout`,
+  `network`, `down`, `rejected`, `bad_answer`, `unknown`), avec le code HTTP et le message du
+  fournisseur dans `last_error_detail` ; en mémoire, effacé au redémarrage. Ne coûte aucune
+  demande.
 
 Réglages, dans `GET/PUT /api/settings` (`manage_settings`) : `list_assistant_enabled`,
 `list_assistant_services`, le classement du meilleur au dernier recours. En lecture :

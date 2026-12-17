@@ -396,7 +396,21 @@ enum ListAssistantTestReason {
   unreachable,
 
   /// Un service sans clé qui refuse l'accès anonyme.
-  needsKey;
+  needsKey,
+
+  /// Le modèle n'a pas répondu dans le délai (ADR
+  /// 2026-12-17-fytroz-l-assistant-dit-la-vraie-cause).
+  timeout,
+
+  /// Le fournisseur répond par une erreur de son côté (5xx).
+  down,
+
+  /// Le fournisseur refuse la demande de test, pour une autre raison que la
+  /// clé, le quota ou le modèle.
+  rejected,
+
+  /// Le fournisseur répond, mais sa réponse ne se lit pas.
+  badAnswer;
 
   static ListAssistantTestReason parse(String? wire) => switch (wire) {
         'ok' => ListAssistantTestReason.ok,
@@ -405,6 +419,10 @@ enum ListAssistantTestReason {
         'quota' => ListAssistantTestReason.quota,
         'no_model' => ListAssistantTestReason.noModel,
         'needs_key' => ListAssistantTestReason.needsKey,
+        'timeout' => ListAssistantTestReason.timeout,
+        'down' => ListAssistantTestReason.down,
+        'rejected' => ListAssistantTestReason.rejected,
+        'bad_answer' => ListAssistantTestReason.badAnswer,
         _ => ListAssistantTestReason.unreachable,
       };
 }
@@ -418,6 +436,8 @@ class ListAssistantTest {
     this.message = '',
     this.models = const [],
     this.model = '',
+    this.detail = '',
+    this.saveable = false,
   });
 
   factory ListAssistantTest.fromJson(Map<String, dynamic> json) =>
@@ -430,6 +450,8 @@ class ListAssistantTest {
             if (m is String) m,
         ],
         model: json['model'] as String? ?? '',
+        detail: json['detail'] as String? ?? '',
+        saveable: json['saveable'] as bool? ?? false,
       );
 
   final bool ok;
@@ -441,4 +463,13 @@ class ListAssistantTest {
 
   /// Le modèle que le serveur retiendrait pour ce service.
   final String model;
+
+  /// Le code HTTP et le message du fournisseur, ou la cause réseau, quand le
+  /// test échoue. Déjà repris dans [message].
+  final String detail;
+
+  /// Le test a échoué, mais la clé est acceptée et le modèle existe : la
+  /// lenteur, la panne ou le quota ne tiennent pas aux réglages, qui peuvent
+  /// s'enregistrer.
+  final bool saveable;
 }
