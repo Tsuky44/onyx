@@ -147,6 +147,10 @@ const (
 	// un compte peut être un profil enfant, qui ne voit que les titres de son
 	// âge (ADR 2026-12-18-fytroz-profil-enfant).
 	CapabilityChildProfiles = "child_profiles"
+	// PUT /api/users/:id/guardians et /api/media/:id/children existent : un
+	// profil enfant a des parents, qui lui ajoutent des titres (ADR
+	// 2026-12-18-fytroz-parent-d-un-profil-enfant).
+	CapabilityChildGuardians = "child_guardians"
 )
 
 type pingResponse struct {
@@ -204,6 +208,7 @@ func pingPayload() pingResponse {
 			CapabilityRemoteControl,
 			CapabilityRemoteState,
 			CapabilityChildProfiles,
+			CapabilityChildGuardians,
 		},
 	}
 }

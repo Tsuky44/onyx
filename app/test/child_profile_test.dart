@@ -80,14 +80,18 @@ final _owner = User(
     permissions: Permissions.all,
     supportsChildMode: true);
 
-OfflineDownload _download(int? minAge) => OfflineDownload(
+OfflineDownload _download(int? minAge, {List<int> addedFor = const []}) =>
+    OfflineDownload(
       mediaId: 1,
       type: MediaType.movie,
       title: 'Un film',
       fileName: 'video.mkv',
       addedAt: DateTime.utc(2026, 12, 18),
       minAge: minAge,
+      addedFor: addedFor,
     );
+
+ChildViewer _child(int maxAge) => (userId: 3, maxAge: maxAge);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -139,12 +143,21 @@ void main() {
 
   group('les téléchargements', () {
     test('un enfant voit ce qui est de son âge, jamais un âge inconnu', () {
-      expect(_download(10).visibleAt(10), isTrue);
-      expect(_download(12).visibleAt(10), isFalse);
-      expect(_download(0).visibleAt(6), isTrue);
-      expect(_download(null).visibleAt(16), isFalse);
-      expect(_download(null).visibleAt(0), isTrue,
+      expect(_download(10).visibleTo(_child(10)), isTrue);
+      expect(_download(12).visibleTo(_child(10)), isFalse);
+      expect(_download(0).visibleTo(_child(6)), isTrue);
+      expect(_download(null).visibleTo(_child(16)), isFalse);
+      expect(_download(null).visibleTo(null), isTrue,
           reason: 'un compte ordinaire voit tout');
+    });
+
+    test('un titre ajouté par un parent est à cet enfant, pas aux autres', () {
+      for (final age in [18, null]) {
+        final entry = _download(age, addedFor: const [3]);
+        expect(entry.visibleTo(_child(6)), isTrue);
+        expect(entry.visibleTo((userId: 4, maxAge: 6)), isFalse);
+        expect(OfflineDownload.fromJson(entry.toJson()).addedFor, [3]);
+      }
     });
 
     test('l’âge traverse le manifeste', () {

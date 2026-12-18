@@ -11,6 +11,7 @@ class PlaybackAccess {
     required Future<DateTime> Function() renew,
     required Future<void> Function() revoke,
     this.minAge,
+    this.addedFor = const [],
     Duration renewEvery = const Duration(minutes: 5),
   })  : _token = token,
         _expiresAt = expiresAt,
@@ -28,6 +29,9 @@ class PlaybackAccess {
   /// fichier restera sur l'appareil, où un profil enfant peut passer. Null
   /// quand personne ne le connaît.
   final int? minAge;
+
+  /// Les profils enfants à qui un parent a ajouté le titre, donnés avec lui.
+  final List<int> addedFor;
   final String? _token;
   DateTime? _expiresAt;
   final Future<DateTime> Function() _renew;

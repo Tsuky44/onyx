@@ -180,6 +180,8 @@ func main() {
 	// donc manage_users comme ses permissions. L'enfant n'a aucun droit et ne
 	// peut pas s'en défaire.
 	router.PUT("/api/users/:id/child-mode", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildMode))
+	// Qui sont ses parents décide de qui peut lui ouvrir un titre : même garde.
+	router.PUT("/api/users/:id/guardians", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildGuardians))
 	// Ownership transfer is owner-only; the handler checks that itself.
 	router.POST("/api/users/:id/transfer-ownership", handlers.RequirePermission(models.PermManageUsers, handlers.TransferOwnership))
 
@@ -563,6 +565,12 @@ func main() {
 	// l'affiche, donc manage_library.
 	router.GET("/api/media/:id/age", handlers.RequirePermission(models.PermManageLibrary, handlers.GetTitleAge))
 	router.PUT("/api/media/:id/age", handlers.RequirePermission(models.PermManageLibrary, handlers.SetTitleAge))
+	// Un parent ajoute un titre à son enfant, ou le lui reprend. Aucun droit
+	// n'est demandé : être son parent (PUT /api/users/:id/guardians) suffit, et
+	// les handlers le vérifient. Cela n'ouvre rien aux autres comptes.
+	router.GET("/api/media/:id/children", handlers.RefuseChild(handlers.GetTitleChildren))
+	router.PUT("/api/media/:id/children/:child", handlers.RefuseChild(handlers.AddTitleForChild))
+	router.DELETE("/api/media/:id/children/:child", handlers.RefuseChild(handlers.RemoveTitleForChild))
 	router.POST("/api/indexer/subtitles/extract", handlers.RequirePermission(models.PermManageLibrary, handlers.TriggerSubtitleExtract))
 	// Scan status is read-only progress, shown wherever a scan can be watched.
 	router.GET("/api/indexer/status", handlers.RequireAuth(handlers.GetScanStatus))

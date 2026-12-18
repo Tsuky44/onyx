@@ -222,6 +222,21 @@ mixin _MediaEndpoints {
     return MediaDetails.fromJson(await getMediaDetailsJson(mediaId));
   }
 
+  /// Ce que les enfants du compte en session voient d'un film ou d'une série.
+  Future<TitleChildren> getTitleChildren(int mediaId) async {
+    final response = await _dio.get("/api/media/$mediaId/children");
+    return TitleChildren.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Ajoute un film ou une série à un enfant dont le compte est un parent, ou
+  /// le lui reprend. Rend ce que chaque enfant en voit ensuite.
+  Future<TitleChildren> setTitleForChild(int mediaId, int childId,
+      {required bool add}) async {
+    final path = "/api/media/$mediaId/children/$childId";
+    final response = add ? await _dio.put(path) : await _dio.delete(path);
+    return TitleChildren.fromJson(response.data as Map<String, dynamic>);
+  }
+
   /// Fetches an actor/crew profile with filmography (TMDB person id).
   Future<PersonDetails> getPersonDetails(int personTmdbId) async {
     final response = await _dio.get("/api/person/$personTmdbId");

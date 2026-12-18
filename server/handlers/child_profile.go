@@ -111,18 +111,8 @@ type childModeRequest struct {
 // SetChildMode fait d'un compte un profil enfant, change son âge ou lui rend
 // ses droits (PUT /api/users/:id/child-mode).
 func SetChildMode(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
-	target, ok := loadTarget(w, ps)
+	target, ok := loadManagedTarget(w, ps, userID)
 	if !ok {
-		return
-	}
-	caller, err := LoadUser(userID)
-	if err != nil {
-		log.Printf("SetChildMode: load caller %d: %v", userID, err)
-		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
-		return
-	}
-	if !mayManage(caller, target) {
-		writeJSONError(w, http.StatusForbidden, errOutranked)
 		return
 	}
 	var req childModeRequest
@@ -157,14 +147,27 @@ func SetChildMode(w http.ResponseWriter, r *http.Request, ps httprouter.Params, 
 		}
 	}
 
-	updated, err := LoadUser(target.ID)
-	if err != nil {
-		log.Printf("SetChildMode: reload %d: %v", target.ID, err)
-		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
-		return
+	writeUser(w, target.ID)
+}
+
+// loadManagedTarget charge le compte de :id si l'appelant peut agir dessus ;
+// sinon la réponse est déjà écrite.
+func loadManagedTarget(w http.ResponseWriter, ps httprouter.Params, userID int) (models.User, bool) {
+	target, ok := loadTarget(w, ps)
+	if !ok {
+		return models.User{}, false
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updated)
+	caller, err := LoadUser(userID)
+	if err != nil {
+		log.Printf("loadManagedTarget: load caller %d: %v", userID, err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
+		return models.User{}, false
+	}
+	if !mayManage(caller, target) {
+		writeJSONError(w, http.StatusForbidden, errOutranked)
+		return models.User{}, false
+	}
+	return target, true
 }
 
 // GetTitleAge rend l'âge conseillé d'un film ou d'une série

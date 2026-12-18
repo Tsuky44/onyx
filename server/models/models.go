@@ -182,6 +182,17 @@ type User struct {
 	// conseillés jusqu'à cet âge (parental.Limit) et n'a aucun droit, quels
 	// que soient ceux que le compte portait. 0 pour un compte ordinaire.
 	ChildMaxAge int `json:"child_max_age"`
+	// Guardians : les parents d'un profil enfant, qui lui ajoutent des titres.
+	// Vide pour un compte ordinaire.
+	Guardians []AccountRef `json:"guardians"`
+	// Children : les profils enfants dont ce compte est un parent.
+	Children []AccountRef `json:"children"`
+}
+
+// AccountRef nomme un compte lié à un autre.
+type AccountRef struct {
+	ID       int    `json:"id"`
+	Username string `json:"username"`
 }
 
 // IsChild dit si le compte est un profil enfant.

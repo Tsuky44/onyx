@@ -24,5 +24,17 @@
   "avatar": "avatar-value",
   "created_at": "2026-01-02T03:04:05Z",
   "profile_locked": true,
-  "child_max_age": 2
+  "child_max_age": 2,
+  "guardians": [
+    {
+      "id": 3,
+      "username": "username-value"
+    }
+  ],
+  "children": [
+    {
+      "id": 4,
+      "username": "username-value"
+    }
+  ]
 }

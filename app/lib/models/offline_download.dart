@@ -79,6 +79,10 @@ class OfflineDownload {
   /// téléchargement. Null : inconnu, ou fichier rapatrié avant qu'il le dise.
   final int? minAge;
 
+  /// Les profils enfants à qui un parent a ajouté ce titre : ils voient le
+  /// fichier quel que soit [minAge]. Des identifiants du serveur [serverUrl].
+  final List<int> addedFor;
+
   final int durationSeconds;
   final int introStart;
   final int introEnd;
@@ -138,6 +142,7 @@ class OfflineDownload {
     this.posterUrl,
     this.showPosterUrl,
     this.minAge,
+    this.addedFor = const [],
     this.durationSeconds = 0,
     this.introStart = 0,
     this.introEnd = 0,
@@ -157,13 +162,13 @@ class OfflineDownload {
     this.needsSync = false,
   });
 
-  /// Un profil enfant de [childMaxAge] ans peut-il voir cette entrée ? Tout le
-  /// monde la voit avec 0. Même règle que le serveur : un âge inconnu reste
-  /// caché.
-  bool visibleAt(int childMaxAge) {
-    if (childMaxAge <= 0) return true;
+  /// Ce profil enfant peut-il voir cette entrée ? Un compte ordinaire (null)
+  /// voit tout. Même règle que le serveur : un âge inconnu reste caché, sauf si
+  /// un parent a ajouté le titre.
+  bool visibleTo(ChildViewer? child) {
+    if (child == null || addedFor.contains(child.userId)) return true;
     final age = minAge;
-    return age != null && age <= childMaxAge;
+    return age != null && age <= child.maxAge;
   }
 
   bool get isCompleted => status == DownloadStatus.completed;
@@ -227,6 +232,7 @@ class OfflineDownload {
     String? fileName,
     String? serverUrl,
     int? minAge,
+    List<int>? addedFor,
   }) {
     return OfflineDownload(
       mediaId: mediaId,
@@ -244,6 +250,7 @@ class OfflineDownload {
       posterUrl: posterUrl,
       showPosterUrl: showPosterUrl,
       minAge: minAge ?? this.minAge,
+      addedFor: addedFor ?? this.addedFor,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       introStart: introStart,
       introEnd: introEnd,
@@ -312,6 +319,7 @@ class OfflineDownload {
       posterUrl: json['poster_url'] as String?,
       showPosterUrl: json['show_poster_url'] as String?,
       minAge: json['min_age'] as int?,
+      addedFor: (json['added_for'] as List?)?.cast<int>() ?? const [],
       durationSeconds: json['duration'] as int? ?? 0,
       introStart: json['intro_start'] as int? ?? 0,
       introEnd: json['intro_end'] as int? ?? 0,
@@ -352,6 +360,7 @@ class OfflineDownload {
         if (posterUrl != null) 'poster_url': posterUrl,
         if (showPosterUrl != null) 'show_poster_url': showPosterUrl,
         if (minAge != null) 'min_age': minAge,
+        if (addedFor.isNotEmpty) 'added_for': addedFor,
         'duration': durationSeconds,
         'intro_start': introStart,
         'intro_end': introEnd,

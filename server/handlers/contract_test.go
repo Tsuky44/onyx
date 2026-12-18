@@ -280,6 +280,7 @@ func TestAPIContract(t *testing.T) {
 		"admin_storage_failed":  filled[storageDeleteFailure](),
 		"user":                  filled[models.User](),
 		"title_age":             filled[parental.TitleAge](),
+		"title_children":        filled[parental.TitleChildren](),
 		"playback_ticket":       filled[playbackTicketResponse](),
 	}
 

@@ -175,16 +175,16 @@ class DownloadManager extends ChangeNotifier {
   List<OfflineDownload> get visibleDownloads =>
       sortedDownloads(_entries.values.where(_visible));
 
-  bool _visible(OfflineDownload entry) => entry.visibleAt(_childMaxAge);
+  bool _visible(OfflineDownload entry) => entry.visibleTo(_child);
 
-  /// L'âge du profil enfant en session, 0 pour un compte ordinaire. Un appareil
+  /// Le profil enfant en session, null pour un compte ordinaire. Un appareil
   /// partagé garde aussi les téléchargements des adultes : la file les laisse
   /// attendre, le serveur refuserait à l'enfant ce qu'ils ont demandé.
-  int get childMaxAge => _childMaxAge;
-  int _childMaxAge = 0;
-  set childMaxAge(int age) {
-    if (age == _childMaxAge) return;
-    _childMaxAge = age;
+  ChildViewer? get child => _child;
+  ChildViewer? _child;
+  set child(ChildViewer? next) {
+    if (next == _child) return;
+    _child = next;
     notifyListeners();
     unawaited(_pump());
   }
@@ -593,8 +593,8 @@ class DownloadManager extends ChangeNotifier {
       serverUrl: ServerAccount.normalizeUrl(_api?.baseUrl ?? ''),
       posterUrl: media.posterUrl,
       showPosterUrl: showPosterUrl ?? item.showPosterUrl,
-      // Ce qu'un enfant demande est de son âge, en attendant l'âge exact.
-      minAge: _childMaxAge > 0 ? _childMaxAge : null,
+      // Ce qu'un enfant demande est à lui, en attendant ce que dit le ticket.
+      addedFor: [if (_child case final child?) child.userId],
       durationSeconds: item.effectiveDuration,
       introStart: item.introStart,
       introEnd: item.introEnd,
@@ -841,7 +841,8 @@ class DownloadManager extends ChangeNotifier {
       access = await api.openPlaybackAccess(mediaId, forDownload: true);
       final granted = _entries[mediaId];
       if (granted != null) {
-        _entries[mediaId] = granted.copyWith(minAge: access.minAge);
+        _entries[mediaId] = granted.copyWith(
+            minAge: access.minAge, addedFor: access.addedFor);
       }
       final outcome = await _transfer.fetch(
         url: api.getStreamUrl(mediaId, access: access),

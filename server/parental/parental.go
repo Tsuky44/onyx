@@ -12,6 +12,9 @@
 // fiche : une fiche corrigée à la main prend aussitôt l'âge du bon titre, ou
 // redevient inconnue, et deux versions d'un même film ont le même.
 //
+// Un titre qu'un parent a ajouté à l'enfant est visible quel que soit son âge
+// (guardian.go).
+//
 // Toute la règle est ici. Un handler demande la limite du compte (LimitOf) et
 // s'en sert de trois façons : And dans une requête SQL, Allows pour une fiche
 // nommée par la requête, Titles pour filtrer une liste déjà chargée. Voir l'ADR
@@ -22,6 +25,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"project-player/server/database"
 )
@@ -37,7 +41,7 @@ const (
 var ErrNotFound = errors.New("parental: not found")
 
 // Limit est ce qu'un compte peut voir. La valeur zéro ne limite rien.
-type Limit struct{ maxAge int }
+type Limit struct{ userID, maxAge int }
 
 // LimitOf lit la limite d'un compte. Le compte 0 est l'appel de MediaHub sans
 // compte (mediaHubCaller) : il n'est pas limité. Une erreur doit arrêter
@@ -54,7 +58,7 @@ func LimitOf(userID int) (Limit, error) {
 	if err != nil {
 		return Limit{}, fmt.Errorf("load child limit of user %d: %w", userID, err)
 	}
-	return Limit{maxAge: maxAge}, nil
+	return Limit{userID: userID, maxAge: maxAge}, nil
 }
 
 // Restricted dit si le compte est un profil enfant.
@@ -62,15 +66,17 @@ func (l Limit) Restricted() bool { return l.maxAge > 0 }
 
 // And rend la condition à ajouter au WHERE d'une requête qui lit des films ou
 // des séries sous alias : vide pour un compte sans limite, dont les requêtes ne
-// changent pas. L'âge y est écrit en clair plutôt que par un « ? » : c'est un
-// entier lu en base, et l'ordre des paramètres de la requête reste le sien.
+// changent pas. L'âge et le compte y sont écrits en clair plutôt que par un
+// « ? » : ce sont des entiers lus en base, et l'ordre des paramètres de la
+// requête reste le sien.
 //
-// Un âge inconnu vaut NULL, et NULL <= 12 n'est pas vrai : le titre est caché.
+// Un âge inconnu vaut NULL, et NULL <= 12 n'est pas vrai : le titre est caché,
+// sauf si un parent l'a ajouté.
 func (l Limit) And(alias string) string {
 	if !l.Restricted() {
 		return ""
 	}
-	return fmt.Sprintf(` AND %s <= %d`, ageSQL(alias), l.maxAge)
+	return fmt.Sprintf(` AND (%s <= %d OR %s)`, ageSQL(alias), l.maxAge, addedSQL(strconv.Itoa(l.userID), alias))
 }
 
 func ageSQL(alias string) string {

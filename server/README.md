@@ -512,6 +512,21 @@ L'âge vient des classifications de TMDB, lues en tâche de fond : la plus stric
 l'Allemagne, du Royaume-Uni et des États-Unis. Toute nouvelle route ouverte à un compte doit dire
 comment elle tient la limite (`codeguard/child_routes_test.go`).
 
+Un profil enfant peut avoir des parents, qui lui ouvrent des titres quel que soit leur âge (ADR
+2026-12-18-fytroz-parent-d-un-profil-enfant). Capacité `child_guardians` sur `/api/ping` ; la fiche
+d'un compte porte ses `guardians` et ses `children`, des listes de `{ "id", "username" }`.
+
+* `PUT /api/users/:id/guardians` — corps `{ "guardian_ids": [5] }`, la liste entière ; vide, elle
+  n'en laisse aucun (`manage_users`). `409` sur un compte qui n'est pas un profil enfant, `400` si un
+  parent est lui-même un profil enfant ou n'existe pas.
+* `GET /api/media/:id/children` — ce que les enfants de l'appelant voient d'un film ou d'une série :
+  `{ "age": 16, "children": [{ "id", "username", "added", "visible" }] }`.
+* `PUT /api/media/:id/children/:child` — ajoute le titre à l'enfant ; un épisode ajoute sa série.
+* `DELETE /api/media/:id/children/:child` — le lui reprend.
+
+Ces trois dernières routes ne demandent aucun droit : l'appelant doit être un parent de l'enfant,
+sinon `404`. La réponse est toujours la même forme.
+
 #### 📣 Message aux utilisateurs (ADR-0069)
 
 Un administrateur écrit un message ; chaque compte le voit en grand à sa prochaine ouverture de

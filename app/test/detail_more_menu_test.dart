@@ -33,16 +33,24 @@ class _Api extends ApiClient {
   @override
   Future<Map<String, dynamic>> getProgress(int mediaId) async =>
       {'current_position_seconds': 0, 'is_finished': false};
+
+  @override
+  Future<TitleChildren> getTitleChildren(int mediaId) async =>
+      const TitleChildren(children: [ChildAccess(id: 3, username: 'lea')]);
 }
 
 class _Auth extends AuthProvider {
-  _Auth(super.api, this._permissions);
+  _Auth(super.api, this._permissions, this._children);
 
   final Permissions _permissions;
+  final List<AccountRef> _children;
 
   @override
-  User? get currentUser =>
-      User(id: 1, username: 'mathis', permissions: _permissions);
+  User? get currentUser => User(
+      id: 1,
+      username: 'mathis',
+      permissions: _permissions,
+      children: _children);
 
   @override
   Permissions get permissions => _permissions;
@@ -68,13 +76,14 @@ void main() {
     WidgetTester tester,
     Widget home, {
     Permissions permissions = Permissions.all,
+    List<AccountRef> children = const [],
     bool tv = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1400, 1000);
     addTearDown(tester.view.reset);
     final api = _Api();
-    final auth = _Auth(api, permissions);
+    final auth = _Auth(api, permissions, children);
     addTearDown(auth.dispose);
     await tester.pumpWidget(MultiProvider(
       providers: [
@@ -144,6 +153,19 @@ void main() {
       expect(find.text('Corriger la fiche…'), findsNothing);
       expect(find.text('Changer l’affiche…'), findsNothing);
     });
+  });
+
+  testWidgets('un parent sans aucun droit trouve son enfant dans « Plus »',
+      (tester) async {
+    await pump(tester, movie(),
+        permissions: _member,
+        children: const [AccountRef(id: 3, username: 'lea')]);
+    await openMore(tester);
+
+    expect(find.text('PROFILS ENFANTS'), findsOneWidget);
+    expect(find.text('Ajouter à lea'), findsOneWidget);
+    expect(find.text('Caché · âge inconnu'), findsOneWidget);
+    expect(find.text('ADMINISTRATION'), findsNothing);
   });
 
   testWidgets('sur un téléviseur, la fiche film garde sa rangée de ronds',
@@ -228,6 +250,16 @@ void main() {
           findsOneWidget);
       expect(find.text('Partager la série'), findsOneWidget);
       expect(find.text('ADMINISTRATION'), findsOneWidget);
+    });
+
+    testWidgets('un parent ajoute la série à son enfant depuis « Plus »',
+        (tester) async {
+      await pump(tester, actions(),
+          permissions: _member,
+          children: const [AccountRef(id: 3, username: 'lea')]);
+      await openMore(tester);
+
+      expect(find.text('Ajouter à lea'), findsOneWidget);
     });
 
     testWidgets('« Corriger la fiche… » propose détection auto et TMDB',

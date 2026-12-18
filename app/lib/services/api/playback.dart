@@ -78,6 +78,7 @@ mixin _PlaybackEndpoints {
       token: token,
       expiresAt: DateTime.parse(data['expires_at'] as String),
       minAge: data['min_age'] as int?,
+      addedFor: (data['added_for'] as List?)?.cast<int>() ?? const [],
       renew: () async {
         try {
           final result = await _dio.request('/api/playback/tickets',

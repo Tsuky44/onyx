@@ -83,7 +83,7 @@ class DownloadsScreen extends StatelessWidget {
           ),
           // Les fichiers de l'appareil n'ont pas d'âge connu : pas de porte
           // vers eux depuis un profil enfant.
-          if (manager.childMaxAge == 0)
+          if (manager.child == null)
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),

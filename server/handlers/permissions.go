@@ -3,8 +3,11 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"sort"
+	"strings"
 
 	"project-player/server/database"
 	"project-player/server/models"
@@ -18,7 +21,13 @@ const userColumns = `id, username, is_owner,
 	perm_manage_settings, perm_manage_library, perm_manage_users,
 	perm_delete_media, perm_invite_users, perm_request_media, perm_share_media,
 	invite_grants, totp_secret <> '', avatar,
-	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> '', child_max_age`
+	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> '', child_max_age,
+	(SELECT json_group_array(json_object('id', parent.id, 'username', parent.username))
+	   FROM child_guardians g JOIN users parent ON parent.id = g.guardian_id AND parent.child_max_age = 0
+	  WHERE g.child_id = users.id AND users.child_max_age > 0),
+	(SELECT json_group_array(json_object('id', child.id, 'username', child.username))
+	   FROM child_guardians g JOIN users child ON child.id = g.child_id AND child.child_max_age > 0
+	  WHERE g.guardian_id = users.id AND users.child_max_age = 0)`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -26,7 +35,7 @@ type rowScanner interface {
 
 func scanUser(row rowScanner) (models.User, error) {
 	var u models.User
-	var grants string
+	var grants, guardians, children string
 	var created sql.NullString
 	err := row.Scan(
 		&u.ID, &u.Username, &u.IsOwner,
@@ -34,10 +43,16 @@ func scanUser(row rowScanner) (models.User, error) {
 		&u.Permissions.DeleteMedia, &u.Permissions.InviteUsers, &u.Permissions.RequestMedia,
 		&u.Permissions.ShareMedia,
 		&grants, &u.OTPEnabled, &u.Avatar,
-		&created, &u.ProfileLocked, &u.ChildMaxAge,
+		&created, &u.ProfileLocked, &u.ChildMaxAge, &guardians, &children,
 	)
 	if err != nil {
 		return models.User{}, err
+	}
+	if u.Guardians, err = decodeAccounts(guardians); err != nil {
+		return models.User{}, fmt.Errorf("guardians of user %d: %w", u.ID, err)
+	}
+	if u.Children, err = decodeAccounts(children); err != nil {
+		return models.User{}, fmt.Errorf("children of user %d: %w", u.ID, err)
 	}
 	u.InviteGrants = models.DecodePermissions(grants)
 	if u.IsChild() {
@@ -53,6 +68,20 @@ func scanUser(row rowScanner) (models.User, error) {
 		u.CreatedAt = &t
 	}
 	return u, nil
+}
+
+// decodeAccounts lit les comptes liés que userColumns rend en une colonne : un
+// compte se charge à chaque requête gardée, une jointure de plus n'y a pas sa
+// place.
+func decodeAccounts(raw string) ([]models.AccountRef, error) {
+	accounts := []models.AccountRef{}
+	if err := json.Unmarshal([]byte(raw), &accounts); err != nil {
+		return nil, err
+	}
+	sort.Slice(accounts, func(i, j int) bool {
+		return strings.ToLower(accounts[i].Username) < strings.ToLower(accounts[j].Username)
+	})
+	return accounts, nil
 }
 
 // LoadUser reads a full user (permissions included) by id.

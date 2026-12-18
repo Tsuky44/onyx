@@ -130,6 +130,9 @@ type playbackTicketResponse struct {
 	// hors ligne ne voie pas les téléchargements des adultes. Absent quand
 	// l'âge est inconnu.
 	MinAge *int `json:"min_age,omitempty"`
+	// AddedFor : les profils enfants à qui un parent a ajouté ce titre. Eux
+	// voient le fichier quel que soit MinAge.
+	AddedFor []int `json:"added_for,omitempty"`
 }
 
 type playbackTicketRenewal struct {

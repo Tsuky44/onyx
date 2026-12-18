@@ -41,6 +41,7 @@
     "activity_live",
     "remote_control",
     "remote_state",
-    "child_profiles"
+    "child_profiles",
+    "child_guardians"
   ]
 }

@@ -10,6 +10,7 @@ import '../../theme/app_icons.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import 'widgets/admin_prompts.dart';
 import 'widgets/child_mode_dialog.dart';
+import 'widgets/guardians_dialog.dart';
 import 'widgets/permissions_sheet.dart';
 import 'widgets/settings_ui.dart';
 import 'widgets/user_account_tile.dart';
@@ -46,6 +47,35 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
           : tr('{0} est un profil enfant, jusqu’à {1} ans.',
               [user.username, maxAge]));
       reloadUsers();
+    } catch (e) {
+      userAdminToast(adminErrorText(e), error: true);
+    }
+  }
+
+  /// Choisit les comptes qui ajoutent des titres à un profil enfant.
+  Future<void> editGuardians(User child) async {
+    final api = context.read<ApiClient>();
+    final auth = context.read<AuthProvider>();
+    try {
+      final accounts = await api.getUsers();
+      if (!mounted) return;
+      final picked = await pickGuardians(
+        context,
+        // Relu avec les autres : un parent supprimé entre-temps serait
+        // renvoyé tel quel, et le serveur refuserait toute la liste.
+        child: accounts.firstWhere((account) => account.id == child.id,
+            orElse: () => child),
+        accounts: accounts,
+      );
+      if (picked == null || !mounted) return;
+      await api.setGuardians(child.id, picked);
+      userAdminToast(picked.isEmpty
+          ? tr('{0} n’a plus de parent.', [child.username])
+          : tr('Parents de {0} enregistrés.', [child.username]));
+      // Le menu des fiches lit les enfants dans le profil en session : qui
+      // vient de se choisir lui-même n'a pas à relancer l'app.
+      await auth.refreshProfile();
+      if (mounted) reloadUsers();
     } catch (e) {
       userAdminToast(adminErrorText(e), error: true);
     }
@@ -140,6 +170,7 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
   void runUserAction(User user, UserAction action) => switch (action) {
         UserAction.permissions => editPermissions(user),
         UserAction.childMode => editChildMode(user),
+        UserAction.guardians => editGuardians(user),
         UserAction.password => resetPassword(user),
         UserAction.otp => resetOtp(user),
         UserAction.transfer => transferOwnership(user),

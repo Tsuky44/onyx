@@ -21,5 +21,6 @@ export 'media_subtitle_track.dart';
 export 'media_tracks.dart';
 export 'remote_poster.dart';
 export 'title_age.dart';
+export 'title_children.dart';
 export 'user.dart';
 export 'watch_list_request.dart';

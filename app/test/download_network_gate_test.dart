@@ -113,7 +113,7 @@ void main() {
   test('la file d’un adulte attend pendant la session d’un enfant', () async {
     // Le serveur refuserait à l'enfant ces épisodes, et la file les marquerait
     // en échec.
-    manager.childMaxAge = 10;
+    manager.child = (userId: 3, maxAge: 10);
     networkAllows = true;
     manager.onNetworkChanged();
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -124,7 +124,7 @@ void main() {
     }
 
     networkAllows = false;
-    manager.childMaxAge = 0;
+    manager.child = null;
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(manager.visibleDownloads, hasLength(3));
     expect(manager.isHeldForNetwork, isTrue,

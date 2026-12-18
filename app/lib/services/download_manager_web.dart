@@ -21,7 +21,7 @@ class DownloadManager extends ChangeNotifier {
 
   List<OfflineDownload> get downloads => const [];
   List<OfflineDownload> get visibleDownloads => const [];
-  int childMaxAge = 0;
+  ChildViewer? child;
   int get pendingSyncCount => 0;
   int get queuedCount => 0;
   bool get isHeldForNetwork => false;

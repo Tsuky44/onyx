@@ -10,6 +10,7 @@ import '../../widgets/global/detail_more_button.dart';
 import '../../widgets/global/detail_more_items.dart';
 import '../../widgets/global/onyx_menu.dart';
 import '../../widgets/global/share_media_dialog.dart';
+import 'child_title_items.dart';
 import 'title_age_dialog.dart';
 
 /// Le menu « Plus » de la fiche d'un film hors TV (ADR-0132) : vu,
@@ -43,8 +44,9 @@ class MovieMoreButton extends StatelessWidget {
         item.isAvailable &&
         item.media.type == MediaType.movie;
 
-    return DetailMoreButton(
-      items: [
+    return ChildTitleItems(
+      media: item.media,
+      builder: (childItems) => DetailMoreButton(items: [
         OnyxMenuItem(
           value: onToggleWatched,
           enabled: !watchedBusy,
@@ -65,6 +67,7 @@ class MovieMoreButton extends StatelessWidget {
             icon: AppIcons.link,
             label: tr('Partager'),
           ),
+        ...childItems,
         // Le serveur réserve la correction à `manage_library` (ADR-0001) :
         // sans ce droit, la section n'existe pas.
         if (auth.permissions.manageLibrary) ...[
@@ -83,7 +86,7 @@ class MovieMoreButton extends StatelessWidget {
           if (auth.currentUser?.supportsChildMode ?? false)
             titleAgeMenuItem(context, auth.apiClient, item.media),
         ],
-      ],
+      ]),
     );
   }
 }

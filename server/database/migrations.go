@@ -1134,6 +1134,38 @@ var migrations = []migration{
 			`ALTER TABLE medias ADD COLUMN manual_age INTEGER;`,
 		},
 	},
+	{
+		id:   46,
+		name: "child guardians and added titles",
+		// Voir l'ADR 2026-12-18-fytroz-parent-d-un-profil-enfant. Un titre
+		// ajouté se retient par son identité TMDB, comme title_ages ; media_id
+		// ne sert qu'à un titre que TMDB ne connaît pas (tmdb_id vaut alors 0),
+		// et part avec sa fiche.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS child_guardians (
+				child_id INTEGER NOT NULL,
+				guardian_id INTEGER NOT NULL,
+				PRIMARY KEY (child_id, guardian_id),
+				FOREIGN KEY (child_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (guardian_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_child_guardians_guardian ON child_guardians(guardian_id);`,
+			`CREATE TABLE IF NOT EXISTS child_titles (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				child_id INTEGER NOT NULL,
+				media_type TEXT NOT NULL CHECK(media_type IN ('movie', 'show')),
+				tmdb_id INTEGER NOT NULL DEFAULT 0,
+				media_id INTEGER,
+				added_by INTEGER,
+				added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (child_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (media_id) REFERENCES medias(id) ON DELETE CASCADE,
+				FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL
+			);`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_child_titles_tmdb ON child_titles(child_id, media_type, tmdb_id) WHERE tmdb_id > 0;`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_child_titles_media ON child_titles(media_id, child_id) WHERE media_id IS NOT NULL;`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

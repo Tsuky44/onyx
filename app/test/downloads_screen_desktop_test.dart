@@ -83,7 +83,7 @@ void main() {
         _item(1, 'Film en pause', 'paused'),
         _item(2, 'Film en échec', 'failed'),
         {..._item(3, 'Film A', 'completed'), 'min_age': 6},
-        _item(4, 'Film B', 'completed'),
+        {..._item(4, 'Film B', 'completed'), 'added_for': [7]},
       ],
     }));
     await DownloadManager.instance.initialize(_ApiAtNas());
@@ -121,8 +121,8 @@ void main() {
   testWidgets('un profil enfant ne voit que les fichiers de son âge',
       (tester) async {
     final manager = DownloadManager.instance;
-    manager.childMaxAge = 10;
-    addTearDown(() => manager.childMaxAge = 0);
+    manager.child = (userId: 3, maxAge: 10);
+    addTearDown(() => manager.child = null);
     await pumpScreen(tester);
 
     expect(find.text('Film A'), findsOneWidget);
@@ -133,6 +133,11 @@ void main() {
     }
     expect(manager.downloads, hasLength(4),
         reason: 'cachés, pas effacés : ils sont au reste du foyer');
+
+    manager.child = (userId: 7, maxAge: 10);
+    await tester.pump();
+    expect(find.text('Film B'), findsOneWidget,
+        reason: 'un parent l’a ajouté à cet enfant-là');
   });
 
   testWidgets('l’action visible suit l’état, le menu est celui d’Onyx',

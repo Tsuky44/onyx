@@ -122,6 +122,7 @@ class UserProfileCard extends StatelessWidget {
                       onPressed: () => onAction(action),
                       child: Text(switch (action) {
                         UserAction.childMode => tr('Mode enfant…'),
+                        UserAction.guardians => tr('Parents…'),
                         UserAction.password =>
                           tr('Réinitialiser le mot de passe'),
                         UserAction.otp => tr('Réinitialiser les deux étapes'),

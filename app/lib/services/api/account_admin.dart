@@ -48,6 +48,14 @@ mixin _AccountAdminEndpoints {
     return User.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Remplace les parents d'un profil enfant ; un ensemble vide n'en laisse
+  /// aucun.
+  Future<User> setGuardians(int childId, Set<int> guardianIds) async {
+    final response = await _dio.put("/api/users/$childId/guardians",
+        data: {"guardian_ids": guardianIds.toList()});
+    return User.fromJson(response.data as Map<String, dynamic>);
+  }
+
   Future<void> resetUserPassword(int userId, String newPassword) async {
     await _dio.post("/api/users/$userId/password",
         data: {"new_password": newPassword});

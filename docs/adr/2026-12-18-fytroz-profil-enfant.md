@@ -10,6 +10,8 @@
   `models/offline_download.dart`, `services/download_manager_io.dart`,
   `screens/settings/widgets/child_mode_dialog.dart` et `screens/library/title_age_dialog.dart`.
 - **Prolonge** l'ADR-0078 (« Qui regarde ? » : un profil est un vrai compte) et l'ADR-0001 (droits).
+- **Prolongé par** l'ADR 2026-12-18-fytroz-parent-d-un-profil-enfant : un parent ouvre un titre à son
+  enfant, quel que soit l'âge.
 
 ## Contexte
 

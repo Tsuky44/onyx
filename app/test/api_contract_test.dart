@@ -842,6 +842,15 @@ void main() {
     expect(user.profileLocked, isTrue);
     expect(user.supportsChildMode, isTrue);
     expect(user.childMaxAge, greaterThan(0));
+    expect(user.supportsGuardians, isTrue);
+    expect(user.guardians.single.username, 'username-value');
+    expect(user.children.single.id, greaterThan(0));
+
+    final title = TitleChildren.fromJson(_contract('title_children'));
+    expect(title.age, greaterThan(0));
+    expect(title.children.single.username, 'username-value');
+    expect(title.children.single.added, isTrue);
+    expect(title.children.single.visible, isTrue);
 
     final age = TitleAge.fromJson(_contract('title_age'));
     expect(age.tmdbAge, greaterThan(0));
@@ -849,6 +858,7 @@ void main() {
 
     // Lu par openPlaybackAccess, sans modèle à lui.
     expect(_contract('playback_ticket')['min_age'], isA<int>());
+    expect(_contract('playback_ticket')['added_for'], everyElement(isA<int>()));
   });
 
   test('le Rétro : l’état de l’accueil et le Rétro complet', () {

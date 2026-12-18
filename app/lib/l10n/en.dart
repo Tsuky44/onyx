@@ -4015,4 +4015,22 @@ const Map<String, String> kEnglish = <String, String>{
   'Âge conseillé enregistré': 'Recommended age saved',
   'Tous publics': 'All ages',
   'Dès {0} ans': 'Ages {0} and up',
+  'Profils enfants': 'Child profiles',
+  'Ajouter à {0}': 'Add to {0}',
+  'Retirer de {0}': 'Remove from {0}',
+  'Ajouté par un parent': 'Added by a parent',
+  'Déjà visible à son âge': 'Already visible at their age',
+  'Caché · âge inconnu': 'Hidden · unknown age',
+  'Caché · {0}': 'Hidden · {0}',
+  '{0} : ajouté à {1}': '{0}: added to {1}',
+  '{0} : retiré de {1}': '{0}: removed from {1}',
+  '{0} : toujours visible par {1}, à son âge':
+      '{0}: still visible to {1}, at their age',
+  'Parents…': 'Parents…',
+  'Parents de {0}': '{0}’s parents',
+  'Parents de {0} enregistrés.': '{0}’s parents saved.',
+  '{0} n’a plus de parent.': '{0} no longer has a parent.',
+  'géré par {0}': 'managed by {0}',
+  'Un parent ajoute des films et des séries à ce profil, même au-dessus de son âge, depuis le menu « Plus » d’une fiche. Il n’a besoin d’aucun autre droit.':
+      'A parent adds movies and shows to this profile, even above its age, from the “More” menu of a title page. No other right is needed.',
 };

@@ -41,6 +41,7 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	}
 	issue := PlaybackTickets.Issue
 	var minAge *int
+	var addedFor []int
 	switch body.Purpose {
 	case "download":
 		issue = PlaybackTickets.IssueDownload
@@ -50,6 +51,10 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 			log.Printf("CreatePlaybackTicket: %v", err)
 		} else {
 			minAge = age.Effective()
+		}
+		var err error
+		if addedFor, err = parental.AddedFor(body.MediaID); err != nil {
+			log.Printf("CreatePlaybackTicket: %v", err)
 		}
 	case "cast":
 		// Un téléviseur lit avec ce ticket : chaque requête de flux le
@@ -64,7 +69,8 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(playbackTicketResponse{
-		Ticket: token, ExpiresAt: ticket.ExpiresAt, RenewAfterSeconds: ticketRenewAfterSeconds, MinAge: minAge,
+		Ticket: token, ExpiresAt: ticket.ExpiresAt, RenewAfterSeconds: ticketRenewAfterSeconds,
+		MinAge: minAge, AddedFor: addedFor,
 	})
 }
 

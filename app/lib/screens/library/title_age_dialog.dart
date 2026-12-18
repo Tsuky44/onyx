@@ -9,7 +9,8 @@ import '../../widgets/global/onyx_menu.dart';
 import '../settings/widgets/admin_prompts.dart';
 import '../settings/widgets/settings_pick_dialog.dart';
 
-/// Les âges qu'on peut donner à un titre. 18 le cache à tout profil enfant.
+/// Les âges qu'on peut donner à un titre. 18 le cache à tout profil enfant, sauf
+/// à celui à qui un parent l'a ajouté (child_title_items.dart).
 const List<int> titleAges = [0, 6, 10, 12, 16, 18];
 
 /// « Âge conseillé… », dans la section Administration du menu « Plus » d'une
