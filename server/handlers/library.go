@@ -21,6 +21,10 @@ func GetMovies(w http.ResponseWriter, r *http.Request, _ httprouter.Params, user
 	if !ok {
 		return
 	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 
 	within, args := "", []interface{}{userID}
@@ -32,7 +36,7 @@ func GetMovies(w http.ResponseWriter, r *http.Request, _ httprouter.Params, user
 		SELECT `+libraryItemColumns+`
 		FROM medias m
 		LEFT JOIN progressions p ON p.media_id = m.id AND p.user_id = ?
-		WHERE m.type = 'movie'`+within+`
+		WHERE m.type = 'movie'`+within+child.And("m")+`
 		ORDER BY m.title ASC`, args...)
 	if err != nil {
 		log.Printf("Movies error: failed to query: %v", err)
@@ -109,6 +113,10 @@ func GetShows(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userI
 	if !ok {
 		return
 	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 
 	within, args := "", []interface{}{}
@@ -119,7 +127,7 @@ func GetShows(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userI
 	results, err := queryMediaList("Shows", `
 		SELECT `+mediaColumns+`
 		FROM medias m
-		WHERE m.type = 'show'`+within+`
+		WHERE m.type = 'show'`+within+child.And("m")+`
 		ORDER BY m.title ASC`, args...)
 	if err != nil {
 		log.Printf("Shows error: failed to query: %v", err)

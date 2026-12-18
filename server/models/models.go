@@ -178,7 +178,14 @@ type User struct {
 	// ProfileLocked : « Qui regarde ? » demande un code avant d'ouvrir ce
 	// profil. Le code lui-même ne quitte jamais le serveur.
 	ProfileLocked bool `json:"profile_locked"`
+	// ChildMaxAge : l'âge d'un profil enfant, qui ne voit que les titres
+	// conseillés jusqu'à cet âge (parental.Limit) et n'a aucun droit, quels
+	// que soient ceux que le compte portait. 0 pour un compte ordinaire.
+	ChildMaxAge int `json:"child_max_age"`
 }
+
+// IsChild dit si le compte est un profil enfant.
+func (u User) IsChild() bool { return u.ChildMaxAge > 0 }
 
 // Media represents any media entity (movie, show, season, episode)
 type Media struct {

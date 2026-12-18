@@ -110,6 +110,27 @@ void main() {
     expect(manager.queuedCount, 3);
   });
 
+  test('la file d’un adulte attend pendant la session d’un enfant', () async {
+    // Le serveur refuserait à l'enfant ces épisodes, et la file les marquerait
+    // en échec.
+    manager.childMaxAge = 10;
+    networkAllows = true;
+    manager.onNetworkChanged();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(manager.visibleDownloads, isEmpty);
+    for (final id in [101, 102, 103]) {
+      expect(manager.entryFor(id)?.status, DownloadStatus.queued);
+    }
+
+    networkAllows = false;
+    manager.childMaxAge = 0;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(manager.visibleDownloads, hasLength(3));
+    expect(manager.isHeldForNetwork, isTrue,
+        reason: 'de retour, l’adulte retrouve sa file telle quelle');
+  });
+
   test('un épisode effacé sans avoir été vu ne revient pas tout seul',
       () async {
     await manager.delete(103);

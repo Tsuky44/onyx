@@ -1112,6 +1112,28 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_media_genres_genre ON media_genres(genre_id, media_id);`,
 		},
 	},
+	{
+		id:   45,
+		name: "child profiles",
+		// Voir l'ADR 2026-12-18-fytroz-profil-enfant. child_max_age est l'âge
+		// d'un profil enfant, 0 pour un compte ordinaire. title_ages garde
+		// l'âge conseillé d'un titre par identité TMDB et non par fiche : une
+		// fiche corrigée ne traîne pas l'âge de l'ancien titre. min_age est
+		// NULL quand TMDB n'a aucune classification, et le titre reste alors
+		// caché aux enfants. manual_age est le choix d'un administrateur, qui
+		// l'emporte ; NULL tant qu'il n'a rien choisi.
+		stmts: []string{
+			`ALTER TABLE users ADD COLUMN child_max_age INTEGER NOT NULL DEFAULT 0;`,
+			`CREATE TABLE IF NOT EXISTS title_ages (
+				media_type TEXT NOT NULL CHECK(media_type IN ('movie', 'show')),
+				tmdb_id INTEGER NOT NULL,
+				min_age INTEGER,
+				checked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (media_type, tmdb_id)
+			);`,
+			`ALTER TABLE medias ADD COLUMN manual_age INTEGER;`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

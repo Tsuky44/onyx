@@ -1,0 +1,6 @@
+{
+  "ticket": "ticket-value",
+  "expires_at": "2026-01-02T03:04:05Z",
+  "renew_after_seconds": 1,
+  "min_age": 2
+}

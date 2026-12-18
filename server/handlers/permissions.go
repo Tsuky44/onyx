@@ -18,7 +18,7 @@ const userColumns = `id, username, is_owner,
 	perm_manage_settings, perm_manage_library, perm_manage_users,
 	perm_delete_media, perm_invite_users, perm_request_media, perm_share_media,
 	invite_grants, totp_secret <> '', avatar,
-	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> ''`
+	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> '', child_max_age`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -34,12 +34,20 @@ func scanUser(row rowScanner) (models.User, error) {
 		&u.Permissions.DeleteMedia, &u.Permissions.InviteUsers, &u.Permissions.RequestMedia,
 		&u.Permissions.ShareMedia,
 		&grants, &u.OTPEnabled, &u.Avatar,
-		&created, &u.ProfileLocked,
+		&created, &u.ProfileLocked, &u.ChildMaxAge,
 	)
 	if err != nil {
 		return models.User{}, err
 	}
 	u.InviteGrants = models.DecodePermissions(grants)
+	if u.IsChild() {
+		// Un profil enfant n'a aucun droit, ici plutôt que dans chaque garde :
+		// demander un titre ouvre tout le catalogue de TMDB, partager un lien
+		// sort du profil. Les colonnes gardent ceux du compte, qui les retrouve
+		// quand le mode est retiré.
+		u.Permissions = models.Permissions{}
+		u.InviteGrants = models.Permissions{}
+	}
 	if t := scanSQLiteTime(created); !t.IsZero() {
 		t = t.UTC()
 		u.CreatedAt = &t

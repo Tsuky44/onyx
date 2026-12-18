@@ -122,7 +122,7 @@ class _OfflineStorage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manager = context.watch<DownloadManager>();
-    final downloads = manager.downloads;
+    final downloads = manager.visibleDownloads;
     final count = downloads.length;
     var episodes = 0;
     var movies = 0;
@@ -148,7 +148,7 @@ class _OfflineStorage extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
                   Text(
-                    formatBytes(manager.totalBytesOnDisk),
+                    formatBytes(total),
                     style: const TextStyle(
                       fontSize: AppType.title1,
                       fontWeight: FontWeight.w700,

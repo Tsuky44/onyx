@@ -17,6 +17,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -514,11 +515,21 @@ func (p *watchParty) view(memberID string, now time.Time) watchPartyView {
 }
 
 // loadWatchPartyMedia charge le média lisible tel que ce compte le voit (sa
-// propre progression, et pour un épisode la saison et la série).
+// propre progression, et pour un épisode la saison et la série). Un titre qui
+// n'est pas de l'âge d'un profil enfant n'existe pas pour lui : sql.ErrNoRows.
 func loadWatchPartyMedia(userID, mediaID int) (*models.HomeMediaItem, error) {
+	child, err := parental.LimitOf(userID)
+	if err != nil {
+		return nil, err
+	}
+	if visible, err := child.Allows(mediaID); err != nil {
+		return nil, err
+	} else if !visible {
+		return nil, sql.ErrNoRows
+	}
 	var mediaType string
 	var filePath string
-	err := database.DB.QueryRow(
+	err = database.DB.QueryRow(
 		`SELECT type, COALESCE(file_path, '') FROM medias WHERE id = ?`, mediaID,
 	).Scan(&mediaType, &filePath)
 	if err != nil {
@@ -629,6 +640,22 @@ func CreateWatchParty(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 // JoinWatchParty rejoint une séance par son code (POST /api/watch-parties/:code/join).
 func JoinWatchParty(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	code := normalizeUserCode(ps.ByName("code"))
+	// Une séance se rejoint par un code, qui peut être celui d'un film
+	// d'adultes : un profil enfant n'y entre pas.
+	if mediaID, ok := watchParties.mediaOf(code); ok {
+		child, read := childLimit(w, userID)
+		if !read {
+			return
+		}
+		if visible, err := child.Allows(mediaID); err != nil {
+			log.Printf("JoinWatchParty: %v", err)
+			writeWatchPartyError(w, err)
+			return
+		} else if !visible {
+			writeJSONError(w, http.StatusForbidden, errNotForChild)
+			return
+		}
+	}
 	member, err := newWatchPartyMember(r, userID)
 	if err != nil {
 		writeWatchPartyError(w, err)

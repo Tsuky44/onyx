@@ -3992,4 +3992,27 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} demandes': '{0} requests',
   'Quitter Onyx ?': 'Quit Onyx?',
   'Voulez-vous fermer l’application ?': 'Do you want to close the app?',
+  'Enfant': 'Child',
+  'Mode enfant…': 'Child mode…',
+  'Mode enfant de {0}': 'Child mode for {0}',
+  'Ce profil ne verra que les titres conseillés jusqu’à l’âge choisi, sans demandes ni administration. Un titre dont l’âge est inconnu reste caché.\n\nProtégez les profils adultes par un code : sans lui, un enfant les ouvre depuis « Qui regarde ? ».':
+      'This profile will only see titles rated up to the chosen age, with no requests and no administration. A title whose rating is unknown stays hidden.\n\nProtect adult profiles with a code: without one, a child can open them from “Who’s watching?”.',
+  'Jusqu’à {0} ans': 'Up to age {0}',
+  'Retirer le mode enfant': 'Turn off child mode',
+  'Profil enfant, jusqu’à {0} ans': 'Child profile, up to age {0}',
+  'Un profil enfant n’a aucun droit. Les siens reviennent quand le mode enfant est retiré.':
+      'A child profile has no rights. Its own come back when child mode is turned off.',
+  '{0} n’est plus un profil enfant.': '{0} is no longer a child profile.',
+  '{0} est un profil enfant, jusqu’à {1} ans.':
+      '{0} is a child profile, up to age {1}.',
+  'Âge conseillé…': 'Recommended age…',
+  'Âge conseillé': 'Recommended age',
+  'Pour les profils enfants': 'For child profiles',
+  'Un profil enfant ne voit {0} que s’il a cet âge.':
+      'A child profile only sees {0} from this age.',
+  'Automatique · âge inconnu, caché': 'Automatic · unknown age, hidden',
+  'Automatique · {0}': 'Automatic · {0}',
+  'Âge conseillé enregistré': 'Recommended age saved',
+  'Tous publics': 'All ages',
+  'Dès {0} ans': 'Ages {0} and up',
 };

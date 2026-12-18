@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/models"
 )
 
 func TestLibraryTMDBIndexNamesTheOldestCopyOfEachTitle(t *testing.T) {
@@ -15,6 +16,7 @@ func TestLibraryTMDBIndexNamesTheOldestCopyOfEachTitle(t *testing.T) {
 		t.Fatalf("InitDB: %v", err)
 	}
 	t.Cleanup(func() { database.DB.Close() })
+	createTestUser(t, "lea", false, models.DefaultPermissions())
 	insert := func(mediaType string, tmdbID int) int {
 		t.Helper()
 		res, err := database.DB.Exec(`INSERT INTO medias (type, title, tmdb_id) VALUES (?, 'x', ?)`, mediaType, tmdbID)

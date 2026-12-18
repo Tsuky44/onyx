@@ -1,0 +1,28 @@
+{
+  "id": 1,
+  "username": "username-value",
+  "is_owner": true,
+  "permissions": {
+    "manage_settings": true,
+    "manage_library": true,
+    "manage_users": true,
+    "delete_media": true,
+    "invite_users": true,
+    "request_media": true,
+    "share_media": true
+  },
+  "invite_grants": {
+    "manage_settings": true,
+    "manage_library": true,
+    "manage_users": true,
+    "delete_media": true,
+    "invite_users": true,
+    "request_media": true,
+    "share_media": true
+  },
+  "otp_enabled": true,
+  "avatar": "avatar-value",
+  "created_at": "2026-01-02T03:04:05Z",
+  "profile_locked": true,
+  "child_max_age": 2
+}

@@ -129,6 +129,18 @@ class User {
   /// (capacité `account_profile`) : il le dit en envoyant `profile_locked`.
   final bool canEditProfile;
 
+  /// L'âge d'un profil enfant, 0 pour un compte ordinaire. Le serveur ne lui
+  /// montre que les titres conseillés jusqu'à cet âge et ne lui laisse aucun
+  /// droit (ADR 2026-12-18-fytroz-profil-enfant) : l'app n'a rien à filtrer,
+  /// sauf ce qui est déjà sur l'appareil.
+  final int childMaxAge;
+
+  /// Le serveur connaît les profils enfants et l'âge conseillé des titres : il
+  /// le dit en envoyant `child_max_age`.
+  final bool supportsChildMode;
+
+  bool get isChild => childMaxAge > 0;
+
   User({
     required this.id,
     required this.username,
@@ -140,6 +152,8 @@ class User {
     this.createdAt,
     this.profileLocked = false,
     this.canEditProfile = false,
+    this.childMaxAge = 0,
+    this.supportsChildMode = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -157,6 +171,8 @@ class User {
           DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal(),
       profileLocked: json['profile_locked'] == true,
       canEditProfile: json.containsKey('profile_locked'),
+      childMaxAge: json['child_max_age'] as int? ?? 0,
+      supportsChildMode: json.containsKey('child_max_age'),
     );
   }
 
@@ -171,6 +187,7 @@ class User {
       'avatar': avatar,
       if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
       if (canEditProfile) 'profile_locked': profileLocked,
+      if (supportsChildMode) 'child_max_age': childMaxAge,
     };
   }
 }

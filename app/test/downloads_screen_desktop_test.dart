@@ -82,7 +82,7 @@ void main() {
       'items': [
         _item(1, 'Film en pause', 'paused'),
         _item(2, 'Film en échec', 'failed'),
-        _item(3, 'Film A', 'completed'),
+        {..._item(3, 'Film A', 'completed'), 'min_age': 6},
         _item(4, 'Film B', 'completed'),
       ],
     }));
@@ -116,6 +116,23 @@ void main() {
     expect(top(inProgress), lessThan(top(find.text('Film en pause'))));
     expect(top(find.text('Film en échec')), lessThan(top(onDevice)));
     expect(top(onDevice), lessThan(top(find.text('Film A'))));
+  });
+
+  testWidgets('un profil enfant ne voit que les fichiers de son âge',
+      (tester) async {
+    final manager = DownloadManager.instance;
+    manager.childMaxAge = 10;
+    addTearDown(() => manager.childMaxAge = 0);
+    await pumpScreen(tester);
+
+    expect(find.text('Film A'), findsOneWidget);
+    expect(find.text('SUR CET APPAREIL · 1'), findsOneWidget);
+    for (final hidden in ['Film B', 'Film en pause', 'Film en échec']) {
+      expect(find.text(hidden), findsNothing,
+          reason: 'l’âge de $hidden est inconnu');
+    }
+    expect(manager.downloads, hasLength(4),
+        reason: 'cachés, pas effacés : ils sont au reste du foyer');
   });
 
   testWidgets('l’action visible suit l’état, le menu est celui d’Onyx',

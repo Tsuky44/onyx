@@ -34,6 +34,12 @@ Permissions writePermission(Permissions p, String key, bool value) {
   return p;
 }
 
+/// Ce qu'un compte peut faire en une ligne : son âge pour un profil enfant, ses
+/// droits sinon.
+String accountSummary(User user) => user.isChild
+    ? tr('Profil enfant, jusqu’à {0} ans', [user.childMaxAge])
+    : permissionsSummary(user.permissions);
+
 /// Les droits d'un compte en une ligne : « Administrateur », deux droits au
 /// plus en toutes lettres, sinon leur nombre.
 String permissionsSummary(Permissions p) {

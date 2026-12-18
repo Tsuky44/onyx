@@ -38,6 +38,7 @@ void main() {
         expect(r.data['media_id'], 7);
         return json({
           'ticket': secret,
+          'min_age': 12,
           'expires_at':
               DateTime.now().add(const Duration(minutes: 15)).toIso8601String()
         });
@@ -55,6 +56,7 @@ void main() {
     });
     final api = ApiClient(registry: _Registry(), httpClient: dio);
     final lease = await api.openPlaybackAccess(7);
+    expect(lease.minAge, 12);
     expect(
         Uri.parse(api.getStreamUrl(7, access: lease)).queryParameters['ticket'],
         secret);

@@ -57,6 +57,10 @@ func ResolveMedia(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 		http.Error(w, "Invalid content identity", 400)
 		return
 	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	rows, err := database.DB.Query(`WITH content(id, type, tmdb, season, episode) AS (`+portableMedia+`)
  SELECT `+mediaColumns+`, COALESCE(p.current_position_seconds, 0), COALESCE(p.is_finished, 0)
  FROM medias m JOIN content c ON m.id = c.id
@@ -75,6 +79,12 @@ func ResolveMedia(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 		if err != nil {
 			http.Error(w, "Unable to read media", 500)
 			return
+		}
+		if visible, err := child.Allows(media.ID); err != nil {
+			http.Error(w, "Unable to read media", 500)
+			return
+		} else if !visible {
+			continue
 		}
 		file, err := os.Open(media.FilePath)
 		if err != nil {

@@ -14,6 +14,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -481,10 +482,20 @@ func ListWatchPartyInvitees(w http.ResponseWriter, r *http.Request, ps httproute
 	}
 	now := time.Now()
 	ids := make([]any, 0)
+	mediaID, _ := watchParties.mediaOf(code)
 	for id := range watchPartyInvites.online(now) {
-		if id != userID && !inParty[id] {
-			ids = append(ids, id)
+		if id == userID || inParty[id] {
+			continue
 		}
+		// Un profil enfant ne verrait pas l'invitation à un titre qui n'est
+		// pas de son âge : ne pas le proposer.
+		if invitee, err := parental.LimitOf(id); err != nil {
+			log.Printf("ListWatchPartyInvitees: %v", err)
+			continue
+		} else if visible, err := invitee.Allows(mediaID); err != nil || !visible {
+			continue
+		}
+		ids = append(ids, id)
 	}
 	out := watchPartyInviteesResponse{Invitees: []watchPartyInviteeView{}}
 	if len(ids) > 0 {

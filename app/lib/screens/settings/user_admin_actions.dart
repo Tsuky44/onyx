@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../widgets/global/onyx_dialog.dart';
 import 'widgets/admin_prompts.dart';
+import 'widgets/child_mode_dialog.dart';
 import 'widgets/permissions_sheet.dart';
 import 'widgets/settings_ui.dart';
 import 'widgets/user_account_tile.dart';
@@ -31,6 +32,23 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
       builder: (_) => PermissionsSheet(user: user),
     );
     if (saved == true) reloadUsers();
+  }
+
+  /// Fait d'un compte un profil enfant, change son âge ou lui rend ses droits.
+  Future<void> editChildMode(User user) async {
+    final maxAge = await pickChildAge(context, user);
+    if (maxAge == null || maxAge == user.childMaxAge || !mounted) return;
+    try {
+      await context.read<ApiClient>().setChildMode(user.id, maxAge);
+      if (!mounted) return;
+      userAdminToast(maxAge == 0
+          ? tr('{0} n’est plus un profil enfant.', [user.username])
+          : tr('{0} est un profil enfant, jusqu’à {1} ans.',
+              [user.username, maxAge]));
+      reloadUsers();
+    } catch (e) {
+      userAdminToast(adminErrorText(e), error: true);
+    }
   }
 
   Future<void> resetPassword(User user) async {
@@ -121,6 +139,7 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
 
   void runUserAction(User user, UserAction action) => switch (action) {
         UserAction.permissions => editPermissions(user),
+        UserAction.childMode => editChildMode(user),
         UserAction.password => resetPassword(user),
         UserAction.otp => resetOtp(user),
         UserAction.transfer => transferOwnership(user),

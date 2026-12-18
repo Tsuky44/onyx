@@ -7,6 +7,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/parental"
 )
 
 var newEpisodeNow = time.Date(2026, 8, 23, 12, 0, 0, 0, time.UTC)
@@ -295,7 +296,7 @@ func TestBuildContinueWatching_NewEpisodeSortsFirst(t *testing.T) {
 		t.Fatalf("insert movie progression: %v", err)
 	}
 
-	items, err := buildContinueWatching(1, 10)
+	items, err := buildContinueWatching(1, 10, parental.Limit{})
 	if err != nil {
 		t.Fatalf("buildContinueWatching: %v", err)
 	}

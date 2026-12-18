@@ -10,6 +10,7 @@ class PlaybackAccess {
     required DateTime? expiresAt,
     required Future<DateTime> Function() renew,
     required Future<void> Function() revoke,
+    this.minAge,
     Duration renewEvery = const Duration(minutes: 5),
   })  : _token = token,
         _expiresAt = expiresAt,
@@ -22,6 +23,11 @@ class PlaybackAccess {
 
   final String origin;
   final int mediaId;
+
+  /// L'âge conseillé du titre, donné avec un ticket de téléchargement : le
+  /// fichier restera sur l'appareil, où un profil enfant peut passer. Null
+  /// quand personne ne le connaît.
+  final int? minAge;
   final String? _token;
   DateTime? _expiresAt;
   final Future<DateTime> Function() _renew;

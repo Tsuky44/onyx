@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"project-player/server/database"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -26,7 +27,7 @@ type libraryShowEpisodes struct {
 	Seasons map[string][]int `json:"seasons"`
 }
 
-func loadLibraryShowEpisodes(tmdbID int) (libraryShowEpisodes, error) {
+func loadLibraryShowEpisodes(tmdbID int, child parental.Limit) (libraryShowEpisodes, error) {
 	result := libraryShowEpisodes{Seasons: map[string][]int{}}
 	// Plusieurs fiches de série peuvent porter le même identifiant TMDB (deux
 	// dossiers) : leurs épisodes s'additionnent. Un épisode sans fichier n'est
@@ -36,7 +37,7 @@ func loadLibraryShowEpisodes(tmdbID int) (libraryShowEpisodes, error) {
 		FROM medias show_m
 		JOIN medias season ON season.parent_id = show_m.id AND season.type = 'season'
 		JOIN medias ep ON ep.parent_id = season.id AND ep.type = 'episode'
-		WHERE show_m.type = 'show' AND show_m.tmdb_id = ?
+		WHERE show_m.type = 'show' AND show_m.tmdb_id = ?`+child.And("show_m")+`
 		  AND ep.episode_number > 0 AND COALESCE(ep.file_path, '') <> ''
 		ORDER BY season.season_number, ep.episode_number`, tmdbID)
 	if err != nil {
@@ -56,13 +57,17 @@ func loadLibraryShowEpisodes(tmdbID int) (libraryShowEpisodes, error) {
 
 // GetLibraryShowEpisodes rend les épisodes lisibles d'une série
 // (GET /api/library/shows/:tmdb/episodes).
-func GetLibraryShowEpisodes(w http.ResponseWriter, _ *http.Request, ps httprouter.Params, _ int) {
+func GetLibraryShowEpisodes(w http.ResponseWriter, _ *http.Request, ps httprouter.Params, userID int) {
 	tmdbID, err := strconv.Atoi(ps.ByName("tmdb"))
 	if err != nil || tmdbID <= 0 {
 		writeJSONError(w, http.StatusBadRequest, "Identifiant TMDB invalide")
 		return
 	}
-	result, err := loadLibraryShowEpisodes(tmdbID)
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
+	result, err := loadLibraryShowEpisodes(tmdbID, child)
 	if err != nil {
 		log.Printf("GetLibraryShowEpisodes: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")

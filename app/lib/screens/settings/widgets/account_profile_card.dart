@@ -20,7 +20,9 @@ String accountRoleLabel(AuthProvider auth) => auth.isOwner
     ? tr('Propriétaire')
     : auth.permissions.isAdmin
         ? tr('Administrateur')
-        : tr('Membre');
+        : auth.currentUser?.isChild ?? false
+            ? tr('Enfant')
+            : tr('Membre');
 
 /// La carte du haut de « Mon compte », seule sur sa rangée et aussi basse
 /// que son contenu : qui est connecté, sur quel serveur et depuis quand, les deux chemins qu'on prend depuis là — modifier son

@@ -19,3 +19,18 @@ enum _SessionOutcome {
   /// Une réponse, mais inexploitable — un 500, un corps illisible.
   faulted,
 }
+
+extension _ProfileRefresh on AuthProvider {
+  /// Remplace le profil de la session ouverte par celui que rend le serveur.
+  ///
+  /// Un compte devenu profil enfant pendant qu'il regardait : l'accueil et la
+  /// bibliothèque en mémoire datent d'avant la limite, et le profil en cache
+  /// rouvrirait l'app sans elle au prochain lancement hors ligne.
+  Future<void> _adoptProfile(User fresh) async {
+    final previous = _currentUser;
+    _currentUser = fresh;
+    if (previous == null || previous.childMaxAge == fresh.childMaxAge) return;
+    _onServerChanged?.call();
+    await apiClient.cacheProfile(fresh);
+  }
+}

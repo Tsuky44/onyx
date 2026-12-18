@@ -14,6 +14,7 @@ import (
 	"project-player/server/libraries"
 	"project-player/server/mediahub"
 	"project-player/server/models"
+	"project-player/server/parental"
 	"project-player/server/streaming"
 	"project-player/server/streaming/capacity"
 )
@@ -277,6 +278,9 @@ func TestAPIContract(t *testing.T) {
 		"admin_storage":         adminStorage,
 		"admin_storage_delete":  adminDeleted,
 		"admin_storage_failed":  filled[storageDeleteFailure](),
+		"user":                  filled[models.User](),
+		"title_age":             filled[parental.TitleAge](),
+		"playback_ticket":       filled[playbackTicketResponse](),
 	}
 
 	update := os.Getenv("ONYX_UPDATE_CONTRACT") != ""

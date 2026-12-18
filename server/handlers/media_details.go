@@ -157,11 +157,20 @@ func GetMediaDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Param
 		}
 	}
 
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	lang := languageOf(r)
 	lang.details(&details)
 	if catalog := indexer.FetchMediaCatalogDetails(details.TMDBID, mt, lang.code); catalog != nil {
 		mergeCatalogDetails(&details, catalog)
-		details.SimilarTitles = similarCatalogItems(catalog, details.TMDBID)
+		details.SimilarTitles, err = onlyVisibleCatalogItems(child, similarCatalogItems(catalog, details.TMDBID))
+		if err != nil {
+			log.Printf("MediaDetails: %v", err)
+			writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+			return
+		}
 	}
 
 	json.NewEncoder(w).Encode(details)
@@ -273,7 +282,7 @@ func RedetectMediaMetadata(w http.ResponseWriter, r *http.Request, ps httprouter
 // GetPersonDetails returns an actor/crew profile with filmography
 // (GET /api/person/:id). The :id is a TMDB person id. Filmography entries are
 // tagged with their local library id when the title is owned.
-func GetPersonDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, _ int) {
+func GetPersonDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
 	personID, err := strconv.Atoi(ps.ByName("id"))
@@ -288,13 +297,22 @@ func GetPersonDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 		return
 	}
 
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	attachLocalIDs(person.Filmography)
+	if person.Filmography, err = onlyVisibleCatalogItems(child, person.Filmography); err != nil {
+		log.Printf("GetPersonDetails: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
 	json.NewEncoder(w).Encode(person)
 }
 
 // GetCollectionDetails returns a movie saga with its ordered parts
 // (GET /api/collection/:id). The :id is a TMDB collection id.
-func GetCollectionDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, _ int) {
+func GetCollectionDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
 	collectionID, err := strconv.Atoi(ps.ByName("id"))
@@ -309,7 +327,16 @@ func GetCollectionDetails(w http.ResponseWriter, r *http.Request, ps httprouter.
 		return
 	}
 
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	attachLocalIDs(collection.Parts)
+	if collection.Parts, err = onlyVisibleCatalogItems(child, collection.Parts); err != nil {
+		log.Printf("GetCollectionDetails: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
 	json.NewEncoder(w).Encode(collection)
 }
 

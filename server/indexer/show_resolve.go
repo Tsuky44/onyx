@@ -175,7 +175,7 @@ func findOrCreateShow(displayTitle, tmdbSearchKey, showFolderPath string) (int, 
 
 	insertID, err := res.LastInsertId()
 	if tmdbID > 0 {
-		wakeGenreFiller()
+		wakeTitleFillers()
 	}
 	if err == nil {
 		if identity.Matched {

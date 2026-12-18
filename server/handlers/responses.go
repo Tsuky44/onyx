@@ -125,6 +125,11 @@ type playbackTicketResponse struct {
 	Ticket            string    `json:"ticket"`
 	ExpiresAt         time.Time `json:"expires_at"`
 	RenewAfterSeconds int       `json:"renew_after_seconds"`
+	// MinAge est l'âge conseillé du titre, sur un ticket de téléchargement
+	// seulement : l'app le garde avec le fichier, pour qu'un profil enfant
+	// hors ligne ne voie pas les téléchargements des adultes. Absent quand
+	// l'âge est inconnu.
+	MinAge *int `json:"min_age,omitempty"`
 }
 
 type playbackTicketRenewal struct {

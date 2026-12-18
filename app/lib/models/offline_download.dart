@@ -75,6 +75,10 @@ class OfflineDownload {
   final String? posterUrl;
   final String? showPosterUrl;
 
+  /// L'âge conseillé du titre, donné par le serveur avec le ticket de
+  /// téléchargement. Null : inconnu, ou fichier rapatrié avant qu'il le dise.
+  final int? minAge;
+
   final int durationSeconds;
   final int introStart;
   final int introEnd;
@@ -133,6 +137,7 @@ class OfflineDownload {
     this.serverUrl = '',
     this.posterUrl,
     this.showPosterUrl,
+    this.minAge,
     this.durationSeconds = 0,
     this.introStart = 0,
     this.introEnd = 0,
@@ -151,6 +156,15 @@ class OfflineDownload {
     this.progressUpdatedAt,
     this.needsSync = false,
   });
+
+  /// Un profil enfant de [childMaxAge] ans peut-il voir cette entrée ? Tout le
+  /// monde la voit avec 0. Même règle que le serveur : un âge inconnu reste
+  /// caché.
+  bool visibleAt(int childMaxAge) {
+    if (childMaxAge <= 0) return true;
+    final age = minAge;
+    return age != null && age <= childMaxAge;
+  }
 
   bool get isCompleted => status == DownloadStatus.completed;
   bool get isActive =>
@@ -212,6 +226,7 @@ class OfflineDownload {
     bool? needsSync,
     String? fileName,
     String? serverUrl,
+    int? minAge,
   }) {
     return OfflineDownload(
       mediaId: mediaId,
@@ -228,6 +243,7 @@ class OfflineDownload {
       serverUrl: serverUrl ?? this.serverUrl,
       posterUrl: posterUrl,
       showPosterUrl: showPosterUrl,
+      minAge: minAge ?? this.minAge,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       introStart: introStart,
       introEnd: introEnd,
@@ -295,6 +311,7 @@ class OfflineDownload {
       serverUrl: json['server_url'] as String? ?? '',
       posterUrl: json['poster_url'] as String?,
       showPosterUrl: json['show_poster_url'] as String?,
+      minAge: json['min_age'] as int?,
       durationSeconds: json['duration'] as int? ?? 0,
       introStart: json['intro_start'] as int? ?? 0,
       introEnd: json['intro_end'] as int? ?? 0,
@@ -334,6 +351,7 @@ class OfflineDownload {
         if (serverUrl.isNotEmpty) 'server_url': serverUrl,
         if (posterUrl != null) 'poster_url': posterUrl,
         if (showPosterUrl != null) 'show_poster_url': showPosterUrl,
+        if (minAge != null) 'min_age': minAge,
         'duration': durationSeconds,
         'intro_start': introStart,
         'intro_end': introEnd,

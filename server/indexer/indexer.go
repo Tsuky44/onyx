@@ -288,7 +288,7 @@ func scanMovieScope(scope scanScope) *scanOutcome {
 			adoptCarriedProgress(int(id))
 		}
 		if tmdbID > 0 {
-			wakeGenreFiller()
+			wakeTitleFillers()
 		}
 
 		// Rien à identifier dans une bibliothèque « autre » : ses vidéos ne

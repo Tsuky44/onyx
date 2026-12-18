@@ -836,6 +836,21 @@ void main() {
     expect(show.nextEpisode, greaterThan(0));
   });
 
+  test('le profil enfant : le compte, l’âge d’un titre et le ticket', () {
+    final user = User.fromJson(_contract('user'));
+    expect(user.username, 'username-value');
+    expect(user.profileLocked, isTrue);
+    expect(user.supportsChildMode, isTrue);
+    expect(user.childMaxAge, greaterThan(0));
+
+    final age = TitleAge.fromJson(_contract('title_age'));
+    expect(age.tmdbAge, greaterThan(0));
+    expect(age.manualAge, greaterThan(0));
+
+    // Lu par openPlaybackAccess, sans modèle à lui.
+    expect(_contract('playback_ticket')['min_age'], isA<int>());
+  });
+
   test('le Rétro : l’état de l’accueil et le Rétro complet', () {
     expect(
         ServerCapabilities.tryParse(_contract('ping'))!

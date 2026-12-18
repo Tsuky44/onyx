@@ -10,6 +10,7 @@ import '../../widgets/global/detail_more_button.dart';
 import '../../widgets/global/detail_more_items.dart';
 import '../../widgets/global/onyx_menu.dart';
 import '../../widgets/global/share_media_dialog.dart';
+import 'title_age_dialog.dart';
 
 /// Le menu « Plus » de la fiche d'un film hors TV (ADR-0132) : vu,
 /// téléchargement et partage, puis l'administration sous son titre.
@@ -79,6 +80,8 @@ class MovieMoreButton extends StatelessWidget {
             icon: AppIcons.poster,
             label: tr('Changer l’affiche…'),
           ),
+          if (auth.currentUser?.supportsChildMode ?? false)
+            titleAgeMenuItem(context, auth.apiClient, item.media),
         ],
       ],
     );

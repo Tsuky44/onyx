@@ -77,6 +77,7 @@ mixin _PlaybackEndpoints {
       mediaId: mediaId,
       token: token,
       expiresAt: DateTime.parse(data['expires_at'] as String),
+      minAge: data['min_age'] as int?,
       renew: () async {
         try {
           final result = await _dio.request('/api/playback/tickets',

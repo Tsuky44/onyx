@@ -493,6 +493,25 @@ le droit d'inviter de devenir un chemin vers l'administration.
 Retirer `invite_users` à un compte révoque en cascade ses liens en attente ; modifier son gabarit
 n'affecte que les liens futurs.
 
+#### 🧒 Profil enfant (ADR 2026-12-18-fytroz-profil-enfant)
+
+Un compte qui porte un âge (`child_max_age` dans sa fiche, 0 pour un compte ordinaire) ne voit que
+les titres conseillés jusqu'à cet âge et n'a aucun droit. Un titre dont l'âge est inconnu lui est
+caché, et sa fiche répond `404` comme si elle n'existait pas. Capacité `child_profiles` sur
+`/api/ping`.
+
+* `PUT /api/users/:id/child-mode` — corps `{ "max_age": 10 }`, de 1 à 17 ; 0 retire le mode et rend
+  ses droits au compte (`manage_users`). `409` sur le propriétaire ou un titulaire de
+  `manage_users`.
+* `GET /api/media/:id/age` — `{ "tmdb_age": 12, "manual_age": null }` pour un film ou une série
+  (`manage_library`).
+* `PUT /api/media/:id/age` — corps `{ "manual_age": 10 }`, de 0 (tous publics) à 18 ; `null` rend la
+  main à TMDB (`manage_library`).
+
+L'âge vient des classifications de TMDB, lues en tâche de fond : la plus stricte de la France, de
+l'Allemagne, du Royaume-Uni et des États-Unis. Toute nouvelle route ouverte à un compte doit dire
+comment elle tient la limite (`codeguard/child_routes_test.go`).
+
 #### 📣 Message aux utilisateurs (ADR-0069)
 
 Un administrateur écrit un message ; chaque compte le voit en grand à sa prochaine ouverture de

@@ -164,8 +164,16 @@ func ListWatchLists(w http.ResponseWriter, r *http.Request, _ httprouter.Params,
 		}
 		probe = &watchlists.Probe{MediaID: mediaID, TMDBID: tmdbID, MediaType: q.Get("media_type")}
 	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	resp, err := watchListStore().Lists(userID, probe)
 	if err != nil {
+		writeWatchListError(w, "ListWatchLists", err)
+		return
+	}
+	if err := limitWatchLists(r, userID, child, &resp); err != nil {
 		writeWatchListError(w, "ListWatchLists", err)
 		return
 	}
@@ -203,6 +211,16 @@ func GetWatchList(w http.ResponseWriter, r *http.Request, ps httprouter.Params, 
 	if err := attachWatchListMedia(r, userID, detail.Items); err != nil {
 		writeWatchListError(w, "GetWatchList", err)
 		return
+	}
+	if child, ok := childLimit(w, userID); !ok {
+		return
+	} else if child.Restricted() {
+		titles, err := child.Titles()
+		if err != nil {
+			writeWatchListError(w, "GetWatchList", err)
+			return
+		}
+		limitWatchList(titles, &detail)
 	}
 	writeWatchListJSON(w, http.StatusOK, detail)
 }
@@ -255,6 +273,20 @@ func AddWatchListItem(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
 		return
+	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
+	if child.Restricted() {
+		// Un titre de TMDB que le serveur n'a pas n'a pas d'âge connu.
+		if req.MediaID <= 0 {
+			writeJSONError(w, http.StatusForbidden, errNotForChild)
+			return
+		}
+		if !mediaVisible(w, userID, req.MediaID) {
+			return
+		}
 	}
 	store := watchListStore()
 	var item models.WatchListItem

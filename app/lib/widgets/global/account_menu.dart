@@ -98,8 +98,7 @@ class _AccountMenuState extends State<AccountMenu> {
         // d'administration.
         serverLabel: active == null
             ? null
-            : '${active.displayName} · '
-                '${auth.permissions.isAdmin ? tr('Administrateur') : tr('Membre')}',
+            : '${active.displayName} · ${_roleLabel(auth)}',
         otherServers: auth.apiClient.servers.otherServers(active),
         pending: auth.pendingAccessRequests,
         canAddProfile: active != null,
@@ -112,6 +111,11 @@ class _AccountMenuState extends State<AccountMenu> {
     );
     if (choice == null || !mounted) return;
     await _handle(choice);
+  }
+
+  static String _roleLabel(AuthProvider auth) {
+    if (auth.permissions.isAdmin) return tr('Administrateur');
+    return auth.currentUser?.isChild ?? false ? tr('Enfant') : tr('Membre');
   }
 
   Future<void> _handle(AccountMenuChoice choice) async {

@@ -54,11 +54,19 @@ func GetMyRetro(w http.ResponseWriter, r *http.Request, ps httprouter.Params, us
 		return
 	}
 	offset := queryInt(r, "tz_offset", 0, -14*60, 14*60)
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	report, err := computeRetro(userID, year, offset)
 	if err != nil {
 		log.Printf("GetMyRetro: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
+	}
+	if child.Restricted() {
+		// Le titre le plus regardé du serveur est celui des autres comptes.
+		report.Server.TopTitle, report.Server.TopTitleViewers = "", 0
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(report)

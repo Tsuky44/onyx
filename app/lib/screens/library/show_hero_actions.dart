@@ -21,6 +21,7 @@ import '../../widgets/global/cast_button.dart';
 import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/share_media_dialog.dart';
 import '../../widgets/global/share_media_button.dart';
+import 'title_age_dialog.dart';
 import 'widgets/show_metadata_menu.dart';
 
 /// La rangée d'actions de la fiche d'une série, sortie de
@@ -273,6 +274,8 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
             icon: AppIcons.poster,
             label: tr('Changer l’affiche…'),
           ),
+          if (auth.currentUser?.supportsChildMode ?? false)
+            titleAgeMenuItem(context, auth.apiClient, a.show),
         ],
       ],
     );

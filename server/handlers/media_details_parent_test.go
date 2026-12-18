@@ -21,6 +21,7 @@ func TestDetailsOfASeasonOrEpisodeAreThoseOfItsShow(t *testing.T) {
 	if _, err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatalf("InitDB: %v", err)
 	}
+	createTestUser(t, "lea", false, models.DefaultPermissions())
 	t.Setenv("TMDB_API_KEY", "")
 	insert := func(q string, args ...interface{}) int {
 		t.Helper()
