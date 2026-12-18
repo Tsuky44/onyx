@@ -248,17 +248,24 @@ internal class PlayerInstance(
         // téléviseur — n'avait aucun rendu pour la piste : ExoPlayer ne lève
         // pas d'erreur dans ce cas, il lit l'image sans le son. `ON` et non
         // `PREFER` : le passthrough et les décodeurs de la puce passent avant.
+        //
+        // Sauf pour le DTS, que FFmpeg décode toujours : un Fire TV le
+        // laissait passer compressé et n'en rendait rien. Voir
+        // [DtsThroughFfmpeg].
         val renderers = object : NextRenderersFactory(context) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
-            ): AudioSink = DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                .setAudioProcessors(arrayOf(DialogueForwardDownmix(outputChannels)))
-                .build()
+            ): AudioSink = DtsThroughFfmpeg.refusingPassthrough(
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioProcessors(arrayOf(DialogueForwardDownmix(outputChannels)))
+                    .build(),
+            )
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setMediaCodecSelector(DtsThroughFfmpeg.codecSelector())
 
         val created = ExoPlayer.Builder(context)
             // Voir [StallGuardLoadControl] : sans lui, un remux 4K reste bloqué
@@ -1023,14 +1030,13 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
         )
 
         /// Ce qu'on demande à la sortie de transmettre tel quel, du plus
-        /// courant au moins courant.
+        /// courant au moins courant. Le DTS n'y est pas : il ne traverse
+        /// jamais la sortie (voir [DtsThroughFfmpeg]).
         val PASSTHROUGH_CANDIDATES = listOf(
             MimeTypes.AUDIO_E_AC3_JOC,
             MimeTypes.AUDIO_E_AC3,
             MimeTypes.AUDIO_AC3,
             MimeTypes.AUDIO_AC4,
-            MimeTypes.AUDIO_DTS,
-            MimeTypes.AUDIO_DTS_HD,
             MimeTypes.AUDIO_TRUEHD,
         )
 
