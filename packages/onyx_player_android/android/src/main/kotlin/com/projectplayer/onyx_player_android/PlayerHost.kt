@@ -99,8 +99,12 @@ internal class PlayerInstance(
     /// chaque remise à zéro du décodeur, et seule l'ouverture intéresse Dart.
     private var firstFrameShown = false
 
+    /// La reprise sur l'image clé avant la première image (voir [KeyframeStart]).
+    private val keyframeStart = KeyframeStart()
+
     private val listener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
+            keyframeStart.notePictureShown()
             if (firstFrameShown) return
             firstFrameShown = true
             emit()
@@ -118,7 +122,10 @@ internal class PlayerInstance(
             applyFit()
             emit()
         }
-        override fun onTracksChanged(tracks: Tracks) = emit()
+        override fun onTracksChanged(tracks: Tracks) {
+            startOnKeyframe(tracks)
+            emit()
+        }
 
         override fun onCues(cueGroup: CueGroup) {
             // Seul le texte remonte : les pistes bitmap passent par le
@@ -303,9 +310,7 @@ internal class PlayerInstance(
         // depuis le serveur s'arrête de se remplir alors qu'il joue encore.
         // ExoPlayer le prend et le rend lui-même selon l'état de lecture.
         created.setWakeMode(C.WAKE_MODE_NETWORK)
-        created.setSeekParameters(
-            if (exactSeek) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC,
-        )
+        created.setSeekParameters(seekParameters())
         applyPreferredLanguages(created)
         surfaceView?.let { created.setVideoSurfaceView(it) }
         player = created
@@ -396,10 +401,28 @@ internal class PlayerInstance(
         forcedDurationMs = 0
         firstFrameShown = false
         val exo = ensurePlayer()
+        keyframeStart.arm(startPositionMs)
         exo.setMediaItem(buildMediaItem(url), startPositionMs)
         exo.prepare()
         exo.playWhenReady = play
     }
+
+    /// Ramène la reprise sur l'image clé qui précède, une fois la période
+    /// préparée. Les trois messages passent dans l'ordre sur le fil de
+    /// lecture : seul ce saut-là voit `PREVIOUS_SYNC`.
+    private fun startOnKeyframe(tracks: Tracks) {
+        val exo = player ?: return
+        val target = keyframeStart.take(
+            tracksKnown = !tracks.isEmpty,
+            seekable = exo.isCurrentMediaItemSeekable,
+        ) ?: return
+        exo.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
+        exo.seekTo(target)
+        exo.setSeekParameters(seekParameters())
+    }
+
+    private fun seekParameters(): SeekParameters =
+        if (exactSeek) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC
 
     private fun buildMediaItem(url: String): MediaItem {
         val builder = MediaItem.Builder().setUri(url)
@@ -418,13 +441,17 @@ internal class PlayerInstance(
         cues = emptyList()
         forcedDurationMs = 0
         firstFrameShown = false
+        keyframeStart.cancel()
         withPlayer { it.stop() }
         emit()
     }
 
     fun play() = withPlayer { it.play() }
     fun pause() = withPlayer { it.pause() }
-    fun seekTo(positionMs: Long) = withPlayer { it.seekTo(positionMs) }
+    fun seekTo(positionMs: Long) {
+        keyframeStart.cancel()
+        withPlayer { it.seekTo(positionMs) }
+    }
 
     fun setVolume(volume: Double) = withPlayer {
         // L'app parle en 0..100, comme mpv ; ExoPlayer en 0..1.
@@ -435,9 +462,7 @@ internal class PlayerInstance(
 
     fun setExactSeek(exact: Boolean) {
         exactSeek = exact
-        player?.setSeekParameters(
-            if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC,
-        )
+        player?.setSeekParameters(seekParameters())
     }
 
     fun overrideDuration(totalMs: Long) {
@@ -526,6 +551,8 @@ internal class PlayerInstance(
         val url = currentUrl ?: return
         val at = exo.currentPosition
         val wasPlaying = exo.playWhenReady
+        // Le média rouvert garde sa place exacte : pas de recalage.
+        keyframeStart.cancel()
         exo.setMediaItem(buildMediaItem(url), at)
         exo.prepare()
         exo.playWhenReady = wasPlaying
