@@ -318,3 +318,40 @@ func TestResumePointAsksEmbyFirst(t *testing.T) {
 		t.Fatalf("point de reprise périmé : %d", body.Position)
 	}
 }
+
+// La fiche du film demande le point de reprise, puis le lecteur le redemande
+// quelques secondes plus tard : Emby n'est interrogé que la première fois, la
+// seconde réponse est une simple lecture de la base. Passé le délai, Emby est
+// de nouveau consulté.
+func TestResumePointAsksEmbyOnceInAShortWindow(t *testing.T) {
+	fake, _, cleanup := linkedFixture(t)
+	defer cleanup()
+	resume := func() int {
+		t.Helper()
+		w := httptest.NewRecorder()
+		GetProgress(w, httptest.NewRequest(http.MethodGet, "/api/progress?media_id=100", nil), nil, 1)
+		var body struct {
+			Position int `json:"current_position_seconds"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err, w.Body.String())
+		}
+		return body.Position
+	}
+
+	fake.setEmby("m7", embyUserData{PlaybackPositionTicks: 4200 * ticksPerSecond, LastPlayedDate: "2021-03-04T05:06:07.0000000Z"})
+	if got := resume(); got != 4200 {
+		t.Fatalf("fiche : %d", got)
+	}
+	fake.setEmby("m7", embyUserData{PlaybackPositionTicks: 4800 * ticksPerSecond, LastPlayedDate: "2021-03-04T06:06:07.0000000Z"})
+	if got := resume(); got != 4200 {
+		t.Fatalf("le lecteur a réinterrogé Emby juste après la fiche : %d", got)
+	}
+
+	saved := embyRefreshFresh
+	embyRefreshFresh = 0
+	defer func() { embyRefreshFresh = saved }()
+	if got := resume(); got != 4800 {
+		t.Fatalf("Emby n'est plus consulté après le délai : %d", got)
+	}
+}

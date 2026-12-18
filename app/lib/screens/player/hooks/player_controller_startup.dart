@@ -19,7 +19,7 @@ extension PlayerControllerStartup on PlayerController {
     PlayerPlaybackPreferences? inheritedPreferences,
     int knownDurationSeconds = 0,
     Future<int>? resumePositionFuture,
-    int provisionalResumeSeconds = 0,
+    int? provisionalResumeSeconds,
   }) async {
     _mark('init');
     _reporter.markLogStart();
@@ -285,13 +285,11 @@ extension PlayerControllerStartup on PlayerController {
       // window used to mean opening at 0 and seeking — the whole start twice.
       var startAt = -1;
       if (resumePositionFuture != null) {
-        final hint = provisionalResumeSeconds >= 3 ? provisionalResumeSeconds : 0;
+        final plan = resumeOpenPlan(provisionalResumeSeconds);
         try {
-          startAt = await resumePositionFuture.timeout(hint > 0
-              ? const Duration(milliseconds: 400)
-              : const Duration(milliseconds: 1500));
+          startAt = await resumePositionFuture.timeout(plan.wait);
         } catch (_) {
-          startAt = hint > 0 ? hint : -1;
+          startAt = plan.fallbackSeconds;
           debugPrint('Player: reprise pas encore confirmée par le serveur — '
               'ouverture à ${startAt}s');
         }

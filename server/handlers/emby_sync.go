@@ -121,6 +121,36 @@ func (e *embyStatusError) Unwrap() error { return e.err }
 // d'Emby. Au-delà, Onyx reprend avec ce qu'il sait.
 const embyRefreshTimeout = 2 * time.Second
 
+// embyRefreshFresh : ce qu'un rafraîchissement réussi reste valable pour le
+// même média. La fiche d'un film demande son point de reprise, puis le lecteur
+// le redemande en s'ouvrant quelques secondes plus tard : sans cette mémoire,
+// Emby était interrogé deux fois (deux requêtes chacune), et la seconde
+// pesait sur le démarrage de la lecture. Une variable pour les tests.
+var embyRefreshFresh = 30 * time.Second
+
+// embyFreshKey : un même compte Emby peut servir à plusieurs comptes Onyx.
+type embyFreshKey struct {
+	link    string
+	userID  int
+	mediaID int
+}
+
+// embyRefreshedAt, sous embySyncMu comme les autres caches.
+var embyRefreshedAt = map[embyFreshKey]time.Time{}
+
+// noteEmbyRefreshed retient un rafraîchissement réussi, et oublie au passage
+// ceux qui ne servent plus quand la table grandit. À appeler sous embySyncMu.
+func noteEmbyRefreshed(key embyFreshKey, now time.Time) {
+	if len(embyRefreshedAt) >= 256 {
+		for k, at := range embyRefreshedAt {
+			if now.Sub(at) >= embyRefreshFresh {
+				delete(embyRefreshedAt, k)
+			}
+		}
+	}
+	embyRefreshedAt[key] = now
+}
+
 // refreshEmbyMedia tranche un seul média avec Emby, juste avant qu'Onyx donne
 // son point de reprise.
 //
@@ -149,6 +179,10 @@ func refreshEmbyMedia(parent context.Context, userID, mediaID int) {
 	idx := embyIndexes[link.cacheKey()]
 	if idx == nil {
 		return
+	}
+	fresh := embyFreshKey{link: link.cacheKey(), userID: userID, mediaID: mediaID}
+	if at, ok := embyRefreshedAt[fresh]; ok && time.Since(at) < embyRefreshFresh {
+		return // Emby vient d'être consulté pour ce média : la base est à jour
 	}
 	var k contentKey
 	err = database.DB.QueryRow(`WITH content(id, type, tmdb, season, episode) AS (`+portableMedia+`)
@@ -187,7 +221,9 @@ func refreshEmbyMedia(parent context.Context, userID, mediaID int) {
 	}
 	if _, err := link.reconcile(ctx, k, itemID, item, local, base); err != nil {
 		log.Printf("Emby refresh (user %d, media %d): %v", userID, mediaID, err)
+		return
 	}
+	noteEmbyRefreshed(fresh, time.Now())
 }
 
 // ==================== SYNCHRONISATION ====================

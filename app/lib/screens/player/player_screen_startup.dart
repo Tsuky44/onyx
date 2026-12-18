@@ -49,8 +49,14 @@ extension _PlayerStartup on _PlayerScreenState {
       // second instead of starting at 0 and seeking afterwards.
       resumePositionFuture: resumePositionFuture,
       // What the home row already knows: lets the stream open without waiting
-      // on the server, which only has to confirm it.
-      provisionalResumeSeconds: widget.autoAdvance ? 0 : _resumePosition,
+      // on the server, which only has to confirm it. Null when this device
+      // knows nothing (no home-row item, no requested point): only then is
+      // the server's answer worth a longer wait (see [resumeOpenPlan]).
+      provisionalResumeSeconds: widget.autoAdvance
+          ? 0
+          : (widget.resumeAtSeconds != null || item != null)
+              ? _resumePosition
+              : null,
       onCompleted: _onPlaybackCompleted,
       onPositionChanged: _onPositionChanged,
       onPlayingChanged: () {

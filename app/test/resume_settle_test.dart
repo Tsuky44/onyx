@@ -64,4 +64,29 @@ void main() {
       expect(corrects(startedAt: 600, server: 1800, position: 120), isFalse);
     });
   });
+
+  group('l’attente du serveur avant d’ouvrir', () {
+    test('un point inconnu laisse au serveur le temps de répondre', () {
+      final plan = resumeOpenPlan(null);
+      expect(plan.wait, const Duration(milliseconds: 1500));
+      // Pas de réponse : ouverture au début, puis saut au point du serveur.
+      expect(plan.fallbackSeconds, -1);
+    });
+
+    test('un point connu n’attend qu’une confirmation brève', () {
+      final plan = resumeOpenPlan(1375);
+      expect(plan.wait, const Duration(milliseconds: 400));
+      expect(plan.fallbackSeconds, 1375);
+    });
+
+    test('un média pas commencé ouvre au début sans attendre 1,5 s', () {
+      final plan = resumeOpenPlan(0);
+      expect(plan.wait, const Duration(milliseconds: 400));
+      expect(plan.fallbackSeconds, 0);
+    });
+
+    test('quelques secondes à peine comptent comme le début', () {
+      expect(resumeOpenPlan(2).fallbackSeconds, 0);
+    });
+  });
 }
