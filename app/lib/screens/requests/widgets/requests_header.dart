@@ -20,7 +20,7 @@ class RequestsHeader extends StatelessWidget {
     required this.onViewChanged,
     required this.showViews,
     required this.inFlight,
-    required this.search,
+    this.search,
     this.showTitle = true,
     this.viewsKey,
     this.entersPage = false,
@@ -52,8 +52,9 @@ class RequestsHeader extends StatelessWidget {
   /// Les demandes encore en route, comptées sur « Mes demandes ».
   final int inFlight;
 
-  /// Le champ de recherche de la vue montrée.
-  final Widget search;
+  /// Le champ de recherche de la vue montrée, null sur le bureau, où le champ
+  /// de l'en-tête de la coquille le remplace (`HeaderPageSearch`).
+  final Widget? search;
 
   /// En dessous, le titre, le sélecteur et la recherche ne tiennent plus sur
   /// une ligne.
@@ -95,16 +96,18 @@ class RequestsHeader extends StatelessWidget {
             children: [
               title,
               if (showViews) ...[const SizedBox(width: 24), views()],
-              const SizedBox(width: 24),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: search,
+              if (search case final search?) ...[
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: search,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           );
         }
@@ -115,13 +118,14 @@ class RequestsHeader extends StatelessWidget {
             if (showViews) ...[
               if (showTitle) const SizedBox(height: 14),
               views(expand: compact),
-              const SizedBox(height: 12),
-            ] else if (showTitle)
-              const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: search,
-            ),
+            ],
+            if (search case final search?) ...[
+              if (showViews || showTitle) const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: search,
+              ),
+            ],
           ],
         );
       },

@@ -20,6 +20,8 @@ import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../widgets/global/staggered_entrance.dart';
 import '../../services/api_client.dart';
+import '../shell/header_page_search.dart';
+import '../shell/shell_tabs.dart';
 import 'hooks/filter_bar_watch.dart';
 import 'my_requests_screen.dart';
 import 'request_detail_screen.dart';
@@ -109,7 +111,44 @@ class _RequestsScreenState extends State<RequestsScreen> {
       _syncDraftFromProvider(_provider);
       _provider.load();
       _checkMyRequests();
+      _publishHeaderSearch();
     });
+  }
+
+  @override
+  void didUpdateWidget(RequestsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // La fenêtre passe sous la largeur du bureau, ou y revient : l'en-tête
+    // part ou revient avec elle, et la recherche le suit.
+    if (oldWidget.embedded != widget.embedded) _publishHeaderSearch();
+  }
+
+  /// Sur le bureau, l'en-tête de la coquille a déjà un champ : la page lui
+  /// confie sa recherche au lieu d'en dessiner un second. Le téléphone et le
+  /// téléviseur n'ont pas ce champ dans leur barre ; la page garde le sien.
+  bool get _searchInShellHeader => widget.embedded && !TvMode.isTv;
+
+  /// La recherche de la vue montrée, donnée au champ de l'en-tête
+  /// ([HeaderPageSearch]) : le catalogue, ou un titre parmi ses demandes.
+  void _publishHeaderSearch() {
+    if (!mounted) return;
+    HeaderPageSearches.instance.set(
+      ShellTabs.requests,
+      !_searchInShellHeader
+          ? null
+          : _view == RequestsView.mine
+              ? HeaderPageSearch(
+                  controller: _mineSearchController,
+                  hint: tr('Rechercher dans les demandes…'),
+                  onChanged: (_) => setState(() {}),
+                )
+              : HeaderPageSearch(
+                  controller: _searchController,
+                  hint: tr('Rechercher un film ou une série…'),
+                  onChanged: (_) => _onSearchChanged(),
+                  onSubmitted: _onSearchSubmitted,
+                ),
+    );
   }
 
   Future<void> _checkMyRequests() async {
@@ -149,6 +188,12 @@ class _RequestsScreenState extends State<RequestsScreen> {
   void dispose() {
     if (_provider.onPagePrefetched == _warmPosters) {
       _provider.onPagePrefetched = null;
+    }
+    final published = HeaderPageSearches.instance.of(ShellTabs.requests);
+    if (published != null &&
+        (identical(published.controller, _searchController) ||
+            identical(published.controller, _mineSearchController))) {
+      HeaderPageSearches.instance.set(ShellTabs.requests, null);
     }
     _searchDebounce?.cancel();
     _filtersDebounce?.cancel();
@@ -275,6 +320,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
   void _showView(RequestsView view) {
     setState(() => _view = view);
+    _publishHeaderSearch();
     // De retour au catalogue, le bandeau relit ce qui a bougé entre-temps.
     if (view == RequestsView.discover) unawaited(_provider.refreshMine());
   }
@@ -285,7 +331,9 @@ class _RequestsScreenState extends State<RequestsScreen> {
     if (mounted) unawaited(_provider.refreshMine());
   }
 
-  /// L'en-tête des deux vues : la recherche y est celle de la vue montrée.
+  /// L'en-tête des deux vues : la recherche y est celle de la vue montrée,
+  /// sauf sur le bureau, où elle passe dans l'en-tête de la coquille
+  /// ([_searchInShellHeader]).
   Widget _buildHeader(MediaRequestsProvider provider,
           {bool showTitle = true}) =>
       RequestsHeader(
@@ -298,14 +346,16 @@ class _RequestsScreenState extends State<RequestsScreen> {
         onViewChanged: _showView,
         showViews: _hasMyRequests,
         inFlight: provider.inFlight.length,
-        search: _view == RequestsView.mine
-            ? RequestSearchField(
-                key: const ValueKey('mine-search'),
-                controller: _mineSearchController,
-                hint: tr('Rechercher dans les demandes…'),
-                onChanged: () => setState(() {}),
-              )
-            : _buildSearchField(),
+        search: _searchInShellHeader
+            ? null
+            : _view == RequestsView.mine
+                ? RequestSearchField(
+                    key: const ValueKey('mine-search'),
+                    controller: _mineSearchController,
+                    hint: tr('Rechercher dans les demandes…'),
+                    onChanged: () => setState(() {}),
+                  )
+                : _buildSearchField(),
       );
 
   /// Tout ce qui restreint la grille sur une barre : le type, les capsules
@@ -381,15 +431,19 @@ class _RequestsScreenState extends State<RequestsScreen> {
   Widget _buildSearchField() => RequestSearchField(
         controller: _searchController,
         hint: tr('Rechercher un film ou une série…'),
-        onChanged: () {
-          setState(() {});
-          _scheduleSearch();
-        },
-        onSubmitted: () {
-          _searchDebounce?.cancel();
-          _runSearch();
-        },
+        onChanged: _onSearchChanged,
+        onSubmitted: _onSearchSubmitted,
       );
+
+  void _onSearchChanged() {
+    setState(() {});
+    _scheduleSearch();
+  }
+
+  void _onSearchSubmitted() {
+    _searchDebounce?.cancel();
+    _runSearch();
+  }
 
   @override
   Widget build(BuildContext context) {

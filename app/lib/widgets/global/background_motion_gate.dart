@@ -80,7 +80,10 @@ class _BackgroundMotionGateState extends State<BackgroundMotionGate> {
 
   @override
   Widget build(BuildContext context) => MouseRegion(
-        opaque: false,
+        // Translucide, pas `opaque: false`, qui cacherait chaque clic à la
+        // surface des régions de toucher au-dessus : aucun champ ne perdrait
+        // le focus en cliquant ailleurs (voir CaptionBarPeek).
+        hitTestBehavior: HitTestBehavior.translucent,
         onEnter: (_) => _pointerInside.value = true,
         onExit: (_) => _pointerInside.value = false,
         child: _MotionFrozen(
