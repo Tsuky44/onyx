@@ -27,7 +27,7 @@ var childReviewed = map[string]string{
 	"SetMyAvatar": ownData, "UploadMyAvatarPhoto": ownData, "GetUserAvatar": noTitle,
 	"RenameMe": ownData, "SetProfilePin": ownData, "VerifyProfilePin": ownData,
 	"GetPlaybackPreferences": ownData, "UpdatePlaybackPreferences": ownData,
-	"ListAccountLinks": ownData, "CreateAccountLink": ownData, "CreateLinkCode": ownData, "DeleteAccountLink": ownData,
+	"GetMyScreenTime": ownData, "ListAccountLinks": ownData, "CreateAccountLink": ownData, "CreateLinkCode": ownData, "DeleteAccountLink": ownData,
 	"ListSuggestedPeerServers": noTitle,
 	"GetEmbyLink":              ownData, "LinkEmby": ownData, "UnlinkEmby": ownData, "SyncEmbyNow": ownData,
 

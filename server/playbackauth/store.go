@@ -158,6 +158,22 @@ func (s *Store) Revoke(token string, userID int) {
 	}
 }
 
+// RevokePlayback retire à un compte tout ce qui lit en ce moment, diffusions
+// comprises ; ses téléchargements continuent.
+func (s *Store) RevokePlayback(userID int) {
+	if userID <= 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, ticket := range s.tickets {
+		if ticket.UserID == userID && ticket.ttl != DownloadTTL {
+			delete(s.tickets, key)
+			s.generation.Add(1)
+		}
+	}
+}
+
 // IsLive is for the HLS reaper: it never prolongs user activity and requires no
 // raw secret to be retained with a transcoder session.
 func (s *Store) IsLive(key [32]byte, mediaID int) bool {

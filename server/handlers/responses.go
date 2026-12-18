@@ -133,6 +133,9 @@ type playbackTicketResponse struct {
 	// AddedFor : les profils enfants à qui un parent a ajouté ce titre. Eux
 	// voient le fichier quel que soit MinAge.
 	AddedFor []int `json:"added_for,omitempty"`
+	// HiddenFor : ceux à qui un parent l'a caché. Eux ne voient pas le fichier,
+	// même s'il est de leur âge.
+	HiddenFor []int `json:"hidden_for,omitempty"`
 }
 
 type playbackTicketRenewal struct {

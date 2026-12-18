@@ -42,6 +42,7 @@
     "remote_control",
     "remote_state",
     "child_profiles",
-    "child_guardians"
+    "child_guardians",
+    "child_page"
   ]
 }

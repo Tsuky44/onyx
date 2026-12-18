@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"project-player/server/models"
@@ -98,6 +99,18 @@ func TestAParentPilotsTheDevicesOfTheirChild(t *testing.T) {
 	}
 	if code := send(mum, "mum-phone", `{"action":"pause"}`); code != http.StatusNoContent {
 		t.Errorf("pause par le parent : HTTP %d", code)
+	}
+
+	// Son temps écoulé, rien ne se lance plus, mais la pause passe encore.
+	noScreen := `{"days":[` + strings.Repeat(`{"minutes":0},`, 6) + `{"minutes":0}]}`
+	if code, body := call(SetChildScreenTime, http.MethodPut, "/", noScreen, idParams(world.child), mum); code != http.StatusOK {
+		t.Fatalf("SetChildScreenTime : HTTP %d %s", code, body)
+	}
+	if code := send(mum, "mum-phone", play); code != http.StatusLocked {
+		t.Errorf("lancer sans temps d'écran : HTTP %d, attendu 423", code)
+	}
+	if code := send(mum, "mum-phone", `{"action":"pause"}`); code != http.StatusNoContent {
+		t.Errorf("pause sans temps d'écran : HTTP %d", code)
 	}
 
 	// Ni le propriétaire, ni un parent retiré de la liste.

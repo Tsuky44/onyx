@@ -222,6 +222,8 @@ var en = map[string]string{
 	"Ce compte ne peut pas être parent":                                                            "This account can't be a parent",
 	"Ce titre est caché à ce profil enfant":                                                        "This title is hidden from this child profile",
 	"Profil enfant introuvable":                                                                    "Child profile not found",
+	"Le temps d'écran de ce profil est écoulé":                                                     "This profile's screen time is up",
+	"Réglages du temps d'écran invalides":                                                          "Invalid screen time settings",
 	"Média introuvable dans Onyx":                                                                  "Media not found in Onyx",
 	"Média introuvable ou sans fichier":                                                            "Media not found or has no file",
 	"Média introuvable sur TMDB":                                                                   "Media not found on TMDB",

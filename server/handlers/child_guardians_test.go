@@ -85,6 +85,18 @@ func TestAParentAddsASeriesToTheirChild(t *testing.T) {
 	if len(playing.AddedFor) != 0 {
 		t.Errorf("une lecture n'a pas à nommer les enfants : %+v", playing)
 	}
+	// Caché au lieu d'ajouté, le fichier du foyer ne reste pas à l'enfant.
+	if code, _ := call(HideTitleForChild, http.MethodPut, "/", "", childParams(kidMovie, world.child), mum); code != http.StatusOK {
+		t.Fatalf("HideTitleForChild : HTTP %d", code)
+	}
+	_, raw := call(CreatePlaybackTicket, http.MethodPost, "/", fmt.Sprintf(`{"media_id":%d,"purpose":"download"}`, kidMovie), nil, world.parent)
+	var hidden playbackTicketResponse
+	if err := json.Unmarshal([]byte(raw), &hidden); err != nil || len(hidden.HiddenFor) != 1 || hidden.HiddenFor[0] != world.child || len(hidden.AddedFor) != 0 {
+		t.Errorf("ticket d'un titre caché = %s, %v", raw, err)
+	}
+	if code, _ := call(CreatePlaybackTicket, http.MethodPost, "/", fmt.Sprintf(`{"media_id":%d}`, kidMovie), nil, world.child); code != http.StatusNotFound {
+		t.Errorf("l'enfant lit un titre caché : HTTP %d", code)
+	}
 
 	if code, _ := call(RemoveTitleForChild, http.MethodDelete, "/", "", childParams(adultShow, world.child), mum); code != http.StatusOK {
 		t.Fatalf("RemoveTitleForChild : HTTP %d", code)

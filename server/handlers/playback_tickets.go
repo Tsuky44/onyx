@@ -39,9 +39,13 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	if !mediaVisible(w, userID, body.MediaID) {
 		return
 	}
+	// Télécharger n'est pas regarder : le fichier se prend à toute heure.
+	if body.Purpose != "download" && !screenTimeLeft(w, userID) {
+		return
+	}
 	issue := PlaybackTickets.Issue
 	var minAge *int
-	var addedFor []int
+	var addedFor, hiddenFor []int
 	switch body.Purpose {
 	case "download":
 		issue = PlaybackTickets.IssueDownload
@@ -53,7 +57,7 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 			minAge = age.Effective()
 		}
 		var err error
-		if addedFor, err = parental.AddedFor(body.MediaID); err != nil {
+		if addedFor, hiddenFor, err = parental.ChildrenMarking(body.MediaID); err != nil {
 			log.Printf("CreatePlaybackTicket: %v", err)
 		}
 	case "cast":
@@ -70,7 +74,7 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(playbackTicketResponse{
 		Ticket: token, ExpiresAt: ticket.ExpiresAt, RenewAfterSeconds: ticketRenewAfterSeconds,
-		MinAge: minAge, AddedFor: addedFor,
+		MinAge: minAge, AddedFor: addedFor, HiddenFor: hiddenFor,
 	})
 }
 

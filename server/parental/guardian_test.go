@@ -130,9 +130,13 @@ func TestAParentReadsWhyAChildSeesATitle(t *testing.T) {
 	if err := AddTitle(1, 2, 30); err != nil {
 		t.Fatal(err)
 	}
+	if err := HideTitle(1, 3, 10); err != nil {
+		t.Fatal(err)
+	}
 	age := func(n int) *int { return &n }
 	for mediaID, want := range map[int]TitleChildren{
 		32: {Age: age(18), Children: []ChildAccess{{ID: 3, Username: "cadet"}, {ID: 2, Username: "enfant", Added: true, Visible: true}}},
+		10: {Age: age(0), Children: []ChildAccess{{ID: 3, Username: "cadet", Hidden: true}, {ID: 2, Username: "enfant", Visible: true}}},
 		20: {Age: age(0), Children: []ChildAccess{{ID: 3, Username: "cadet", Visible: true}, {ID: 2, Username: "enfant", Visible: true}}},
 		12: {Children: []ChildAccess{{ID: 3, Username: "cadet"}, {ID: 2, Username: "enfant"}}},
 	} {
@@ -145,11 +149,77 @@ func TestAParentReadsWhyAChildSeesATitle(t *testing.T) {
 		t.Errorf("sans enfant : %+v, %v", got, err)
 	}
 
-	if ids, err := AddedFor(32); err != nil || !reflect.DeepEqual(ids, []int{2}) {
-		t.Errorf("AddedFor(épisode) = %v, %v", ids, err)
+	for mediaID, want := range map[int][2][]int{32: {{2}, nil}, 10: {nil, {3}}, 20: {nil, nil}} {
+		added, hidden, err := ChildrenMarking(mediaID)
+		if err != nil || !reflect.DeepEqual([2][]int{added, hidden}, want) {
+			t.Errorf("ChildrenMarking(%d) = %v, %v, %v, attendu %v", mediaID, added, hidden, err, want)
+		}
 	}
-	if ids, err := AddedFor(20); err != nil || ids != nil {
-		t.Errorf("AddedFor(titre de son âge) = %v, %v", ids, err)
+}
+
+// Cacher l'emporte sur l'âge, pour cet enfant seulement, avec les épisodes et
+// les autres versions. Ajouter puis cacher ne laisse que le dernier choix.
+func TestAParentHidesATitleOfTheirChildsAge(t *testing.T) {
+	seedFamily(t)
+	for _, id := range []int{10, 22} {
+		if err := HideTitle(1, 2, id); err != nil {
+			t.Fatalf("HideTitle(%d) : %v", id, err)
+		}
+	}
+	for _, id := range []int{10, 20, 21, 22} {
+		expectVisible(t, 2, id, false)
+		expectVisible(t, 3, id, true)
+	}
+	if titles, err := limitOf(t, 2).Titles(); err != nil || titles.Has(10) || titles.Has(20) {
+		t.Errorf("Titles = %+v, %v", titles, err)
+	}
+
+	for _, step := range []struct {
+		change  func(guardianID, childID, mediaID int) error
+		visible bool
+	}{{AddTitle, true}, {HideTitle, false}, {RemoveTitle, true}} {
+		if err := step.change(1, 2, 10); err != nil {
+			t.Fatal(err)
+		}
+		expectVisible(t, 2, 10, step.visible)
+	}
+	if err := HideTitle(4, 2, 10); !errors.Is(err, ErrNotGuardian) {
+		t.Errorf("caché par un tiers : %v", err)
+	}
+}
+
+// « Sélection seulement » : l'âge ne compte plus, seuls les ajouts se voient.
+func TestSelectionOnlyShowsNothingButTheAddedTitles(t *testing.T) {
+	seedFamily(t)
+	if err := AddTitle(1, 2, 30); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetChildView(1, 2, 10, true); err != nil {
+		t.Fatal(err)
+	}
+	expectVisible(t, 2, 32, true)
+	for _, id := range []int{10, 20, 22, 11} {
+		expectVisible(t, 2, id, false)
+	}
+	if got, err := ChildrenForTitle(1, 10); err != nil || got.Children[0].Visible || !got.Children[0].SelectionOnly {
+		t.Errorf("un titre de son âge hors de la sélection : %+v, %v", got, err)
+	}
+	if err := SetChildView(1, 2, 12, false); err != nil {
+		t.Fatal(err)
+	}
+	expectVisible(t, 2, 10, true)
+
+	for name, err := range map[string]error{
+		"par un tiers":          SetChildView(4, 2, 12, false),
+		"par l'enfant lui-même": SetChildView(2, 2, 17, false),
+	} {
+		if !errors.Is(err, ErrNotGuardian) {
+			t.Errorf("%s : %v", name, err)
+		}
+	}
+	// Rendre un compte ordinaire lui rendrait ses droits : pas un parent.
+	if err := SetChildView(1, 2, 0, false); !errors.Is(err, ErrBadAge) {
+		t.Errorf("âge 0 : %v", err)
 	}
 }
 

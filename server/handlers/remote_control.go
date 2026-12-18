@@ -250,7 +250,8 @@ func GetRemoteDevice(w http.ResponseWriter, r *http.Request, ps httprouter.Param
 
 // SendRemoteCommand dépose un ordre pour un appareil du compte ou d'un enfant
 // (POST /api/me/remote/devices/:id/commands). 403 : l'enfant ne peut pas voir
-// ce titre, et l'app propose de le lui ajouter.
+// ce titre, et l'app propose de le lui ajouter. 423 : son temps d'écran est
+// écoulé, et l'appareil refuserait de lire.
 func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	var body struct {
 		Action    string `json:"action"`
@@ -300,6 +301,9 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 			writeRemoteDeviceError(w, "SendRemoteCommand: child media", err)
 			return
 		}
+	}
+	if cmd.Action == remotecast.ActionPlay && !screenTimeLeft(w, device.owner) {
+		return
 	}
 	sender, _ := sessionClientSnapshot(sessionKey(bearerToken(r)))
 	cmd.From = sender.device

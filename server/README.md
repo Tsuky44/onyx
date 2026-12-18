@@ -520,12 +520,35 @@ d'un compte porte ses `guardians` et ses `children`, des listes de `{ "id", "use
   n'en laisse aucun (`manage_users`). `409` sur un compte qui n'est pas un profil enfant, `400` si un
   parent est lui-même un profil enfant ou n'existe pas.
 * `GET /api/media/:id/children` — ce que les enfants de l'appelant voient d'un film ou d'une série :
-  `{ "age": 16, "children": [{ "id", "username", "added", "visible" }] }`.
+  `{ "age": 16, "children": [{ "id", "username", "added", "hidden", "selection_only", "visible" }] }`.
 * `PUT /api/media/:id/children/:child` — ajoute le titre à l'enfant ; un épisode ajoute sa série.
-* `DELETE /api/media/:id/children/:child` — le lui reprend.
+* `PUT /api/media/:id/children/:child/hidden` — le lui cache, même s'il est de son âge.
+* `DELETE /api/media/:id/children/:child` — efface ce choix, ajouté ou caché : l'âge décide de
+  nouveau.
 
-Ces trois dernières routes ne demandent aucun droit : l'appelant doit être un parent de l'enfant,
+Ces quatre dernières routes ne demandent aucun droit : l'appelant doit être un parent de l'enfant,
 sinon `404`. La réponse est toujours la même forme.
+
+**La page de l'enfant** (ADR 2026-12-18-fytroz-la-page-de-l-enfant, capacité `child_page`) suit la
+même règle. Chaque route rend la page à jour : le profil, `screen_time`, `titles` (ajoutés ou cachés)
+et `history`.
+
+* `GET /api/me/children/:id` — la page.
+* `PUT /api/me/children/:id` — corps `{ "max_age": 10, "selection_only": false }`. Avec
+  `selection_only`, l'enfant ne voit que les titres ajoutés. `max_age` va de 1 à 17 : retirer le mode
+  enfant reste à `manage_users`.
+* `PUT /api/me/children/:id/screen-time` — corps `{ "week_minutes": 420, "days": [{ "minutes": 90,
+  "bedtime": "20:30" }, …] }`, sept jours à partir du lundi. `minutes` vaut `null` sans limite et 0
+  pour un jour sans écran ; `bedtime` est vide sans coucher.
+* `POST /api/me/children/:id/extra-time` — corps `{ "minutes": 30 }` : laisse l'enfant regarder encore
+  ce temps-là, quoi que disent les règles. Redonné, il s'ajoute ; 0 le reprend.
+* `GET /api/me/screen-time` — le temps d'écran du compte lui-même, que lit le lecteur de l'enfant :
+  `over` (`day`, `week`, `bedtime` ou vide), `remaining_seconds` (`null` sans limite), `resumes_at`…
+
+Une journée commence à 6 h, à l'heure du serveur (`TZ`). Le temps écoulé, les tickets de lecture et
+de diffusion répondent `423`, ceux en circulation sont retirés, et lancer un titre sur l'appareil de
+l'enfant répond `423` aussi. Les téléchargements continuent. Sur `/api/home`, un profil enfant reçoit
+aussi `added_for_you` : ce que ses parents ont ajouté depuis trente jours.
 
 #### 📣 Message aux utilisateurs (ADR-0069)
 
@@ -715,7 +738,7 @@ Authentifiées. On ne voit et on ne commande que les appareils de son compte (ca
 * `GET /api/me/remote/devices` : les autres appareils, `{"devices": [{"id", "name", "client", "reachable", "other_profile", "playing"}]}`. `reachable` : l'app y est ouverte. `other_profile` : joignable, mais l'appareil affiche une autre personne qui garde ce compte dans son carnet (sans `playing`). `playing` : ce qu'il lit, ou absent.
   Avec `?children=1`, la liste continue par les appareils des enfants dont le compte est un parent, qui portent alors `"child": {"id", "username"}` ; les routes ci-dessous les acceptent aussi (ADR 2026-12-18-fytroz-un-parent-pilote-les-appareils-de-son-enfant).
 * `GET /api/me/remote/devices/:id` : un seul appareil, pour la télécommande.
-* `POST /api/me/remote/devices/:id/commands` : `{"action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept"}`. Actions : `play` (`media_id`, `position_seconds`, `from_start`), `pause`, `resume`, `seek` (`position_seconds`), `stop` ; avec la capacité `remote_state` : `seek_by` (`delta_seconds`, ±600), `skip_intro`, `next_episode`, `previous_episode`, `set_audio` (`track`), `set_subtitle` (`track`, vide coupe), `answer` (`prompt` : `still_watching|language_gap|next_up`, `accept`). Les champs qu'une action n'utilise pas sont effacés. `204` ; `400` commande invalide ; `403` titre caché à l'enfant à qui est l'appareil ; `404` appareil ou média inconnu ; `409` app fermée.
+* `POST /api/me/remote/devices/:id/commands` : `{"action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept"}`. Actions : `play` (`media_id`, `position_seconds`, `from_start`), `pause`, `resume`, `seek` (`position_seconds`), `stop` ; avec la capacité `remote_state` : `seek_by` (`delta_seconds`, ±600), `skip_intro`, `next_episode`, `previous_episode`, `set_audio` (`track`), `set_subtitle` (`track`, vide coupe), `answer` (`prompt` : `still_watching|language_gap|next_up`, `accept`). Les champs qu'une action n'utilise pas sont effacés. `204` ; `400` commande invalide ; `403` titre caché à l'enfant à qui est l'appareil ; `423` son temps d'écran est écoulé ; `404` appareil ou média inconnu ; `409` app fermée.
 * `GET /api/me/remote/inbox?since=N&shown=0|1` : long-poll de 20 s de l'appareil visé, qui le rend joignable. `shown=0` : l'appareil écoute pour un compte de son carnet qu'il n'affiche pas (absent : il l'affiche). `{"commands": [{"seq", "action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept", "from", "media"}]}`.
 * `PUT /api/me/remote/state` (capacité `remote_state`) : l'appareil publie ce que son lecteur montre à ses télécommandes, à chaque changement. `{"playback": "idle|starting|playing|paused|buffering", "media": {"id", "title", "show_title", "season", "episode", "poster_url", "backdrop_url"}, "position_ms", "duration_ms", "rate", "skip_intro", "skip_recap" (le bouton saute le récap), "next_episode": {"id", "title"}, "previous_episode", "audio": [{"id", "label", "selected"}], "subtitles", "prompt", "prompt_seconds"}`. `204` ; `400` état invalide (32 Kio, 64 pistes, une choisie au plus).
 * `GET /api/me/remote/devices/:id/state?since=V` : long-poll de 20 s de l'état suivant, ou d'un changement de présence ; sans `since`, réponse immédiate. `{"version", "reachable", "other_profile", "age_ms", "state"}`. La position avance de `age_ms` à `rate`. `state` est absent si l'appareil n'a rien publié ou affiche une autre personne.

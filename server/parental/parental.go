@@ -12,8 +12,9 @@
 // fiche : une fiche corrigée à la main prend aussitôt l'âge du bon titre, ou
 // redevient inconnue, et deux versions d'un même film ont le même.
 //
-// Un titre qu'un parent a ajouté à l'enfant est visible quel que soit son âge
-// (guardian.go).
+// Un parent l'emporte sur l'âge, dans les deux sens : un titre ajouté se voit,
+// un titre caché ne se voit pas (guardian.go). Il peut aussi s'en tenir à ce
+// qu'il a ajouté (users.child_selection_only) : l'âge ne compte alors plus.
 //
 // Toute la règle est ici. Un handler demande la limite du compte (LimitOf) et
 // s'en sert de trois façons : And dans une requête SQL, Allows pour une fiche
@@ -41,7 +42,10 @@ const (
 var ErrNotFound = errors.New("parental: not found")
 
 // Limit est ce qu'un compte peut voir. La valeur zéro ne limite rien.
-type Limit struct{ userID, maxAge int }
+type Limit struct {
+	userID, maxAge int
+	selectionOnly  bool
+}
 
 // LimitOf lit la limite d'un compte. Le compte 0 est l'appel de MediaHub sans
 // compte (mediaHubCaller) : il n'est pas limité. Une erreur doit arrêter
@@ -50,15 +54,16 @@ func LimitOf(userID int) (Limit, error) {
 	if userID == 0 {
 		return Limit{}, nil
 	}
-	var maxAge int
-	err := database.DB.QueryRow(`SELECT child_max_age FROM users WHERE id = ?`, userID).Scan(&maxAge)
+	limit := Limit{userID: userID}
+	err := database.DB.QueryRow(`SELECT child_max_age, child_selection_only FROM users WHERE id = ?`, userID).
+		Scan(&limit.maxAge, &limit.selectionOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Limit{}, ErrNotFound
 	}
 	if err != nil {
 		return Limit{}, fmt.Errorf("load child limit of user %d: %w", userID, err)
 	}
-	return Limit{userID: userID, maxAge: maxAge}, nil
+	return limit, nil
 }
 
 // Restricted dit si le compte est un profil enfant.
@@ -76,7 +81,12 @@ func (l Limit) And(alias string) string {
 	if !l.Restricted() {
 		return ""
 	}
-	return fmt.Sprintf(` AND (%s <= %d OR %s)`, ageSQL(alias), l.maxAge, addedSQL(strconv.Itoa(l.userID), alias))
+	child := strconv.Itoa(l.userID)
+	if l.selectionOnly {
+		return ` AND ` + addedSQL(child, alias)
+	}
+	return fmt.Sprintf(` AND ((%s <= %d AND NOT %s) OR %s)`,
+		ageSQL(alias), l.maxAge, hiddenSQL(child, alias), addedSQL(child, alias))
 }
 
 func ageSQL(alias string) string {

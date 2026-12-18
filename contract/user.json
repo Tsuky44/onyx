@@ -25,6 +25,7 @@
   "created_at": "2026-01-02T03:04:05Z",
   "profile_locked": true,
   "child_max_age": 2,
+  "child_selection_only": true,
   "guardians": [
     {
       "id": 3,

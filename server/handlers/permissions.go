@@ -21,7 +21,7 @@ const userColumns = `id, username, is_owner,
 	perm_manage_settings, perm_manage_library, perm_manage_users,
 	perm_delete_media, perm_invite_users, perm_request_media, perm_share_media,
 	invite_grants, totp_secret <> '', avatar,
-	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> '', child_max_age,
+	COALESCE(CAST(created_at AS TEXT), ''), profile_pin <> '', child_max_age, child_selection_only,
 	(SELECT json_group_array(json_object('id', parent.id, 'username', parent.username))
 	   FROM child_guardians g JOIN users parent ON parent.id = g.guardian_id AND parent.child_max_age = 0
 	  WHERE g.child_id = users.id AND users.child_max_age > 0),
@@ -43,7 +43,7 @@ func scanUser(row rowScanner) (models.User, error) {
 		&u.Permissions.DeleteMedia, &u.Permissions.InviteUsers, &u.Permissions.RequestMedia,
 		&u.Permissions.ShareMedia,
 		&grants, &u.OTPEnabled, &u.Avatar,
-		&created, &u.ProfileLocked, &u.ChildMaxAge, &guardians, &children,
+		&created, &u.ProfileLocked, &u.ChildMaxAge, &u.ChildSelectionOnly, &guardians, &children,
 	)
 	if err != nil {
 		return models.User{}, err

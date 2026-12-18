@@ -5,6 +5,8 @@
       "id": 2,
       "username": "username-value",
       "added": true,
+      "hidden": true,
+      "selection_only": true,
       "visible": true
     }
   ]

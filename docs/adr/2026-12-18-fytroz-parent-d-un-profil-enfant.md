@@ -10,7 +10,8 @@
   `screens/settings/widgets/guardians_dialog.dart`, `screens/library/child_title_items.dart`,
   `models/title_children.dart`, `models/user.dart` et `models/offline_download.dart`.
 - **Prolonge** l'ADR 2026-12-18-fytroz-profil-enfant. **Prolongé par** l'ADR
-  2026-12-18-fytroz-un-parent-pilote-les-appareils-de-son-enfant.
+  2026-12-18-fytroz-un-parent-pilote-les-appareils-de-son-enfant et par l'ADR
+  2026-12-18-fytroz-la-page-de-l-enfant.
 
 ## Contexte
 

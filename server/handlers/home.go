@@ -91,6 +91,13 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 		return
 	}
 
+	addedForYou, err := recentlyAddedFor(userID, child)
+	if err != nil {
+		log.Printf("Home error: failed to list titles added by parents: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
+
 	lang := languageOf(r)
 	lang.itemList(continueWatching)
 	var rows []*models.Media
@@ -103,6 +110,9 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 			rows = append(rows, &list[i])
 		}
 	}
+	for i := range addedForYou {
+		rows = append(rows, &addedForYou[i].Media)
+	}
 	lang.media(rows...)
 
 	// Respond
@@ -113,6 +123,7 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 		DiscoveryMovies:  discoveryMovies,
 		DiscoveryShows:   discoveryShows,
 		Libraries:        libraryRows,
+		AddedForYou:      addedForYou,
 	})
 }
 

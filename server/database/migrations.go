@@ -1166,6 +1166,25 @@ var migrations = []migration{
 			`CREATE UNIQUE INDEX IF NOT EXISTS idx_child_titles_media ON child_titles(media_id, child_id) WHERE media_id IS NOT NULL;`,
 		},
 	},
+	{
+		id:   47,
+		name: "child page: hidden titles, selection only, screen time",
+		// Voir l'ADR 2026-12-18-fytroz-la-page-de-l-enfant. Un titre caché est
+		// une ligne de child_titles avec hidden = 1 : un titre est ajouté ou
+		// caché, jamais les deux, et les index uniques le garantissent déjà.
+		// rules est le JSON de parental.ScreenRules, lu et écrit d'un bloc ;
+		// free_until, en secondes Unix, la fin du temps accordé en plus.
+		stmts: []string{
+			`ALTER TABLE child_titles ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;`,
+			`ALTER TABLE users ADD COLUMN child_selection_only INTEGER NOT NULL DEFAULT 0;`,
+			`CREATE TABLE IF NOT EXISTS child_screen_time (
+				child_id INTEGER PRIMARY KEY,
+				rules TEXT NOT NULL DEFAULT '{}',
+				free_until INTEGER NOT NULL DEFAULT 0,
+				FOREIGN KEY (child_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

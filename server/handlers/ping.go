@@ -151,6 +151,11 @@ const (
 	// profil enfant a des parents, qui lui ajoutent des titres (ADR
 	// 2026-12-18-fytroz-parent-d-un-profil-enfant).
 	CapabilityChildGuardians = "child_guardians"
+	// /api/me/children/:id, GET /api/me/screen-time et
+	// PUT /api/media/:id/children/:child/hidden existent : un parent gère son
+	// enfant depuis une page, avec son temps d'écran (ADR
+	// 2026-12-18-fytroz-la-page-de-l-enfant).
+	CapabilityChildPage = "child_page"
 )
 
 type pingResponse struct {
@@ -209,6 +214,7 @@ func pingPayload() pingResponse {
 			CapabilityRemoteState,
 			CapabilityChildProfiles,
 			CapabilityChildGuardians,
+			CapabilityChildPage,
 		},
 	}
 }

@@ -572,6 +572,14 @@ func main() {
 	router.GET("/api/media/:id/children", handlers.RefuseChild(handlers.GetTitleChildren))
 	router.PUT("/api/media/:id/children/:child", handlers.RefuseChild(handlers.AddTitleForChild))
 	router.DELETE("/api/media/:id/children/:child", handlers.RefuseChild(handlers.RemoveTitleForChild))
+	router.PUT("/api/media/:id/children/:child/hidden", handlers.RefuseChild(handlers.HideTitleForChild))
+	// La page de l'enfant chez son parent, même règle ; et le temps d'écran que
+	// l'enfant lit pour lui-même.
+	router.GET("/api/me/children/:id", handlers.RefuseChild(handlers.GetChildPage))
+	router.PUT("/api/me/children/:id", handlers.RefuseChild(handlers.SetChildView))
+	router.PUT("/api/me/children/:id/screen-time", handlers.RefuseChild(handlers.SetChildScreenTime))
+	router.POST("/api/me/children/:id/extra-time", handlers.RefuseChild(handlers.GiveChildTime))
+	router.GET("/api/me/screen-time", handlers.RequireAuth(handlers.GetMyScreenTime))
 	router.POST("/api/indexer/subtitles/extract", handlers.RequirePermission(models.PermManageLibrary, handlers.TriggerSubtitleExtract))
 	// Scan status is read-only progress, shown wherever a scan can be watched.
 	router.GET("/api/indexer/status", handlers.RequireAuth(handlers.GetScanStatus))

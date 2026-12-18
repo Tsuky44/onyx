@@ -281,6 +281,8 @@ func TestAPIContract(t *testing.T) {
 		"user":                  filled[models.User](),
 		"title_age":             filled[parental.TitleAge](),
 		"title_children":        filled[parental.TitleChildren](),
+		"child_page":            filled[childPage](),
+		"screen_time":           filled[parental.ScreenTime](),
 		"playback_ticket":       filled[playbackTicketResponse](),
 	}
 

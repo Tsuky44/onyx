@@ -5,5 +5,8 @@
   "min_age": 2,
   "added_for": [
     3
+  ],
+  "hidden_for": [
+    4
   ]
 }

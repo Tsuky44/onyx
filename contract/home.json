@@ -343,5 +343,66 @@
         }
       ]
     }
+  ],
+  "added_for_you": [
+    {
+      "media": {
+        "versions": [
+          {
+            "id": 143,
+            "type": "episode",
+            "title": "title-value",
+            "file_path": "file_path-value",
+            "parent_id": 145,
+            "poster_url": "poster_url-value",
+            "overview": "overview-value",
+            "release_date": "2020-01-02",
+            "tmdb_id": 146,
+            "season_number": 147,
+            "episode_number": 148,
+            "imdb_id": "imdb_id-value",
+            "intro_start": 149,
+            "intro_end": 150,
+            "outro_start": 151,
+            "outro_end": 152,
+            "created_at": "2026-01-02T03:04:05Z",
+            "animation": true,
+            "current_position_seconds": 153,
+            "duration": 154,
+            "is_finished": true,
+            "show_title": "show_title-value",
+            "show_poster_url": "show_poster_url-value",
+            "show_id": 155,
+            "episode_title": "episode_title-value",
+            "updated_at": "2026-01-02T03:04:05Z",
+            "has_new_episode": true,
+            "label": "label-value"
+          }
+        ],
+        "id": 156,
+        "type": "episode",
+        "title": "title-value",
+        "file_path": "file_path-value",
+        "duration": 157,
+        "parent_id": 158,
+        "poster_url": "poster_url-value",
+        "overview": "overview-value",
+        "release_date": "2020-01-02",
+        "tmdb_id": 159,
+        "season_number": 160,
+        "episode_number": 161,
+        "imdb_id": "imdb_id-value",
+        "intro_start": 162,
+        "intro_end": 163,
+        "outro_start": 164,
+        "outro_end": 165,
+        "created_at": "2026-01-02T03:04:05Z",
+        "animation": true
+      },
+      "hidden": true,
+      "by": "by-value",
+      "at": "2026-01-02T03:04:05Z",
+      "age": 166
+    }
   ]
 }

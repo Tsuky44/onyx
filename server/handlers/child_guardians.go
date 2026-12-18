@@ -63,8 +63,16 @@ func AddTitleForChild(w http.ResponseWriter, _ *http.Request, ps httprouter.Para
 	changeTitleForChild(w, ps, userID, parental.AddTitle)
 }
 
-// RemoveTitleForChild reprend un titre ajouté
-// (DELETE /api/media/:id/children/:child).
+// HideTitleForChild cache un film ou une série à l'enfant, même s'il est de son
+// âge (PUT /api/media/:id/children/:child/hidden). Une route à part plutôt
+// qu'un champ de l'ajout : un serveur plus ancien ignorerait le champ, et
+// ouvrirait le titre qu'on voulait cacher.
+func HideTitleForChild(w http.ResponseWriter, _ *http.Request, ps httprouter.Params, userID int) {
+	changeTitleForChild(w, ps, userID, parental.HideTitle)
+}
+
+// RemoveTitleForChild efface ce choix, dans un sens comme dans l'autre : l'âge
+// du titre décide de nouveau (DELETE /api/media/:id/children/:child).
 func RemoveTitleForChild(w http.ResponseWriter, _ *http.Request, ps httprouter.Params, userID int) {
 	changeTitleForChild(w, ps, userID, parental.RemoveTitle)
 }
@@ -81,15 +89,19 @@ func changeTitleForChild(w http.ResponseWriter, ps httprouter.Params, userID int
 	}
 	if err := change(userID, childID, mediaID); err != nil {
 		if errors.Is(err, parental.ErrNotGuardian) {
-			// Comme un compte qui n'existe pas : la réponse ne dit pas lesquels
-			// sont des profils enfants.
-			writeJSONError(w, http.StatusNotFound, "Profil enfant introuvable")
+			writeNotGuardian(w)
 			return
 		}
 		writeTitleAgeError(w, err)
 		return
 	}
 	writeTitleChildren(w, userID, mediaID)
+}
+
+// writeNotGuardian répond comme pour un compte qui n'existe pas : on n'apprend
+// pas ainsi lesquels sont des profils enfants.
+func writeNotGuardian(w http.ResponseWriter) {
+	writeJSONError(w, http.StatusNotFound, "Profil enfant introuvable")
 }
 
 func writeTitleChildren(w http.ResponseWriter, userID, mediaID int) {
