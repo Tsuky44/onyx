@@ -176,6 +176,14 @@ func (c Client) failure(op string, status int, header http.Header, body []byte) 
 		f.Kind = ErrTimeout
 	case status >= 500:
 		f.Kind = ErrDown
+	// Un service sans clé choisit seul son modèle : s'il ne le trouve plus,
+	// c'est sa panne, pas un réglage. Le 2026-12-17, Pollinations rendait
+	// 400 « Invalid model or alias: "openai/gpt-6-luna:classic" » à toute
+	// demande, même minuscule, même avec le modèle de sa propre liste
+	// (openai-fast) : en panne, il se repose au lieu de recevoir chaque
+	// demande.
+	case c.Provider.keyless && modelMissing(lower):
+		f.Kind = ErrDown
 	case c.Provider.keyless:
 		// Ni clé ni modèle à revoir : la demande elle-même est refusée.
 		f.Kind = ErrRejected
