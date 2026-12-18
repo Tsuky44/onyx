@@ -5,8 +5,14 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 
 /// Le réseau des lecteurs ExoPlayer : un seul client OkHttp pour tout le
 /// processus.
@@ -44,4 +50,24 @@ internal object PlayerHttp {
     /// (`file://` d'un téléchargement, `content://`) comme avant.
     fun dataSourceFactory(context: Context): DataSource.Factory =
         DefaultDataSource.Factory(context, httpFactory())
+
+    /// Ouvre la connexion vers le serveur de [url] sans rien attendre : la
+    /// requête part sur un fil d'OkHttp, sa réponse est jetée, et la
+    /// connexion reste dans le pool pour la première plage du film. Faux si
+    /// [url] n'est pas une adresse HTTP(S), et rien n'est envoyé.
+    fun warmUp(url: String): Boolean {
+        val target = url.toHttpUrlOrNull() ?: return false
+        client.newCall(Request.Builder().url(target).build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                // Rien à rattraper : ExoPlayer ouvrira sa propre connexion,
+                // comme avant ce préchauffage.
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                // Lue jusqu'au bout et fermée : la connexion retourne au pool.
+                response.use { it.body?.bytes() }
+            }
+        })
+        return true
+    }
 }

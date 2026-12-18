@@ -1111,6 +1111,29 @@ class OnyxPlayerApi {
     return pigeonVar_replyValue! as OnyxDeviceCapabilities;
   }
 
+  /// Ouvre dès maintenant la connexion du réseau des lecteurs vers le serveur
+  /// de [url], par une requête dont la réponse est jetée. Appelé pendant que
+  /// le ticket de lecture fait son aller-retour : la première plage du film
+  /// trouve la connexion (HTTP/2, TLS compris) déjà dans le pool. Ne rend
+  /// rien, n'échoue jamais : sans elle, ExoPlayer ouvre la sienne.
+  Future<void> warmUp(String url) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_android.OnyxPlayerApi.warmUp$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[url]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// L'état à cet instant. Les changements arrivent par le flux d'événements ;
   /// ceci sert à s'amorcer sans attendre le premier.
   Future<OnyxPlayerStatus> status(int playerId) async {

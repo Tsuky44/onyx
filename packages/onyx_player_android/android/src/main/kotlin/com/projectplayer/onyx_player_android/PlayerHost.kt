@@ -868,6 +868,9 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
     override fun applyTuning(playerId: Long, tuning: OnyxLoadTuning) {
         players[playerId]?.applyTuning(tuning)
     }
+    override fun warmUp(url: String) {
+        PlayerHttp.warmUp(url)
+    }
 
     override fun status(playerId: Long): OnyxPlayerStatus =
         players[playerId]?.status() ?: OnyxPlayerStatus(

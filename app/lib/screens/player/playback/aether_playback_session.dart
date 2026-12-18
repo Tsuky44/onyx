@@ -434,6 +434,10 @@ class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
     _durations.add(total);
   }
 
+  /// Le réseau de ce moteur n'a pas de connexion à préparer à part.
+  @override
+  Future<void> warmConnection(String origin) async {}
+
   @override
   Future<void> onPictureLive() async {}
 

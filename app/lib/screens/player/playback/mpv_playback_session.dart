@@ -704,6 +704,10 @@ class MpvPlaybackSession implements PlaybackSession {
   /// Un seul échange de décodeur par lecture.
   bool _softwareDecodeHandled = false;
 
+  /// Le réseau de ce moteur n'a pas de connexion à préparer à part.
+  @override
+  Future<void> warmConnection(String origin) async {}
+
   @override
   Future<void> onPictureLive() async {
     if (!AppPlatform.isWeb) {

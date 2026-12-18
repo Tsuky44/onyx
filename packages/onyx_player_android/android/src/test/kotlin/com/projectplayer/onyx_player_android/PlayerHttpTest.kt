@@ -3,6 +3,7 @@ package com.projectplayer.onyx_player_android
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -19,6 +20,12 @@ class PlayerHttpTest {
     @Test
     fun `le HTTP des lecteurs passe par OkHttp`() {
         assertTrue(PlayerHttp.httpFactory().createDataSource() is OkHttpDataSource)
+    }
+
+    @Test
+    fun `une adresse qui n'est pas du HTTP ne part pas et ne fait rien tomber`() {
+        assertFalse(PlayerHttp.warmUp("pas une adresse"))
+        assertFalse(PlayerHttp.warmUp("file:///sdcard/film.mkv"))
     }
 
     @Test

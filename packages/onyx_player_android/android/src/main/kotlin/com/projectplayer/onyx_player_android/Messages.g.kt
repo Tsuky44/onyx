@@ -912,6 +912,14 @@ interface OnyxPlayerApi {
    */
   fun deviceCapabilities(): OnyxDeviceCapabilities
   /**
+   * Ouvre dès maintenant la connexion du réseau des lecteurs vers le serveur
+   * de [url], par une requête dont la réponse est jetée. Appelé pendant que
+   * le ticket de lecture fait son aller-retour : la première plage du film
+   * trouve la connexion (HTTP/2, TLS compris) déjà dans le pool. Ne rend
+   * rien, n'échoue jamais : sans elle, ExoPlayer ouvre la sienne.
+   */
+  fun warmUp(url: String)
+  /**
    * L'état à cet instant. Les changements arrivent par le flux d'événements ;
    * ceci sert à s'amorcer sans attendre le premier.
    */
@@ -1253,6 +1261,24 @@ interface OnyxPlayerApi {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
               listOf(api.deviceCapabilities())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.onyx_player_android.OnyxPlayerApi.warmUp$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urlArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              api.warmUp(urlArg)
+              listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

@@ -49,6 +49,10 @@ class OnyxPlayer {
   static Future<OnyxDeviceCapabilities> deviceCapabilities() =>
       OnyxPlayerApi().deviceCapabilities();
 
+  /// Ouvre la connexion des lecteurs vers le serveur de [url] avant d'en avoir
+  /// besoin (voir `warmUp` dans `pigeons/messages.dart`).
+  static Future<void> warmUp(String url) => OnyxPlayerApi().warmUp(url);
+
   /// Crée le lecteur natif. Rien n'est chargé tant qu'[open] n'est pas appelé.
   static Future<OnyxPlayer> create() async {
     final api = OnyxPlayerApi();

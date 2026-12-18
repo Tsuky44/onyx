@@ -37,6 +37,19 @@ extension PlayerControllerStartup on PlayerController {
     // L'échec est relu à l'`await` plus bas ; sans ceci, une sortie anticipée
     // (moteur qui échoue, écran fermé) le laisserait remonter sans preneur.
     accessFuture?.ignore();
+    // La connexion du moteur vers le serveur s'ouvre pendant le ticket, pas
+    // après lui (voir [PlaybackSession.warmConnection]).
+    if (_localFilePath == null) {
+      // `Future.sync` : une erreur levée avant même le premier `await` du
+      // moteur rejoint le `catchError` au lieu d'interrompre l'ouverture.
+      unawaited(Future.sync(() => session.warmConnection(apiClient.baseUrl))
+          .catchError((Object e) {
+        // Sans préchauffage, le moteur ouvre sa connexion à l'ouverture,
+        // comme avant : rien à montrer pour si peu.
+        debugPrint('Player: préchauffage réseau non fait: '
+            '${redactPlaybackDiagnostic(e)}');
+      }));
+    }
     // La liste des pistes part avec le ticket au lieu d'attendre l'ouverture :
     // elle revient d'ordinaire avec lui, et c'est elle qui dit si la puce
     // décode l'image de ce fichier (voir [PlayerControllerDirectPlayGate]).

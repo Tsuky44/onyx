@@ -480,6 +480,13 @@ class ExoPlaybackSession implements PlaybackSession {
     );
   }
 
+  /// Une requête jetée vers `/api/ping`, la moins chère du serveur : la
+  /// connexion qu'elle ouvre sert ensuite à la première plage du film (voir
+  /// `PlayerHttp.warmUp` côté natif).
+  @override
+  Future<void> warmConnection(String origin) =>
+      OnyxPlayer.warmUp('$origin/api/ping');
+
   @override
   Future<void> onPictureLive() async {
     // Rien à rattraper : le décodeur matériel est le seul chemin.

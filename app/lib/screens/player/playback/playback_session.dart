@@ -405,6 +405,13 @@ abstract interface class PlaybackSession {
   /// 4K, donne deux images par seconde.
   Future<void> onPictureLive();
 
+  /// Le serveur d'où viendra le flux, connu avant le ticket de lecture. Un
+  /// moteur qui tient son propre réseau (ExoPlayer) y ouvre sa connexion
+  /// pendant l'aller-retour du ticket, au lieu de la négocier ensuite devant
+  /// la première image. Les autres n'ont rien à faire. N'échoue pas pour si
+  /// peu : l'appelant ne l'attend pas.
+  Future<void> warmConnection(String origin);
+
   /// L'image de ce média n'est juste qu'avec la couche RPU du Dolby Vision —
   /// un profil 5 (ADR-0060). Le moteur qui a deux façons de dessiner passe sur
   /// celle qui l'applique ; les autres n'ont rien à faire.

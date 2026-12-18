@@ -358,6 +358,13 @@ abstract class OnyxPlayerApi {
   /// au lieu d'un ré-encodage stéréo par défaut.
   OnyxDeviceCapabilities deviceCapabilities();
 
+  /// Ouvre dès maintenant la connexion du réseau des lecteurs vers le serveur
+  /// de [url], par une requête dont la réponse est jetée. Appelé pendant que
+  /// le ticket de lecture fait son aller-retour : la première plage du film
+  /// trouve la connexion (HTTP/2, TLS compris) déjà dans le pool. Ne rend
+  /// rien, n'échoue jamais : sans elle, ExoPlayer ouvre la sienne.
+  void warmUp(String url);
+
   /// L'état à cet instant. Les changements arrivent par le flux d'événements ;
   /// ceci sert à s'amorcer sans attendre le premier.
   OnyxPlayerStatus status(int playerId);
