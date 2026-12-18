@@ -92,6 +92,13 @@ dependencies {
     // HLS, ce que couvre `exoplayer-hls`.
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
+    // OkHttp plutôt que le HttpURLConnection de `DefaultHttpDataSource`, qui
+    // ferme sa connexion à chaque saut dans le fichier (en-tête, index, point
+    // de reprise) : une négociation TCP + TLS de plus à chaque fois. Un client
+    // OkHttp partagé garde son pool, et parle HTTP/2 au reverse proxy : les
+    // sauts deviennent des flux sur la même connexion. Voir
+    // [PlayerHttp] et l'ADR 2026-12-18-tsuky-exoplayer-sur-okhttp.
+    implementation("androidx.media3:media3-datasource-okhttp:$media3Version")
     // Un décodeur audio FFmpeg pour ExoPlayer, qui n'a sinon que MediaCodec :
     // sans lui, TrueHD, DTS et (E-)AC-3 sont muets sur tout appareil qui n'a ni
     // décodeur matériel ni passthrough vers un ampli. La version suit media3

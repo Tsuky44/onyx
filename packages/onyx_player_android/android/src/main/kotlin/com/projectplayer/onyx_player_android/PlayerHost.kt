@@ -287,8 +287,12 @@ internal class PlayerInstance(
             // La fabrique par défaut, à un détail près : un MKV abîmé se
             // recale au cluster suivant au lieu d'être déclaré illisible
             // (voir [MatroskaResyncExtractor]). Le HLS n'est pas concerné.
+            // Le réseau passe par le client OkHttp partagé (voir [PlayerHttp]).
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(context, ResyncingExtractorsFactory()),
+                DefaultMediaSourceFactory(
+                    PlayerHttp.dataSourceFactory(context),
+                    ResyncingExtractorsFactory(),
+                ),
             )
             .build()
         created.addListener(listener)
