@@ -55,6 +55,17 @@ extension PlayerControllerStartup on PlayerController {
     // décode l'image de ce fichier (voir [PlayerControllerDirectPlayGate]).
     final tracksFuture = _loadTracks(apiClient, media.id);
     tracksFuture.ignore();
+    // Sans choix transmis par l'épisode qu'on quitte, c'est celui que le
+    // compte a retenu pour la série (ADR-0044). La demande part avec le
+    // ticket : partie après `prepare` et le réglage du moteur, qui construit
+    // maintenant ExoPlayer, sa fenêtre de 700 ms commençait en retard et
+    // l'ouverture l'attendait au-delà du ticket.
+    _seriesMemory = SeriesTrackMemory.forMedia(apiClient, media);
+    final seriesChoice = inheritedPreferences == null
+        ? _seriesMemory?.load(cacheFirst: _localFilePath != null)
+        : null;
+    // Relue à l'`await` plus bas, comme le ticket.
+    seriesChoice?.ignore();
     // Un moteur repris au vestiaire peut encore décharger le film précédent.
     // Ouvrir par-dessus est ce qui laissait une lecture derrière un indicateur
     // qui ne s'arrêtait jamais.
@@ -197,9 +208,6 @@ extension PlayerControllerStartup on PlayerController {
     _onTracksChanged = onTracksChanged;
     _onFailure = onFailure;
 
-    // Sans choix transmis par l'épisode qu'on quitte, c'est celui que le
-    // compte a retenu pour la série (ADR-0044). La demande part ici pour
-    // courir pendant celle du ticket, et se lit juste après.
     // Le volume de l'épisode qu'on quitte, posé avant l'ouverture : le moteur
     // est neuf et partirait à 100 %, le temps d'un éclat de son.
     final carriedVolume = inheritedPreferences?.volume;
@@ -208,11 +216,6 @@ extension PlayerControllerStartup on PlayerController {
         debugPrint('Player: volume hérité non appliqué: $e');
       }));
     }
-
-    _seriesMemory = SeriesTrackMemory.forMedia(apiClient, media);
-    final seriesChoice = inheritedPreferences == null
-        ? _seriesMemory?.load(cacheFirst: _localFilePath != null)
-        : null;
 
     // La séance s'ouvre ici, avant tout ce qui peut encore échouer : l'accès au
     // flux, l'ouverture du conteneur, le repli en transcodage.
