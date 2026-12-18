@@ -694,6 +694,7 @@ class _MainShellState extends State<MainShell> {
                         canUseLists: canUseLists,
                         canRequestMedia: canRequest,
                         nodeFor: _tabNode,
+                        pageOpen: _pageOpen,
                       ),
               ),
             ),

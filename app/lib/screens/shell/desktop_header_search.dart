@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +22,7 @@ import '../search/desktop/desktop_search_hotkey.dart';
 import '../search/desktop/desktop_search_route.dart';
 import '../search/desktop/desktop_search_sheet.dart';
 import '../search/recent_searches.dart';
+import 'header_page_search.dart';
 
 /// Le champ de recherche de l'en-tête du bureau (ADR-0139).
 ///
@@ -41,12 +43,21 @@ import '../search/recent_searches.dart';
 /// ([SearchProvider.isAssistant]). L'étoile n'existe que si l'assistant est
 /// ouvert au compte.
 ///
+/// Sur un onglet qui a sa propre recherche ([HeaderPageSearch], l'onglet
+/// Demandes), le champ prend la sienne : la frappe filtre la page en place,
+/// sans voile ni feuille. Il s'ouvre pourtant de la même façon, au centre et
+/// élargi, tant qu'il a le focus.
+///
 /// Le téléphone et le téléviseur gardent leur recherche (`GlassCatalogSearch`).
 class DesktopHeaderSearch extends StatefulWidget {
-  const DesktopHeaderSearch({super.key, required this.width});
+  const DesktopHeaderSearch({super.key, required this.width, this.tab});
 
   /// La largeur du champ, que l'en-tête anime entre repos et ouverture.
   final double width;
+
+  /// L'onglet affiché, null quand une fiche le recouvre : sa recherche, s'il
+  /// en a une, prend le champ.
+  final String? tab;
 
   @override
   State<DesktopHeaderSearch> createState() => _DesktopHeaderSearchState();
@@ -92,6 +103,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     DesktopSearchHotkey.register(this);
     _assistant.addListener(_onAssistantChanged);
     _draft = AssistantDraftSync(wait: _assistant.wait, controller: _controller);
+    HeaderPageSearches.instance.addListener(_onPageSearchChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
     });
@@ -100,6 +112,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   @override
   void dispose() {
     DesktopSearchHotkey.unregister(this);
+    HeaderPageSearches.instance.removeListener(_onPageSearchChanged);
     _focusNode.removeListener(_onFocusChanged);
     _focusNode.dispose();
     _controller.dispose();
@@ -119,6 +132,27 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   }
 
   bool get _assistantMode => context.read<SearchProvider>().isAssistant;
+
+  /// La recherche de l'onglet affiché, s'il en a une.
+  HeaderPageSearch? get _page {
+    final tab = widget.tab;
+    return tab == null ? null : HeaderPageSearches.instance.of(tab);
+  }
+
+  /// Une page s'inscrit ou change de vue. Elle peut le faire pendant une
+  /// construction ou en se démontant : le champ attend alors la fin de
+  /// l'image pour se redessiner.
+  void _onPageSearchChanged() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() {});
+  }
 
   /// Les recherches récentes du profil ouvert, rechargées quand il change.
   RecentSearches _recentsFor(String? profileKey) {
@@ -150,9 +184,13 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
 
   @override
   void summon() {
-    _controller.selection =
-        TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
-    if (_focusNode.hasFocus) {
+    final page = _page;
+    final controller = page?.controller ?? _controller;
+    controller.selection =
+        TextSelection(baseOffset: 0, extentOffset: controller.text.length);
+    if (page != null) {
+      _focusNode.requestFocus();
+    } else if (_focusNode.hasFocus) {
       _open();
     } else {
       _focusNode.requestFocus();
@@ -163,8 +201,30 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   // Ouvrir, refermer
 
   void _onFocusChanged() {
-    if (_focusNode.hasFocus) _open();
+    if (_page != null) {
+      // La recherche d'une page filtre sur place : pas de voile, mais le
+      // champ glisse au centre comme ailleurs, et revient en perdant le
+      // focus (Échap, un clic dans la page, le rappel « ‹ Demandes »).
+      context.read<SearchProvider>().setExpanded(_focusNode.hasFocus);
+    } else if (_focusNode.hasFocus) {
+      _open();
+    }
     setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(DesktopHeaderSearch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Une fiche s'ouvre ou l'onglet change pendant que le champ d'une page
+    // est ouvert : sans voile derrière lui, il n'a plus à rester au centre.
+    if (oldWidget.tab != widget.tab && _page == null && !_isOpen) {
+      final search = context.read<SearchProvider>();
+      if (search.isExpanded) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_isOpen) search.setExpanded(false);
+        });
+      }
+    }
   }
 
   /// Ouvre la feuille, ou y ramène quand une fiche ouverte depuis les
@@ -246,6 +306,12 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   // Frappe et touches
 
   void _onChanged(String value) {
+    final page = _page;
+    if (page != null) {
+      page.onChanged(value);
+      setState(() {});
+      return;
+    }
     // À l'assistant, on écrit une demande : rien ne se filtre en la tapant.
     if (_assistantMode) {
       setState(() {});
@@ -269,7 +335,7 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   }
 
   void _clearText() {
-    _controller.clear();
+    (_page?.controller ?? _controller).clear();
     _onChanged('');
     _focusNode.requestFocus();
   }
@@ -289,6 +355,11 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
   }
 
   void _onSubmitted(String _) {
+    final page = _page;
+    if (page != null) {
+      page.onSubmitted?.call();
+      return;
+    }
     if (!_isOpen) return;
     if (_assistantMode) {
       final question = _controller.text.trim();
@@ -322,7 +393,9 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     final assistant =
         context.select<SearchProvider, bool>((s) => s.isAssistant);
     final focused = _focusNode.hasFocus;
-    final hasText = _controller.text.isNotEmpty;
+    final page = _page;
+    final controller = page?.controller ?? _controller;
+    final hasText = controller.text.isNotEmpty;
 
     return Actions(
       actions: <Type, Action<Intent>>{
@@ -362,22 +435,28 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
             curve: AppMotion.curve,
             width: widget.width,
             child: GlassSearchInput(
-              controller: _controller,
+              controller: controller,
               focusNode: _focusNode,
               canRequestFocus: canRequestFocus,
               onChanged: _onChanged,
               onSubmitted: _onSubmitted,
               onClear: _clearText,
-              hint: assistant
-                  ? tr('Décris ce que tu as envie de regarder')
-                  : open
-                      ? tr('Titre, film, série…')
-                      : tr('Rechercher'),
+              hint: page != null
+                  ? page.hint
+                  : assistant
+                      ? tr('Décris ce que tu as envie de regarder')
+                      : open
+                          ? tr('Titre, film, série…')
+                          : tr('Rechercher'),
               focused: focused,
               hasText: hasText,
               leadingIcon: assistant ? AppIcons.isNew : null,
               maxLength: assistant ? RecommendSession.maxQuestionLength : null,
-              trailing: open && _assistant.access.available
+              // Un clic ailleurs : le champ d'une page lâche le focus et revient
+              // à sa place. Sous le voile, il le garde du début à la fin (ADR-0139) :
+              // on clique une affiche, une pastille, et la frappe continue.
+              onTapOutside: page != null ? (_) => _focusNode.unfocus() : (_) {},
+              trailing: page == null && open && _assistant.access.available
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -440,7 +519,8 @@ class _AssistantToggle extends StatelessWidget {
             ? tr('Revenir à la recherche')
             : tr('Assistant : que regarder ?'),
         padding: EdgeInsets.zero,
-        constraints: BoxConstraints(minWidth: height - 6, minHeight: height - 6),
+        constraints:
+            BoxConstraints(minWidth: height - 6, minHeight: height - 6),
         style: IconButton.styleFrom(
           backgroundColor:
               active ? AppColors.primary.withValues(alpha: 0.28) : null,

@@ -52,6 +52,10 @@ class ShellDesktopHeader extends StatelessWidget {
   /// Le nœud de focus d'un onglet, possédé par la coquille.
   final FocusNode Function(String tab) nodeFor;
 
+  /// Une fiche recouvre l'onglet : la recherche de l'en-tête redevient celle
+  /// de la bibliothèque, même sur un onglet qui a la sienne.
+  final bool pageOpen;
+
   const ShellDesktopHeader({
     super.key,
     required this.selected,
@@ -63,6 +67,7 @@ class ShellDesktopHeader extends StatelessWidget {
     required this.nodeFor,
     this.canUseLists = false,
     this.canRequestMedia = false,
+    this.pageOpen = false,
   });
 
   Widget _tab(String tab, String label) => GlassNavTab(
@@ -150,7 +155,13 @@ class ShellDesktopHeader extends StatelessWidget {
               child: _SearchAndTabs(
                 tabs: tabs,
                 selectedLabel: _labelOf(selected),
-                onBack: () => onTabSelected(selected),
+                searchTab: pageOpen ? null : selected,
+                onBack: () {
+                  // Sur un onglet qui a sa recherche, rien ne se referme en
+                  // revenant à lui : c'est le champ qui lâche le focus.
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  onTabSelected(selected);
+                },
               ),
             ),
             const SizedBox(width: 12),
@@ -215,10 +226,14 @@ class _SearchAndTabs extends StatelessWidget {
     required this.tabs,
     required this.selectedLabel,
     required this.onBack,
+    this.searchTab,
   });
 
   final Widget tabs;
   final String selectedLabel;
+
+  /// L'onglet dont la recherche peut prendre le champ ([DesktopHeaderSearch.tab]).
+  final String? searchTab;
   final VoidCallback onBack;
 
   /// Le champ au repos : « Rechercher » et son raccourci y tiennent.
@@ -296,7 +311,7 @@ class _SearchAndTabs extends StatelessWidget {
                 curve: AppMotion.curve,
                 child: TourTarget(
                   anchor: TourAnchor.search,
-                  child: DesktopHeaderSearch(width: width),
+                  child: DesktopHeaderSearch(width: width, tab: searchTab),
                 ),
               ),
             ],

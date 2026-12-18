@@ -307,8 +307,13 @@ class _CaptionBarPeekState extends State<CaptionBarPeek> {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerHover: _onHover,
+      // Translucide, pas `opaque: false` : un MouseRegion non opaque répond
+      // « pas touché » à ses parents pour tout clic, et la surface des
+      // régions de toucher, au-dessus de l'app, ne voyait plus aucun clic.
+      // Sous Windows, un champ ne perdait donc jamais le focus en cliquant
+      // ailleurs. Voir `test/tap_outside_reaches_app_test.dart`.
       child: MouseRegion(
-        opaque: false,
+        hitTestBehavior: HitTestBehavior.translucent,
         onExit: (_) => _scheduleHide(),
         child: Stack(
           fit: StackFit.expand,

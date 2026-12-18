@@ -180,6 +180,10 @@ class GlassSearchInput extends StatelessWidget {
   /// Le plus long texte que le champ accepte ; nul ne limite rien.
   final int? maxLength;
 
+  /// Un clic hors du champ. Nul garde le défaut de Flutter, qui sur un
+  /// ordinateur laisse le focus au champ.
+  final TapRegionCallback? onTapOutside;
+
   /// La hauteur du champ, selon [large].
   static double heightFor({required bool large}) => large ? 48 : 34;
 
@@ -199,6 +203,7 @@ class GlassSearchInput extends StatelessWidget {
     this.leadingIcon,
     this.trailing,
     this.maxLength,
+    this.onTapOutside,
   });
 
   @override
@@ -233,6 +238,7 @@ class GlassSearchInput extends StatelessWidget {
             selectAllOnFocus: selectAllOnFocus,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
+            onTapOutside: onTapOutside,
             inputFormatters: maxLength == null
                 ? null
                 : [LengthLimitingTextInputFormatter(maxLength)],

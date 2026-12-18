@@ -55,6 +55,34 @@ tizen package -t wgt -s <votre-profil-samsung> -o app/build/tizen -- app/build/t
 3. Vérifier le nom du profil avec `tizen security-profiles list`, puis le passer
    dans `TIZEN_SECURITY_PROFILE`.
 
+### Faire signer le `.wgt` par GitHub Actions
+
+Le job `build-tizen` de `release.yml` signe le paquet avec
+`scripts/ci/sign-tizen.sh` dès que ces quatre secrets du dépôt existent :
+
+| Secret | Contenu |
+|---|---|
+| `TIZEN_AUTHOR_P12` | `author.p12` en base64 |
+| `TIZEN_AUTHOR_PASSWORD` | son mot de passe |
+| `TIZEN_DISTRIBUTOR_P12` | `distributor.p12` en base64 |
+| `TIZEN_DISTRIBUTOR_PASSWORD` | son mot de passe |
+
+Pour obtenir un `.wgt` **sans rien publier**, lancer *Actions → Release → Run
+workflow* sur une branche personnelle en cochant **Essai Samsung**, ou :
+
+```bash
+gh workflow run release.yml --ref <branche> -f tizen_test=true
+```
+
+Le paquet est l'artefact `store-tizen` du run (gardé 7 jours). Sans les secrets,
+un essai signe avec un certificat jetable : cela valide la chaîne, mais une TV
+refuse ce paquet.
+
+Un certificat de développement ne vaut que pour les TV dont le DUID figure dans
+le certificat Distributor : ajouter une TV demande de refaire ce certificat et de
+remplacer `TIZEN_DISTRIBUTOR_P12`. Le dépôt étant public, l'artefact l'est aussi,
+avec ce que le certificat contient (nom de l'auteur, DUID).
+
 ## 3. Tester sur l'émulateur Tizen ou sur une vraie TV
 
 ### Passer la TV en mode développeur
