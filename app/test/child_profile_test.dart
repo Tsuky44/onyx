@@ -80,7 +80,11 @@ final _owner = User(
     permissions: Permissions.all,
     supportsChildMode: true);
 
-OfflineDownload _download(int? minAge, {List<int> addedFor = const []}) =>
+OfflineDownload _download(
+  int? minAge, {
+  List<int> addedFor = const [],
+  List<int> hiddenFor = const [],
+}) =>
     OfflineDownload(
       mediaId: 1,
       type: MediaType.movie,
@@ -89,9 +93,11 @@ OfflineDownload _download(int? minAge, {List<int> addedFor = const []}) =>
       addedAt: DateTime.utc(2026, 12, 18),
       minAge: minAge,
       addedFor: addedFor,
+      hiddenFor: hiddenFor,
     );
 
-ChildViewer _child(int maxAge) => (userId: 3, maxAge: maxAge);
+ChildViewer _child(int maxAge, {int userId = 3, bool selectionOnly = false}) =>
+    (userId: userId, maxAge: maxAge, selectionOnly: selectionOnly);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -114,6 +120,32 @@ void main() {
       expect(child.childMaxAge, 10);
       expect(User.fromJson(child.toJson()).childMaxAge, 10,
           reason: 'hors ligne, l’app s’ouvre sur ce profil');
+    });
+
+    test('la sélection seulement survit au profil en cache', () {
+      final child = User.fromJson({
+        'id': 3,
+        'username': 'lea',
+        'child_max_age': 10,
+        'child_selection_only': true,
+      });
+      final cached = User.fromJson(child.toJson());
+      expect(cached.asChild, _child(10, selectionOnly: true),
+          reason: 'sinon les téléchargements se rouvriraient hors ligne');
+      expect(cached.supportsChildPage, isTrue);
+    });
+
+    test('un serveur sans page d’enfant n’ouvre pas « Mes enfants »', () {
+      Map<String, dynamic> parent({required bool page}) => {
+            'id': 5,
+            'username': 'maman',
+            'children': [
+              {'id': 3, 'username': 'lea'},
+            ],
+            if (page) 'child_selection_only': false,
+          };
+      expect(User.fromJson(parent(page: true)).managedChildren, hasLength(1));
+      expect(User.fromJson(parent(page: false)).managedChildren, isEmpty);
     });
 
     test('un serveur ancien ne propose pas le mode enfant', () {
@@ -155,9 +187,22 @@ void main() {
       for (final age in [18, null]) {
         final entry = _download(age, addedFor: const [3]);
         expect(entry.visibleTo(_child(6)), isTrue);
-        expect(entry.visibleTo((userId: 4, maxAge: 6)), isFalse);
+        expect(entry.visibleTo(_child(6, userId: 4)), isFalse);
         expect(OfflineDownload.fromJson(entry.toJson()).addedFor, [3]);
       }
+    });
+
+    test('un titre caché par un parent l’est aussi hors ligne', () {
+      final entry = _download(6, hiddenFor: const [3]);
+      expect(entry.visibleTo(_child(10)), isFalse);
+      expect(entry.visibleTo(_child(10, userId: 4)), isTrue);
+      expect(OfflineDownload.fromJson(entry.toJson()).hiddenFor, [3]);
+    });
+
+    test('en sélection seulement, l’âge ne suffit plus', () {
+      final child = _child(10, selectionOnly: true);
+      expect(_download(6).visibleTo(child), isFalse);
+      expect(_download(6, addedFor: const [3]).visibleTo(child), isTrue);
     });
 
     test('l’âge traverse le manifeste', () {

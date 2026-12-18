@@ -40,6 +40,7 @@ class AccountMenuPanel extends StatelessWidget {
     this.pending = const [],
     this.statusBoard,
     this.tvLabel,
+    this.hasChildren = false,
     this.retroYear,
     this.scale = 1,
   });
@@ -65,6 +66,9 @@ class AccountMenuPanel extends StatelessWidget {
   final bool canAddProfile;
   final bool canLinkDevice;
   final ValueChanged<AccountMenuChoice> onChoice;
+
+  /// Ce compte est un parent : une ligne mène à la page de ses enfants.
+  final bool hasChildren;
 
   /// « Piloter un appareil », ou « Appareil piloté : Salon » ; nul, pas de
   /// ligne (sur une télé, qui ne pilote rien).
@@ -169,6 +173,13 @@ class AccountMenuPanel extends StatelessWidget {
                     label: label,
                     scale: s,
                     onSelect: () => onChoice(AccountMenuAction.controlTv),
+                  ),
+                if (hasChildren)
+                  AccountMenuRow(
+                    icon: AppIcons.child,
+                    label: tr('Mes enfants'),
+                    scale: s,
+                    onSelect: () => onChoice(AccountMenuAction.children),
                   ),
                 AccountMenuRow(
                   icon: AppIcons.settings,

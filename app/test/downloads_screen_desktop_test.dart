@@ -121,7 +121,7 @@ void main() {
   testWidgets('un profil enfant ne voit que les fichiers de son âge',
       (tester) async {
     final manager = DownloadManager.instance;
-    manager.child = (userId: 3, maxAge: 10);
+    manager.child = (userId: 3, maxAge: 10, selectionOnly: false);
     addTearDown(() => manager.child = null);
     await pumpScreen(tester);
 
@@ -134,7 +134,7 @@ void main() {
     expect(manager.downloads, hasLength(4),
         reason: 'cachés, pas effacés : ils sont au reste du foyer');
 
-    manager.child = (userId: 7, maxAge: 10);
+    manager.child = (userId: 7, maxAge: 10, selectionOnly: false);
     await tester.pump();
     expect(find.text('Film B'), findsOneWidget,
         reason: 'un parent l’a ajouté à cet enfant-là');

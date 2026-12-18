@@ -1,3 +1,4 @@
+import 'child_page.dart';
 import 'media.dart';
 import 'media_library.dart';
 
@@ -13,6 +14,10 @@ class HomeResponse {
   /// [recentMovies] et [recentShows].
   final List<HomeLibraryRow> libraries;
 
+  /// Ce que ses parents ont ajouté récemment à un profil enfant, le dernier
+  /// d'abord. Vide pour les autres comptes.
+  final List<ChildTitle> addedForYou;
+
   HomeResponse({
     required this.continueWatching,
     required this.recentMovies,
@@ -20,7 +25,20 @@ class HomeResponse {
     this.discoveryMovies = const [],
     this.discoveryShows = const [],
     this.libraries = const [],
+    this.addedForYou = const [],
   });
+
+  /// Le même accueil, avec une autre rangée « Reprendre ». Recopié ici et pas
+  /// chez l'appelant : il y oubliait les rangées ajoutées depuis.
+  HomeResponse withContinueWatching(List<HomeMediaItem> items) => HomeResponse(
+        continueWatching: items,
+        recentMovies: recentMovies,
+        recentShows: recentShows,
+        discoveryMovies: discoveryMovies,
+        discoveryShows: discoveryShows,
+        libraries: libraries,
+        addedForYou: addedForYou,
+      );
 
   factory HomeResponse.fromJson(Map<String, dynamic> json) {
     return HomeResponse(
@@ -48,6 +66,10 @@ class HomeResponse {
               ?.map((e) => HomeLibraryRow.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      addedForYou: [
+        for (final title in json['added_for_you'] as List? ?? const [])
+          ChildTitle.fromJson(title as Map<String, dynamic>),
+      ],
     );
   }
 }

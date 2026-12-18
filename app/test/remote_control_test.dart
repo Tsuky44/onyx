@@ -116,8 +116,8 @@ class _Api extends ApiClient {
 
   @override
   Future<TitleChildren> setTitleForChild(int mediaId, int childId,
-      {required bool add}) async {
-    added.add('$mediaId $childId $add');
+      {required ChildTitleMark? mark}) async {
+    added.add('$mediaId $childId ${mark?.name}');
     hidden = false;
     return const TitleChildren();
   }
@@ -480,7 +480,7 @@ void main() {
       await pick();
       await tester.tap(find.text('Ajouter et lancer'));
       await tester.pumpAndSettle();
-      expect(api.added, ['9 3 true']);
+      expect(api.added, ['9 3 added']);
       expect(api.sent, ['2 play 9 0']);
       expect(find.text('Lire sur…'), findsNothing);
     });

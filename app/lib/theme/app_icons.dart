@@ -163,6 +163,7 @@ abstract final class AppIcons {
 
   // Fiches, personnes, métadonnées.
   static const IconData person = IconData(0xe4c2, fontFamily: _regular); // user
+  static const IconData child = IconData(0xe774, fontFamily: _regular); // baby
   static const IconData birthday =
       IconData(0xe780, fontFamily: _regular); // cake
   static const IconData place =
@@ -214,6 +215,9 @@ abstract final class AppIcons {
   static const IconData tag = IconData(0xe478, fontFamily: _regular); // tag
   static const IconData blocked =
       IconData(0xe3de, fontFamily: _regular); // prohibit
+  static const IconData visible = IconData(0xe220, fontFamily: _regular); // eye
+  static const IconData hidden =
+      IconData(0xe224, fontFamily: _regular); // eyeSlash
 
   // Compte et partage.
   static const IconData settings =

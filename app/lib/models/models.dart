@@ -8,6 +8,7 @@ library;
 export 'calendar.dart';
 export 'calendar_feed.dart';
 export 'catalog.dart';
+export 'child_page.dart';
 export 'device_video.dart';
 export 'episode_navigation.dart';
 export 'first_run_setup.dart';

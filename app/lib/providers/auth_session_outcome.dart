@@ -23,13 +23,14 @@ enum _SessionOutcome {
 extension _ProfileRefresh on AuthProvider {
   /// Remplace le profil de la session ouverte par celui que rend le serveur.
   ///
-  /// Un compte devenu profil enfant pendant qu'il regardait : l'accueil et la
-  /// bibliothèque en mémoire datent d'avant la limite, et le profil en cache
-  /// rouvrirait l'app sans elle au prochain lancement hors ligne.
+  /// Un compte devenu profil enfant pendant qu'il regardait, ou dont un parent
+  /// a changé les réglages : l'accueil et la bibliothèque en mémoire datent
+  /// d'avant la limite, et le profil en cache rouvrirait l'app sans elle au
+  /// prochain lancement hors ligne.
   Future<void> _adoptProfile(User fresh) async {
     final previous = _currentUser;
     _currentUser = fresh;
-    if (previous == null || previous.childMaxAge == fresh.childMaxAge) return;
+    if (previous == null || previous.asChild == fresh.asChild) return;
     _onServerChanged?.call();
     await apiClient.cacheProfile(fresh);
   }

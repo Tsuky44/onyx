@@ -10,6 +10,7 @@ import '../models/remote_state.dart';
 import '../models/server_capabilities.dart';
 import '../models/user.dart' show AccountRef;
 import '../providers/auth_provider.dart';
+import '../utils/screen_time_refusal.dart';
 import 'api_client.dart';
 
 /// La télé que ce téléphone pilote, retenue par compte : à la réouverture de
@@ -291,6 +292,9 @@ class RemoteSession extends ChangeNotifier {
       if (device.child case final child? when status == 403) {
         throw RemoteTitleHiddenException(
             child, tr('Ce titre est caché à {0}', [child.username]));
+      }
+      if (screenTimeRefusal(e, child: device.child) case final refusal?) {
+        throw RemoteSessionException(refusal);
       }
       final name = device.name.isEmpty ? device.client : device.name;
       throw RemoteSessionException(switch (status) {

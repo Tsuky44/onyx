@@ -92,8 +92,8 @@ class _Api extends ApiClient {
 
   @override
   Future<TitleChildren> setTitleForChild(int mediaId, int childId,
-      {required bool add}) async {
-    added.add('$mediaId $childId $add');
+      {required ChildTitleMark? mark}) async {
+    added.add('$mediaId $childId ${mark?.name}');
     sendStatus = null;
     return const TitleChildren();
   }
@@ -436,6 +436,18 @@ void main() {
       expect(NoticeBench.shown?.actionLabel, 'Lire ici');
     });
 
+    testWidgets('le temps d’écran écoulé de l’enfant se dit à son parent',
+        (tester) async {
+      final context = await mount(tester);
+      session.accountChanged();
+      await session.connect(_tablette);
+      api.sendStatus = 423;
+      await playOnConnectedTv(context, session, PlaybackRequest(media(7)));
+      await tester.pump();
+      expect(NoticeBench.message, contains('Le temps d’écran de Léa'));
+      expect(NoticeBench.message, contains('Mes enfants'));
+    });
+
     testWidgets('un titre caché à l’enfant se propose avant de se lancer',
         (tester) async {
       final context = await mount(tester);
@@ -449,7 +461,7 @@ void main() {
       await tester.tap(find.text('Ajouter et lancer'));
       await tester.pumpAndSettle();
       expect(await handled, isTrue);
-      expect(api.added, ['7 3 true']);
+      expect(api.added, ['7 3 added']);
       expect(api.sent, ['6 play 7 0']);
       expect(NoticeBench.message, 'Lecture sur Tablette');
     });

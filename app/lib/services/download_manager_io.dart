@@ -842,7 +842,7 @@ class DownloadManager extends ChangeNotifier {
       final granted = _entries[mediaId];
       if (granted != null) {
         _entries[mediaId] = granted.copyWith(
-            minAge: access.minAge, addedFor: access.addedFor);
+            minAge: access.minAge, addedFor: access.addedFor, hiddenFor: access.hiddenFor);
       }
       final outcome = await _transfer.fetch(
         url: api.getStreamUrl(mediaId, access: access),

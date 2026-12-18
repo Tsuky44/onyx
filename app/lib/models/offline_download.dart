@@ -143,6 +143,7 @@ class OfflineDownload {
     this.showPosterUrl,
     this.minAge,
     this.addedFor = const [],
+    this.hiddenFor = const [],
     this.durationSeconds = 0,
     this.introStart = 0,
     this.introEnd = 0,
@@ -163,10 +164,11 @@ class OfflineDownload {
   });
 
   /// Ce profil enfant peut-il voir cette entrée ? Un compte ordinaire (null)
-  /// voit tout. Même règle que le serveur : un âge inconnu reste caché, sauf si
-  /// un parent a ajouté le titre.
+  /// voit tout. Même règle que le serveur : le choix d'un parent l'emporte, puis
+  /// l'âge, et un âge inconnu reste caché.
   bool visibleTo(ChildViewer? child) {
     if (child == null || addedFor.contains(child.userId)) return true;
+    if (child.selectionOnly || hiddenFor.contains(child.userId)) return false;
     final age = minAge;
     return age != null && age <= child.maxAge;
   }
@@ -233,6 +235,7 @@ class OfflineDownload {
     String? serverUrl,
     int? minAge,
     List<int>? addedFor,
+    List<int>? hiddenFor,
   }) {
     return OfflineDownload(
       mediaId: mediaId,
@@ -251,6 +254,7 @@ class OfflineDownload {
       showPosterUrl: showPosterUrl,
       minAge: minAge ?? this.minAge,
       addedFor: addedFor ?? this.addedFor,
+      hiddenFor: hiddenFor ?? this.hiddenFor,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       introStart: introStart,
       introEnd: introEnd,
@@ -320,6 +324,7 @@ class OfflineDownload {
       showPosterUrl: json['show_poster_url'] as String?,
       minAge: json['min_age'] as int?,
       addedFor: (json['added_for'] as List?)?.cast<int>() ?? const [],
+      hiddenFor: (json['hidden_for'] as List?)?.cast<int>() ?? const [],
       durationSeconds: json['duration'] as int? ?? 0,
       introStart: json['intro_start'] as int? ?? 0,
       introEnd: json['intro_end'] as int? ?? 0,
@@ -361,6 +366,7 @@ class OfflineDownload {
         if (showPosterUrl != null) 'show_poster_url': showPosterUrl,
         if (minAge != null) 'min_age': minAge,
         if (addedFor.isNotEmpty) 'added_for': addedFor,
+        if (hiddenFor.isNotEmpty) 'hidden_for': hiddenFor,
         'duration': durationSeconds,
         'intro_start': introStart,
         'intro_end': introEnd,

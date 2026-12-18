@@ -1,5 +1,13 @@
 part of '../api_client.dart';
 
+/// Le serveur et la session d'un ticket : ils ne changent plus, même si l'app
+/// change de compte pendant la lecture.
+class _PlaybackRequestScope {
+  const _PlaybackRequestScope(this.origin, this.authorization);
+  final String origin;
+  final String? authorization;
+}
+
 /// Lecture : adresses de flux, ticket de lecture et sessions HLS.
 ///
 /// Un morceau d'[ApiClient], sorti du fichier pour qu'il reste lisible : les
@@ -79,6 +87,7 @@ mixin _PlaybackEndpoints {
       expiresAt: DateTime.parse(data['expires_at'] as String),
       minAge: data['min_age'] as int?,
       addedFor: (data['added_for'] as List?)?.cast<int>() ?? const [],
+      hiddenFor: (data['hidden_for'] as List?)?.cast<int>() ?? const [],
       renew: () async {
         try {
           final result = await _dio.request('/api/playback/tickets',

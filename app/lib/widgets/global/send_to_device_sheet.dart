@@ -7,6 +7,7 @@ import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../utils/format.dart';
+import '../../utils/screen_time_refusal.dart';
 import 'adaptive_panel.dart';
 import 'child_title_offer.dart';
 import 'device_picker.dart';
@@ -131,9 +132,11 @@ class _SendToDeviceSheetState extends State<SendToDeviceSheet> {
             api: widget.api, child: child, mediaId: widget.mediaId);
         return added && mounted ? _send(device) : null;
       }
-      return status == 409
-          ? tr('Onyx n’est plus ouvert sur {0}.', [remoteDeviceName(device)])
-          : tr('L’envoi n’a pas abouti. Réessayez.');
+      return screenTimeRefusal(e, child: device.child) ??
+          (status == 409
+              ? tr(
+                  'Onyx n’est plus ouvert sur {0}.', [remoteDeviceName(device)])
+              : tr('L’envoi n’a pas abouti. Réessayez.'));
     }
   }
 

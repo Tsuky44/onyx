@@ -17,6 +17,10 @@ abstract final class SettingsSections {
 
   /// « Mes stats », celles du compte ; [stats] est celle du serveur.
   static const myStats = 'my-stats';
+
+  /// « Mes enfants » ; [child] ouvre la page de l'un d'eux.
+  static const children = 'children';
+  static String child(int id) => 'child-$id';
   static const users = 'users';
   static const devices = 'devices';
   static const library = 'library';

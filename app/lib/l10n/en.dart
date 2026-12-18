@@ -4023,15 +4023,93 @@ const Map<String, String> kEnglish = <String, String>{
   'Caché · âge inconnu': 'Hidden · unknown age',
   'Caché · {0}': 'Hidden · {0}',
   '{0} : ajouté à {1}': '{0}: added to {1}',
-  '{0} : retiré de {1}': '{0}: removed from {1}',
-  '{0} : toujours visible par {1}, à son âge':
-      '{0}: still visible to {1}, at their age',
   'Parents…': 'Parents…',
   'Parents de {0}': '{0}’s parents',
   'Parents de {0} enregistrés.': '{0}’s parents saved.',
   '{0} n’a plus de parent.': '{0} no longer has a parent.',
   'géré par {0}': 'managed by {0}',
   'Appareils de {0} · {1}': '{0}’s devices · {1}',
+  'Ajouté pour toi par {0}': 'Added for you by {0}',
+  'Ajouté pour toi': 'Added for you',
+  'Caché par un parent': 'Hidden by a parent',
+  'Caché par {0}': 'Hidden by {0}',
+  'Ajouté par {0}': 'Added by {0}',
+  'Caché · sélection seulement': 'Hidden · selection only',
+  'Ne plus cacher': 'Stop hiding',
+  'Ne plus cacher à {0}': 'Stop hiding from {0}',
+  'Cacher à {0}': 'Hide from {0}',
+  'C’est fini pour cette semaine': 'That’s it for this week',
+  'C’est l’heure du coucher': 'It’s bedtime',
+  'C’est fini pour aujourd’hui': 'That’s it for today',
+  'Un parent peut accorder du temps en plus.':
+      'A parent can give you more time.',
+  'D’accord': 'Got it',
+  'Encore {0} minute': '{0} minute left',
+  'Encore {0} minutes': '{0} minutes left',
+  'Encore {0}': '{0} left',
+  'Impossible de charger la page de {0}.': '{0}’s page could not be loaded.',
+  'Ce que {0} peut regarder, et combien de temps.':
+      'What {0} can watch, and for how long.',
+  'Touchez un appareil ouvert pour le piloter':
+      'Tap an open device to control it',
+  'Onyx n’y est pas ouvert': 'Onyx isn’t open on it',
+  'Vu récemment': 'Recently watched',
+  'Rien pour l’instant.': 'Nothing yet.',
+  'Mes enfants': 'My children',
+  'Temps d’écran, titres ajoutés ou cachés, appareils':
+      'Screen time, added or hidden titles, devices',
+  'Temps d’écran': 'Screen time',
+  'Limites': 'Limits',
+  'Coucher': 'Bedtime',
+  'Coucher à {0}': 'Bedtime at {0}',
+  'coucher {0}': 'bedtime {0}',
+  'Sélection seulement': 'Selection only',
+  'Uniquement les titres que ses parents lui ajoutent, quel que soit leur âge.':
+      'Only the titles their parents add, whatever the age rating.',
+  'Titres conseillés jusqu’à': 'Titles rated up to',
+  'Ce que {0} voit': 'What {0} sees',
+  'Titres cachés': 'Hidden titles',
+  'Titres ajoutés': 'Added titles',
+  'Aucun titre caché.': 'No hidden title.',
+  'Aucun titre ajouté.': 'No added title.',
+  'Depuis « Plus », sur la fiche d’un film ou d’une série.':
+      'From “More”, on a movie’s or show’s page.',
+  'La lecture s’arrête à cette heure, jusqu’à 6 h.':
+      'Playback stops at this time, until 6 AM.',
+  'Par semaine': 'Per week',
+  'Du lundi au dimanche, en plus de la limite de chaque jour.':
+      'Monday to Sunday, on top of each day’s limit.',
+  'Tous les jours': 'Every day',
+  'Selon le jour': 'Depends on the day',
+  'Régler jour par jour': 'Set each day',
+  'La première atteinte arrête la lecture':
+      'The first one reached stops playback',
+  'Une journée commence à 6 h. Un message prévient cinq minutes avant la fin.':
+      'A day starts at 6 AM. A message warns five minutes before the end.',
+  'Sans limite aujourd’hui': 'No limit today',
+  'Pas d’écran': 'No screen',
+  'Laisser encore {0}': 'Give {0} more',
+  'Retirer le temps accordé': 'Take back the extra time',
+  'Temps accordé jusqu’à {0}': 'Extra time until {0}',
+  'Temps du jour écoulé': 'Today’s time is up',
+  'Temps de la semaine écoulé': 'This week’s time is up',
+  'L’heure du coucher est passée': 'It’s past bedtime',
+  'Reprend à {0}': 'Resumes at {0}',
+  'Reprend demain à {0}': 'Resumes tomorrow at {0}',
+  'Reprend {0} à {1}': 'Resumes {0} at {1}',
+  'Le serveur croit qu’il est {0}, et c’est lui qui compte les jours et '
+      'l’heure du coucher. Son fuseau horaire (TZ) est à régler.':
+      'The server thinks it is {0}, and it is what counts days and bedtime. '
+          'Its time zone (TZ) needs to be set.',
+  'Le temps d’écran de ce profil est écoulé.':
+      'This profile’s screen time is up.',
+  'Le temps d’écran de {0} est écoulé. Accordez-lui du temps depuis « Mes '
+      'enfants », dans les paramètres.':
+      '{0}’s screen time is up. Give them more time from “My children”, in '
+          'the settings.',
+  '{0} : caché à {1}': '{0}: hidden from {1}',
+  '{0} : visible par {1}, à son âge': '{0}: visible to {1}, at their age',
+  '{0} : plus visible par {1}': '{0}: no longer visible to {1}',
   'Reprend où en est {0}': 'Resumes where {0} left off',
   'Ce titre est caché à {0}': 'This title is hidden from {0}',
   'L’ajouter le rend visible sur son profil, avec toute la série s’il s’agit d’un épisode. Vous pourrez le retirer depuis « Plus » sur sa fiche.':

@@ -19,6 +19,7 @@ extension _PlayerStartup on _PlayerScreenState {
     if (!mounted || _isLeaving) return;
     _apiClient = apiClient;
     _party.sync();
+    if (authProvider.currentUser?.isChild ?? false) _screenTime.start();
     if (_sourceAccountId != null) {
       unawaited(sharedApi.mediaFailover.refreshIdentities(_sourceAccountId!));
       _relayTimer = Timer.periodic(const Duration(seconds: 10), (_) => _tryRelay());

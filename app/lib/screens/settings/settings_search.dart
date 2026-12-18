@@ -187,6 +187,14 @@ List<_Setting> _settings(Permissions p) {
     _s(SettingsSections.account, tr('Session'), tr('Supprimer mon compte'),
         'delete effacer'),
 
+    // — Mes enfants, écartés plus haut quand le compte n'est pas un parent
+    _s(SettingsSections.children, tr('Temps d’écran'), tr('Temps d’écran'),
+        'limite duree jour semaine controle parental screen time parent kid'),
+    _s(SettingsSections.children, tr('Limites'), tr('Coucher'),
+        'heure nuit bedtime enfant parent kid'),
+    _s(SettingsSections.children, tr('Mes enfants'), tr('Sélection seulement'),
+        'age titres caches ajoutes controle parental kid parent'),
+
     // — Général
     if (!AppPlatform.isTvOS)
       _s(SettingsSections.device, tr('Affichage et langue'),

@@ -13,6 +13,7 @@ import '../../services/cast/google_cast_backend.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
+import '../../utils/screen_time_refusal.dart';
 import 'adaptive_panel.dart';
 import 'device_picker_row.dart';
 
@@ -165,9 +166,10 @@ class _CastSheetState extends State<CastSheet> {
       if (!mounted) return;
       setState(() {
         _starting = null;
-        _error = tr('La diffusion sur {0} n’a pas démarré. Vérifiez que le '
-            'téléviseur est allumé et sur le même réseau que le serveur, '
-            'puis réessayez.', [device.name]);
+        _error = screenTimeRefusal(error) ??
+            tr('La diffusion sur {0} n’a pas démarré. Vérifiez que le '
+                'téléviseur est allumé et sur le même réseau que le serveur, '
+                'puis réessayez.', [device.name]);
       });
     }
   }

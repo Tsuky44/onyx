@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
+import '../../models/title_children.dart';
 import '../../models/user.dart';
 import '../../services/api_client.dart';
 import '../../services/notices/notices.dart';
@@ -40,7 +41,7 @@ Future<bool> offerTitleToChild(
   );
   if (accepted != true) return false;
   try {
-    await api.setTitleForChild(mediaId, child.id, add: true);
+    await api.setTitleForChild(mediaId, child.id, mark: ChildTitleMark.added);
     return true;
   } catch (e) {
     debugPrint('offerTitleToChild: $e');

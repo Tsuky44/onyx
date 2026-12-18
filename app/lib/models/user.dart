@@ -119,7 +119,7 @@ class AccountRef {
 
 /// Le profil enfant en session, pour ce que l'app filtre seule : les
 /// téléchargements.
-typedef ChildViewer = ({int userId, int maxAge});
+typedef ChildViewer = ({int userId, int maxAge, bool selectionOnly});
 
 class User {
   final int id;
@@ -165,8 +165,16 @@ class User {
 
   bool get isChild => childMaxAge > 0;
 
-  ChildViewer? get asChild =>
-      isChild ? (userId: id, maxAge: childMaxAge) : null;
+  /// Ce profil enfant ne voit que les titres que ses parents lui ajoutent.
+  final bool childSelectionOnly;
+
+  /// Le serveur a une page par enfant, avec son temps d'écran : il le dit en
+  /// envoyant `child_selection_only` (ADR 2026-12-18-fytroz-la-page-de-l-enfant).
+  final bool supportsChildPage;
+
+  ChildViewer? get asChild => isChild
+      ? (userId: id, maxAge: childMaxAge, selectionOnly: childSelectionOnly)
+      : null;
 
   /// Les parents d'un profil enfant, qui lui ajoutent des titres (ADR
   /// 2026-12-18-fytroz-parent-d-un-profil-enfant).
@@ -174,6 +182,10 @@ class User {
 
   /// Les profils enfants dont ce compte est un parent.
   final List<AccountRef> children;
+
+  /// Les enfants dont ce compte peut ouvrir la page.
+  List<AccountRef> get managedChildren =>
+      supportsChildPage ? children : const [];
 
   /// Le serveur sait donner des parents à un profil enfant : il le dit en
   /// envoyant `guardians`.
@@ -192,6 +204,8 @@ class User {
     this.canEditProfile = false,
     this.childMaxAge = 0,
     this.supportsChildMode = false,
+    this.childSelectionOnly = false,
+    this.supportsChildPage = false,
     this.guardians = const [],
     this.children = const [],
     this.supportsGuardians = false,
@@ -214,6 +228,8 @@ class User {
       canEditProfile: json.containsKey('profile_locked'),
       childMaxAge: json['child_max_age'] as int? ?? 0,
       supportsChildMode: json.containsKey('child_max_age'),
+      childSelectionOnly: json['child_selection_only'] == true,
+      supportsChildPage: json.containsKey('child_selection_only'),
       guardians: AccountRef.listFromJson(json['guardians']),
       children: AccountRef.listFromJson(json['children']),
       supportsGuardians: json.containsKey('guardians'),
@@ -232,6 +248,7 @@ class User {
       if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
       if (canEditProfile) 'profile_locked': profileLocked,
       if (supportsChildMode) 'child_max_age': childMaxAge,
+      if (supportsChildPage) 'child_selection_only': childSelectionOnly,
       if (supportsGuardians) ...{
         'guardians': [for (final account in guardians) account.toJson()],
         'children': [for (final account in children) account.toJson()],

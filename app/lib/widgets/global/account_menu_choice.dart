@@ -26,6 +26,7 @@ enum AccountMenuAction implements AccountMenuChoice {
   manageServers,
   watchParty,
   controlTv,
+  children,
   settings,
   linkDevice,
   signOut,

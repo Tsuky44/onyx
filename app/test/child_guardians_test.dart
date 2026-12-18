@@ -48,7 +48,10 @@ class _Api extends ApiClient {
   TitleChildren? title;
   int titleReads = 0;
   final guardians = <(int, Set<int>)>[];
-  final changes = <(int, int, bool)>[];
+  final changes = <(int, int, ChildTitleMark?)>[];
+
+  /// Ce que l'enfant voit d'un titre sans choix de ses parents.
+  bool visibleByAge = false;
 
   @override
   Future<List<User>> getUsers() async => users;
@@ -73,10 +76,17 @@ class _Api extends ApiClient {
 
   @override
   Future<TitleChildren> setTitleForChild(int mediaId, int childId,
-      {required bool add}) async {
-    changes.add((mediaId, childId, add));
+      {required ChildTitleMark? mark}) async {
+    changes.add((mediaId, childId, mark));
     return title = TitleChildren(age: title?.age, children: [
-      ChildAccess(id: childId, username: 'lea', added: add, visible: add),
+      ChildAccess(
+        id: childId,
+        username: 'lea',
+        added: mark == ChildTitleMark.added,
+        hidden: mark == ChildTitleMark.hidden,
+        visible: mark == ChildTitleMark.added || (mark == null && visibleByAge),
+        canHide: true,
+      ),
     ]);
   }
 }
@@ -220,18 +230,60 @@ void main() {
       expect(find.text('Caché · Dès 16 ans'), findsOneWidget);
       await tester.tap(find.text('Ajouter à lea'));
       await tester.pumpAndSettle();
-      expect(api.changes, [(7, 3, true)]);
+      expect(api.changes, [(7, 3, ChildTitleMark.added)]);
       expect(NoticeBench.message, 'Dexter : ajouté à lea');
 
       await open(tester);
       expect(find.text('Ajouté par un parent'), findsOneWidget);
       await tester.tap(find.text('Retirer de lea'));
       await tester.pumpAndSettle();
-      expect(api.changes.last, (7, 3, false));
-      expect(NoticeBench.message, 'Dexter : retiré de lea');
+      expect(api.changes.last, (7, 3, null));
+      expect(NoticeBench.message, 'Dexter : plus visible par lea');
     });
 
-    testWidgets('un titre de son âge ne s’ajoute pas', (tester) async {
+    testWidgets('un parent cache un titre de son âge, puis le rend',
+        (tester) async {
+      final api = _Api(
+        title: const TitleChildren(age: 6, children: [
+          ChildAccess(id: 3, username: 'lea', visible: true, canHide: true),
+        ]),
+      )..visibleByAge = true;
+      await pump(
+          tester, api, _account(5, 'maman', children: const [_lea]), menu());
+
+      await open(tester);
+      expect(find.text('Déjà visible à son âge'), findsOneWidget);
+      await tester.tap(find.text('Cacher à lea'));
+      await tester.pumpAndSettle();
+      expect(api.changes, [(7, 3, ChildTitleMark.hidden)]);
+      expect(NoticeBench.message, 'Dexter : caché à lea');
+
+      await open(tester);
+      expect(find.text('Caché par un parent'), findsOneWidget);
+      await tester.tap(find.text('Ne plus cacher à lea'));
+      await tester.pumpAndSettle();
+      expect(api.changes.last, (7, 3, null));
+      expect(NoticeBench.message, 'Dexter : visible par lea, à son âge');
+    });
+
+    testWidgets('en sélection seulement, la ligne dit pourquoi c’est caché',
+        (tester) async {
+      final api = _Api(
+        title: const TitleChildren(age: 6, children: [
+          ChildAccess(
+              id: 3, username: 'lea', selectionOnly: true, canHide: true),
+        ]),
+      );
+      await pump(
+          tester, api, _account(5, 'maman', children: const [_lea]), menu());
+
+      await open(tester);
+      expect(find.text('Caché · sélection seulement'), findsOneWidget);
+      expect(find.text('Ajouter à lea'), findsOneWidget);
+    });
+
+    testWidgets('un serveur d’avant « Cacher à » grise un titre de son âge',
+        (tester) async {
       final api = _Api(
         title: const TitleChildren(age: 6, children: [
           ChildAccess(id: 3, username: 'lea', visible: true),
@@ -248,7 +300,7 @@ void main() {
       expect(api.changes, isEmpty);
       await tester.tap(find.text('Ajouter à tom'));
       await tester.pumpAndSettle();
-      expect(api.changes, [(7, 4, true)]);
+      expect(api.changes, [(7, 4, ChildTitleMark.added)]);
     });
 
     testWidgets('un serveur muet laisse la ligne', (tester) async {

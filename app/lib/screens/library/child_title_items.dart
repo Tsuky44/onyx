@@ -10,9 +10,11 @@ import '../../widgets/global/onyx_menu.dart';
 import '../settings/widgets/admin_prompts.dart';
 import 'title_age_dialog.dart';
 
-/// Les lignes « Ajouter à Léa » du menu « Plus » d'une fiche : un parent ouvre à
-/// son enfant un titre que l'âge lui cache, ou le lui reprend (ADR
-/// 2026-12-18-fytroz-parent-d-un-profil-enfant).
+/// Les lignes « Ajouter à Léa » et « Cacher à Léa » du menu « Plus » d'une
+/// fiche : un parent ouvre à son enfant un titre que l'âge lui cache, ou lui en
+/// cache un qui est de son âge (ADR
+/// 2026-12-18-fytroz-parent-d-un-profil-enfant et
+/// 2026-12-18-fytroz-la-page-de-l-enfant).
 ///
 /// Les enfants viennent du compte en session, donc les lignes sont là dès
 /// l'ouverture de la fiche ; ce que chacun voit arrive ensuite du serveur. Sans
@@ -63,7 +65,7 @@ class _ChildTitleItemsState extends State<ChildTitleItems> {
     }
   }
 
-  Future<void> _change(AccountRef child, {required bool add}) async {
+  Future<void> _change(AccountRef child, ChildTitleMark? mark) async {
     if (_busy) return;
     final media = widget.media;
     setState(() => _busy = true);
@@ -71,13 +73,15 @@ class _ChildTitleItemsState extends State<ChildTitleItems> {
       final title = await context
           .read<AuthProvider>()
           .apiClient
-          .setTitleForChild(media.id, child.id, add: add);
-      Notices.confirm(switch ((add, title.of(child.id)?.visible ?? false)) {
-        (true, _) => tr('{0} : ajouté à {1}', [media.title, child.username]),
-        (false, true) => tr('{0} : toujours visible par {1}, à son âge',
-            [media.title, child.username]),
-        (false, false) =>
-          tr('{0} : retiré de {1}', [media.title, child.username]),
+          .setTitleForChild(media.id, child.id, mark: mark);
+      final visible = title.of(child.id)?.visible ?? false;
+      final names = [media.title, child.username];
+      Notices.confirm(switch ((mark, visible)) {
+        (ChildTitleMark.added, _) => tr('{0} : ajouté à {1}', names),
+        (ChildTitleMark.hidden, _) => tr('{0} : caché à {1}', names),
+        // Le choix est effacé : c'est l'âge qui répond, dans les deux sens.
+        (null, true) => tr('{0} : visible par {1}, à son âge', names),
+        (null, false) => tr('{0} : plus visible par {1}', names),
       });
       if (mounted && widget.media.id == media.id) {
         setState(() => _title = title);
@@ -93,7 +97,9 @@ class _ChildTitleItemsState extends State<ChildTitleItems> {
   String? _reason(ChildAccess? access) {
     if (access == null) return null;
     if (access.added) return tr('Ajouté par un parent');
+    if (access.hidden) return tr('Caché par un parent');
     if (access.visible) return tr('Déjà visible à son âge');
+    if (access.selectionOnly) return tr('Caché · sélection seulement');
     final age = _title?.age;
     return age == null
         ? tr('Caché · âge inconnu')
@@ -116,14 +122,34 @@ class _ChildTitleItemsState extends State<ChildTitleItems> {
     ChildAccess? access, {
     required bool first,
   }) {
-    final added = access?.added ?? false;
+    final name = [child.username];
+    // Une seule ligne par enfant : elle défait le choix du parent quand il y en
+    // a un, sinon elle propose le contraire de ce que l'âge décide.
+    final (mark, icon, label) = switch (access) {
+      ChildAccess(added: true) => (
+          null,
+          AppIcons.close,
+          tr('Retirer de {0}', name)
+        ),
+      ChildAccess(hidden: true) => (
+          null,
+          AppIcons.visible,
+          tr('Ne plus cacher à {0}', name)
+        ),
+      ChildAccess(visible: true, canHide: true) => (
+          ChildTitleMark.hidden,
+          AppIcons.hidden,
+          tr('Cacher à {0}', name)
+        ),
+      _ => (ChildTitleMark.added, AppIcons.add, tr('Ajouter à {0}', name)),
+    };
+    // Un serveur d'avant « Cacher à » n'a rien à changer pour un titre visible.
+    final nothingToDo = mark == ChildTitleMark.added && access?.visible == true;
     return OnyxMenuItem(
-      value: () => _change(child, add: !added),
-      enabled: !_busy && (added || !(access?.visible ?? false)),
-      icon: added ? AppIcons.close : AppIcons.add,
-      label: added
-          ? tr('Retirer de {0}', [child.username])
-          : tr('Ajouter à {0}', [child.username]),
+      value: () => _change(child, mark),
+      enabled: !_busy && !nothingToDo,
+      icon: icon,
+      label: label,
       subtitle: _reason(access),
       section: first ? tr('Profils enfants') : null,
     );

@@ -6,6 +6,7 @@ import '../../utils/app_platform.dart';
 import 'pages/account_page.dart';
 import 'pages/activity_page.dart';
 import 'pages/admin_devices_page.dart';
+import 'pages/child_page.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/device_page.dart';
 import 'pages/library_page.dart';
@@ -73,12 +74,19 @@ class SettingsCategory {
 /// disparaît. Ce qui n'est pas dessiné ne produit pas de 403.
 ///
 /// Les entrées se rangent selon à qui le réglage s'applique (ADR-0100).
-/// « Mon espace » : le compte (Mon compte, Mes stats, Lecture), puis ce qui
+/// « Mon espace » : le compte (Mon compte, Mes stats, Mes enfants pour un
+/// parent, Lecture), puis ce qui
 /// reste sur cet appareil (Cet appareil, qui porte aussi les téléchargements,
 /// puis Serveurs).
 /// « Administration » : l'activité, les comptes, le catalogue, puis les
 /// réglages du serveur lui-même.
-List<SettingsCategory> settingsCategoriesFor(Permissions p) {
+///
+/// [children] : les profils enfants dont ce compte est un parent
+/// ([User.managedChildren]).
+List<SettingsCategory> settingsCategoriesFor(
+  Permissions p, {
+  List<AccountRef> children = const [],
+}) {
   // Ouvrir un lien reçu ne demande aucun droit (ADR-0037 §11) ; seul un
   // téléviseur, sans presse-papiers où le recevoir, n'a rien à y faire tant
   // que le compte n'a pas de liens à lui.
@@ -122,6 +130,25 @@ List<SettingsCategory> settingsCategoriesFor(Permissions p) {
           label: tr('Mes stats'),
           builder: (_) => const MyStatsPage(),
         ),
+      ],
+    ),
+    // Un parent règle ses enfants depuis son propre compte, sans aucun droit
+    // d'administration (ADR 2026-12-18-fytroz-la-page-de-l-enfant). Vide, la
+    // catégorie disparaît comme les autres.
+    SettingsCategory(
+      id: SettingsSections.children,
+      label: tr('Mes enfants'),
+      icon: Icons.child_care_rounded,
+      hint: tr('Temps d’écran, titres ajoutés ou cachés, appareils'),
+      admin: false,
+      layout: SettingsSectionsLayout.tabbed,
+      sections: [
+        for (final child in children)
+          SettingsSection(
+            id: SettingsSections.child(child.id),
+            label: child.username,
+            builder: (_) => ChildSettingsPage(child: child),
+          ),
       ],
     ),
     SettingsCategory(
