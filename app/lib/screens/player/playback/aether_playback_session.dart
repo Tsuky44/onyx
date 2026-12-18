@@ -9,6 +9,7 @@ import '../playback_profile.dart';
 import 'aether_failure.dart';
 import 'aether_tracks.dart';
 import 'aether_video_fit.dart';
+import 'first_frame_edge.dart';
 import 'gained_volume.dart';
 import 'native_video_framing.dart';
 import 'now_playing.dart';
@@ -81,7 +82,7 @@ class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
   bool _lastPlaying = false;
   bool _lastBuffering = false;
   bool _lastEnded = false;
-  bool _lastFirstFrame = false;
+  final _firstFrameEdge = FirstFrameEdge();
   int _lastTrackCount = -1;
   PlaybackFailure? _lastFailure;
   final ValueNotifier<PlaybackVideoParams> _params =
@@ -158,8 +159,7 @@ class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
 
     // Après les dimensions : le contrôleur cadre l'image avant de la montrer.
     // Le verrou du moteur retombe à chaque ouverture, d'où le front montant.
-    if (status.firstFrameShown && !_lastFirstFrame) _firstFrames.add(null);
-    _lastFirstFrame = status.firstFrameShown;
+    if (_firstFrameEdge.rises(status.firstFrameShown)) _firstFrames.add(null);
   }
 
   /// Le rapport d'image tient compte des pixels non carrés : un DVD 720×576

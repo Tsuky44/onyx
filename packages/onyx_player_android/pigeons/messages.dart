@@ -133,6 +133,7 @@ class OnyxPlayerStatus {
     required this.audioTracks,
     required this.subtitleTracks,
     required this.subtitleCues,
+    required this.firstFrameShown,
     this.videoSize,
     this.selectedAudioTrackId,
     this.selectedSubtitleTrackId,
@@ -155,6 +156,12 @@ class OnyxPlayerStatus {
 
   /// Null tant que le décodeur n'a pas annoncé les dimensions.
   final OnyxVideoSize? videoSize;
+
+  /// La première image du média ouvert en dernier est à l'écran, lecture
+  /// lancée ou non (`onRenderedFirstFrame`). Retombe à chaque ouverture :
+  /// c'est le front montant qui compte. Sans lui, Dart attendait que la
+  /// position avance au relevé suivant, jusqu'à 250 ms après l'image.
+  final bool firstFrameShown;
 
   /// Les pistes que le moteur a trouvées dans ce média.
   final List<OnyxTrack> audioTracks;

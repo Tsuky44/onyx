@@ -5,6 +5,7 @@ import 'package:onyx_player_android/onyx_player_android.dart';
 
 import '../playback_profile.dart';
 import '../../../services/client_log.dart';
+import 'first_frame_edge.dart';
 import 'gained_volume.dart';
 import 'playback_session.dart';
 import 'subtitle_overlay.dart';
@@ -50,6 +51,8 @@ class ExoPlaybackSession implements PlaybackSession {
   final _completions = StreamController<void>.broadcast();
   final _tracks = StreamController<void>.broadcast();
   final _videoParams = StreamController<PlaybackVideoParams>.broadcast();
+  final _firstFrames = StreamController<void>.broadcast();
+  final _firstFrameEdge = FirstFrameEdge();
 
   /// Les pannes, une fois chacune.
   ///
@@ -125,6 +128,9 @@ class ExoPlaybackSession implements PlaybackSession {
       _videoParams.add(params);
     }
 
+    // Après les dimensions : le contrôleur cadre l'image avant de la montrer.
+    if (_firstFrameEdge.rises(status.firstFrameShown)) _firstFrames.add(null);
+
     // Republier des lignes identiques ferait reconstruire l'incrustation
     // quatre fois par seconde, pour rien.
     if (!_sameLines(status.subtitleCues, cues.value)) {
@@ -186,7 +192,8 @@ class ExoPlaybackSession implements PlaybackSession {
       );
 
   @override
-  void setSubtitlePadding(EdgeInsets padding, {Duration duration = Duration.zero}) {
+  void setSubtitlePadding(EdgeInsets padding,
+      {Duration duration = Duration.zero}) {
     subtitleInset.value = (padding: padding, duration: duration);
   }
 
@@ -320,8 +327,8 @@ class ExoPlaybackSession implements PlaybackSession {
 
   /// De combien remonter les sous-titres, pour qu'ils passent au-dessus de la
   /// barre de progression quand elle est là.
-  final ValueNotifier<({EdgeInsets padding, Duration duration})>
-      subtitleInset = ValueNotifier((
+  final ValueNotifier<({EdgeInsets padding, Duration duration})> subtitleInset =
+      ValueNotifier((
     padding: SubtitleOverlay.defaultPadding,
     duration: Duration.zero,
   ));
@@ -368,10 +375,11 @@ class ExoPlaybackSession implements PlaybackSession {
   @override
   Stream<PlaybackVideoParams> get videoParamChanges => _videoParams.stream;
 
-  /// Pas de signal de première image ici : le contrôleur le déduit des
-  /// dimensions et de l'horloge.
+  /// `onRenderedFirstFrame` d'ExoPlayer, relayé par le natif. Avant lui, le
+  /// contrôleur attendait que la position avance au relevé suivant (250 ms)
+  /// pour lever son cache.
   @override
-  Stream<void> get firstFrames => const Stream<void>.empty();
+  Stream<void> get firstFrames => _firstFrames.stream;
 
   @override
   Stream<PlaybackFailure> get failures => _failures.stream;
@@ -503,6 +511,7 @@ class ExoPlaybackSession implements PlaybackSession {
     await _completions.close();
     await _tracks.close();
     await _videoParams.close();
+    await _firstFrames.close();
     await _failures.close();
     cues.dispose();
     subtitleInset.dispose();

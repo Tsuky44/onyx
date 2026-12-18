@@ -438,6 +438,13 @@ data class OnyxPlayerStatus (
   val bufferedPositionMs: Long,
   /** Null tant que le décodeur n'a pas annoncé les dimensions. */
   val videoSize: OnyxVideoSize? = null,
+  /**
+   * La première image du média ouvert en dernier est à l'écran, lecture
+   * lancée ou non (`onRenderedFirstFrame`). Retombe à chaque ouverture :
+   * c'est le front montant qui compte. Sans lui, Dart attendait que la
+   * position avance au relevé suivant, jusqu'à 250 ms après l'image.
+   */
+  val firstFrameShown: Boolean,
   /** Les pistes que le moteur a trouvées dans ce média. */
   val audioTracks: List<OnyxTrack>,
   val subtitleTracks: List<OnyxTrack>,
@@ -461,14 +468,15 @@ data class OnyxPlayerStatus (
       val durationMs = pigeonVar_list[4] as Long
       val bufferedPositionMs = pigeonVar_list[5] as Long
       val videoSize = pigeonVar_list[6] as OnyxVideoSize?
-      val audioTracks = pigeonVar_list[7] as List<OnyxTrack>
-      val subtitleTracks = pigeonVar_list[8] as List<OnyxTrack>
-      val selectedAudioTrackId = pigeonVar_list[9] as String?
-      val selectedSubtitleTrackId = pigeonVar_list[10] as String?
-      val subtitleCues = pigeonVar_list[11] as List<String>
-      val errorKind = pigeonVar_list[12] as OnyxPlayerErrorKind?
-      val errorMessage = pigeonVar_list[13] as String?
-      return OnyxPlayerStatus(playerId, state, isPlaying, positionMs, durationMs, bufferedPositionMs, videoSize, audioTracks, subtitleTracks, selectedAudioTrackId, selectedSubtitleTrackId, subtitleCues, errorKind, errorMessage)
+      val firstFrameShown = pigeonVar_list[7] as Boolean
+      val audioTracks = pigeonVar_list[8] as List<OnyxTrack>
+      val subtitleTracks = pigeonVar_list[9] as List<OnyxTrack>
+      val selectedAudioTrackId = pigeonVar_list[10] as String?
+      val selectedSubtitleTrackId = pigeonVar_list[11] as String?
+      val subtitleCues = pigeonVar_list[12] as List<String>
+      val errorKind = pigeonVar_list[13] as OnyxPlayerErrorKind?
+      val errorMessage = pigeonVar_list[14] as String?
+      return OnyxPlayerStatus(playerId, state, isPlaying, positionMs, durationMs, bufferedPositionMs, videoSize, firstFrameShown, audioTracks, subtitleTracks, selectedAudioTrackId, selectedSubtitleTrackId, subtitleCues, errorKind, errorMessage)
     }
   }
   fun toList(): List<Any?> {
@@ -480,6 +488,7 @@ data class OnyxPlayerStatus (
       durationMs,
       bufferedPositionMs,
       videoSize,
+      firstFrameShown,
       audioTracks,
       subtitleTracks,
       selectedAudioTrackId,
@@ -497,7 +506,7 @@ data class OnyxPlayerStatus (
       return true
     }
     val other = other as OnyxPlayerStatus
-    return MessagesPigeonUtils.deepEquals(this.playerId, other.playerId) && MessagesPigeonUtils.deepEquals(this.state, other.state) && MessagesPigeonUtils.deepEquals(this.isPlaying, other.isPlaying) && MessagesPigeonUtils.deepEquals(this.positionMs, other.positionMs) && MessagesPigeonUtils.deepEquals(this.durationMs, other.durationMs) && MessagesPigeonUtils.deepEquals(this.bufferedPositionMs, other.bufferedPositionMs) && MessagesPigeonUtils.deepEquals(this.videoSize, other.videoSize) && MessagesPigeonUtils.deepEquals(this.audioTracks, other.audioTracks) && MessagesPigeonUtils.deepEquals(this.subtitleTracks, other.subtitleTracks) && MessagesPigeonUtils.deepEquals(this.selectedAudioTrackId, other.selectedAudioTrackId) && MessagesPigeonUtils.deepEquals(this.selectedSubtitleTrackId, other.selectedSubtitleTrackId) && MessagesPigeonUtils.deepEquals(this.subtitleCues, other.subtitleCues) && MessagesPigeonUtils.deepEquals(this.errorKind, other.errorKind) && MessagesPigeonUtils.deepEquals(this.errorMessage, other.errorMessage)
+    return MessagesPigeonUtils.deepEquals(this.playerId, other.playerId) && MessagesPigeonUtils.deepEquals(this.state, other.state) && MessagesPigeonUtils.deepEquals(this.isPlaying, other.isPlaying) && MessagesPigeonUtils.deepEquals(this.positionMs, other.positionMs) && MessagesPigeonUtils.deepEquals(this.durationMs, other.durationMs) && MessagesPigeonUtils.deepEquals(this.bufferedPositionMs, other.bufferedPositionMs) && MessagesPigeonUtils.deepEquals(this.videoSize, other.videoSize) && MessagesPigeonUtils.deepEquals(this.firstFrameShown, other.firstFrameShown) && MessagesPigeonUtils.deepEquals(this.audioTracks, other.audioTracks) && MessagesPigeonUtils.deepEquals(this.subtitleTracks, other.subtitleTracks) && MessagesPigeonUtils.deepEquals(this.selectedAudioTrackId, other.selectedAudioTrackId) && MessagesPigeonUtils.deepEquals(this.selectedSubtitleTrackId, other.selectedSubtitleTrackId) && MessagesPigeonUtils.deepEquals(this.subtitleCues, other.subtitleCues) && MessagesPigeonUtils.deepEquals(this.errorKind, other.errorKind) && MessagesPigeonUtils.deepEquals(this.errorMessage, other.errorMessage)
   }
 
   override fun hashCode(): Int {
@@ -509,6 +518,7 @@ data class OnyxPlayerStatus (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.durationMs)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.bufferedPositionMs)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.videoSize)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.firstFrameShown)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.audioTracks)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.subtitleTracks)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.selectedAudioTrackId)
@@ -519,7 +529,7 @@ data class OnyxPlayerStatus (
     return result
   }
   override fun toString(): String {
-    return "OnyxPlayerStatus(playerId=$playerId, state=$state, isPlaying=$isPlaying, positionMs=$positionMs, durationMs=$durationMs, bufferedPositionMs=$bufferedPositionMs, videoSize=$videoSize, audioTracks=$audioTracks, subtitleTracks=$subtitleTracks, selectedAudioTrackId=$selectedAudioTrackId, selectedSubtitleTrackId=$selectedSubtitleTrackId, subtitleCues=$subtitleCues, errorKind=$errorKind, errorMessage=$errorMessage)"
+    return "OnyxPlayerStatus(playerId=$playerId, state=$state, isPlaying=$isPlaying, positionMs=$positionMs, durationMs=$durationMs, bufferedPositionMs=$bufferedPositionMs, videoSize=$videoSize, firstFrameShown=$firstFrameShown, audioTracks=$audioTracks, subtitleTracks=$subtitleTracks, selectedAudioTrackId=$selectedAudioTrackId, selectedSubtitleTrackId=$selectedSubtitleTrackId, subtitleCues=$subtitleCues, errorKind=$errorKind, errorMessage=$errorMessage)"
   }
 }
 

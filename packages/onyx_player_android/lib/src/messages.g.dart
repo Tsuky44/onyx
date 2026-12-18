@@ -331,6 +331,7 @@ class OnyxPlayerStatus {
     required this.durationMs,
     required this.bufferedPositionMs,
     this.videoSize,
+    required this.firstFrameShown,
     required this.audioTracks,
     required this.subtitleTracks,
     this.selectedAudioTrackId,
@@ -356,6 +357,12 @@ class OnyxPlayerStatus {
 
   /// Null tant que le décodeur n'a pas annoncé les dimensions.
   OnyxVideoSize? videoSize;
+
+  /// La première image du média ouvert en dernier est à l'écran, lecture
+  /// lancée ou non (`onRenderedFirstFrame`). Retombe à chaque ouverture :
+  /// c'est le front montant qui compte. Sans lui, Dart attendait que la
+  /// position avance au relevé suivant, jusqu'à 250 ms après l'image.
+  bool firstFrameShown;
 
   /// Les pistes que le moteur a trouvées dans ce média.
   List<OnyxTrack> audioTracks;
@@ -383,6 +390,7 @@ class OnyxPlayerStatus {
       durationMs,
       bufferedPositionMs,
       videoSize,
+      firstFrameShown,
       audioTracks,
       subtitleTracks,
       selectedAudioTrackId,
@@ -406,13 +414,14 @@ class OnyxPlayerStatus {
       durationMs: result[4]! as int,
       bufferedPositionMs: result[5]! as int,
       videoSize: result[6] as OnyxVideoSize?,
-      audioTracks: (result[7]! as List<Object?>).cast<OnyxTrack>(),
-      subtitleTracks: (result[8]! as List<Object?>).cast<OnyxTrack>(),
-      selectedAudioTrackId: result[9] as String?,
-      selectedSubtitleTrackId: result[10] as String?,
-      subtitleCues: (result[11]! as List<Object?>).cast<String>(),
-      errorKind: result[12] as OnyxPlayerErrorKind?,
-      errorMessage: result[13] as String?,
+      firstFrameShown: result[7]! as bool,
+      audioTracks: (result[8]! as List<Object?>).cast<OnyxTrack>(),
+      subtitleTracks: (result[9]! as List<Object?>).cast<OnyxTrack>(),
+      selectedAudioTrackId: result[10] as String?,
+      selectedSubtitleTrackId: result[11] as String?,
+      subtitleCues: (result[12]! as List<Object?>).cast<String>(),
+      errorKind: result[13] as OnyxPlayerErrorKind?,
+      errorMessage: result[14] as String?,
     );
   }
 
@@ -425,7 +434,7 @@ class OnyxPlayerStatus {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(playerId, other.playerId) && _deepEquals(state, other.state) && _deepEquals(isPlaying, other.isPlaying) && _deepEquals(positionMs, other.positionMs) && _deepEquals(durationMs, other.durationMs) && _deepEquals(bufferedPositionMs, other.bufferedPositionMs) && _deepEquals(videoSize, other.videoSize) && _deepEquals(audioTracks, other.audioTracks) && _deepEquals(subtitleTracks, other.subtitleTracks) && _deepEquals(selectedAudioTrackId, other.selectedAudioTrackId) && _deepEquals(selectedSubtitleTrackId, other.selectedSubtitleTrackId) && _deepEquals(subtitleCues, other.subtitleCues) && _deepEquals(errorKind, other.errorKind) && _deepEquals(errorMessage, other.errorMessage);
+    return _deepEquals(playerId, other.playerId) && _deepEquals(state, other.state) && _deepEquals(isPlaying, other.isPlaying) && _deepEquals(positionMs, other.positionMs) && _deepEquals(durationMs, other.durationMs) && _deepEquals(bufferedPositionMs, other.bufferedPositionMs) && _deepEquals(videoSize, other.videoSize) && _deepEquals(firstFrameShown, other.firstFrameShown) && _deepEquals(audioTracks, other.audioTracks) && _deepEquals(subtitleTracks, other.subtitleTracks) && _deepEquals(selectedAudioTrackId, other.selectedAudioTrackId) && _deepEquals(selectedSubtitleTrackId, other.selectedSubtitleTrackId) && _deepEquals(subtitleCues, other.subtitleCues) && _deepEquals(errorKind, other.errorKind) && _deepEquals(errorMessage, other.errorMessage);
   }
 
   @override
@@ -434,7 +443,7 @@ class OnyxPlayerStatus {
 
   @override
   String toString() {
-    return 'OnyxPlayerStatus(playerId: $playerId, state: $state, isPlaying: $isPlaying, positionMs: $positionMs, durationMs: $durationMs, bufferedPositionMs: $bufferedPositionMs, videoSize: $videoSize, audioTracks: $audioTracks, subtitleTracks: $subtitleTracks, selectedAudioTrackId: $selectedAudioTrackId, selectedSubtitleTrackId: $selectedSubtitleTrackId, subtitleCues: $subtitleCues, errorKind: $errorKind, errorMessage: $errorMessage)';
+    return 'OnyxPlayerStatus(playerId: $playerId, state: $state, isPlaying: $isPlaying, positionMs: $positionMs, durationMs: $durationMs, bufferedPositionMs: $bufferedPositionMs, videoSize: $videoSize, firstFrameShown: $firstFrameShown, audioTracks: $audioTracks, subtitleTracks: $subtitleTracks, selectedAudioTrackId: $selectedAudioTrackId, selectedSubtitleTrackId: $selectedSubtitleTrackId, subtitleCues: $subtitleCues, errorKind: $errorKind, errorMessage: $errorMessage)';
   }
 }
 

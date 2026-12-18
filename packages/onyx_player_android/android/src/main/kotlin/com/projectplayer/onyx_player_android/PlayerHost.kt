@@ -94,7 +94,18 @@ internal class PlayerInstance(
     private var subtitleFile: File? = null
     private var currentUrl: String? = null
 
+    /// La première image du média ouvert en dernier est peinte. Retombe à
+    /// chaque [open], pas à chaque saut : `onRenderedFirstFrame` revient après
+    /// chaque remise à zéro du décodeur, et seule l'ouverture intéresse Dart.
+    private var firstFrameShown = false
+
     private val listener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            if (firstFrameShown) return
+            firstFrameShown = true
+            emit()
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) = emit()
         override fun onIsPlayingChanged(isPlaying: Boolean) = emit()
 
@@ -344,11 +355,15 @@ internal class PlayerInstance(
             current.bufferForPlaybackMs == next.bufferForPlaybackMs &&
             current.backBufferMs == next.backBufferMs
         tuning = next
-        if (same) return
         // Les tampons ne se changent pas sur une instance construite. La
         // reconstruire ici est gratuit : ce point du code est toujours suivi
         // d'une ouverture.
-        releasePlayer()
+        if (!same) releasePlayer()
+        // Construite ici plutôt qu'à l'ouverture : Dart règle les tampons
+        // avant d'attendre le ticket de lecture, et l'ouverture vient après
+        // lui. La construction (moteurs de rendu, FFmpeg de NextLib) se fait
+        // donc pendant l'aller-retour au serveur au lieu de s'y ajouter.
+        ensurePlayer()
     }
 
     fun open(url: String, startPositionMs: Long, play: Boolean) {
@@ -375,6 +390,7 @@ internal class PlayerInstance(
         // Direct Play, qui n'était alors jamais publiée — barre vide, plus
         // d'heure de fin. mpv l'oublie de même à chaque fichier (`length`).
         forcedDurationMs = 0
+        firstFrameShown = false
         val exo = ensurePlayer()
         exo.setMediaItem(buildMediaItem(url), startPositionMs)
         exo.prepare()
@@ -397,6 +413,7 @@ internal class PlayerInstance(
         currentUrl = null
         cues = emptyList()
         forcedDurationMs = 0
+        firstFrameShown = false
         withPlayer { it.stop() }
         emit()
     }
@@ -550,7 +567,8 @@ internal class PlayerInstance(
             audioTracks = tracksOf(C.TRACK_TYPE_AUDIO),
             subtitleTracks = tracksOf(C.TRACK_TYPE_TEXT),
             subtitleCues = cues,
-            videoSize = if (size != null && size.width > 0 && size.height > 0) {
+            firstFrameShown = firstFrameShown,
+            videoSize =if (size != null && size.width > 0 && size.height > 0) {
                 OnyxVideoSize(size.width.toLong(), size.height.toLong())
             } else {
                 null
@@ -858,6 +876,7 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
             audioTracks = emptyList(),
             subtitleTracks = emptyList(),
             subtitleCues = emptyList(),
+            firstFrameShown = false,
         )
 
     // Le repli d'un lecteur qu'on ne connaît pas : rien n'a été mesuré, et les
