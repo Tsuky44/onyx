@@ -31,7 +31,9 @@ devient la télécommande**. Cibles visées : Android TV, LG webOS, Apple TV, Wi
 3. **Les ordres vivent en mémoire trente secondes** : `play`, `pause`, `resume`, `seek`, `stop`.
    Les numéros partent de l'heure du serveur, pour qu'un redémarrage n'en redonne aucun.
 4. **Un compte ne commande que ses appareils.** Un appareil d'un autre compte répond `404`, une app
-   fermée `409`. Un média que le compte ne peut pas lire ne s'envoie pas.
+   fermée `409`. Un média que le compte ne peut pas lire ne s'envoie pas. *Depuis le 2026-12-18, un
+   parent commande aussi ceux de son enfant
+   (`2026-12-18-fytroz-un-parent-pilote-les-appareils-de-son-enfant.md`).*
 5. **L'état de la télécommande vient des signaux de lecture existants** (`POST /api/playing`) : la
    cible n'a rien de neuf à annoncer. Le téléphone relit `GET /api/me/remote/devices/:id` toutes les
    deux secondes tant que l'écran est vu.

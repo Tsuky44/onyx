@@ -458,13 +458,14 @@ func main() {
 	router.GET("/api/me/devices", handlers.RequireAuth(handlers.ListMyDevices))
 	router.DELETE("/api/me/devices/:id", handlers.RequireAuth(handlers.RevokeMyDevice))
 	// Envoyer un média sur un autre appareil et le piloter. Une simple session
-	// suffit : on ne voit et on ne commande que les appareils de son compte.
+	// suffit : on ne voit et on ne commande que les appareils de son compte, et
+	// ceux d'un enfant dont on est un parent.
 	router.GET("/api/me/remote/inbox", handlers.RequireAuth(handlers.PollRemoteInbox))
 	router.GET("/api/me/remote/devices", handlers.RequireAuth(handlers.ListRemoteDevices))
 	router.GET("/api/me/remote/devices/:id", handlers.RequireAuth(handlers.GetRemoteDevice))
 	router.POST("/api/me/remote/devices/:id/commands", handlers.RequireAuth(handlers.SendRemoteCommand))
 	// L'état que l'appareil montre à ses télécommandes : chacun ne publie que
-	// le sien et n'attend que celui des appareils de son compte.
+	// le sien et n'attend que celui des appareils qu'il peut commander.
 	router.PUT("/api/me/remote/state", handlers.RequireAuth(handlers.PublishRemoteState))
 	router.GET("/api/me/remote/devices/:id/state", handlers.RequireAuth(handlers.WaitRemoteDeviceState))
 	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))

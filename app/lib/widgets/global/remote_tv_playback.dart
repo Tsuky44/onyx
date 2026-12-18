@@ -9,6 +9,7 @@ import '../../navigation/playback_launcher.dart';
 import '../../screens/remote/remote_control_screen.dart';
 import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
+import 'child_title_offer.dart';
 import 'remote_device_info.dart';
 
 /// Branche [PlaybackLauncher] sur la télé que [session] pilote : tant qu'une
@@ -46,8 +47,19 @@ Future<bool> playOnConnectedTv(
         'se lit ici.'));
     return false;
   }
+  Future<void> send() =>
+      session.play(mediaId, resumeAtSeconds: request.resumeAtSeconds);
   try {
-    await session.play(mediaId, resumeAtSeconds: request.resumeAtSeconds);
+    try {
+      await send();
+    } on RemoteTitleHiddenException catch (e) {
+      final api = session.api;
+      if (api == null || !navigator.mounted) return true;
+      final added = await offerTitleToChild(navigator.context,
+          api: api, child: e.child, mediaId: mediaId);
+      if (!added) return true;
+      await send();
+    }
   } on RemoteSessionException catch (e) {
     Notices.confirm(
       e.message,

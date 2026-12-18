@@ -15,6 +15,10 @@
         "position_seconds": 3,
         "duration_seconds": 4,
         "paused": true
+      },
+      "child": {
+        "id": 5,
+        "username": "username-value"
       }
     }
   ]

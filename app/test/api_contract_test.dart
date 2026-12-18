@@ -725,6 +725,7 @@ void main() {
     expect(device.name, isNotEmpty);
     expect(device.client, isNotEmpty);
     expect(device.reachable, isTrue);
+    expect(device.child?.username, 'username-value');
     final playing = device.playing!;
     expect(playing.mediaId, greaterThan(0));
     expect(playing.title, isNotEmpty);

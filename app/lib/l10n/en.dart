@@ -4031,6 +4031,13 @@ const Map<String, String> kEnglish = <String, String>{
   'Parents de {0} enregistrés.': '{0}’s parents saved.',
   '{0} n’a plus de parent.': '{0} no longer has a parent.',
   'géré par {0}': 'managed by {0}',
+  'Appareils de {0} · {1}': '{0}’s devices · {1}',
+  'Reprend où en est {0}': 'Resumes where {0} left off',
+  'Ce titre est caché à {0}': 'This title is hidden from {0}',
+  'L’ajouter le rend visible sur son profil, avec toute la série s’il s’agit d’un épisode. Vous pourrez le retirer depuis « Plus » sur sa fiche.':
+      'Adding it makes it visible on their profile, with the whole show if it’s an episode. You can remove it from “More” on its page.',
+  'Ajouter et lancer': 'Add and play',
+  'L’ajout n’a pas abouti. Réessayez.': 'Couldn’t add it. Try again.',
   'Un parent ajoute des films et des séries à ce profil, même au-dessus de son âge, depuis le menu « Plus » d’une fiche. Il n’a besoin d’aucun autre droit.':
       'A parent adds movies and shows to this profile, even above its age, from the “More” menu of a title page. No other right is needed.',
 };

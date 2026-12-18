@@ -220,6 +220,7 @@ var en = map[string]string{
 	"Un profil enfant n'a aucun droit : retirez d'abord le mode enfant":                            "A child profile has no permissions: turn off child mode first",
 	"Ce compte n'est pas un profil enfant":                                                         "This account isn't a child profile",
 	"Ce compte ne peut pas être parent":                                                            "This account can't be a parent",
+	"Ce titre est caché à ce profil enfant":                                                        "This title is hidden from this child profile",
 	"Profil enfant introuvable":                                                                    "Child profile not found",
 	"Média introuvable dans Onyx":                                                                  "Media not found in Onyx",
 	"Média introuvable ou sans fichier":                                                            "Media not found or has no file",

@@ -30,19 +30,20 @@ func sessionKeysByID(userID int) (map[int64]remotecast.Session, error) {
 	return out, rows.Err()
 }
 
-// sessionKeyByID rend la clé d'une session du compte, sql.ErrNoRows sinon.
-func sessionKeyByID(userID int, id int64) (remotecast.Session, error) {
+// sessionByID rend la clé d'une session et son compte, sql.ErrNoRows si elle
+// n'existe pas. À l'appelant de vérifier que ce compte est à lui.
+func sessionByID(id int64) (key remotecast.Session, owner int, err error) {
 	var digest string
-	err := database.DB.QueryRow(
-		`SELECT token FROM sessions WHERE rowid = ? AND user_id = ?`, id, userID,
-	).Scan(&digest)
+	err = database.DB.QueryRow(
+		`SELECT token, user_id FROM sessions WHERE rowid = ?`, id,
+	).Scan(&digest, &owner)
 	if err != nil {
-		return remotecast.Session{}, err
+		return remotecast.Session{}, 0, err
 	}
 	if digest == "" {
-		return remotecast.Session{}, sql.ErrNoRows
+		return remotecast.Session{}, 0, sql.ErrNoRows
 	}
-	return sessionKeyFromDigest(digest), nil
+	return sessionKeyFromDigest(digest), owner, nil
 }
 
 // platformOf retire le numéro de version d'un « Android TV 1.4.2 » : une mise à

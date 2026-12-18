@@ -25,6 +25,13 @@ import 'support/notice_bench.dart';
 const _salon = RemoteDevice(
     id: 4, name: 'Salon', client: 'Android TV 1.4.2', reachable: true);
 
+const _tablette = RemoteDevice(
+    id: 6,
+    name: 'Tablette',
+    client: 'Android 1.4.2',
+    reachable: true,
+    child: AccountRef(id: 3, username: 'Léa'));
+
 RemotePlayerState _playing(int seconds) => RemotePlayerState(
       playback: RemotePlayerPhase.playing,
       media: const RemoteMediaInfo(id: 7, title: 'Dune'),
@@ -78,7 +85,18 @@ class _Api extends ApiClient {
       );
 
   @override
-  Future<List<RemoteDevice>> listRemoteDevices() async => [device];
+  Future<List<RemoteDevice>> listRemoteDevices({bool children = false}) async =>
+      [device];
+
+  final List<String> added = [];
+
+  @override
+  Future<TitleChildren> setTitleForChild(int mediaId, int childId,
+      {required bool add}) async {
+    added.add('$mediaId $childId $add');
+    sendStatus = null;
+    return const TitleChildren();
+  }
 
   @override
   Future<RemoteDevice> getRemoteDevice(int id) async {
@@ -310,6 +328,18 @@ void main() {
         'Ne répond pas pour l’instant');
   });
 
+  testWidgets('l’appareil d’un enfant ne se retient pas', (tester) async {
+    session.accountChanged();
+    await session.connect(_salon);
+    await session.connect(_tablette);
+    await tester.pump();
+    expect(memory.saved.values, [4],
+        reason: 'au prochain lancement, seule la télé du compte revient');
+    session.disconnect();
+    await tester.pump();
+    expect(memory.saved.values, [4]);
+  });
+
   testWidgets('toucher cet appareil-ci arrête de piloter', (tester) async {
     session.accountChanged();
     await session.connect(_salon);
@@ -404,6 +434,24 @@ void main() {
       expect(handled, isTrue);
       expect(NoticeBench.message, 'Onyx n’est plus ouvert sur Salon.');
       expect(NoticeBench.shown?.actionLabel, 'Lire ici');
+    });
+
+    testWidgets('un titre caché à l’enfant se propose avant de se lancer',
+        (tester) async {
+      final context = await mount(tester);
+      session.accountChanged();
+      await session.connect(_tablette);
+      api.sendStatus = 403;
+      final handled =
+          playOnConnectedTv(context, session, PlaybackRequest(media(7)));
+      await tester.pumpAndSettle();
+      expect(find.text('Ce titre est caché à Léa'), findsOneWidget);
+      await tester.tap(find.text('Ajouter et lancer'));
+      await tester.pumpAndSettle();
+      expect(await handled, isTrue);
+      expect(api.added, ['7 3 true']);
+      expect(api.sent, ['6 play 7 0']);
+      expect(NoticeBench.message, 'Lecture sur Tablette');
     });
 
     testWidgets('sans télé connectée, la lecture reste ici', (tester) async {

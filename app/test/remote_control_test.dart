@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/models.dart';
@@ -102,9 +103,24 @@ class _Api extends ApiClient {
   List<Map<String, dynamic>> devices;
   final List<String> sent = [];
 
+  /// Les titres ajoutés à un enfant, et si le dernier envoi lui est caché.
+  final List<String> added = [];
+  bool hidden = false;
+
   @override
-  Future<List<RemoteDevice>> listRemoteDevices() async =>
-      devices.map(RemoteDevice.fromJson).toList();
+  Future<List<RemoteDevice>> listRemoteDevices({bool children = false}) async =>
+      [
+        for (final device in devices.map(RemoteDevice.fromJson))
+          if (children || device.child == null) device,
+      ];
+
+  @override
+  Future<TitleChildren> setTitleForChild(int mediaId, int childId,
+      {required bool add}) async {
+    added.add('$mediaId $childId $add');
+    hidden = false;
+    return const TitleChildren();
+  }
 
   @override
   Future<RemoteDevice> getRemoteDevice(int id) async =>
@@ -122,9 +138,16 @@ class _Api extends ApiClient {
     RemoteSettingKey? setting,
     RemotePrompt? prompt,
     bool accept = false,
-  }) async =>
-      sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}'
-          '${fromStart ? ' début' : ''}');
+  }) async {
+    if (hidden) {
+      final request = RequestOptions(path: '/');
+      throw DioException(
+          requestOptions: request,
+          response: Response(requestOptions: request, statusCode: 403));
+    }
+    sent.add('$deviceId ${action.wire} $mediaId ${position.inSeconds}'
+        '${fromStart ? ' début' : ''}');
+  }
 }
 
 Map<String, dynamic> _device(
@@ -132,8 +155,10 @@ Map<String, dynamic> _device(
   String name, {
   bool reachable = true,
   Map<String, dynamic>? playing,
+  bool ofLea = false,
 }) =>
     {
+      if (ofLea) 'child': {'id': 3, 'username': 'Léa'},
       'id': id,
       'name': name,
       'client': 'Android TV 1.4.2',
@@ -392,6 +417,73 @@ void main() {
     await tester.tap(find.text('Remplacer'));
     await tester.pumpAndSettle();
     expect(api.sent, ['1 play 9 0 début']);
+  });
+
+  group('les appareils d’un enfant', () {
+    Future<void> open(WidgetTester tester, _Api api) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showSendToDeviceSheet(context,
+                api: api, mediaId: 9, resumeAt: const Duration(minutes: 3)),
+            child: const Text('ouvrir'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('se rangent sous son nom', (tester) async {
+      await open(
+          tester,
+          _Api([
+            _device(1, 'Salon'),
+            _device(2, 'Tablette', ofLea: true),
+            _device(3, 'Chambre', reachable: false, ofLea: true),
+          ]));
+      expect(find.text('ONYX OUVERT · 1'), findsOneWidget);
+      expect(find.text('APPAREILS DE LÉA · 1'), findsOneWidget);
+      expect(find.text('Reprend où en est Léa'), findsOneWidget,
+          reason: '« Reprendre à 3:00 » est la place du parent');
+
+      await tester.tap(find.text('1 appareil hors ligne'));
+      await tester.pump();
+      expect(find.text('Chambre · Léa'), findsOneWidget);
+
+      await tester.tap(find.text('Depuis le début'));
+      await tester.pump();
+      expect(find.text('Reprend où en est Léa'), findsNothing);
+    });
+
+    testWidgets('un titre caché s’ajoute, puis se lance', (tester) async {
+      final api = _Api([_device(2, 'Tablette', ofLea: true)])..hidden = true;
+      await open(tester, api);
+      expect(find.text('ONYX OUVERT · 0'), findsNothing);
+
+      // La ligne tourne tant que la question est posée : pas de pumpAndSettle.
+      Future<void> pick() async {
+        await tester.tap(find.text('Tablette'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await pick();
+      expect(find.text('Ce titre est caché à Léa'), findsOneWidget);
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(api.added, isEmpty);
+      expect(api.sent, isEmpty);
+      expect(find.text('Lire sur…'), findsOneWidget,
+          reason: 'la feuille reste, pour choisir un autre appareil');
+
+      await pick();
+      await tester.tap(find.text('Ajouter et lancer'));
+      await tester.pumpAndSettle();
+      expect(api.added, ['9 3 true']);
+      expect(api.sent, ['2 play 9 0']);
+      expect(find.text('Lire sur…'), findsNothing);
+    });
   });
 
   testWidgets('la télécommande attend le média envoyé, puis le pilote',
