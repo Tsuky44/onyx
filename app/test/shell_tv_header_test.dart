@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,9 +68,12 @@ Future<Map<String, FocusNode>> _pump(
   required List<MediaLibrary> libraries,
   required String selected,
   List<String>? taps,
+  bool canDownload = true,
+  double safeSides = 0,
 }) async {
   tester.view.physicalSize = const Size(1280, 720);
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = FakeViewPadding(left: safeSides, right: safeSides);
   addTearDown(tester.view.reset);
   final previous = TvMode.enabled.value;
   TvMode.enabled.value = true;
@@ -103,7 +108,7 @@ Future<Map<String, FocusNode>> _pump(
                 libraries: libraries,
                 homeProvider: context.watch<HomeProvider>(),
                 authProvider: context.watch<AuthProvider>(),
-                canDownload: true,
+                canDownload: canDownload,
                 canUseLists: true,
                 canRequestMedia: true,
                 nodeFor: (tab) =>
@@ -135,11 +140,50 @@ Color _ink(WidgetTester tester, String label) =>
     )).text.style!.color!;
 
 void main() {
+  // La police de l'app : dans celle des tests, chaque lettre est un carré, et
+  // la place que prennent les onglets ne dirait rien de l'écran.
+  setUpAll(() async {
+    final loader = FontLoader(AppTheme.fontFamily);
+    for (final weight in [600, 700]) {
+      final bytes = File('assets/fonts/Manrope-$weight.ttf').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  // La pilule n'avait que 640 px : avec trois bibliothèques, il fallait aller
+  // tout à droite pour faire venir « Listes ».
+  for (final (screen, safeSides) in [
+    ('bord à bord', 0.0),
+    // 80 pt de chaque côté d'un écran de 1920.
+    ('avec la zone sûre de tvOS', 160 / 3),
+  ]) {
+    testWidgets('sur Apple TV, tout se voit jusqu’à « Listes » $screen',
+        (tester) async {
+      await _pump(
+        tester,
+        libraries: _libraries(3),
+        selected: ShellTabs.home,
+        canDownload: false,
+        safeSides: safeSides,
+      );
+
+      final bar = tester.getRect(find.byType(TvTabBar));
+      expect(bar.center.dx, closeTo(640, 0.5));
+      final scroll = tester.state<ScrollableState>(find.descendant(
+          of: find.byType(TvTabBar), matching: find.byType(Scrollable)));
+      expect(scroll.position.maxScrollExtent, 0,
+          reason: 'rien à faire défiler');
+      expect(tester.getRect(find.widgetWithText(TvTabBarItem, 'Listes')).right,
+          lessThanOrEqualTo(bar.right));
+    });
+  }
 
   testWidgets('la pilule des onglets est au centre, entre la marque et le compte',
       (tester) async {
-    await _pump(tester, libraries: _libraries(3), selected: ShellTabs.home);
+    await _pump(tester, libraries: _libraries(2), selected: ShellTabs.home);
 
     expect(tester.takeException(), isNull);
     final bar = tester.getRect(find.byType(TvTabBar));
@@ -148,9 +192,9 @@ void main() {
     expect(tester.getRect(find.byType(GlassBrand)).right, lessThan(bar.left));
     expect(tester.getRect(find.byType(AccountMenu)).left,
         greaterThan(bar.right));
-    // Accueil, trois bibliothèques, Demandes, À venir, Listes,
+    // Accueil, deux bibliothèques, Demandes, À venir, Listes,
     // Téléchargements, et la recherche, qui est une entrée de la pilule.
-    expect(find.byType(TvTabBarItem), findsNWidgets(9));
+    expect(find.byType(TvTabBarItem), findsNWidgets(8));
     expect(
       find.descendant(
         of: find.byType(TvTabBar),
@@ -234,7 +278,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final bar = tester.getRect(find.byType(TvTabBar));
-    expect(bar.center.dx, closeTo(640, 0.5));
+    expect(bar.width, greaterThan(800),
+        reason: 'toute la place laissée par la marque et le compte');
     for (final type in [GlassBrand, AccountMenu]) {
       final rect = tester.getRect(find.byType(type));
       expect(rect.left, greaterThanOrEqualTo(0), reason: '$type');

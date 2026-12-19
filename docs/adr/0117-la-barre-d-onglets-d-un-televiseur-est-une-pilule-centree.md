@@ -25,9 +25,12 @@ au centre, le profil à droite.
    vrai, `ShellDesktopHeader` sinon, dans la même `ShellHeaderZone` : nœuds de focus des onglets,
    entrée de zone (ADR-0109, ADR-0110) et Retour ne changent pas. Les mêmes entrées, les mêmes droits,
    les mêmes ancres de visite guidée.
-2. **La pilule.** `TvTabBar` est une capsule de verre de 44 px, toujours au centre de l'écran : la
-   marque et les actions occupent deux colonnes de même largeur de part et d'autre. Les onglets en
+2. **La pilule.** `TvTabBar` est une capsule de verre de 44 px, au centre de l'écran. Les onglets en
    trop défilent dans la pilule (le nombre de bibliothèques n'est pas borné).
+   *Modifié le 2026-12-19 :* la marque et les actions occupaient deux colonnes de 272 px, qui
+   laissaient 640 px à la pilule ; « Listes » en sortait avec trois bibliothèques (661 px). Elle prend
+   maintenant toute la place qu'ils laissent libre, environ 880 px (780 avec la zone sûre de tvOS),
+   et ne quitte le centre que si elle en a besoin.
 3. **Trois états, portés par la capsule de l'onglet** (`TvTabBarItem`) : le texte seul au repos ; une
    capsule de verre clair pour l'onglet affiché ; la capsule blanche et le texte noir pour l'onglet
    focalisé (`FocusFill`, ADR-0112), à peine agrandie (1,04). Texte de 15 px (22 pt sur Apple TV) au

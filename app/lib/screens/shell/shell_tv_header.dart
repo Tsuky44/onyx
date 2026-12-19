@@ -61,9 +61,8 @@ class ShellTvHeader extends StatelessWidget {
   /// Le nœud de focus d'un onglet, possédé par la coquille.
   final FocusNode Function(String tab) nodeFor;
 
-  /// La place gardée de chaque côté de la pilule, pour qu'elle reste au
-  /// centre quelle que soit la largeur de ce qui l'entoure.
-  static const double _sideWidth = 272;
+  /// Ce qui sépare la pilule de la marque et du compte.
+  static const double _gap = 16;
 
   Widget _tab(String tab, String label) => TvTabBarItem(
         label: label,
@@ -96,68 +95,66 @@ class ShellTvHeader extends StatelessWidget {
             AppLayout.pagePadding(context),
             tvShellHeaderBottomGap,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: _sideWidth,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  heightFactor: 1,
-                  child: GlassBrand(
-                    onTap: () => onTabSelected(ShellTabs.home),
-                  ),
+          // La pilule prend toute la place que la marque et le compte laissent
+          // libre. Deux colonnes de 272 px l'encadraient pour la tenir au
+          // centre : elle ne gardait que 640 px sur 1280, et « Listes » en
+          // sortait dès trois bibliothèques. `NavigationToolbar` la centre sur
+          // l'écran tant qu'elle y tient, et la décale sinon.
+          child: SizedBox(
+            height: TvTabBar.height,
+            child: NavigationToolbar(
+              // L'écart est porté par les côtés : centrée, la pilule les
+              // frôlerait sinon avant de se décaler.
+              middleSpacing: 0,
+              leading: Padding(
+                padding: const EdgeInsets.only(right: _gap),
+                child: GlassBrand(
+                  onTap: () => onTabSelected(ShellTabs.home),
                 ),
               ),
-              Expanded(
-                child: Center(
-                  heightFactor: 1,
-                  child: TvTabBar(
-                    children: [
-                      // La recherche est une entrée de la barre, comme dans
-                      // les apps de salon : OK l'ouvre, le focus seul non. La
-                      // première, à gauche d'Accueil (demande du 2026-11-12),
-                      // comme dans l'app TV d'Apple : au bout de la pilule, il
-                      // fallait traverser toutes les bibliothèques pour
-                      // l'atteindre, et entre Accueil et la première
-                      // bibliothèque elle coupait le trajet le plus courant.
-                      const TourTarget(
-                        anchor: TourAnchor.search,
-                        child: GlassCatalogSearch(tabBarTrigger: true),
-                      ),
-                      TourTarget(
-                        anchor: TourAnchor.library,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _tab(ShellTabs.home, tr('Accueil')),
-                            for (final library in libraries)
-                              _tab(ShellTabs.library(library),
-                                  ShellTabs.label(library)),
-                          ],
-                        ),
-                      ),
-                      if (canRequestMedia)
-                        TourTarget(
-                          anchor: TourAnchor.requests,
-                          child: _tab(ShellTabs.requests, tr('Demandes')),
-                        ),
-                      _tab(ShellTabs.calendar, tr('À venir')),
-                      if (canUseLists) _tab(ShellTabs.lists, tr('Listes')),
-                      if (canDownload)
-                        TourTarget(
-                          anchor: TourAnchor.downloads,
-                          child:
-                              _tab(ShellTabs.downloads, tr('Téléchargements')),
-                        ),
-                    ],
+              middle: TvTabBar(
+                children: [
+                  // La recherche est une entrée de la barre, comme dans les
+                  // apps de salon : OK l'ouvre, le focus seul non. La
+                  // première, à gauche d'Accueil (demande du 2026-11-12),
+                  // comme dans l'app TV d'Apple : au bout de la pilule, il
+                  // fallait traverser toutes les bibliothèques pour
+                  // l'atteindre, et entre Accueil et la première bibliothèque
+                  // elle coupait le trajet le plus courant.
+                  const TourTarget(
+                    anchor: TourAnchor.search,
+                    child: GlassCatalogSearch(tabBarTrigger: true),
                   ),
-                ),
+                  TourTarget(
+                    anchor: TourAnchor.library,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _tab(ShellTabs.home, tr('Accueil')),
+                        for (final library in libraries)
+                          _tab(ShellTabs.library(library),
+                              ShellTabs.label(library)),
+                      ],
+                    ),
+                  ),
+                  if (canRequestMedia)
+                    TourTarget(
+                      anchor: TourAnchor.requests,
+                      child: _tab(ShellTabs.requests, tr('Demandes')),
+                    ),
+                  _tab(ShellTabs.calendar, tr('À venir')),
+                  if (canUseLists) _tab(ShellTabs.lists, tr('Listes')),
+                  if (canDownload)
+                    TourTarget(
+                      anchor: TourAnchor.downloads,
+                      child: _tab(ShellTabs.downloads, tr('Téléchargements')),
+                    ),
+                ],
               ),
-              SizedBox(
-                width: _sideWidth,
+              trailing: Padding(
+                padding: const EdgeInsets.only(left: _gap),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const RemotePlaybackHeaderButton(),
                     ShellIndexerStatus(homeProvider: homeProvider),
@@ -168,7 +165,7 @@ class ShellTvHeader extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
