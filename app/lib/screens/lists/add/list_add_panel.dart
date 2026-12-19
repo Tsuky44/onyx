@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -16,40 +14,29 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/poster_url.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/global/adaptive_panel.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/onyx_menu.dart';
 import '../../player/widgets/onyx/onyx_capsule_button.dart';
 import '../../requests/request_availability.dart';
-import '../../requests/widgets/request_search_field.dart';
 import '../../search/search_shelves.dart';
 import '../list_section_actions.dart' show listErrorText;
 import 'list_add_seasons.dart';
+import 'title_pick_panel.dart';
 
 /// Ouvre « Ajouter » pour une liste : on y cherche un film ou une série et on
 /// l'ajoute sans quitter la liste, autant de fois qu'on veut (ADR
-/// 2026-12-07-fytroz-un-assistant-compose-une-liste). Un panneau collé au
-/// bouton [anchor] sur grand écran, une feuille du bas sur téléphone
-/// (ADR-0131).
+/// 2026-12-07-fytroz-un-assistant-compose-une-liste).
 Future<void> showListAddPanel(
   BuildContext context, {
   required WatchList list,
   BuildContext? anchor,
 }) {
-  return showAdaptivePanel<void>(
+  return showTitlePickPanel(
     context,
     anchor: anchor,
-    width: 440,
-    estimatedHeight: 600,
-    sheetColor: AppColors.surfaceElevated,
-    dragHandle: true,
     builder: (_) => ListAddPanel(listId: list.id, listName: list.displayName),
   );
 }
-
-/// Ce que le panneau filtre : tout, les films ou les séries.
-enum _Kind { all, movies, shows }
 
 /// Un résultat de la recherche, du serveur ou du catalogue, ramené à ce que
 /// le panneau en montre.
@@ -115,7 +102,7 @@ class _ListAddPanelState extends State<ListAddPanel> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
-  _Kind _kind = _Kind.all;
+  TitlePickKind _kind = TitlePickKind.all;
   int _sectionId = 0;
 
   /// Les titres ajoutés depuis l'ouverture, avec l'élément créé : de quoi
@@ -204,12 +191,6 @@ class _ListAddPanelState extends State<ListAddPanel> {
               ? ListAddState.alreadyThere
               : ListAddState.addable;
 
-  bool _keeps(WatchListMediaType type) => switch (_kind) {
-        _Kind.all => true,
-        _Kind.movies => type == WatchListMediaType.movie,
-        _Kind.shows => type == WatchListMediaType.show,
-      };
-
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryProvider>();
@@ -250,113 +231,25 @@ class _ListAddPanelState extends State<ListAddPanel> {
       ..._group(tr('Dans le catalogue'), absent, items),
     ];
 
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-          child: Text(
-            tr('Ajouter à « {0} »', [widget.listName]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: AppType.headline,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
+    return TitlePickPanel(
+      title: tr('Ajouter à « {0} »', [widget.listName]),
+      query: _query,
+      onQueryChanged: _repaint,
+      kind: _kind,
+      onKindChanged: (kind) => setState(() => _kind = kind),
+      filters: [
+        if (sections.isNotEmpty)
+          _SectionChoice(
+            sections: sections,
+            selected: _sectionId,
+            onChanged: (id) => setState(() => _sectionId = id),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: RequestSearchField(
-            controller: _query,
-            hint: tr('Rechercher un film ou une série'),
-            onChanged: _repaint,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (kind, label) in [
-                (_Kind.all, tr('Tout')),
-                (_Kind.movies, tr('Films')),
-                (_Kind.shows, tr('Séries')),
-              ])
-                OnyxCapsuleButton(
-                  label: label,
-                  selected: _kind == kind,
-                  onPressed: () => setState(() => _kind = kind),
-                ),
-              if (sections.isNotEmpty)
-                _SectionChoice(
-                  sections: sections,
-                  selected: _sectionId,
-                  onChanged: (id) => setState(() => _sectionId = id),
-                ),
-            ],
-          ),
-        ),
-        const Divider(height: 1, color: AppColors.border),
-        Flexible(
-          child: rows.isEmpty
-              ? _Nothing(searching: query.isNotEmpty)
-              : ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  children: rows,
-                ),
-        ),
-        const Divider(height: 1, color: AppColors.border),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-              18, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _added.isEmpty
-                      ? tr('Chaque « + » ajoute le titre tout de suite.')
-                      : trPlural(_added.length, '{0} titre ajouté',
-                          '{0} titres ajoutés'),
-                  style: const TextStyle(
-                    fontSize: AppType.footnote,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              OnyxCapsuleButton(
-                label: tr('Terminé'),
-                primary: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-        ),
       ],
-    );
-
-    // Le panneau garde une hauteur lisible quel que soit le nombre de
-    // résultats ; la feuille du téléphone monte avec le clavier.
-    final screen = MediaQuery.sizeOf(context).height;
-    final insets = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.only(
-          bottom: AdaptivePanelScope.isPanel(context) ? 0 : insets),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: math.max(
-              280,
-              AdaptivePanelScope.isPanel(context)
-                  ? math.min(600, screen * 0.8)
-                  : screen * 0.85 - insets),
-        ),
-        child: Material(type: MaterialType.transparency, child: content),
-      ),
+      rows: rows,
+      status: _added.isEmpty
+          ? tr('Chaque « + » ajoute le titre tout de suite.')
+          : trPlural(
+              _added.length, '{0} titre ajouté', '{0} titres ajoutés'),
     );
   }
 
@@ -367,21 +260,13 @@ class _ListAddPanelState extends State<ListAddPanel> {
     final seasons = _lists.supportsSeasons;
     final kept = [
       for (final result in results)
-        if (_keeps(result.title.mediaType)) result,
+        if (_kind.keeps(
+            isShow: result.title.mediaType == WatchListMediaType.show))
+          result,
     ];
     if (kept.isEmpty) return const [];
     return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: AppType.footnote,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textMuted,
-          ),
-        ),
-      ),
+      TitlePickHeading(label),
       for (final result in kept) ...[
         _ResultRow(
           result: result,
@@ -587,38 +472,6 @@ class _SectionChoice extends StatelessWidget {
           icon: AppIcons.expand,
           onPressed: () {},
         ),
-      ),
-    );
-  }
-}
-
-class _Nothing extends StatelessWidget {
-  const _Nothing({required this.searching});
-
-  final bool searching;
-
-  @override
-  Widget build(BuildContext context) {
-    final compact = AppLayout.isCompact(context);
-    return Padding(
-      padding:
-          EdgeInsets.symmetric(horizontal: 24, vertical: compact ? 28 : 40),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(AppIcons.search, size: 28, color: AppColors.textMuted),
-          const SizedBox(height: 12),
-          Text(
-            searching
-                ? tr('Aucun titre ne correspond à cette recherche.')
-                : tr('Cherche un film ou une série pour l’ajouter.'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: AppType.subhead,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
       ),
     );
   }

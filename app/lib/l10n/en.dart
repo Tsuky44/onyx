@@ -4074,6 +4074,15 @@ const Map<String, String> kEnglish = <String, String>{
   'Aucun titre ajouté.': 'No added title.',
   'Depuis « Plus », sur la fiche d’un film ou d’une série.':
       'From “More”, on a movie’s or show’s page.',
+  'Ou depuis « Plus », sur la fiche d’un film ou d’une série.':
+      'Or from “More”, on a movie’s or show’s page.',
+  'Cocher un titre l’ajoute tout de suite.':
+      'Checking a title adds it right away.',
+  'Zoom': 'Zoom',
+  'Zoomer': 'Zoom in',
+  'Dézoomer': 'Zoom out',
+  'Trop loin ? Zoomez avec deux doigts ou avec le curseur.':
+      'Too far? Zoom with two fingers or with the slider.',
   'La lecture s’arrête à cette heure, jusqu’à 6 h.':
       'Playback stops at this time, until 6 AM.',
   'Par semaine': 'Per week',

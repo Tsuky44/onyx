@@ -3,12 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/models/remote_control.dart';
+import 'package:onyx/providers/library_provider.dart';
 import 'package:onyx/screens/settings/pages/child_page.dart';
 import 'package:onyx/screens/settings/settings_categories.dart';
 import 'package:onyx/screens/settings/settings_search.dart';
 import 'package:onyx/screens/settings/settings_sections.dart';
+import 'package:onyx/screens/settings/widgets/child/child_title_picker.dart';
 import 'package:onyx/screens/settings/widgets/child/screen_time_card.dart';
 import 'package:onyx/screens/settings/widgets/child/screen_time_text.dart';
+import 'package:onyx/screens/settings/widgets/settings_ui.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,9 +25,9 @@ const _lea = AccountRef(id: 3, username: 'lea');
 
 final _now = DateTime(2026, 12, 18, 18, 30);
 
-Media _media(int id, String title) => Media(
+Media _media(int id, String title, {MediaType type = MediaType.movie}) => Media(
       id: id,
-      type: MediaType.movie,
+      type: type,
       title: title,
       duration: 0,
       createdAt: DateTime(2026),
@@ -57,6 +60,25 @@ class _Api extends ApiClient {
   final rules = <ScreenRules>[];
   final views = <(int, bool)>[];
   final cleared = <(int, int)>[];
+  final marked = <(int, ChildTitleMark)>[];
+
+  /// Ce que le parent voit du serveur.
+  List<String> movies = const [];
+  List<Media> shows = const [];
+
+  @override
+  Future<List<HomeMediaItem>> getMovies() async => [
+        for (final (i, title) in movies.indexed)
+          HomeMediaItem.fromJson({
+            'id': 100 + i,
+            'type': 'movie',
+            'title': title,
+            'duration': 6000,
+          }),
+      ];
+
+  @override
+  Future<List<Media>> getShows() async => shows;
 
   @override
   Future<ChildPage> getChildPage(int childId) async =>
@@ -87,9 +109,23 @@ class _Api extends ApiClient {
   @override
   Future<TitleChildren> setTitleForChild(int mediaId, int childId,
       {required ChildTitleMark? mark}) async {
-    expect(mark, isNull, reason: 'la page ne sait qu’effacer un choix');
-    cleared.add((mediaId, childId));
+    if (failure != null) throw failure!;
+    if (mark == null) {
+      cleared.add((mediaId, childId));
+    } else {
+      marked.add((mediaId, mark));
+    }
     page = _page(titles: [
+      if (mark != null)
+        ChildTitle(
+          media: [
+            for (final item in await getMovies()) item.media,
+            ...shows,
+          ].firstWhere((media) => media.id == mediaId),
+          hidden: mark == ChildTitleMark.hidden,
+          by: 'maman',
+          at: _now,
+        ),
       for (final title in page.titles)
         if (title.media.id != mediaId) title,
     ]);
@@ -114,8 +150,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(Provider<ApiClient>.value(
-      value: api ?? ApiClient(),
+    final client = api ?? ApiClient();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: client),
+        ChangeNotifierProvider(create: (_) => LibraryProvider(client)),
+      ],
       child: MaterialApp(home: Scaffold(body: child)),
     ));
     await tester.pumpAndSettle();
@@ -284,6 +324,87 @@ void main() {
       expect(api.cleared, [(8, 3)]);
       expect(find.text('Alien'), findsNothing);
       expect(find.text('Totoro'), findsOneWidget);
+    });
+  });
+
+  group('« Ajouter » cherche des titres à cocher', () {
+    Finder row(String title) => find.descendant(
+        of: find.byType(ChildTitlePicker),
+        matching: find.widgetWithText(SettingsTile, title));
+
+    bool checked(WidgetTester tester, String title) => tester
+        .widget<Checkbox>(
+            find.descendant(of: row(title), matching: find.byType(Checkbox)))
+        .value!;
+
+    Future<_Api> pick(WidgetTester tester,
+        {List<ChildTitle> titles = const []}) async {
+      final api = _Api(_page(titles: titles))
+        ..movies = ['Totoro', 'Ponyo', 'Alien']
+        ..shows = [_media(200, 'Pokémon', type: MediaType.show)];
+      await open(tester, api);
+      await tap(tester, find.text('Ajouter'));
+      return api;
+    }
+
+    testWidgets('un film et une série s’ajoutent sans quitter la page',
+        (tester) async {
+      final api = await pick(tester);
+      expect(row('Totoro'), findsOneWidget,
+          reason: 'sans recherche, les derniers ajouts du serveur');
+
+      await tester.enterText(find.byType(TextField), 'po');
+      await tester.pumpAndSettle();
+      expect(row('Totoro'), findsNothing);
+      await tap(tester, row('Ponyo'));
+      await tap(tester, row('Pokémon'));
+
+      expect(api.marked,
+          [(101, ChildTitleMark.added), (200, ChildTitleMark.added)]);
+      expect(checked(tester, 'Ponyo'), isTrue);
+      expect(find.text('2 titres ajoutés'), findsOneWidget);
+
+      await tap(tester, find.text('Terminé'));
+      expect(find.byType(ChildTitlePicker), findsNothing);
+      expect(find.text('Ponyo'), findsOneWidget,
+          reason: 'la page a suivi derrière le panneau');
+      expect(find.text('Pokémon'), findsOneWidget);
+    });
+
+    testWidgets('un titre déjà ajouté est coché, et se décoche',
+        (tester) async {
+      final api = await pick(tester, titles: [
+        ChildTitle(media: _media(100, 'Totoro'), by: 'maman', at: _now),
+      ]);
+      expect(checked(tester, 'Totoro'), isTrue);
+      expect(checked(tester, 'Ponyo'), isFalse);
+
+      await tap(tester, row('Totoro'));
+      expect(api.cleared, [(100, 3)]);
+      expect(checked(tester, 'Totoro'), isFalse);
+    });
+
+    testWidgets('décocher un titre qui était caché le recache',
+        (tester) async {
+      final api = await pick(tester, titles: [
+        ChildTitle(
+            media: _media(102, 'Alien'), hidden: true, by: 'maman', at: _now),
+      ]);
+      expect(checked(tester, 'Alien'), isFalse);
+
+      await tap(tester, row('Alien'));
+      await tap(tester, row('Alien'));
+      expect(api.marked,
+          [(102, ChildTitleMark.added), (102, ChildTitleMark.hidden)]);
+    });
+
+    testWidgets('un ajout refusé se dit, et la case revient', (tester) async {
+      final api = await pick(tester);
+      api.failure = Exception('hors ligne');
+
+      await tap(tester, row('Ponyo'));
+      expect(NoticeBench.shown, isNotNull);
+      expect(checked(tester, 'Ponyo'), isFalse);
     });
   });
 

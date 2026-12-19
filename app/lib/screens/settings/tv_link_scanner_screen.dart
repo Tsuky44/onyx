@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 
 import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_platform.dart';
 import 'tv_pairing_screen.dart';
+import 'widgets/scanner_zoom.dart';
 import '../../l10n/tr.dart';
 
 /// The phone's half of every QR sign-in: point the camera at the other screen.
@@ -37,6 +39,14 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
     // One format, one camera: everything else is battery and false positives.
     formats: const [BarcodeFormat.qrCode],
     detectionSpeed: DetectionSpeed.noDuplicates,
+    // Sans objectif précisé, un iPhone à trois caméras s'ouvre sur l'ultra
+    // grand-angle (0,5x) : le code y est deux fois plus petit, et illisible du
+    // canapé. Tous ont le grand-angle (1x). Android, lui, part déjà de 1x.
+    lensType:
+        AppPlatform.isIOS ? CameraLensType.normal : CameraLensType.any,
+    // Android seulement : la caméra se rapproche d'elle-même d'un code qu'elle
+    // voit sans pouvoir le lire.
+    autoZoom: true,
   );
 
   _LinkPhase _phase = _LinkPhase.scanning;
@@ -159,6 +169,21 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
     }
   }
 
+  /// Le cran vient de la caméra, pas du geste : le zoom automatique d'Android
+  /// déplace lui aussi le curseur.
+  double? _zoomLevel() =>
+      _controller.value.isRunning ? _controller.value.zoomScale : null;
+
+  Future<void> _zoom(double zoom) async {
+    try {
+      await _controller.setZoomScale(zoom);
+    } on Exception catch (e) {
+      // La caméra s'est arrêtée entre le geste et l'appel (un code vient
+      // d'être lu) : il n'y a plus rien à grossir.
+      debugPrint('TvLinkScannerScreen: zoom: $e');
+    }
+  }
+
   void _retry() {
     setState(() {
       _phase = _LinkPhase.scanning;
@@ -197,12 +222,18 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
           ),
         ),
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: MobileScanner(
-              controller: _controller,
-              onDetect: _onDetect,
-              errorBuilder: (context, error) => _buildCameraError(error),
+          child: ScannerZoom(
+            camera: _controller,
+            zoom: _zoomLevel,
+            android: AppPlatform.isAndroid,
+            onZoom: _zoom,
+            preview: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: MobileScanner(
+                controller: _controller,
+                onDetect: _onDetect,
+                errorBuilder: (context, error) => _buildCameraError(error),
+              ),
             ),
           ),
         ),

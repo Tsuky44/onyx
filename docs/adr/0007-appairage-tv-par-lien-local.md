@@ -58,6 +58,10 @@ APK sert les deux.
 Un scan fait quand même à l'appareil photo tombe sur une page servie par le téléviseur qui dit où
 aller. Une page d'instructions vaut mieux qu'une erreur de navigateur.
 
+Depuis le 2026-12-19, l'aperçu se grossit (deux doigts ou curseur) pour lire un code de loin, et un
+iPhone s'ouvre sur son grand-angle (1x) : sans objectif précisé, `mobile_scanner` prend la triple
+caméra à son cran le plus large (0,5x).
+
 ### 3. La session du téléviseur est la sienne
 
 Le téléphone ne recopie pas son jeton : il demande au serveur d'en créer un

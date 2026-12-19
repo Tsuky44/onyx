@@ -13,6 +13,7 @@ import '../../../widgets/global/remote_device_info.dart';
 import '../../../widgets/global/remote_tv_picker.dart' show remoteTargetStatus;
 import '../../remote/remote_control_screen.dart';
 import '../widgets/admin_prompts.dart';
+import '../widgets/child/child_title_picker.dart';
 import '../widgets/child/child_titles_group.dart';
 import '../widgets/child/child_view_group.dart';
 import '../widgets/child/screen_rules_group.dart';
@@ -125,6 +126,23 @@ class _ChildSettingsPageState extends State<ChildSettingsPage>
         return api.getChildPage(_id);
       });
 
+  /// Cherche des titres et les coche, sans ouvrir leurs fiches. La page suit
+  /// derrière le panneau, case par case.
+  Future<void> _pickTitles(BuildContext anchor, List<ChildTitle> titles) {
+    final api = context.read<ApiClient>();
+    return showChildTitlePicker(
+      context,
+      anchor: anchor,
+      child: widget.child,
+      titles: titles,
+      onMark: (media, mark) async {
+        await api.setTitleForChild(media.id, _id, mark: mark);
+        _changes++;
+        if (mounted) unawaited(_load());
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = _page;
@@ -172,6 +190,9 @@ class _ChildSettingsPageState extends State<ChildSettingsPage>
                     titles: page.titles,
                     hidden: hidden,
                     onClear: _busy ? null : _clear,
+                    onAdd: _busy
+                        ? null
+                        : (anchor) => _pickTitles(anchor, page.titles),
                   ),
               ],
               [

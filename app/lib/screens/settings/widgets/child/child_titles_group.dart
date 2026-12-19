@@ -17,6 +17,7 @@ class ChildTitlesGroup extends StatefulWidget {
     required this.titles,
     required this.hidden,
     required this.onClear,
+    this.onAdd,
   });
 
   final List<ChildTitle> titles;
@@ -26,6 +27,10 @@ class ChildTitlesGroup extends StatefulWidget {
 
   /// Efface le choix : l'âge du titre décide de nouveau. Null pendant un envoi.
   final ValueChanged<ChildTitle>? onClear;
+
+  /// Cherche des titres à ajouter, depuis le bouton reçu. Null pendant un
+  /// envoi ; les titres cachés n'ont pas ce bouton.
+  final ValueChanged<BuildContext>? onAdd;
 
   @override
   State<ChildTitlesGroup> createState() => _ChildTitlesGroupState();
@@ -59,10 +64,22 @@ class _ChildTitlesGroupState extends State<ChildTitlesGroup> {
         if (title.hidden == widget.hidden) title,
     ];
     final clear = widget.onClear;
+    final add = widget.onAdd;
     return SettingsGroup(
       icon: widget.hidden ? AppIcons.blocked : AppIcons.add,
       title: widget.hidden ? tr('Titres cachés') : tr('Titres ajoutés'),
-      footer: tr('Depuis « Plus », sur la fiche d’un film ou d’une série.'),
+      trailing: widget.hidden
+          ? null
+          : Builder(
+              builder: (button) => TextButton.icon(
+                onPressed: add == null ? null : () => add(button),
+                icon: const Icon(AppIcons.search, size: 16),
+                label: Text(tr('Ajouter')),
+              ),
+            ),
+      footer: widget.hidden
+          ? tr('Depuis « Plus », sur la fiche d’un film ou d’une série.')
+          : tr('Ou depuis « Plus », sur la fiche d’un film ou d’une série.'),
       children: [
         if (titles.isEmpty)
           SettingsEmptyNote(widget.hidden

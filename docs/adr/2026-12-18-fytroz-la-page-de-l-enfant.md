@@ -27,7 +27,9 @@ quand s'arrêter.
 2. **Un titre est ajouté ou caché, jamais les deux.** Les deux choix tiennent dans `child_titles`,
    que ses index uniques limitent à une ligne par titre : le dernier geste gagne. Retirer l'un ou
    l'autre rend la main à l'âge. Cacher a sa propre route, parce qu'un serveur plus ancien ignorerait
-   un champ de plus dans l'ajout et ouvrirait le titre qu'on voulait cacher.
+   un champ de plus dans l'ajout et ouvrirait le titre qu'on voulait cacher. Depuis le 2026-12-19,
+   « Ajouter » cherche aussi les titres depuis la page et les coche un à un, dans le panneau des
+   listes (`screens/lists/add/title_pick_panel.dart`) et par la même route : aucun changement serveur.
 3. **« Sélection seulement »** ignore l'âge : l'enfant ne voit que les titres ajoutés.
 4. **Le temps d'écran** se compte par jour, par semaine, et s'arrête au coucher. La première limite
    atteinte arrête la lecture. Trois choix :
