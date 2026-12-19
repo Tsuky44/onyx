@@ -27,8 +27,8 @@ class _Bench {
     read: () async {
       questions++;
       return switch (answer) {
-        final ScreenTime time => time,
-        final failure => throw failure,
+        final Exception failure => throw failure,
+        final time => time as ScreenTime,
       };
     },
     isLeaving: () => leaving,

@@ -51,7 +51,7 @@ class _Api extends ApiClient {
 
   ChildPage page;
   List<RemoteDevice> devices;
-  Object? failure;
+  Exception? failure;
 
   final given = <int>[];
   final rules = <ScreenRules>[];

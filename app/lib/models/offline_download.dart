@@ -83,6 +83,10 @@ class OfflineDownload {
   /// fichier quel que soit [minAge]. Des identifiants du serveur [serverUrl].
   final List<int> addedFor;
 
+  /// Les profils enfants à qui un parent a caché ce titre : ils ne voient pas
+  /// le fichier, même s'il est de leur âge. Des identifiants de [serverUrl].
+  final List<int> hiddenFor;
+
   final int durationSeconds;
   final int introStart;
   final int introEnd;
