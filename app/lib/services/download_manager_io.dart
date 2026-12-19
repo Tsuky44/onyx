@@ -17,6 +17,7 @@ import 'api_client.dart';
 import 'playback_access.dart';
 import 'app_image_cache.dart';
 import 'downloads/background_media_transfer_io.dart';
+import 'downloads/download_order.dart';
 import 'downloads/media_transfer_io.dart';
 
 /// Le magasin hors ligne : ce qui a été rapatrié sur cet appareil, ce qui est
@@ -167,37 +168,28 @@ class DownloadManager extends ChangeNotifier {
   /// veuille dire « rien n'est téléchargé ».
   bool get isReady => _ready;
 
-  /// Les entrées, du plus récent au plus ancien, les transferts en cours
-  /// d'abord — c'est l'ordre dans lequel l'écran les affiche.
-  List<OfflineDownload> get downloads {
-    final list = _entries.values.toList();
-    list.sort((a, b) {
-      final rank = _statusRank(a.status).compareTo(_statusRank(b.status));
-      if (rank != 0) return rank;
-      return b.addedAt.compareTo(a.addedAt);
-    });
-    return list;
-  }
+  /// Tout ce que l'appareil garde, pour la notification de transfert.
+  List<OfflineDownload> get downloads => sortedDownloads(_entries.values);
 
-  static int _statusRank(DownloadStatus s) {
-    switch (s) {
-      case DownloadStatus.downloading:
-        return 0;
-      case DownloadStatus.queued:
-        return 1;
-      case DownloadStatus.failed:
-        return 2;
-      case DownloadStatus.paused:
-        return 3;
-      case DownloadStatus.completed:
-        return 4;
-    }
+  /// Ce que le compte en session peut voir : un écran lit cette liste-ci.
+  List<OfflineDownload> get visibleDownloads =>
+      sortedDownloads(_entries.values.where(_visible));
+
+  bool _visible(OfflineDownload entry) => entry.visibleTo(_child);
+
+  /// Le profil enfant en session, null pour un compte ordinaire. Un appareil
+  /// partagé garde aussi les téléchargements des adultes : la file les laisse
+  /// attendre, le serveur refuserait à l'enfant ce qu'ils ont demandé.
+  ChildViewer? get child => _child;
+  ChildViewer? _child;
+  set child(ChildViewer? next) {
+    if (next == _child) return;
+    _child = next;
+    notifyListeners();
+    unawaited(_pump());
   }
 
   int get pendingSyncCount => _entries.values.where((e) => e.needsSync).length;
-
-  int get totalBytesOnDisk =>
-      _entries.values.fold<int>(0, (sum, e) => sum + e.bytesReceived);
 
   // ==================== Cycle de vie ====================
 
@@ -601,6 +593,8 @@ class DownloadManager extends ChangeNotifier {
       serverUrl: ServerAccount.normalizeUrl(_api?.baseUrl ?? ''),
       posterUrl: media.posterUrl,
       showPosterUrl: showPosterUrl ?? item.showPosterUrl,
+      // Ce qu'un enfant demande est à lui, en attendant ce que dit le ticket.
+      addedFor: [if (_child case final child?) child.userId],
       durationSeconds: item.effectiveDuration,
       introStart: item.introStart,
       introEnd: item.introEnd,
@@ -737,7 +731,7 @@ class DownloadManager extends ChangeNotifier {
   /// Supprime tout ce qui a été vu. Renvoie le nombre d'entrées effacées.
   Future<int> deleteWatched() async {
     final watched = _entries.values
-        .where((e) => e.isCompleted && e.isFinished)
+        .where((e) => e.isCompleted && e.isFinished && _visible(e))
         .map((e) => e.mediaId)
         .toList();
     for (final id in watched) {
@@ -754,7 +748,7 @@ class DownloadManager extends ChangeNotifier {
     try {
       while (true) {
         final next = _entries.values
-            .where((e) => e.status == DownloadStatus.queued)
+            .where((e) => e.status == DownloadStatus.queued && _visible(e))
             .toList()
           ..sort((a, b) => a.addedAt.compareTo(b.addedAt));
         if (next.isEmpty) return;
@@ -845,6 +839,11 @@ class DownloadManager extends ChangeNotifier {
     PlaybackAccess? access;
     try {
       access = await api.openPlaybackAccess(mediaId, forDownload: true);
+      final granted = _entries[mediaId];
+      if (granted != null) {
+        _entries[mediaId] = granted.copyWith(
+            minAge: access.minAge, addedFor: access.addedFor, hiddenFor: access.hiddenFor);
+      }
       final outcome = await _transfer.fetch(
         url: api.getStreamUrl(mediaId, access: access),
         target: target,

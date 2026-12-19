@@ -493,6 +493,63 @@ le droit d'inviter de devenir un chemin vers l'administration.
 Retirer `invite_users` à un compte révoque en cascade ses liens en attente ; modifier son gabarit
 n'affecte que les liens futurs.
 
+#### 🧒 Profil enfant (ADR 2026-12-18-fytroz-profil-enfant)
+
+Un compte qui porte un âge (`child_max_age` dans sa fiche, 0 pour un compte ordinaire) ne voit que
+les titres conseillés jusqu'à cet âge et n'a aucun droit. Un titre dont l'âge est inconnu lui est
+caché, et sa fiche répond `404` comme si elle n'existait pas. Capacité `child_profiles` sur
+`/api/ping`.
+
+* `PUT /api/users/:id/child-mode` — corps `{ "max_age": 10 }`, de 1 à 17 ; 0 retire le mode et rend
+  ses droits au compte (`manage_users`). `409` sur le propriétaire ou un titulaire de
+  `manage_users`.
+* `GET /api/media/:id/age` — `{ "tmdb_age": 12, "manual_age": null }` pour un film ou une série
+  (`manage_library`).
+* `PUT /api/media/:id/age` — corps `{ "manual_age": 10 }`, de 0 (tous publics) à 18 ; `null` rend la
+  main à TMDB (`manage_library`).
+
+L'âge vient des classifications de TMDB, lues en tâche de fond : la plus stricte de la France, de
+l'Allemagne, du Royaume-Uni et des États-Unis. Toute nouvelle route ouverte à un compte doit dire
+comment elle tient la limite (`codeguard/child_routes_test.go`).
+
+Un profil enfant peut avoir des parents, qui lui ouvrent des titres quel que soit leur âge (ADR
+2026-12-18-fytroz-parent-d-un-profil-enfant). Capacité `child_guardians` sur `/api/ping` ; la fiche
+d'un compte porte ses `guardians` et ses `children`, des listes de `{ "id", "username" }`.
+
+* `PUT /api/users/:id/guardians` — corps `{ "guardian_ids": [5] }`, la liste entière ; vide, elle
+  n'en laisse aucun (`manage_users`). `409` sur un compte qui n'est pas un profil enfant, `400` si un
+  parent est lui-même un profil enfant ou n'existe pas.
+* `GET /api/media/:id/children` — ce que les enfants de l'appelant voient d'un film ou d'une série :
+  `{ "age": 16, "children": [{ "id", "username", "added", "hidden", "selection_only", "visible" }] }`.
+* `PUT /api/media/:id/children/:child` — ajoute le titre à l'enfant ; un épisode ajoute sa série.
+* `PUT /api/media/:id/children/:child/hidden` — le lui cache, même s'il est de son âge.
+* `DELETE /api/media/:id/children/:child` — efface ce choix, ajouté ou caché : l'âge décide de
+  nouveau.
+
+Ces quatre dernières routes ne demandent aucun droit : l'appelant doit être un parent de l'enfant,
+sinon `404`. La réponse est toujours la même forme.
+
+**La page de l'enfant** (ADR 2026-12-18-fytroz-la-page-de-l-enfant, capacité `child_page`) suit la
+même règle. Chaque route rend la page à jour : le profil, `screen_time`, `titles` (ajoutés ou cachés)
+et `history`.
+
+* `GET /api/me/children/:id` — la page.
+* `PUT /api/me/children/:id` — corps `{ "max_age": 10, "selection_only": false }`. Avec
+  `selection_only`, l'enfant ne voit que les titres ajoutés. `max_age` va de 1 à 17 : retirer le mode
+  enfant reste à `manage_users`.
+* `PUT /api/me/children/:id/screen-time` — corps `{ "week_minutes": 420, "days": [{ "minutes": 90,
+  "bedtime": "20:30" }, …] }`, sept jours à partir du lundi. `minutes` vaut `null` sans limite et 0
+  pour un jour sans écran ; `bedtime` est vide sans coucher.
+* `POST /api/me/children/:id/extra-time` — corps `{ "minutes": 30 }` : laisse l'enfant regarder encore
+  ce temps-là, quoi que disent les règles. Redonné, il s'ajoute ; 0 le reprend.
+* `GET /api/me/screen-time` — le temps d'écran du compte lui-même, que lit le lecteur de l'enfant :
+  `over` (`day`, `week`, `bedtime` ou vide), `remaining_seconds` (`null` sans limite), `resumes_at`…
+
+Une journée commence à 6 h, à l'heure du serveur (`TZ`). Le temps écoulé, les tickets de lecture et
+de diffusion répondent `423`, ceux en circulation sont retirés, et lancer un titre sur l'appareil de
+l'enfant répond `423` aussi. Les téléchargements continuent. Sur `/api/home`, un profil enfant reçoit
+aussi `added_for_you` : ce que ses parents ont ajouté depuis trente jours.
+
 #### 📣 Message aux utilisateurs (ADR-0069)
 
 Un administrateur écrit un message ; chaque compte le voit en grand à sa prochaine ouverture de
@@ -679,8 +736,9 @@ titres.
 Authentifiées. On ne voit et on ne commande que les appareils de son compte (capacité `remote_control`).
 
 * `GET /api/me/remote/devices` : les autres appareils, `{"devices": [{"id", "name", "client", "reachable", "other_profile", "playing"}]}`. `reachable` : l'app y est ouverte. `other_profile` : joignable, mais l'appareil affiche une autre personne qui garde ce compte dans son carnet (sans `playing`). `playing` : ce qu'il lit, ou absent.
+  Avec `?children=1`, la liste continue par les appareils des enfants dont le compte est un parent, qui portent alors `"child": {"id", "username"}` ; les routes ci-dessous les acceptent aussi (ADR 2026-12-18-fytroz-un-parent-pilote-les-appareils-de-son-enfant).
 * `GET /api/me/remote/devices/:id` : un seul appareil, pour la télécommande.
-* `POST /api/me/remote/devices/:id/commands` : `{"action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept"}`. Actions : `play` (`media_id`, `position_seconds`, `from_start`), `pause`, `resume`, `seek` (`position_seconds`), `stop` ; avec la capacité `remote_state` : `seek_by` (`delta_seconds`, ±600), `skip_intro`, `next_episode`, `previous_episode`, `set_audio` (`track`), `set_subtitle` (`track`, vide coupe), `answer` (`prompt` : `still_watching|language_gap|next_up`, `accept`). Les champs qu'une action n'utilise pas sont effacés. `204` ; `400` commande invalide ; `404` appareil ou média inconnu ; `409` app fermée.
+* `POST /api/me/remote/devices/:id/commands` : `{"action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept"}`. Actions : `play` (`media_id`, `position_seconds`, `from_start`), `pause`, `resume`, `seek` (`position_seconds`), `stop` ; avec la capacité `remote_state` : `seek_by` (`delta_seconds`, ±600), `skip_intro`, `next_episode`, `previous_episode`, `set_audio` (`track`), `set_subtitle` (`track`, vide coupe), `answer` (`prompt` : `still_watching|language_gap|next_up`, `accept`). Les champs qu'une action n'utilise pas sont effacés. `204` ; `400` commande invalide ; `403` titre caché à l'enfant à qui est l'appareil ; `423` son temps d'écran est écoulé ; `404` appareil ou média inconnu ; `409` app fermée.
 * `GET /api/me/remote/inbox?since=N&shown=0|1` : long-poll de 20 s de l'appareil visé, qui le rend joignable. `shown=0` : l'appareil écoute pour un compte de son carnet qu'il n'affiche pas (absent : il l'affiche). `{"commands": [{"seq", "action", "media_id", "position_seconds", "from_start", "delta_seconds", "track", "prompt", "accept", "from", "media"}]}`.
 * `PUT /api/me/remote/state` (capacité `remote_state`) : l'appareil publie ce que son lecteur montre à ses télécommandes, à chaque changement. `{"playback": "idle|starting|playing|paused|buffering", "media": {"id", "title", "show_title", "season", "episode", "poster_url", "backdrop_url"}, "position_ms", "duration_ms", "rate", "skip_intro", "skip_recap" (le bouton saute le récap), "next_episode": {"id", "title"}, "previous_episode", "audio": [{"id", "label", "selected"}], "subtitles", "prompt", "prompt_seconds"}`. `204` ; `400` état invalide (32 Kio, 64 pistes, une choisie au plus).
 * `GET /api/me/remote/devices/:id/state?since=V` : long-poll de 20 s de l'état suivant, ou d'un changement de présence ; sans `since`, réponse immédiate. `{"version", "reachable", "other_profile", "age_ms", "state"}`. La position avance de `age_ms` à `rate`. `state` est absent si l'appareil n'a rien publié ou affiche une autre personne.
@@ -1033,7 +1091,7 @@ aperçus). Un lien tient au plus quatre lectures simultanées.
 ### 📥 6. Téléchargement des applications clientes
 
 * **Routes :** `GET /api/downloads` · `GET /api/downloads/:fichier`
-* **Comportement :** Publie les applications installables (APK Android, DMG macOS, EXE et ZIP Windows, IPA iOS et Apple TV) **de la version du serveur** : celles de la GitHub Release `v<version>` (`server/releasedl`, ADR-0062). Un serveur en 1.2.0 propose les installeurs de la 1.2.0, pas ceux d'une version plus récente ni plus ancienne. Une image de développement (`dev`, `main-<sha>`), qui n'a pas de Release, propose celle de la plus récente. L'image Docker n'embarque aucun installeur. Un installeur est téléchargé depuis GitHub à la première demande, puis resservi depuis `release-cache/` (à côté de la base) ; les installeurs de la version précédente sont supprimés à la mise à jour. Le fichier est servi en `attachment` avec support des Range Requests (une reprise après coupure ne repart pas de zéro). L'APK et les IPA sont servis avec l'adresse de téléchargement glissée dedans (`server/installorigin`, ADR-0042) : l'app installée s'ouvre avec l'adresse du serveur préremplie. Le fichier servi fait donc quelques dizaines d'octets de plus que le `size` annoncé par la liste.
+* **Comportement :** Publie les applications installables (APK Android, DMG macOS, EXE et ZIP Windows, IPA iOS et Apple TV) **de la version du serveur** : celles de la GitHub Release `v<version>` (`server/releasedl`, ADR-0062). Un serveur en 1.2.0 propose les installeurs de la 1.2.0, pas ceux d'une version plus récente ni plus ancienne. Une image de `server.yml` (`main-<sha>`) n'a pas de Release : construite depuis `master`, elle propose la dernière version stable ; depuis `beta` ou une branche personnelle, l'installeur le plus récent de chaque plateforme, préversions comprises. Un binaire construit à la main (`dev`) propose la dernière stable. L'image Docker n'embarque aucun installeur. Un installeur est téléchargé depuis GitHub à la première demande, puis resservi depuis `release-cache/` (à côté de la base) ; les installeurs de la version précédente sont supprimés à la mise à jour. Le fichier est servi en `attachment` avec support des Range Requests (une reprise après coupure ne repart pas de zéro). L'APK et les IPA sont servis avec l'adresse de téléchargement glissée dedans (`server/installorigin`, ADR-0042) : l'app installée s'ouvre avec l'adresse du serveur préremplie. Le fichier servi fait donc quelques dizaines d'octets de plus que le `size` annoncé par la liste.
 * **Réglages :** `RELEASE_REPO=off` coupe la source GitHub (serveur sans accès Internet) ; `RELEASE_REPO=<proprietaire>/<depot>` en désigne une autre. `DOWNLOADS_DIR` (par défaut `/app/downloads`) reste un dossier d'installeurs posés à la main sur la machine (volume) : un fichier qui s'y trouve l'emporte sur la Release pour sa plateforme. Aucune route ne permet d'y envoyer ni d'y supprimer un fichier : l'API n'expose plus que la lecture.
 * **Publiques (sans authentification) :** c'est par là qu'un nouvel utilisateur récupère l'app avant d'avoir un compte, et un téléchargement navigateur ne peut pas porter d'en-tête `Authorization`.
 * **Réponse (JSON) :** `{"artifacts": [{"platform": "macos", "label": "macOS", "file": "Onyx-1.0.0-macos.dmg", "url": "/api/downloads/Onyx-1.0.0-macos.dmg", "version": "1.0.0", "size": 43374616, "built_at": "2026-08-12T10:08:14Z", "direct_url": "https://github.com/Tsuky44/onyx/releases/download/v1.0.0/Onyx-1.0.0-macos.dmg"}]}`. `direct_url` n'existe que pour un fichier de la GitHub Release (absent pour un fichier posé dans `DOWNLOADS_DIR`) : c'est là que l'app va chercher sa mise à jour, le serveur ne servant que de secours.

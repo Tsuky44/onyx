@@ -98,13 +98,13 @@ class _AccountMenuState extends State<AccountMenu> {
         // d'administration.
         serverLabel: active == null
             ? null
-            : '${active.displayName} · '
-                '${auth.permissions.isAdmin ? tr('Administrateur') : tr('Membre')}',
+            : '${active.displayName} · ${_roleLabel(auth)}',
         otherServers: auth.apiClient.servers.otherServers(active),
         pending: auth.pendingAccessRequests,
         canAddProfile: active != null,
         canLinkDevice: canLinkTv,
         tvLabel: tvLabel,
+        hasChildren: auth.currentUser?.managedChildren.isNotEmpty ?? false,
         retroYear: retroYear,
         scale: scale,
         onChoice: pick,
@@ -112,6 +112,11 @@ class _AccountMenuState extends State<AccountMenu> {
     );
     if (choice == null || !mounted) return;
     await _handle(choice);
+  }
+
+  static String _roleLabel(AuthProvider auth) {
+    if (auth.permissions.isAdmin) return tr('Administrateur');
+    return auth.currentUser?.isChild ?? false ? tr('Enfant') : tr('Membre');
   }
 
   Future<void> _handle(AccountMenuChoice choice) async {
@@ -150,14 +155,9 @@ class _AccountMenuState extends State<AccountMenu> {
       // « Serveurs » a quitté ce menu : il ouvrait les mêmes Paramètres sur
       // une autre section.
       case AccountMenuAction.settings:
-        // Sur un écran de bureau, les paramètres s'ouvrent sous la barre
-        // d'Onyx, comme une fiche : on ne quitte pas l'app pour les régler, et
-        // un onglet de la barre ramène où l'on était. Un téléphone les ouvre
-        // en plein écran ; un téléviseur n'a pas de navigateur sous sa barre.
-        final underBar = AppLayout.isWide(context) && !TvScope.of(context);
-        (underBar ? shellNavigatorOf(context) : navigator).push(
-          MaterialPageRoute(builder: (_) => const SettingsScreen()),
-        );
+        _openSettings(navigator);
+      case AccountMenuAction.children:
+        _openSettings(navigator, section: SettingsSections.children);
       case AccountMenuAction.linkDevice:
         navigator.push(
           MaterialPageRoute(builder: (_) => const TvLinkScannerScreen()),
@@ -166,6 +166,18 @@ class _AccountMenuState extends State<AccountMenu> {
         if (!await confirmSignOut(context) || !mounted) return;
         await auth.logout();
     }
+  }
+
+  /// Sur un écran de bureau, les paramètres s'ouvrent sous la barre d'Onyx,
+  /// comme une fiche : on ne quitte pas l'app pour les régler, et un onglet de
+  /// la barre ramène où l'on était. Un téléphone les ouvre en plein écran ; un
+  /// téléviseur n'a pas de navigateur sous sa barre.
+  void _openSettings(NavigatorState navigator, {String? section}) {
+    final underBar = AppLayout.isWide(context) && !TvScope.of(context);
+    (underBar ? shellNavigatorOf(context) : navigator).push(
+      MaterialPageRoute(
+          builder: (_) => SettingsScreen(initialSection: section)),
+    );
   }
 
   @override

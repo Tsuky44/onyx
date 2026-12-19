@@ -33,6 +33,20 @@ mixin _LibraryAdminEndpoints {
         .toList();
   }
 
+  /// L'âge conseillé d'un film ou d'une série, celui qu'un profil enfant doit
+  /// avoir atteint pour le voir.
+  Future<TitleAge> getTitleAge(int mediaId) async {
+    final response = await _dio.get("/api/media/$mediaId/age");
+    return TitleAge.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Choisit cet âge à la place de TMDB ; null rend la main à TMDB.
+  Future<TitleAge> setTitleAge(int mediaId, int? age) async {
+    final response =
+        await _dio.put("/api/media/$mediaId/age", data: {"manual_age": age});
+    return TitleAge.fromJson(response.data as Map<String, dynamic>);
+  }
+
   /// Fetches TMDB poster/overview for a single movie or show.
   Future<Media> enrichMediaMetadata(int mediaId) async {
     final response = await _dio.post("/api/media/$mediaId/metadata/enrich");

@@ -37,8 +37,9 @@ typedef DevicePickerConfirm = ({String question, String action});
 /// Le sélecteur d'appareil, commun à « Piloter un appareil »
 /// (`remote_tv_picker.dart`) et à « Lire sur… » (`send_to_device_sheet.dart`) :
 /// la liste des appareils du compte, relue toutes les 4 s, cet appareil-ci en
-/// tête, ceux où Onyx est ouvert ensuite, les autres repliés en bas. Seuls
-/// l'en-tête et ce que fait un toucher changent d'un usage à l'autre.
+/// tête, ceux où Onyx est ouvert ensuite, ceux de chaque enfant du compte sous
+/// son nom, les autres repliés en bas. Seuls l'en-tête et ce que fait un toucher
+/// changent d'un usage à l'autre.
 class DevicePicker extends StatefulWidget {
   const DevicePicker({
     super.key,
@@ -149,7 +150,7 @@ class _DevicePickerState extends State<DevicePicker>
     if (_loading) return;
     _loading = true;
     try {
-      final devices = await widget.api.listRemoteDevices();
+      final devices = await widget.api.listRemoteDevices(children: true);
       if (mounted) {
         setState(() {
           _devices = devices;
@@ -282,8 +283,18 @@ class _DevicePickerState extends State<DevicePicker>
       for (final d in devices)
         if (!_online(d)) d
     ];
+    // Par enfant, dans l'ordre du serveur. La même télé peut être dans les deux
+    // listes : touchée sous le nom de l'enfant, elle lit sur son profil.
+    final own = [
+      for (final d in online)
+        if (d.child == null) d
+    ];
+    final ofChildren = <int, List<RemoteDevice>>{};
+    for (final d in online) {
+      if (d.child case final child?) (ofChildren[child.id] ??= []).add(d);
+    }
     final here = widget.here;
-    // Douze appareils au plus : rien à construire paresseusement.
+    // Douze appareils au plus par compte : rien à construire paresseusement.
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
@@ -302,7 +313,8 @@ class _DevicePickerState extends State<DevicePicker>
               onTap: here.onTap,
             ),
           ],
-          DevicePickerSection(tr('Onyx ouvert · {0}', [online.length])),
+          if (own.isNotEmpty || ofChildren.isEmpty)
+            DevicePickerSection(tr('Onyx ouvert · {0}', [own.length])),
           if (online.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -316,11 +328,12 @@ class _DevicePickerState extends State<DevicePicker>
                     height: 1.45),
               ),
             ),
-          for (final d in online)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: _row(d),
-            ),
+          for (final d in own) _spaced(_row(d)),
+          for (final devices in ofChildren.values) ...[
+            DevicePickerSection(tr('Appareils de {0} · {1}',
+                [devices.first.child!.username, devices.length])),
+            for (final d in devices) _spaced(_row(d)),
+          ],
           if (offline.isNotEmpty) ...[
             const SizedBox(height: 4),
             _OfflineToggle(
@@ -333,7 +346,11 @@ class _DevicePickerState extends State<DevicePicker>
               for (final d in offline)
                 DevicePickerRow(
                   icon: remoteDeviceIcon(d),
-                  name: remoteDeviceName(d),
+                  name: switch (d.child) {
+                    final child? => tr(
+                        '{0} · {1}', [remoteDeviceName(d), child.username]),
+                    null => remoteDeviceName(d),
+                  },
                   status: tr('Ouvrez Onyx sur cet appareil'),
                 ),
           ],
@@ -341,6 +358,9 @@ class _DevicePickerState extends State<DevicePicker>
       ),
     );
   }
+
+  static Widget _spaced(Widget row) =>
+      Padding(padding: const EdgeInsets.only(bottom: 4), child: row);
 
   Widget _row(RemoteDevice device) {
     final confirm =

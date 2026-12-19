@@ -8,7 +8,9 @@ import '../l10n/tr.dart';
 import '../models/remote_control.dart';
 import '../models/remote_state.dart';
 import '../models/server_capabilities.dart';
+import '../models/user.dart' show AccountRef;
 import '../providers/auth_provider.dart';
+import '../utils/screen_time_refusal.dart';
 import 'api_client.dart';
 
 /// La télé que ce téléphone pilote, retenue par compte : à la réouverture de
@@ -59,6 +61,13 @@ class RemoteSessionException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// L'appareil est celui de [child], et ce titre lui est caché. Un parent peut le
+/// lui ajouter, puis relancer (`offerTitleToChild`).
+class RemoteTitleHiddenException extends RemoteSessionException {
+  const RemoteTitleHiddenException(this.child, super.message);
+  final AccountRef child;
 }
 
 /// La télé que ce téléphone pilote : laquelle, ce qu'elle montre, et les
@@ -201,7 +210,9 @@ class RemoteSession extends ChangeNotifier {
   /// Les messages à montrer : télé perdue, télé retirée du compte.
   Stream<String> get messages => _messages.stream;
 
-  /// Connecte cette télé, et la retient pour ce compte.
+  /// Connecte cette télé, et la retient pour ce compte. L'appareil d'un enfant
+  /// ne se retient pas : le soir, le film du parent ne doit pas partir tout seul
+  /// sur la tablette pilotée l'après-midi.
   Future<void> connect(RemoteDevice device) async {
     final account = _account();
     final api = await _api();
@@ -216,15 +227,18 @@ class RemoteSession extends ChangeNotifier {
     }
     _accountKey = account;
     _attach(device, api);
-    unawaited(_memory.write(account, device.id));
+    if (device.child == null) unawaited(_memory.write(account, device.id));
   }
 
   /// Lâche la télé, et l'oublie : elle ne reviendra pas d'elle-même.
   void disconnect() {
     final account = _accountKey;
-    if (_device == null) return;
+    final device = _device;
+    if (device == null) return;
     _detach();
-    if (account != null) unawaited(_memory.write(account, null));
+    if (account != null && device.child == null) {
+      unawaited(_memory.write(account, null));
+    }
     notifyListeners();
   }
 
@@ -274,8 +288,16 @@ class RemoteSession extends ChangeNotifier {
     } on DioException catch (e) {
       _optimistic = null;
       notifyListeners();
+      final status = e.response?.statusCode;
+      if (device.child case final child? when status == 403) {
+        throw RemoteTitleHiddenException(
+            child, tr('Ce titre est caché à {0}', [child.username]));
+      }
+      if (screenTimeRefusal(e, child: device.child) case final refusal?) {
+        throw RemoteSessionException(refusal);
+      }
       final name = device.name.isEmpty ? device.client : device.name;
-      throw RemoteSessionException(switch (e.response?.statusCode) {
+      throw RemoteSessionException(switch (status) {
         409 => tr('Onyx n’est plus ouvert sur {0}.', [name]),
         404 => tr('L’appareil {0} n’est plus connecté à ce compte.', [name]),
         _ => tr('{0} ne répond pas. Réessayez.', [name]),

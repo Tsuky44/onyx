@@ -270,7 +270,7 @@ class AuthProvider extends ChangeNotifier {
     }
     if (!_isOfflineSession) return;
     try {
-      _currentUser = await apiClient.getMe();
+      await _adoptProfile(await apiClient.getMe());
       await apiClient.cacheProfile(_currentUser!);
       _isAuthenticated = true;
       _isOfflineSession = false;
@@ -396,7 +396,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> refreshProfile() async {
     if (!_isAuthenticated) return;
     try {
-      _currentUser = await apiClient.getMe();
+      await _adoptProfile(await apiClient.getMe());
       notifyListeners();
     } catch (_) {
       // A failed refresh leaves the previous profile in place: the server still

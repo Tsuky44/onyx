@@ -65,39 +65,52 @@ var fetchGenreIDs = func(ctx context.Context, kind string, tmdbID int) ([]int, e
 	return ids, nil
 }
 
-// genreWake réveille la tâche de fond dès qu'un titre identifié arrive ou
-// change de fiche. Les genres servent aussi au filtre Animation (ADR
+// genreWake et ageWake réveillent leur tâche de fond dès qu'un titre identifié
+// arrive ou change de fiche. Les genres servent aussi au filtre Animation (ADR
 // 2026-12-15-tsuky-filtre-animation) : un animé tout juste importé ne doit
 // pas attendre la passe suivante, jusqu'à genreIdle plus tard, pour y entrer.
+// De même pour l'âge : sans lui, le titre reste caché aux profils enfants.
 // Un seul signal en attente suffit : la passe lit tout ce qui manque.
-var genreWake = make(chan struct{}, 1)
+var (
+	genreWake = make(chan struct{}, 1)
+	ageWake   = make(chan struct{}, 1)
+)
 
-// wakeGenreFiller demande une passe tout de suite, sans jamais bloquer
-// l'indexeur qui l'appelle.
-func wakeGenreFiller() {
-	select {
-	case genreWake <- struct{}{}:
-	default:
+// wakeTitleFillers demande une passe tout de suite à chaque tâche, sans jamais
+// bloquer l'indexeur qui l'appelle.
+func wakeTitleFillers() {
+	for _, wake := range []chan struct{}{genreWake, ageWake} {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
 	}
 }
 
 // RunGenreFiller lit les genres manquants tant qu'il en reste, puis attend la
-// passe suivante ou un titre nouveau (wakeGenreFiller).
+// passe suivante ou un titre nouveau (wakeTitleFillers).
 func RunGenreFiller(ctx context.Context) {
+	runTitleFiller(ctx, "Genres", genreWake, FillMissingGenres)
+}
+
+// runTitleFiller est la boucle d'une tâche qui complète les titres par petits
+// lots : fill traite au plus limit titres et dit combien.
+func runTitleFiller(ctx context.Context, name string, wake <-chan struct{},
+	fill func(ctx context.Context, limit int) (int, error)) {
 	wait := genreStart
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
-		case <-genreWake:
+		case <-wake:
 		}
-		filled, err := FillMissingGenres(ctx, genreBatch)
+		filled, err := fill(ctx, genreBatch)
 		switch {
 		case errors.Is(err, tmdb.ErrNoKey):
 			wait = genreIdle
 		case err != nil:
-			log.Printf("Genres: %v", err)
+			log.Printf("%s: %v", name, err)
 			wait = genreIdle
 		case filled == genreBatch:
 			// Il en reste sans doute : la passe suivante part tout de suite.

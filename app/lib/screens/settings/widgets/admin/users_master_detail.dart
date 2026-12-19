@@ -142,7 +142,7 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
           // Une autre fiche, ou les mêmes droits relus après un
           // enregistrement : le brouillon repart de ce que dit le serveur.
           key: ValueKey('${selected.id}:${selected.permissions.toJson()}:'
-              '${selected.inviteGrants.toJson()}'),
+              '${selected.inviteGrants.toJson()}:${selected.childMaxAge}'),
           user: selected,
           editable: mayTouch,
           onSaved: reloadUsers,
@@ -270,7 +270,7 @@ class _AccountRow extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        permissionsSummary(user.permissions),
+                        accountSummary(user),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

@@ -222,6 +222,27 @@ void main() {
         reason: 'les identifiants de médias sont propres à un serveur');
   });
 
+  test('un compte devenu profil enfant vide ce qui datait d’avant', () async {
+    final (api, auth) = await signedInAtHome();
+    var cleared = 0;
+    auth.onServerChanged = () => cleared++;
+
+    await auth.refreshProfile();
+    expect(cleared, 0, reason: 'le même profil relu ne vide rien');
+
+    api.profiles['http://maison.local'] = User(
+        id: auth.currentUser!.id,
+        username: auth.currentUser!.username,
+        childMaxAge: 10,
+        supportsChildMode: true);
+    await auth.refreshProfile();
+
+    expect(auth.currentUser?.isChild, isTrue);
+    expect(cleared, 1, reason: 'l’accueil en mémoire montre encore tout');
+    expect((await api.readCachedProfile())?.childMaxAge, 10,
+        reason: 'hors ligne, la limite tient au prochain lancement');
+  });
+
   test('se déconnecter d’un serveur n’est pas se déconnecter de l’app',
       () async {
     final (api, auth) = await signedInAtHome();

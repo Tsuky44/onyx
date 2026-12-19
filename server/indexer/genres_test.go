@@ -130,7 +130,7 @@ func TestGenreFillerWakesForANewTitle(t *testing.T) {
 		<-stopped
 	})
 
-	wakeGenreFiller()
+	wakeTitleFillers()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		var checked int

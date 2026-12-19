@@ -11,6 +11,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -256,7 +257,7 @@ func buildShowContinueWatching(userID int, hidden map[string]struct{}) ([]models
 	return items, nil
 }
 
-func buildContinueWatching(userID int, limit int) ([]models.HomeMediaItem, error) {
+func buildContinueWatching(userID int, limit int, child parental.Limit) ([]models.HomeMediaItem, error) {
 	hidden, err := loadHiddenContinueWatchingKeys(userID)
 	if err != nil {
 		log.Printf("ContinueWatching: hidden keys query failed for user %d: %v", userID, err)
@@ -277,7 +278,10 @@ func buildContinueWatching(userID int, limit int) ([]models.HomeMediaItem, error
 	// Series with a freshly released episode lead the row: they are the reason
 	// someone opens the app on the day their show airs. Sorting before the
 	// limit is what keeps them from being cut off the end of a long list.
-	combined := append(movies, shows...)
+	combined, err := onlyVisibleItems(child, append(movies, shows...))
+	if err != nil {
+		return nil, err
+	}
 	sort.SliceStable(combined, func(i, j int) bool {
 		if combined[i].HasNewEpisode != combined[j].HasNewEpisode {
 			return combined[i].HasNewEpisode
@@ -289,6 +293,30 @@ func buildContinueWatching(userID int, limit int) ([]models.HomeMediaItem, error
 		combined = combined[:limit]
 	}
 	return combined, nil
+}
+
+// onlyVisibleItems retire les reprises qu'un profil enfant ne peut pas voir :
+// un compte devenu profil enfant garde la progression d'avant. Un épisode suit
+// sa série.
+func onlyVisibleItems(child parental.Limit, items []models.HomeMediaItem) ([]models.HomeMediaItem, error) {
+	if !child.Restricted() {
+		return items, nil
+	}
+	titles, err := child.Titles()
+	if err != nil {
+		return nil, err
+	}
+	var visible []models.HomeMediaItem
+	for _, item := range items {
+		titleID := item.ID
+		if item.Type == models.TypeEpisode {
+			titleID = item.ShowID
+		}
+		if titles.Has(titleID) {
+			visible = append(visible, item)
+		}
+	}
+	return visible, nil
 }
 
 func continueWatchingMovieKey(movieID int) string {

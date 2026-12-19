@@ -222,6 +222,7 @@ mixin _MediaEndpoints {
     return MediaDetails.fromJson(await getMediaDetailsJson(mediaId));
   }
 
+
   /// Fetches an actor/crew profile with filmography (TMDB person id).
   Future<PersonDetails> getPersonDetails(int personTmdbId) async {
     final response = await _dio.get("/api/person/$personTmdbId");

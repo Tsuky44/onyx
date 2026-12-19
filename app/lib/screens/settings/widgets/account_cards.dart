@@ -40,7 +40,9 @@ class AccountRightsGroup extends StatelessWidget {
       title: tr('Ce que je peux faire'),
       subtitle: auth.isOwner
           ? tr('Tous les droits sur {0}', [server])
-          : permissionsSummary(p),
+          : auth.currentUser?.isChild ?? false
+              ? accountSummary(auth.currentUser!)
+              : permissionsSummary(p),
       footer: auth.isOwner
           ? tr('Vous avez créé {0} : ces droits ne se retirent pas.', [server])
           : tr('Un administrateur de {0} peut changer vos droits.', [server]),

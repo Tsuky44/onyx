@@ -15,6 +15,7 @@ import (
 	"project-player/server/i18n"
 	"project-player/server/listassistant"
 	"project-player/server/models"
+	"project-player/server/parental"
 	"project-player/server/tmdb"
 	"project-player/server/watchlists"
 
@@ -64,7 +65,9 @@ func listAssistantFor(userID int) (config.ListAssistant, bool, error) {
 	if err != nil {
 		return settings, false, err
 	}
-	return settings, settings.Allows(userID, user.Administers()), nil
+	// L'assistant propose des titres de tout TMDB : jamais à un profil enfant,
+	// même quand le réglage l'ouvre à tous.
+	return settings, !user.IsChild() && settings.Allows(userID, user.Administers()), nil
 }
 
 // GetListAssistantAccess dit au compte s'il peut parler à l'assistant, et ce
@@ -225,7 +228,7 @@ func listAssistantAnswer(detail models.WatchListDetail, draft listassistant.Draf
 		Context:    draft.Context(),
 		Unresolved: unresolved,
 	}
-	index, err := loadLibraryTMDBIndex()
+	index, err := loadLibraryTMDBIndex(parental.Limit{}) // fermé aux profils enfants, voir listAssistantFor
 	if err != nil {
 		return answer, fmt.Errorf("load library index: %w", err)
 	}

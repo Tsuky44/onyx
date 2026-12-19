@@ -1,0 +1,22 @@
+{
+  "rules": {
+    "week_minutes": 1,
+    "days": [
+      {
+        "minutes": 2,
+        "bedtime": "bedtime-value"
+      }
+    ]
+  },
+  "over": "over-value",
+  "remaining_seconds": 3,
+  "watched_today_seconds": 4,
+  "watched_week_seconds": 5,
+  "today": {
+    "minutes": 6,
+    "bedtime": "bedtime-value"
+  },
+  "free_until": "2026-01-02T03:04:05Z",
+  "resumes_at": "2026-01-02T03:04:05Z",
+  "server_time": "server_time-value"
+}

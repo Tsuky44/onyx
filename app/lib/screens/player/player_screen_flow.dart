@@ -176,6 +176,31 @@ extension _PlayerFlow on _PlayerScreenState {
     _showControlsTransient();
   }
 
+  /// Le temps d'écran d'un profil enfant, suivi dès le démarrage : une lecture
+  /// refusée pour cette raison n'est pas une panne. Voir [ScreenTimeWatch].
+  ScreenTimeWatch _createScreenTime() => ScreenTimeWatch(
+        read: () => _apiClient!.getMyScreenTime(),
+        isLeaving: () => _isLeaving || _isDisposing || !mounted,
+        onEndingSoon: (minutes) => _party.showNotice(trPlural(
+            minutes, 'Encore {0} minute', 'Encore {0} minutes')),
+        onOver: (time) => unawaited(_stopForScreenTime(time)),
+      );
+
+  /// Quitte le lecteur, puis dit pourquoi : posé sur le film, le message
+  /// laisserait l'image derrière lui.
+  Future<void> _stopForScreenTime(ScreenTime time) async {
+    final navigator = Navigator.of(context);
+    // Un menu d'envoi ou de diffusion est une page au-dessus du lecteur : la
+    // sortie dépilerait ce menu au lieu du film.
+    final player = ModalRoute.of(context);
+    if (player != null && !player.isCurrent) {
+      navigator.popUntil((route) => route == player);
+    }
+    _popups.dismissTop();
+    await _leavePlayer();
+    if (navigator.mounted) await showScreenTimeOver(navigator.context, time);
+  }
+
   /// The intro skipping itself: the countdown ran out with nobody touching
   /// anything. The controller has already put the button away, so all that is
   /// left is the seek — done quietly, without waking the chrome, since there is

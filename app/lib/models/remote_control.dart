@@ -1,7 +1,9 @@
 import 'media.dart';
 import 'remote_state.dart' show RemoteSettingKey;
+import 'user.dart' show AccountRef;
 
-/// Un autre appareil du compte, tel que « Envoyer sur un appareil » le montre.
+/// Un autre appareil du compte, ou d'un enfant dont il est un parent, tel que
+/// « Envoyer sur un appareil » le montre.
 class RemoteDevice {
   const RemoteDevice({
     required this.id,
@@ -10,10 +12,15 @@ class RemoteDevice {
     required this.reachable,
     this.otherProfile = false,
     this.playing,
+    this.child,
   });
 
   final int id;
   final String name;
+
+  /// L'enfant à qui est l'appareil ; nul pour un appareil du compte. Un titre
+  /// s'y lit sur le profil de l'enfant, avec sa progression.
+  final AccountRef? child;
 
   /// La plateforme et la version annoncées : « Android TV 1.4.2 ».
   final String client;
@@ -29,6 +36,7 @@ class RemoteDevice {
 
   factory RemoteDevice.fromJson(Map<String, dynamic> json) {
     final playing = json['playing'];
+    final child = json['child'];
     return RemoteDevice(
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: json['name'] as String? ?? '',
@@ -38,6 +46,7 @@ class RemoteDevice {
       playing: playing is Map<String, dynamic>
           ? RemotePlaying.fromJson(playing)
           : null,
+      child: child is Map<String, dynamic> ? AccountRef.fromJson(child) : null,
     );
   }
 }

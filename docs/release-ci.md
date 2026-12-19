@@ -23,6 +23,11 @@ VERSION`, annoncée sur `/api/ping`) télécharge ceux de la Release `v<version>
 à la première demande (`server/releasedl`) ; ils apparaissent dans
 **Paramètres → Applications** sans aucune déclaration supplémentaire.
 
+Une image de `server.yml` n'a pas de Release à elle. Depuis `master`, elle propose
+la dernière version stable. Depuis `beta` ou une branche personnelle, elle propose
+l'installateur le plus récent de chaque plateforme, préversions comprises : les
+apps reliées à un serveur de test reçoivent donc les versions de test.
+
 ## Déclencher
 
 **Actions → Release → Run workflow**, puis choisir le niveau :

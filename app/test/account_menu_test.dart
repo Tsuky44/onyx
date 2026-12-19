@@ -62,6 +62,7 @@ Widget _panel({
   ValueChanged<AccountMenuChoice>? onChoice,
   bool canLinkDevice = false,
   String? tvLabel,
+  bool hasChildren = false,
 }) =>
     AccountMenuPanel(
       profiles: const [_mathis, _lea],
@@ -72,6 +73,7 @@ Widget _panel({
       canAddProfile: true,
       canLinkDevice: canLinkDevice,
       tvLabel: tvLabel,
+      hasChildren: hasChildren,
       onChoice: onChoice ?? (_) {},
     );
 
@@ -183,6 +185,18 @@ void main() {
       await tester.pumpWidget(
           MaterialApp(home: Center(child: _panel(canLinkDevice: true))));
       expect(find.text('Connecter un appareil'), findsOneWidget);
+    });
+
+    testWidgets('« Mes enfants » n’est là que pour un parent', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Center(child: _panel())));
+      expect(find.text('Mes enfants'), findsNothing);
+
+      final picked = <AccountMenuChoice>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Center(child: _panel(onChoice: picked.add, hasChildren: true)),
+      ));
+      await tester.tap(find.text('Mes enfants'));
+      expect(picked, [AccountMenuAction.children]);
     });
 
     testWidgets('« Piloter un appareil » n’est là que si on peut piloter',

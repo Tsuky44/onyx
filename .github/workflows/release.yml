@@ -435,12 +435,29 @@ jobs:
           fi
           ln -sf /Applications "$STAGE/Applications"
 
+          # « Resource busy » : le 2026-12-19, hdiutil a echoue alors que l'app
+          # etait construite et signee. Le runner tenait encore le dossier tout
+          # juste copie (indexation, analyse antivirus) : seule cette erreur est
+          # retentee, apres une pause qui grandit. Toute autre echoue aussitot.
           mkdir -p out
-          hdiutil create \
-            -volname "Onyx ${VERSION}" \
-            -srcfolder "$STAGE" \
-            -ov -format UDZO \
-            "out/Onyx-${VERSION}-macos.dmg"
+          ATTEMPTS=5
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            if HDIUTIL_OUT="$(hdiutil create \
+                -volname "Onyx ${VERSION}" \
+                -srcfolder "$STAGE" \
+                -ov -format UDZO \
+                "out/Onyx-${VERSION}-macos.dmg" 2>&1)"; then
+              echo "$HDIUTIL_OUT"
+              break
+            fi
+            echo "$HDIUTIL_OUT"
+            if ! grep -q 'Resource busy' <<<"$HDIUTIL_OUT" || [ "$attempt" -eq "$ATTEMPTS" ]; then
+              echo "::error::hdiutil create a echoue (essai $attempt/$ATTEMPTS)."
+              exit 1
+            fi
+            echo "::warning::hdiutil : ressource occupee, nouvel essai dans $((attempt * 15)) s ($attempt/$ATTEMPTS)."
+            sleep $((attempt * 15))
+          done
           rm -rf "$STAGE"
           ls -lh out
 

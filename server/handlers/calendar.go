@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"project-player/server/calendar"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -67,6 +68,15 @@ func GetCalendar(w http.ResponseWriter, r *http.Request, _ httprouter.Params, us
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
 	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
+	if interests, err = onlyVisibleInterests(child, interests); err != nil {
+		log.Printf("GetCalendar: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
+		return
+	}
 	presence, err := calendarPresence(interests)
 	if err != nil {
 		log.Printf("GetCalendar: %v", err)
@@ -88,6 +98,26 @@ func GetCalendar(w http.ResponseWriter, r *http.Request, _ httprouter.Params, us
 	numberInSeriesOrder(resp.Entries, resp.Followed, orders)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
+}
+
+// onlyVisibleInterests ne laisse au calendrier d'un profil enfant que les
+// titres du serveur de son âge : une série suivie ou demandée que le serveur
+// n'a pas n'a pas d'âge connu.
+func onlyVisibleInterests(child parental.Limit, interests []calendar.Interest) ([]calendar.Interest, error) {
+	if !child.Restricted() {
+		return interests, nil
+	}
+	titles, err := child.Titles()
+	if err != nil {
+		return nil, err
+	}
+	visible := []calendar.Interest{}
+	for _, it := range interests {
+		if it.MediaID > 0 && titles.Has(it.MediaID) {
+			visible = append(visible, it)
+		}
+	}
+	return visible, nil
 }
 
 // calendarInterests réunit les raisons qu'a le compte de voir un titre, puis

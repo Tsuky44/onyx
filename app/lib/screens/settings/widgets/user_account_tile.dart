@@ -9,7 +9,15 @@ import 'settings_ui.dart';
 import 'user_rights.dart';
 
 /// Ce qu'on peut faire d'un compte depuis la liste.
-enum UserAction { permissions, password, otp, transfer, delete }
+enum UserAction {
+  permissions,
+  childMode,
+  guardians,
+  password,
+  otp,
+  transfer,
+  delete,
+}
 
 /// Une ligne de la liste des comptes : l'avatar carré, le nom, ses droits en
 /// clair, une pastille de rôle et le menu de ses actions.
@@ -41,16 +49,25 @@ class UserAccountTile extends StatelessWidget {
   }) {
     final mayTouch = !user.isOwner || viewerIsOwner;
     return [
-      if (mayTouch) UserAction.permissions,
+      // Un profil enfant n'a aucun droit à régler, et ne peut pas devenir
+      // propriétaire ; un administrateur ne peut pas devenir un enfant.
+      if (mayTouch && !user.isChild) UserAction.permissions,
+      if (user.supportsChildMode &&
+          !user.isOwner &&
+          !user.permissions.manageUsers)
+        UserAction.childMode,
+      if (user.isChild && user.supportsGuardians) UserAction.guardians,
       if (mayTouch) UserAction.password,
       if (user.otpEnabled && mayTouch) UserAction.otp,
-      if (viewerIsOwner && !user.isOwner) UserAction.transfer,
+      if (viewerIsOwner && !user.isOwner && !user.isChild) UserAction.transfer,
       if (!user.isOwner && !isMe) UserAction.delete,
     ];
   }
 
   String _label(UserAction action) => switch (action) {
         UserAction.permissions => tr('Modifier les droits'),
+        UserAction.childMode => tr('Mode enfant…'),
+        UserAction.guardians => tr('Parents…'),
         UserAction.password => tr('Réinitialiser le mot de passe'),
         UserAction.otp => tr('Réinitialiser la validation en deux étapes'),
         UserAction.transfer => tr('Transférer la propriété'),
@@ -59,6 +76,8 @@ class UserAccountTile extends StatelessWidget {
 
   IconData _icon(UserAction action) => switch (action) {
         UserAction.permissions => AppIcons.settings,
+        UserAction.childMode => AppIcons.person,
+        UserAction.guardians => AppIcons.watchParty,
         UserAction.password => AppIcons.edit,
         UserAction.otp => AppIcons.reset,
         UserAction.transfer => AppIcons.switchUser,
@@ -73,7 +92,7 @@ class UserAccountTile extends StatelessWidget {
       leading: UserAvatar(user.username, size: 34, rounded: true),
       title: user.username,
       subtitle: [
-        permissionsSummary(user.permissions),
+        accountSummary(user),
         if (user.otpEnabled) tr('Validation en deux étapes'),
       ].join(' · '),
       trailing: Row(

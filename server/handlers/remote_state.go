@@ -195,11 +195,11 @@ func PublishRemoteState(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// WaitRemoteDeviceState attend l'état suivant d'un appareil du compte
+// WaitRemoteDeviceState attend l'état suivant d'un appareil
 // (GET /api/me/remote/devices/:id/state?since=V). Sans since, la réponse est
 // immédiate.
 func WaitRemoteDeviceState(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
-	device, err := ownRemoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
+	device, err := remoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
 	if err != nil {
 		writeRemoteDeviceError(w, "WaitRemoteDeviceState", err)
 		return
@@ -211,7 +211,7 @@ func WaitRemoteDeviceState(w http.ResponseWriter, r *http.Request, ps httprouter
 			return
 		}
 	}
-	snap := remoteInbox.WaitState(r.Context(), device.key, userID, since)
+	snap := remoteInbox.WaitState(r.Context(), device.key, device.owner, since)
 	if r.Context().Err() != nil {
 		return
 	}

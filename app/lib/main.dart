@@ -343,6 +343,8 @@ void main() async {
   String? playbackPreferencesAccount;
   authProvider.addListener(() {
     final user = authProvider.currentUser;
+    // Entre deux comptes, la limite du précédent tient.
+    if (user != null) downloads.child = user.asChild;
     final account = authProvider.isAuthenticated && user != null
         ? '${apiClient.baseUrl}|${user.id}'
         : null;

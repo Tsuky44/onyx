@@ -8,6 +8,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/parental"
 )
 
 func setupContinueWatchingTestDB(t *testing.T) (cleanup func()) {
@@ -304,7 +305,7 @@ func TestBuildContinueWatching_HiddenEntries(t *testing.T) {
 		t.Fatalf("insert hidden show: %v", err)
 	}
 
-	items, err := buildContinueWatching(1, 10)
+	items, err := buildContinueWatching(1, 10, parental.Limit{})
 	if err != nil {
 		t.Fatalf("buildContinueWatching: %v", err)
 	}
@@ -339,7 +340,7 @@ func TestBuildContinueWatching_MovieAndShow(t *testing.T) {
 		t.Fatalf("insert movie progression: %v", err)
 	}
 
-	items, err := buildContinueWatching(1, 10)
+	items, err := buildContinueWatching(1, 10, parental.Limit{})
 	if err != nil {
 		t.Fatalf("buildContinueWatching: %v", err)
 	}

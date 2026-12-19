@@ -36,7 +36,10 @@ class DownloadsScreen extends StatelessWidget {
     final reachability = context.watch<ServerReachability>();
     final compact = AppLayout.isCompact(context);
     final pad = AppLayout.pagePadding(context);
-    final items = manager.downloads;
+    // Un profil enfant ne voit que ce qui est de son âge : l'appareil garde
+    // aussi les téléchargements du reste du foyer.
+    final items = manager.visibleDownloads;
+    final queued = items.where((e) => e.isActive).length;
     // Un téléviseur garde l'écran d'avant la refonte du PC (regroupement par
     // série de tout ce qui est là) : sa navigation est épinglée par
     // `downloads_navigation_map_test.dart`.
@@ -69,21 +72,24 @@ class DownloadsScreen extends StatelessWidget {
               child: DownloadsHeader(
                 compact: compact,
                 itemCount: items.length,
-                bytes: manager.totalBytesOnDisk,
+                bytes: items.fold(0, (sum, e) => sum + e.bytesReceived),
                 watchedCount: watchedCount,
                 offline: reachability.isOffline,
                 pendingSync: manager.pendingSyncCount,
-                heldForNetwork: manager.isHeldForNetwork,
-                queuedCount: manager.queuedCount,
+                heldForNetwork: manager.isHeldForNetwork && queued > 0,
+                queuedCount: queued,
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),
-              child: const DeviceLibraryEntryTile(),
+          // Les fichiers de l'appareil n'ont pas d'âge connu : pas de porte
+          // vers eux depuis un profil enfant.
+          if (manager.child == null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(pad, 16, pad, 0),
+                child: const DeviceLibraryEntryTile(),
+              ),
             ),
-          ),
           if (!manager.isSupported)
             SliverFillRemaining(
               hasScrollBody: false,

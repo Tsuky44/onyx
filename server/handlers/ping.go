@@ -143,6 +143,19 @@ const (
 	// passer l'intro, épisode suivant, pistes, ±N s et réponse aux questions
 	// existent ; la boîte écoute aussi un compte non affiché (shown=0).
 	CapabilityRemoteState = "remote_state"
+	// PUT /api/users/:id/child-mode et GET|PUT /api/media/:id/age existent :
+	// un compte peut être un profil enfant, qui ne voit que les titres de son
+	// âge (ADR 2026-12-18-fytroz-profil-enfant).
+	CapabilityChildProfiles = "child_profiles"
+	// PUT /api/users/:id/guardians et /api/media/:id/children existent : un
+	// profil enfant a des parents, qui lui ajoutent des titres (ADR
+	// 2026-12-18-fytroz-parent-d-un-profil-enfant).
+	CapabilityChildGuardians = "child_guardians"
+	// /api/me/children/:id, GET /api/me/screen-time et
+	// PUT /api/media/:id/children/:child/hidden existent : un parent gère son
+	// enfant depuis une page, avec son temps d'écran (ADR
+	// 2026-12-18-fytroz-la-page-de-l-enfant).
+	CapabilityChildPage = "child_page"
 )
 
 type pingResponse struct {
@@ -199,6 +212,9 @@ func pingPayload() pingResponse {
 			CapabilityActivityLive,
 			CapabilityRemoteControl,
 			CapabilityRemoteState,
+			CapabilityChildProfiles,
+			CapabilityChildGuardians,
+			CapabilityChildPage,
 		},
 	}
 }

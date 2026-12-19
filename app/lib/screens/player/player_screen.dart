@@ -54,6 +54,7 @@ import 'hooks/use_player_tabs.dart';
 import 'hooks/use_player_watch_party.dart';
 import 'hooks/use_remote_control.dart';
 import 'hooks/player_cast.dart';
+import 'hooks/screen_time_watch.dart';
 import '../../services/remote_control_inbox.dart';
 import '../../widgets/global/send_to_device_sheet.dart';
 import '../remote/remote_control_screen.dart';
@@ -171,6 +172,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final PlayerInviteWatch _invite;
   late final PlayerRemoteControl _remoteControl;
   late final PauseInfoWatch _pauseInfo = _createPauseInfo();
+  late final ScreenTimeWatch _screenTime = _createScreenTime();
 
   /// L'image et le son qui s'éteignent avant que l'intro ne se passe.
   late final IntroSkipFade _introFade;
@@ -538,6 +540,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _startupWatchdog?.cancel();
     _relayTimer?.cancel();
     _handoff.dispose();
+    _screenTime.dispose();
     _pauseInfo.dispose();
     _hints.dispose();
     _tabs.dispose();

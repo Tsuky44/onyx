@@ -7,16 +7,23 @@ import (
 
 	"project-player/server/indexer"
 	"project-player/server/models"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
 
 // Home returns the dashboard data for the home screen (GET /api/home)
 func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
+	// Un profil enfant a ses propres rangées, pleines : la limite entre dans
+	// le choix des titres, elle ne vide pas des rangées déjà choisies.
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 
 	// 1. Continue watching — in-progress movies + latest in-progress episode per show.
-	continueWatching, err := buildContinueWatching(userID, 10)
+	continueWatching, err := buildContinueWatching(userID, 10, child)
 	if err != nil {
 		log.Printf("Home error: failed to build continue watching: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
@@ -27,8 +34,8 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 	recentMovies, err := queryMediaList("Home recent movies", `
 		SELECT `+mediaColumns+`
 		FROM medias m
-		WHERE m.type = 'movie'
-		  AND `+movieCardKey("m")+` IN (`+recentMovieCardKeys+`)
+		WHERE m.type = 'movie'`+child.And("m")+`
+		  AND `+movieCardKey("m")+` IN (`+recentMovieCardKeys(child)+`)
 		ORDER BY m.created_at DESC, m.id DESC`, homeRecentMovies)
 	if err != nil {
 		log.Printf("Home error: failed to query recent movies: %v", err)
@@ -48,7 +55,7 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 	recentShows, err := queryMediaList("Home recent shows", `
 		SELECT `+mediaColumns+`
 		FROM medias m
-		JOIN (`+recentShowKeys+`) recent ON recent.show_id = m.id
+		JOIN (`+recentShowKeys(child)+`) recent ON recent.show_id = m.id
 		ORDER BY recent.last_added DESC, m.id DESC`, homeRecentShows*2)
 	if err != nil {
 		log.Printf("Home error: failed to query recent shows: %v", err)
@@ -62,14 +69,14 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 		recentShows = recentShows[:homeRecentShows]
 	}
 
-	discoveryMovies, err := queryRandomLibraryItems(models.TypeMovie, homeDiscoveryItems)
+	discoveryMovies, err := queryRandomLibraryItems(models.TypeMovie, homeDiscoveryItems, child)
 	if err != nil {
 		log.Printf("Home error: failed to query discovery movies: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
 
-	discoveryShows, err := queryRandomLibraryItems(models.TypeShow, homeDiscoveryItems)
+	discoveryShows, err := queryRandomLibraryItems(models.TypeShow, homeDiscoveryItems, child)
 	if err != nil {
 		log.Printf("Home error: failed to query discovery shows: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
@@ -77,9 +84,16 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 	}
 	discoveryShows = indexer.DedupeShowMediaListForDisplay(discoveryShows)
 
-	libraryRows, err := buildHomeLibraryRows()
+	libraryRows, err := buildHomeLibraryRows(child)
 	if err != nil {
 		log.Printf("Home error: failed to build library rows: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
+
+	addedForYou, err := recentlyAddedFor(userID, child)
+	if err != nil {
+		log.Printf("Home error: failed to list titles added by parents: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
@@ -96,6 +110,9 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 			rows = append(rows, &list[i])
 		}
 	}
+	for i := range addedForYou {
+		rows = append(rows, &addedForYou[i].Media)
+	}
 	lang.media(rows...)
 
 	// Respond
@@ -106,12 +123,13 @@ func Home(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID in
 		DiscoveryMovies:  discoveryMovies,
 		DiscoveryShows:   discoveryShows,
 		Libraries:        libraryRows,
+		AddedForYou:      addedForYou,
 	})
 }
 
 // queryRandomLibraryItems picks a random sample of titles that have artwork,
 // for the home "discovery" rows.
-func queryRandomLibraryItems(mediaType models.MediaType, limit int) ([]models.Media, error) {
+func queryRandomLibraryItems(mediaType models.MediaType, limit int, child parental.Limit) ([]models.Media, error) {
 	if mediaType == models.TypeMovie {
 		// The rows are drawn from a bounded set of cards rather than from the
 		// whole table — see recentMovieCardKeys for why the sampling has to
@@ -120,8 +138,8 @@ func queryRandomLibraryItems(mediaType models.MediaType, limit int) ([]models.Me
 		SELECT `+mediaColumns+`
 		FROM medias m
 		WHERE m.type = 'movie'
-		  AND COALESCE(m.poster_url, '') != ''
-		  AND `+movieCardKey("m")+` IN (`+discoveryMovieCardKeys+`)
+		  AND COALESCE(m.poster_url, '') != ''`+child.And("m")+`
+		  AND `+movieCardKey("m")+` IN (`+discoveryMovieCardKeys(child)+`)
 		ORDER BY RANDOM()`, limit)
 		if err != nil {
 			return nil, err
@@ -139,7 +157,7 @@ func queryRandomLibraryItems(mediaType models.MediaType, limit int) ([]models.Me
 		SELECT `+mediaColumns+`
 		FROM medias m
 		WHERE m.type = ?
-		  AND COALESCE(m.poster_url, '') != ''
+		  AND COALESCE(m.poster_url, '') != ''`+child.And("m")+`
 		ORDER BY RANDOM()
 		LIMIT ?`, string(mediaType), limit)
 }
@@ -183,13 +201,15 @@ func movieCardKey(alias string) string {
 // MAX(created_at) is what "recent" means for a card whose files were added at
 // different times: the group sorts by its newest file, which is the position
 // the old first-appearance ordering gave it.
-const recentMovieCardKeys = `
+func recentMovieCardKeys(child parental.Limit) string {
+	return `
 		SELECT COALESCE(NULLIF(tmdb_id, 0), -id)
 		FROM medias
-		WHERE type = 'movie'
+		WHERE type = 'movie'` + child.And("medias") + `
 		GROUP BY COALESCE(NULLIF(tmdb_id, 0), -id)
 		ORDER BY MAX(created_at) DESC, MAX(id) DESC
 		LIMIT ?`
+}
 
 // recentShowKeys orders series by the last file that landed under them.
 //
@@ -209,22 +229,26 @@ const recentMovieCardKeys = `
 // The direct-episode branch of the join covers libraries where episodes hang
 // off the show without a season row; duplicate rows it may produce do not
 // disturb a MAX.
-const recentShowKeys = `
+func recentShowKeys(child parental.Limit) string {
+	return `
 		SELECT s.id AS show_id,
 		       MAX(COALESCE(ep.created_at, s.created_at)) AS last_added
 		FROM medias s
 		LEFT JOIN medias season ON season.type = 'season' AND season.parent_id = s.id
 		LEFT JOIN medias ep ON ep.type = 'episode'
 		                   AND (ep.parent_id = season.id OR ep.parent_id = s.id)
-		WHERE s.type = 'show'
+		WHERE s.type = 'show'` + child.And("s") + `
 		GROUP BY s.id
 		ORDER BY last_added DESC, s.id DESC
 		LIMIT ?`
+}
 
-const discoveryMovieCardKeys = `
+func discoveryMovieCardKeys(child parental.Limit) string {
+	return `
 		SELECT COALESCE(NULLIF(tmdb_id, 0), -id)
 		FROM medias
-		WHERE type = 'movie' AND COALESCE(poster_url, '') != ''
+		WHERE type = 'movie' AND COALESCE(poster_url, '') != ''` + child.And("medias") + `
 		GROUP BY COALESCE(NULLIF(tmdb_id, 0), -id)
 		ORDER BY RANDOM()
 		LIMIT ?`
+}

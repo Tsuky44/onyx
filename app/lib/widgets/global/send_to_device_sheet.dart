@@ -7,7 +7,9 @@ import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../utils/format.dart';
+import '../../utils/screen_time_refusal.dart';
 import 'adaptive_panel.dart';
+import 'child_title_offer.dart';
 import 'device_picker.dart';
 import 'remote_device_info.dart';
 import 'remote_tv_picker.dart';
@@ -21,8 +23,8 @@ class SendToDeviceResult {
   final bool sent;
 }
 
-/// « Lire sur… » : les autres appareils du compte, ceux où Onyx est ouvert
-/// d'abord. Toucher l'un d'eux y lance [mediaId].
+/// « Lire sur… » : les autres appareils du compte et ceux de ses enfants, ceux où
+/// Onyx est ouvert d'abord. Toucher l'un d'eux y lance [mediaId].
 ///
 /// Depuis le lecteur, [position] donne la seconde où il en est : la feuille
 /// devient « Continuer sur… ». Depuis une fiche, le média part là où en est
@@ -123,11 +125,30 @@ class _SendToDeviceSheetState extends State<SendToDeviceSheet> {
       return null;
     } catch (e) {
       debugPrint('SendToDevice: send: $e');
-      final gone = e is DioException && e.response?.statusCode == 409;
-      return gone
-          ? tr('Onyx n’est plus ouvert sur {0}.', [remoteDeviceName(device)])
-          : tr('L’envoi n’a pas abouti. Réessayez.');
+      final status = e is DioException ? e.response?.statusCode : null;
+      if (device.child case final child? when status == 403) {
+        if (!mounted) return null;
+        final added = await offerTitleToChild(context,
+            api: widget.api, child: child, mediaId: widget.mediaId);
+        return added && mounted ? _send(device) : null;
+      }
+      return screenTimeRefusal(e, child: device.child) ??
+          (status == 409
+              ? tr(
+                  'Onyx n’est plus ouvert sur {0}.', [remoteDeviceName(device)])
+              : tr('L’envoi n’a pas abouti. Réessayez.'));
     }
+  }
+
+  /// « Reprendre à 32:10 » est la place du compte, pas celle de l'enfant : sa
+  /// ligne dit ce qui va vraiment se passer.
+  String _statusOf(RemoteDevice device) {
+    final child = device.child;
+    final idle = device.playing == null && !device.otherProfile;
+    if (child != null && idle && _offersChoice && !_fromStart) {
+      return tr('Reprend où en est {0}', [child.username]);
+    }
+    return remoteTargetStatus(device, connected: false);
   }
 
   @override
@@ -144,7 +165,7 @@ class _SendToDeviceSheetState extends State<SendToDeviceSheet> {
       here: playerAt != null
           ? DevicePickerHere(status: tr('En lecture ici'))
           : null,
-      statusOf: (d) => remoteTargetStatus(d, connected: false),
+      statusOf: _statusOf,
       confirmOf: sendToDeviceConfirm,
       trailingOf: (d) => d.playing == null
           ? null

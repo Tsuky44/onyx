@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/models"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -18,6 +19,7 @@ func TestLibraryShowEpisodesListsOnlyEpisodesWithAFile(t *testing.T) {
 		t.Fatalf("InitDB: %v", err)
 	}
 	t.Cleanup(func() { database.DB.Close() })
+	createTestUser(t, "lea", false, models.DefaultPermissions())
 	insert := func(query string, args ...any) int {
 		t.Helper()
 		res, err := database.DB.Exec(query, args...)

@@ -14,6 +14,9 @@ typedef _RecentRow = ({String title, List<Media> items, VoidCallback? onSeeAll})
 /// (ADR-0058) : l'app n'écrit plus le titre d'aucune rangée. « Tout voir »
 /// ouvre l'onglet de la bibliothèque.
 ///
+/// Devant elles, chez un profil enfant, ce que ses parents viennent de lui
+/// ajouter (ADR 2026-12-18-fytroz-la-page-de-l-enfant).
+///
 /// Un serveur d'avant les bibliothèques ne les envoie pas : il garde ses deux
 /// rangées, films et séries, comme ses deux onglets ([MediaLibrary.legacy]).
 List<Widget> homeRecentSlivers({
@@ -23,29 +26,33 @@ List<Widget> homeRecentSlivers({
   required VoidCallback? onSeeAllMovies,
   required VoidCallback? onSeeAllShows,
 }) {
-  final List<_RecentRow> rows = data.libraries.isNotEmpty
-      ? [
-          for (final library in data.libraries)
-            (
-              title: tr('Derniers ajouts · {0}', [library.name]),
-              items: library.items,
-              onSeeAll: onOpenLibrary == null
-                  ? null
-                  : () => onOpenLibrary(library.id),
-            ),
-        ]
-      : [
-          (
-            title: tr('Films récents'),
-            items: data.recentMovies,
-            onSeeAll: onSeeAllMovies,
-          ),
-          (
-            title: tr('Séries récentes'),
-            items: data.recentShows,
-            onSeeAll: onSeeAllShows,
-          ),
-        ];
+  final List<_RecentRow> rows = [
+    (
+      title: _addedForYouTitle(data.addedForYou),
+      items: [for (final added in data.addedForYou) added.media],
+      onSeeAll: null,
+    ),
+    if (data.libraries.isNotEmpty)
+      for (final library in data.libraries)
+        (
+          title: tr('Derniers ajouts · {0}', [library.name]),
+          items: library.items,
+          onSeeAll:
+              onOpenLibrary == null ? null : () => onOpenLibrary(library.id),
+        )
+    else ...[
+      (
+        title: tr('Films récents'),
+        items: data.recentMovies,
+        onSeeAll: onSeeAllMovies,
+      ),
+      (
+        title: tr('Séries récentes'),
+        items: data.recentShows,
+        onSeeAll: onSeeAllShows,
+      ),
+    ],
+  ];
 
   final slivers = <Widget>[];
   var first = true;
@@ -71,4 +78,13 @@ List<Widget> homeRecentSlivers({
       ));
   }
   return slivers;
+}
+
+/// Le parent est nommé quand il est seul à avoir ajouté les titres de la
+/// rangée.
+String _addedForYouTitle(List<ChildTitle> titles) {
+  final parents = {for (final title in titles) title.by};
+  return parents.length == 1 && parents.single.isNotEmpty
+      ? tr('Ajouté pour toi par {0}', [parents.single])
+      : tr('Ajouté pour toi');
 }

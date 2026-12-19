@@ -178,7 +178,28 @@ type User struct {
 	// ProfileLocked : « Qui regarde ? » demande un code avant d'ouvrir ce
 	// profil. Le code lui-même ne quitte jamais le serveur.
 	ProfileLocked bool `json:"profile_locked"`
+	// ChildMaxAge : l'âge d'un profil enfant, qui ne voit que les titres
+	// conseillés jusqu'à cet âge (parental.Limit) et n'a aucun droit, quels
+	// que soient ceux que le compte portait. 0 pour un compte ordinaire.
+	ChildMaxAge int `json:"child_max_age"`
+	// ChildSelectionOnly : ce profil enfant ne voit que les titres que ses
+	// parents lui ont ajoutés, quel que soit leur âge.
+	ChildSelectionOnly bool `json:"child_selection_only"`
+	// Guardians : les parents d'un profil enfant, qui lui ajoutent des titres.
+	// Vide pour un compte ordinaire.
+	Guardians []AccountRef `json:"guardians"`
+	// Children : les profils enfants dont ce compte est un parent.
+	Children []AccountRef `json:"children"`
 }
+
+// AccountRef nomme un compte lié à un autre.
+type AccountRef struct {
+	ID       int    `json:"id"`
+	Username string `json:"username"`
+}
+
+// IsChild dit si le compte est un profil enfant.
+func (u User) IsChild() bool { return u.ChildMaxAge > 0 }
 
 // Media represents any media entity (movie, show, season, episode)
 type Media struct {
@@ -381,6 +402,20 @@ type HomeResponse struct {
 	// (ADR-0058). RecentMovies et RecentShows restent pour les apps qui ne
 	// connaissent pas les bibliothèques.
 	Libraries []HomeLibraryRow `json:"libraries"`
+	// AddedForYou : ce que ses parents ont ajouté récemment à un profil enfant.
+	// Absent pour les autres comptes.
+	AddedForYou []ChildTitle `json:"added_for_you,omitempty"`
+}
+
+// ChildTitle est un titre qu'un parent a ajouté ou caché à un enfant.
+type ChildTitle struct {
+	Media  Media `json:"media"`
+	Hidden bool  `json:"hidden"`
+	// By est le parent qui l'a choisi, vide si son compte n'existe plus.
+	By string    `json:"by"`
+	At time.Time `json:"at"`
+	// Age est l'âge conseillé du titre, null quand il est inconnu.
+	Age *int `json:"age"`
 }
 
 // HomeLibraryRow is the home row of one library: what was last added to it.

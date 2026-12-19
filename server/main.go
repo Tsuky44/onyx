@@ -57,14 +57,16 @@ func main() {
 	config.LoadCache()
 
 	// Les installeurs de l'app viennent de la Release de la version du serveur
-	// (ADR-0062), gardés à côté de la base. RELEASE_REPO=off les coupe, pour un
-	// serveur sans accès à GitHub.
+	// (ADR-0062), gardés à côté de la base. Une image de test n'a pas de Release
+	// à elle : elle suit aussi les préversions. RELEASE_REPO=off les coupe, pour
+	// un serveur sans accès à GitHub.
 	if repo := strings.TrimSpace(os.Getenv("RELEASE_REPO")); repo != "off" {
 		source := releasedl.New(releasedl.Config{
-			Version:  buildinfo.Version,
-			Repo:     repo,
-			CacheDir: filepath.Join(filepath.Dir(absDbPath), "release-cache"),
-			Prefetch: handlers.UpdaterInstaller,
+			Version:     buildinfo.Version,
+			Prereleases: buildinfo.TestImage(),
+			Repo:        repo,
+			CacheDir:    filepath.Join(filepath.Dir(absDbPath), "release-cache"),
+			Prefetch:    handlers.UpdaterInstaller,
 		})
 		source.Warm()
 		handlers.SetReleaseSource(source)
@@ -97,6 +99,9 @@ func main() {
 	go safego.Forever("handlers.RunRemoteControl", func() { handlers.RunRemoteControl(playbackContext) })
 	// Les genres des titres, lus après le scan pour « Mes stats ».
 	go safego.Forever("indexer.RunGenreFiller", func() { indexer.RunGenreFiller(playbackContext) })
+	// Leur âge conseillé, pour les profils enfants. Lu même quand il n'y en a
+	// aucun : le premier ne doit pas s'ouvrir sur une bibliothèque vide.
+	go safego.Forever("indexer.RunAgeFiller", func() { indexer.RunAgeFiller(playbackContext) })
 	// Les titres connus de TMDB, pour compléter la recherche des demandes (ADR-0135).
 	handlers.StartRequestTitleIndex(playbackContext, filepath.Dir(absDbPath))
 	// Les affiches qu'un compagnon ne donne pas avec ses demandes.
@@ -172,6 +177,13 @@ func main() {
 	router.POST("/api/users/:id/password", handlers.RequirePermission(models.PermManageUsers, handlers.ResetUserPassword))
 	router.DELETE("/api/users/:id/otp", handlers.RequirePermission(models.PermManageUsers, handlers.ResetUserOTP))
 	router.DELETE("/api/users/:id", handlers.RequirePermission(models.PermManageUsers, handlers.DeleteUser))
+	// Faire d'un compte un profil enfant, ou lui rendre ses droits (ADR
+	// 2026-12-18-fytroz-profil-enfant) : c'est changer ce qu'il peut faire,
+	// donc manage_users comme ses permissions. L'enfant n'a aucun droit et ne
+	// peut pas s'en défaire.
+	router.PUT("/api/users/:id/child-mode", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildMode))
+	// Qui sont ses parents décide de qui peut lui ouvrir un titre : même garde.
+	router.PUT("/api/users/:id/guardians", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildGuardians))
 	// Ownership transfer is owner-only; the handler checks that itself.
 	router.POST("/api/users/:id/transfer-ownership", handlers.RequirePermission(models.PermManageUsers, handlers.TransferOwnership))
 
@@ -272,7 +284,7 @@ func main() {
 	// la borne.
 	router.GET("/api/list-assistant", handlers.RequireAuth(handlers.GetListAssistantAccess))
 	router.POST("/api/lists/:id/assistant", handlers.RequireAuth(handlers.AskListAssistant))
-	router.POST("/api/lists/:id/batch", handlers.RequireAuth(handlers.AddWatchListBatch))
+	router.POST("/api/lists/:id/batch", handlers.RefuseChild(handlers.AddWatchListBatch))
 	router.POST("/api/lists/:id/batch/undo", handlers.RequireAuth(handlers.UndoWatchListBatch))
 	// Demander d'un coup les titres d'une liste (ADR
 	// 2026-12-08-fytroz-demander-une-liste-d-un-coup) : même droit que demander
@@ -320,7 +332,7 @@ func main() {
 	// Ouvrir MediaHub déjà connecté (ADR-0090) : l'app tire un code court, le
 	// serveur MediaHub le rachète avec la clé d'intégration. Le rachat est
 	// limité comme une connexion, puisqu'il en ouvre une chez MediaHub.
-	router.POST("/api/integrations/mediahub/sso", handlers.RequireAuth(handlers.IssueMediaHubSSO))
+	router.POST("/api/integrations/mediahub/sso", handlers.RefuseChild(handlers.IssueMediaHubSSO))
 	router.POST("/api/integrations/mediahub/sso/redeem", handlers.RateLimited(handlers.LoginLimiter, handlers.RedeemMediaHubSSO))
 	// Ce que MediaHub lisait avec la session d'un administrateur Onyx
 	// (ADR-0102) : la clé d'intégration suffit, puisque c'est déjà elle qui
@@ -385,7 +397,7 @@ func main() {
 	// réveiller.
 	router.GET("/api/progress/revision", handlers.RequireAuth(handlers.GetProgressRevision))
 	router.POST("/api/continue-watching/hide", handlers.RequireAuth(handlers.NotifiesProgress(handlers.HideFromContinueWatching)))
-	router.POST("/api/media/:id/watched", handlers.RequireAuth(handlers.NotifiesProgress(handlers.SetMediaWatched)))
+	router.POST("/api/media/:id/watched", handlers.RequireVisibleMedia(handlers.NotifiesProgress(handlers.SetMediaWatched)))
 	// Une saison entière d’un coup : le client envoie les épisodes, le
 	// serveur tranche en une transaction.
 	router.POST("/api/progress/watched", handlers.RequireAuth(handlers.NotifiesProgress(handlers.SetMediaWatchedBatch)))
@@ -448,13 +460,14 @@ func main() {
 	router.GET("/api/me/devices", handlers.RequireAuth(handlers.ListMyDevices))
 	router.DELETE("/api/me/devices/:id", handlers.RequireAuth(handlers.RevokeMyDevice))
 	// Envoyer un média sur un autre appareil et le piloter. Une simple session
-	// suffit : on ne voit et on ne commande que les appareils de son compte.
+	// suffit : on ne voit et on ne commande que les appareils de son compte, et
+	// ceux d'un enfant dont on est un parent.
 	router.GET("/api/me/remote/inbox", handlers.RequireAuth(handlers.PollRemoteInbox))
 	router.GET("/api/me/remote/devices", handlers.RequireAuth(handlers.ListRemoteDevices))
 	router.GET("/api/me/remote/devices/:id", handlers.RequireAuth(handlers.GetRemoteDevice))
 	router.POST("/api/me/remote/devices/:id/commands", handlers.RequireAuth(handlers.SendRemoteCommand))
 	// L'état que l'appareil montre à ses télécommandes : chacun ne publie que
-	// le sien et n'attend que celui des appareils de son compte.
+	// le sien et n'attend que celui des appareils qu'il peut commander.
 	router.PUT("/api/me/remote/state", handlers.RequireAuth(handlers.PublishRemoteState))
 	router.GET("/api/me/remote/devices/:id/state", handlers.RequireAuth(handlers.WaitRemoteDeviceState))
 	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))
@@ -471,20 +484,22 @@ func main() {
 	adminPerms := []models.Permission{models.PermManageSettings, models.PermManageLibrary, models.PermManageUsers}
 	router.GET("/api/admin/server", handlers.RequireAnyPermission(adminPerms, handlers.GetServerInfo))
 
-	// 3. Media Browsing Routes
+	// 3. Media Browsing Routes. RequireVisibleMedia est RequireAuth pour une
+	// fiche nommée par :id, qu'un profil enfant ne reçoit que si elle est de son
+	// âge ; les listes se filtrent dans leur handler.
 	router.GET("/api/movies", handlers.RequireAuth(handlers.GetMovies))
 	router.GET("/api/shows", handlers.RequireAuth(handlers.GetShows))
-	router.GET("/api/shows/:id/seasons", handlers.RequireAuth(handlers.GetShowSeasons))
-	router.GET("/api/shows/:id/seasons/:num/episodes", handlers.RequireAuth(handlers.GetShowSeasonEpisodes))
-	router.GET("/api/shows/:id/resume", handlers.RequireAuth(handlers.GetShowResumeEpisode))
-	router.GET("/api/seasons/:id/episodes", handlers.RequireAuth(handlers.GetSeasonEpisodes))
-	router.GET("/api/episodes/:id/next", handlers.RequireAuth(handlers.GetNextEpisode))
-	router.GET("/api/episodes/:id/timestamps", handlers.RequireAuth(handlers.GetEpisodeTimestamps))
-	router.GET("/api/episodes/:id/chapters", handlers.RequireAuth(handlers.GetEpisodeChapters))
-	router.GET("/api/episodes/:id/track-preferences", handlers.RequireAuth(handlers.GetShowTrackPreferences))
-	router.PUT("/api/episodes/:id/track-preferences", handlers.RequireAuth(handlers.UpdateShowTrackPreferences))
-	router.GET("/api/media/:id/tracks", handlers.RequireAuth(handlers.GetMediaTracks))
-	router.GET("/api/media/:id/details", handlers.RequireAuth(handlers.GetMediaDetails))
+	router.GET("/api/shows/:id/seasons", handlers.RequireVisibleMedia(handlers.GetShowSeasons))
+	router.GET("/api/shows/:id/seasons/:num/episodes", handlers.RequireVisibleMedia(handlers.GetShowSeasonEpisodes))
+	router.GET("/api/shows/:id/resume", handlers.RequireVisibleMedia(handlers.GetShowResumeEpisode))
+	router.GET("/api/seasons/:id/episodes", handlers.RequireVisibleMedia(handlers.GetSeasonEpisodes))
+	router.GET("/api/episodes/:id/next", handlers.RequireVisibleMedia(handlers.GetNextEpisode))
+	router.GET("/api/episodes/:id/timestamps", handlers.RequireVisibleMedia(handlers.GetEpisodeTimestamps))
+	router.GET("/api/episodes/:id/chapters", handlers.RequireVisibleMedia(handlers.GetEpisodeChapters))
+	router.GET("/api/episodes/:id/track-preferences", handlers.RequireVisibleMedia(handlers.GetShowTrackPreferences))
+	router.PUT("/api/episodes/:id/track-preferences", handlers.RequireVisibleMedia(handlers.UpdateShowTrackPreferences))
+	router.GET("/api/media/:id/tracks", handlers.RequireVisibleMedia(handlers.GetMediaTracks))
+	router.GET("/api/media/:id/details", handlers.RequireVisibleMedia(handlers.GetMediaDetails))
 	router.GET("/api/person/:id", handlers.RequireAuth(handlers.GetPersonDetails))
 	router.GET("/api/collection/:id", handlers.RequireAuth(handlers.GetCollectionDetails))
 	// Browsing the request catalog is part of request_media: an account that may
@@ -548,6 +563,25 @@ func main() {
 	router.GET("/api/media/:id/images/posters", handlers.RequirePermission(models.PermManageLibrary, handlers.GetRemotePosters))
 	router.PUT("/api/media/:id/poster", handlers.RequirePermission(models.PermManageLibrary, handlers.SetMediaPoster))
 	router.DELETE("/api/media/:id/poster", handlers.RequirePermission(models.PermManageLibrary, handlers.ResetMediaPoster))
+	// L'âge conseillé d'un titre, quand TMDB se tait ou se trompe : il décide de
+	// ce que voient les profils enfants, et décrit la bibliothèque comme
+	// l'affiche, donc manage_library.
+	router.GET("/api/media/:id/age", handlers.RequirePermission(models.PermManageLibrary, handlers.GetTitleAge))
+	router.PUT("/api/media/:id/age", handlers.RequirePermission(models.PermManageLibrary, handlers.SetTitleAge))
+	// Un parent ajoute un titre à son enfant, ou le lui reprend. Aucun droit
+	// n'est demandé : être son parent (PUT /api/users/:id/guardians) suffit, et
+	// les handlers le vérifient. Cela n'ouvre rien aux autres comptes.
+	router.GET("/api/media/:id/children", handlers.RefuseChild(handlers.GetTitleChildren))
+	router.PUT("/api/media/:id/children/:child", handlers.RefuseChild(handlers.AddTitleForChild))
+	router.DELETE("/api/media/:id/children/:child", handlers.RefuseChild(handlers.RemoveTitleForChild))
+	router.PUT("/api/media/:id/children/:child/hidden", handlers.RefuseChild(handlers.HideTitleForChild))
+	// La page de l'enfant chez son parent, même règle ; et le temps d'écran que
+	// l'enfant lit pour lui-même.
+	router.GET("/api/me/children/:id", handlers.RefuseChild(handlers.GetChildPage))
+	router.PUT("/api/me/children/:id", handlers.RefuseChild(handlers.SetChildView))
+	router.PUT("/api/me/children/:id/screen-time", handlers.RefuseChild(handlers.SetChildScreenTime))
+	router.POST("/api/me/children/:id/extra-time", handlers.RefuseChild(handlers.GiveChildTime))
+	router.GET("/api/me/screen-time", handlers.RequireAuth(handlers.GetMyScreenTime))
 	router.POST("/api/indexer/subtitles/extract", handlers.RequirePermission(models.PermManageLibrary, handlers.TriggerSubtitleExtract))
 	// Scan status is read-only progress, shown wherever a scan can be watched.
 	router.GET("/api/indexer/status", handlers.RequireAuth(handlers.GetScanStatus))

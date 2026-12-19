@@ -21,6 +21,8 @@ import '../../widgets/global/cast_button.dart';
 import '../../widgets/global/send_to_device_button.dart';
 import '../../widgets/global/share_media_dialog.dart';
 import '../../widgets/global/share_media_button.dart';
+import 'child_title_items.dart';
+import 'title_age_dialog.dart';
 import 'widgets/show_metadata_menu.dart';
 
 /// La rangée d'actions de la fiche d'une série, sortie de
@@ -226,9 +228,9 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
       ),
     );
 
-    return DetailMoreButton(
-      anchorKey: _anchor,
-      items: [
+    return ChildTitleItems(
+      media: a.show,
+      builder: (childItems) => DetailMoreButton(anchorKey: _anchor, items: [
         if (available.isNotEmpty)
           OnyxMenuItem(
             value: () => a.onSetSeasonWatched(
@@ -259,6 +261,7 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
             icon: AppIcons.link,
             label: tr('Partager la série'),
           ),
+        ...childItems,
         // Le serveur réserve ces routes à `manage_library` (ADR-0001) : sans
         // ce droit, la section n'existe pas.
         if (auth.permissions.manageLibrary) ...[
@@ -273,8 +276,10 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
             icon: AppIcons.poster,
             label: tr('Changer l’affiche…'),
           ),
+          if (auth.currentUser?.supportsChildMode ?? false)
+            titleAgeMenuItem(context, auth.apiClient, a.show),
         ],
-      ],
+      ]),
     );
   }
 }

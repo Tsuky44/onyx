@@ -37,8 +37,11 @@ mixin _RemoteControlEndpoints {
     ];
   }
 
-  Future<List<RemoteDevice>> listRemoteDevices() async {
-    final response = await _dio.get('/api/me/remote/devices');
+  /// [children] : aussi les appareils des enfants du compte, qui portent alors
+  /// [RemoteDevice.child]. Un serveur plus ancien rend ceux du compte seul.
+  Future<List<RemoteDevice>> listRemoteDevices({bool children = false}) async {
+    final response = await _dio.get('/api/me/remote/devices',
+        queryParameters: {if (children) 'children': 1});
     final data = Map<String, dynamic>.from(response.data as Map);
     return [
       for (final item in (data['devices'] as List? ?? const []))

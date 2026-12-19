@@ -40,6 +40,9 @@
     "account_profile",
     "activity_live",
     "remote_control",
-    "remote_state"
+    "remote_state",
+    "child_profiles",
+    "child_guardians",
+    "child_page"
   ]
 }

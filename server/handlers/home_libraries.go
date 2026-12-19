@@ -6,6 +6,7 @@ import (
 	"project-player/server/indexer"
 	"project-player/server/libraries"
 	"project-player/server/models"
+	"project-player/server/parental"
 )
 
 // Les rangées « derniers ajouts » de l'accueil, une par bibliothèque, sous le
@@ -14,36 +15,40 @@ import (
 // récentes » dont le titre était écrit dans l'app.
 
 // recentMovieCardKeysWithin is recentMovieCardKeys for the files of one folder.
-const recentMovieCardKeysWithin = `
+func recentMovieCardKeysWithin(child parental.Limit) string {
+	return `
 		SELECT COALESCE(NULLIF(tmdb_id, 0), -id)
 		FROM medias
-		WHERE type = 'movie' AND file_path >= ? AND file_path < ?
+		WHERE type = 'movie' AND file_path >= ? AND file_path < ?` + child.And("medias") + `
 		GROUP BY COALESCE(NULLIF(tmdb_id, 0), -id)
 		ORDER BY MAX(created_at) DESC, MAX(id) DESC
 		LIMIT ?`
+}
 
 // recentShowKeysWithin is recentShowKeys for the series holding an episode
 // file in one folder, ordered by the newest of those files.
-const recentShowKeysWithin = `
+func recentShowKeysWithin(child parental.Limit) string {
+	return `
 		SELECT s.id AS show_id, MAX(ep.created_at) AS last_added
 		FROM medias s
 		JOIN medias season ON season.type = 'season' AND season.parent_id = s.id
 		JOIN medias ep ON ep.type = 'episode' AND ep.parent_id = season.id
-		WHERE s.type = 'show' AND ep.file_path >= ? AND ep.file_path < ?
+		WHERE s.type = 'show' AND ep.file_path >= ? AND ep.file_path < ?` + child.And("s") + `
 		GROUP BY s.id
 		ORDER BY last_added DESC, s.id DESC
 		LIMIT ?`
+}
 
-// buildHomeLibraryRows returns one row per library that holds something, in
-// the order of the libraries.
-func buildHomeLibraryRows() ([]models.HomeLibraryRow, error) {
+// buildHomeLibraryRows returns one row per library that holds something the
+// account may see, in the order of the libraries.
+func buildHomeLibraryRows(child parental.Limit) ([]models.HomeLibraryRow, error) {
 	libs, err := libraries.List()
 	if err != nil {
 		return nil, err
 	}
 	rows := []models.HomeLibraryRow{}
 	for _, lib := range libs {
-		items, err := recentLibraryItems(lib)
+		items, err := recentLibraryItems(lib, child)
 		if err != nil {
 			return nil, fmt.Errorf("home row of library %d: %w", lib.ID, err)
 		}
@@ -57,14 +62,14 @@ func buildHomeLibraryRows() ([]models.HomeLibraryRow, error) {
 	return rows, nil
 }
 
-func recentLibraryItems(lib libraries.Library) ([]models.Media, error) {
+func recentLibraryItems(lib libraries.Library, child parental.Limit) ([]models.Media, error) {
 	lower, upper := libraries.PathRange(lib.Path)
 
 	if lib.Kind == libraries.KindShows {
 		shows, err := queryMediaList("Home library shows", `
 			SELECT `+mediaColumns+`
 			FROM medias m
-			JOIN (`+recentShowKeysWithin+`) recent ON recent.show_id = m.id
+			JOIN (`+recentShowKeysWithin(child)+`) recent ON recent.show_id = m.id
 			ORDER BY recent.last_added DESC, m.id DESC`, lower, upper, homeRecentShows*2)
 		if err != nil {
 			return nil, err
@@ -82,8 +87,8 @@ func recentLibraryItems(lib libraries.Library) ([]models.Media, error) {
 		SELECT `+mediaColumns+`
 		FROM medias m
 		WHERE m.type = 'movie'
-		  AND m.file_path >= ? AND m.file_path < ?
-		  AND `+movieCardKey("m")+` IN (`+recentMovieCardKeysWithin+`)
+		  AND m.file_path >= ? AND m.file_path < ?`+child.And("m")+`
+		  AND `+movieCardKey("m")+` IN (`+recentMovieCardKeysWithin(child)+`)
 		ORDER BY m.created_at DESC, m.id DESC`, lower, upper, lower, upper, homeRecentMovies)
 	if err != nil {
 		return nil, err

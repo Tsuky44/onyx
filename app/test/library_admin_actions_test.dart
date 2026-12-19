@@ -20,7 +20,8 @@ import 'package:onyx/services/media_tracks_cache.dart';
 final RegExp _libraryAdminCall = RegExp(
   r'\b(rematchMediaMetadata|redetectMediaMetadata|forceExtractSubtitles|'
   r'forceMediaSubtitleExtract|triggerLibraryScan|triggerSubtitleExtract|'
-  r'triggerRedetectAllMatches|MetadataFixSheet\.show)\(',
+  r'triggerRedetectAllMatches|getTitleAge|setTitleAge|'
+  r'MetadataFixSheet\.show)\(',
 );
 
 /// Fichiers qui appellent ces routes sans lire le droit eux-mêmes, et pourquoi.
@@ -31,6 +32,10 @@ const Map<String, String> _gatedElsewhere = {
   'lib/screens/library/show_metadata_actions.dart':
       'appelé par la fiche série depuis ShowMetadataMenu (TV) et la section '
           'Administration de « Plus » (show_hero_actions.dart), sous '
+          'manageLibrary',
+  'lib/screens/library/title_age_dialog.dart':
+      'ouvert depuis la section Administration de « Plus » '
+          '(movie_more_button.dart, show_hero_actions.dart), sous '
           'manageLibrary',
   'lib/screens/settings/media_review_screen.dart':
       'atteint seulement depuis la page Bibliothèque, sous perms.manageLibrary',

@@ -20,8 +20,9 @@ class DownloadManager extends ChangeNotifier {
   bool get isReady => true;
 
   List<OfflineDownload> get downloads => const [];
+  List<OfflineDownload> get visibleDownloads => const [];
+  ChildViewer? child;
   int get pendingSyncCount => 0;
-  int get totalBytesOnDisk => 0;
   int get queuedCount => 0;
   bool get isHeldForNetwork => false;
   bool get isTransferring => false;

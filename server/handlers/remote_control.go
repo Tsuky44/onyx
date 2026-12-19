@@ -18,9 +18,10 @@ import (
 
 // Envoyer un média sur un autre appareil du compte, et le piloter.
 //
-// Tout reste dans le compte : on ne voit et on ne commande que ses propres
-// sessions. La boîte elle-même (présence, file, expiration) vit dans le paquet
-// remotecast ; ce fichier traduit les requêtes.
+// On ne voit et on ne commande que ses propres sessions, et celles d'un enfant
+// dont on est un parent (remote_children.go). La boîte elle-même (présence,
+// file, expiration) vit dans le paquet remotecast ; ce fichier traduit les
+// requêtes.
 
 var remoteInbox = remotecast.New()
 
@@ -55,6 +56,9 @@ type remoteDeviceView struct {
 	// l'autre personne regarde ne se dit pas.
 	OtherProfile bool               `json:"other_profile"`
 	Playing      *remotePlayingView `json:"playing,omitempty"`
+	// Child : l'appareil est celui de cet enfant, dont l'appelant est un
+	// parent. Absent pour les appareils du compte.
+	Child *models.AccountRef `json:"child,omitempty"`
 }
 
 type remoteDevicesResponse struct {
@@ -80,15 +84,17 @@ type remoteInboxResponse struct {
 	Commands []remoteCommandView `json:"commands"`
 }
 
-// ownRemoteDevice est une session du compte, avec la clé de sa boîte.
-type ownRemoteDevice struct {
-	view remoteDeviceView
-	key  remotecast.Session
+// remoteDevice est une session que l'appelant peut commander, avec la clé de sa
+// boîte. owner est le compte de la session : le sien, ou celui d'un enfant.
+type remoteDevice struct {
+	view  remoteDeviceView
+	key   remotecast.Session
+	owner int
 }
 
 // ownRemoteDevices rend les autres appareils du compte : les joignables
 // d'abord, puis ceux vus récemment, à ouvrir pour pouvoir leur envoyer.
-func ownRemoteDevices(userID int, currentToken string) ([]ownRemoteDevice, error) {
+func ownRemoteDevices(userID int, currentToken string) ([]remoteDevice, error) {
 	// listDevices rend l'identifiant de ligne, pas l'empreinte du jeton :
 	// on la relit pour retrouver la boîte et la lecture de chaque session.
 	devices, err := listDevices(userID, currentToken)
@@ -99,16 +105,16 @@ func ownRemoteDevices(userID int, currentToken string) ([]ownRemoteDevice, error
 	if err != nil {
 		return nil, err
 	}
-	var reachable, away []ownRemoteDevice
+	var reachable, away []remoteDevice
 	for _, d := range devices {
 		key, ok := keys[d.ID]
 		if !ok || d.IsCurrent {
 			continue
 		}
-		item := ownRemoteDevice{key: key, view: remoteDeviceView{
+		item := remoteDevice{key: key, owner: userID, view: remoteDeviceView{
 			ID: d.ID, Name: d.DeviceName, Client: d.Client,
 		}}
-		item.fillPresence(userID)
+		item.fillPresence()
 		if item.view.Reachable {
 			reachable = append(reachable, item)
 			continue
@@ -135,15 +141,15 @@ func ownRemoteDevices(userID int, currentToken string) ([]ownRemoteDevice, error
 	return out, nil
 }
 
-// fillPresence dit si l'appareil est joignable, s'il affiche ce compte, et ce
-// qu'il y lit. La lecture d'une autre personne ne se montre pas.
-func (d *ownRemoteDevice) fillPresence(userID int) {
-	reachable, shown := remoteInbox.Presence(d.key, userID)
+// fillPresence dit si l'appareil est joignable, s'il affiche le compte de sa
+// session, et ce qu'il y lit. La lecture d'une autre personne ne se montre pas.
+func (d *remoteDevice) fillPresence() {
+	reachable, shown := remoteInbox.Presence(d.key, d.owner)
 	d.view.Reachable = reachable
 	d.view.OtherProfile = reachable && !shown
 	d.view.Playing = nil
 	if reachable && shown {
-		d.view.Playing = remotePlayingOf(d.key, userID)
+		d.view.Playing = remotePlayingOf(d.key, d.owner)
 	}
 }
 
@@ -158,25 +164,32 @@ func remotePlayingOf(key remotecast.Session, userID int) *remotePlayingView {
 	}
 }
 
-// ownRemoteDeviceByID retrouve un appareil du compte par l'identifiant de la
-// liste. sql.ErrNoRows pour un appareil inconnu ou d'un autre compte.
-func ownRemoteDeviceByID(userID int, currentToken, raw string) (ownRemoteDevice, error) {
+// remoteDeviceByID retrouve un appareil du compte, ou d'un de ses enfants, par
+// l'identifiant de la liste. sql.ErrNoRows pour un appareil inconnu ou d'un
+// autre compte.
+func remoteDeviceByID(userID int, currentToken, raw string) (remoteDevice, error) {
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return ownRemoteDevice{}, sql.ErrNoRows
+		return remoteDevice{}, sql.ErrNoRows
 	}
-	key, err := sessionKeyByID(userID, id)
+	key, owner, err := sessionByID(id)
 	if err != nil {
-		return ownRemoteDevice{}, err
+		return remoteDevice{}, err
 	}
 	if key == sessionKey(currentToken) {
-		return ownRemoteDevice{}, sql.ErrNoRows
+		return remoteDevice{}, sql.ErrNoRows
+	}
+	var child *models.AccountRef
+	if owner != userID {
+		if child, err = childOwning(userID, owner); err != nil {
+			return remoteDevice{}, err
+		}
 	}
 	client, _ := sessionClientSnapshot(key)
-	item := ownRemoteDevice{key: key, view: remoteDeviceView{
-		ID: id, Name: client.device, Client: client.client,
+	item := remoteDevice{key: key, owner: owner, view: remoteDeviceView{
+		ID: id, Name: client.device, Client: client.client, Child: child,
 	}}
-	item.fillPresence(userID)
+	item.fillPresence()
 	return item, nil
 }
 
@@ -200,13 +213,22 @@ func writeRemoteJSON(w http.ResponseWriter, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// ListRemoteDevices liste les autres appareils du compte
-// (GET /api/me/remote/devices).
+// ListRemoteDevices liste les autres appareils du compte, et ceux de ses enfants
+// si l'app les demande (GET /api/me/remote/devices?children=1). Une app plus
+// ancienne ne les demande pas : elle ne saurait pas dire à qui ils sont.
 func ListRemoteDevices(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	devices, err := ownRemoteDevices(userID, bearerToken(r))
 	if err != nil {
 		writeRemoteDeviceError(w, "ListRemoteDevices", err)
 		return
+	}
+	if r.URL.Query().Get("children") == "1" {
+		children, err := childRemoteDevices(userID, bearerToken(r))
+		if err != nil {
+			writeRemoteDeviceError(w, "ListRemoteDevices: children", err)
+			return
+		}
+		devices = append(devices, children...)
 	}
 	out := remoteDevicesResponse{Devices: make([]remoteDeviceView, 0, len(devices))}
 	for _, d := range devices {
@@ -215,10 +237,10 @@ func ListRemoteDevices(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 	writeRemoteJSON(w, out)
 }
 
-// GetRemoteDevice dit où en est un appareil du compte, pour la télécommande
+// GetRemoteDevice dit où en est un appareil, pour la télécommande
 // (GET /api/me/remote/devices/:id).
 func GetRemoteDevice(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
-	device, err := ownRemoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
+	device, err := remoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
 	if err != nil {
 		writeRemoteDeviceError(w, "GetRemoteDevice", err)
 		return
@@ -226,8 +248,10 @@ func GetRemoteDevice(w http.ResponseWriter, r *http.Request, ps httprouter.Param
 	writeRemoteJSON(w, device.view)
 }
 
-// SendRemoteCommand dépose un ordre pour un appareil du compte
-// (POST /api/me/remote/devices/:id/commands).
+// SendRemoteCommand dépose un ordre pour un appareil du compte ou d'un enfant
+// (POST /api/me/remote/devices/:id/commands). 403 : l'enfant ne peut pas voir
+// ce titre, et l'app propose de le lui ajouter. 423 : son temps d'écran est
+// écoulé, et l'appareil refuserait de lire.
 func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	var body struct {
 		Action    string `json:"action"`
@@ -264,14 +288,26 @@ func SendRemoteCommand(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 			return
 		}
 	}
-	device, err := ownRemoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
+	device, err := remoteDeviceByID(userID, bearerToken(r), ps.ByName("id"))
 	if err != nil {
 		writeRemoteDeviceError(w, "SendRemoteCommand", err)
 		return
 	}
+	if cmd.Action == remotecast.ActionPlay && device.owner != userID {
+		if _, err := loadWatchPartyMedia(device.owner, cmd.MediaID); errors.Is(err, sql.ErrNoRows) {
+			writeJSONError(w, http.StatusForbidden, "Ce titre est caché à ce profil enfant")
+			return
+		} else if err != nil {
+			writeRemoteDeviceError(w, "SendRemoteCommand: child media", err)
+			return
+		}
+	}
+	if cmd.Action == remotecast.ActionPlay && !screenTimeLeft(w, device.owner) {
+		return
+	}
 	sender, _ := sessionClientSnapshot(sessionKey(bearerToken(r)))
 	cmd.From = sender.device
-	if _, err := remoteInbox.Send(device.key, userID, cmd); err != nil {
+	if _, err := remoteInbox.Send(device.key, device.owner, cmd); err != nil {
 		writeRemoteDeviceError(w, "SendRemoteCommand", err)
 		return
 	}

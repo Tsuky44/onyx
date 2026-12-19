@@ -78,7 +78,7 @@ class UserProfileCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       [
-                        permissionsSummary(user.permissions),
+                        accountSummary(user),
                         user.otpEnabled
                             ? tr('Validation en deux étapes')
                             : tr('Sans code à la connexion'),
@@ -121,6 +121,8 @@ class UserProfileCard extends StatelessWidget {
                     OutlinedButton(
                       onPressed: () => onAction(action),
                       child: Text(switch (action) {
+                        UserAction.childMode => tr('Mode enfant…'),
+                        UserAction.guardians => tr('Parents…'),
                         UserAction.password =>
                           tr('Réinitialiser le mot de passe'),
                         UserAction.otp => tr('Réinitialiser les deux étapes'),
@@ -202,7 +204,8 @@ class _UserRightsCardState extends State<UserRightsCard> {
 
   @override
   Widget build(BuildContext context) {
-    final editable = widget.editable && !widget.user.isOwner;
+    final fixed = widget.user.isOwner || widget.user.isChild;
+    final editable = widget.editable && !fixed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -212,7 +215,10 @@ class _UserRightsCardState extends State<UserRightsCard> {
           title: tr('Droits'),
           subtitle: widget.user.isOwner
               ? tr('Le propriétaire a tous les droits.')
-              : permissionsSummary(_permissions),
+              : widget.user.isChild
+                  ? tr('Un profil enfant n’a aucun droit. Les siens '
+                      'reviennent quand le mode enfant est retiré.')
+                  : permissionsSummary(_permissions),
           trailing: !_dirty
               ? null
               : Row(
@@ -232,13 +238,14 @@ class _UserRightsCardState extends State<UserRightsCard> {
                 ),
           // Le propriétaire a tout, sans rien à changer : huit interrupteurs
           // allumés et figés ne diraient rien de plus que la ligne du titre.
-          children: widget.user.isOwner
+          // Un profil enfant n'a rien : de même, tous éteints.
+          children: fixed
               ? const []
               : [
                   SettingsSwitchTile(
                     title: tr('Administrateur'),
                     subtitle: tr('Coche tous les droits'),
-                    value: widget.user.isOwner || _permissions.isAdmin,
+                    value: _permissions.isAdmin,
                     onChanged: !editable
                         ? null
                         : (value) => setState(() {
@@ -251,8 +258,7 @@ class _UserRightsCardState extends State<UserRightsCard> {
                   for (final entry in permissionLabels)
                     SettingsSwitchTile(
                       title: tr(entry.$2),
-                      value: widget.user.isOwner ||
-                          readPermission(_permissions, entry.$1),
+                      value: readPermission(_permissions, entry.$1),
                       onChanged: !editable
                           ? null
                           : (granted) => setState(() {

@@ -97,6 +97,30 @@ class Permissions {
   }
 }
 
+/// Un compte lié à un autre : le parent d'un profil enfant, ou son enfant.
+class AccountRef {
+  const AccountRef({required this.id, required this.username});
+
+  final int id;
+  final String username;
+
+  factory AccountRef.fromJson(Map<String, dynamic> json) => AccountRef(
+        id: json['id'] as int,
+        username: json['username'] as String? ?? '',
+      );
+
+  static List<AccountRef> listFromJson(Object? json) => [
+        for (final account in json as List? ?? const [])
+          AccountRef.fromJson(account as Map<String, dynamic>),
+      ];
+
+  Map<String, dynamic> toJson() => {'id': id, 'username': username};
+}
+
+/// Le profil enfant en session, pour ce que l'app filtre seule : les
+/// téléchargements.
+typedef ChildViewer = ({int userId, int maxAge, bool selectionOnly});
+
 class User {
   final int id;
   final String username;
@@ -129,6 +153,44 @@ class User {
   /// (capacité `account_profile`) : il le dit en envoyant `profile_locked`.
   final bool canEditProfile;
 
+  /// L'âge d'un profil enfant, 0 pour un compte ordinaire. Le serveur ne lui
+  /// montre que les titres conseillés jusqu'à cet âge et ne lui laisse aucun
+  /// droit (ADR 2026-12-18-fytroz-profil-enfant) : l'app n'a rien à filtrer,
+  /// sauf ce qui est déjà sur l'appareil.
+  final int childMaxAge;
+
+  /// Le serveur connaît les profils enfants et l'âge conseillé des titres : il
+  /// le dit en envoyant `child_max_age`.
+  final bool supportsChildMode;
+
+  bool get isChild => childMaxAge > 0;
+
+  /// Ce profil enfant ne voit que les titres que ses parents lui ajoutent.
+  final bool childSelectionOnly;
+
+  /// Le serveur a une page par enfant, avec son temps d'écran : il le dit en
+  /// envoyant `child_selection_only` (ADR 2026-12-18-fytroz-la-page-de-l-enfant).
+  final bool supportsChildPage;
+
+  ChildViewer? get asChild => isChild
+      ? (userId: id, maxAge: childMaxAge, selectionOnly: childSelectionOnly)
+      : null;
+
+  /// Les parents d'un profil enfant, qui lui ajoutent des titres (ADR
+  /// 2026-12-18-fytroz-parent-d-un-profil-enfant).
+  final List<AccountRef> guardians;
+
+  /// Les profils enfants dont ce compte est un parent.
+  final List<AccountRef> children;
+
+  /// Les enfants dont ce compte peut ouvrir la page.
+  List<AccountRef> get managedChildren =>
+      supportsChildPage ? children : const [];
+
+  /// Le serveur sait donner des parents à un profil enfant : il le dit en
+  /// envoyant `guardians`.
+  final bool supportsGuardians;
+
   User({
     required this.id,
     required this.username,
@@ -140,6 +202,13 @@ class User {
     this.createdAt,
     this.profileLocked = false,
     this.canEditProfile = false,
+    this.childMaxAge = 0,
+    this.supportsChildMode = false,
+    this.childSelectionOnly = false,
+    this.supportsChildPage = false,
+    this.guardians = const [],
+    this.children = const [],
+    this.supportsGuardians = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -157,6 +226,13 @@ class User {
           DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal(),
       profileLocked: json['profile_locked'] == true,
       canEditProfile: json.containsKey('profile_locked'),
+      childMaxAge: json['child_max_age'] as int? ?? 0,
+      supportsChildMode: json.containsKey('child_max_age'),
+      childSelectionOnly: json['child_selection_only'] == true,
+      supportsChildPage: json.containsKey('child_selection_only'),
+      guardians: AccountRef.listFromJson(json['guardians']),
+      children: AccountRef.listFromJson(json['children']),
+      supportsGuardians: json.containsKey('guardians'),
     );
   }
 
@@ -171,6 +247,12 @@ class User {
       'avatar': avatar,
       if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
       if (canEditProfile) 'profile_locked': profileLocked,
+      if (supportsChildMode) 'child_max_age': childMaxAge,
+      if (supportsChildPage) 'child_selection_only': childSelectionOnly,
+      if (supportsGuardians) ...{
+        'guardians': [for (final account in guardians) account.toJson()],
+        'children': [for (final account in children) account.toJson()],
+      },
     };
   }
 }

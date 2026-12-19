@@ -71,6 +71,7 @@ func listSeasons(t *testing.T, query string) (int, []models.WatchListSeason) {
 
 func TestTheSeasonsOfASeriesListWithWhatTheServerHolds(t *testing.T) {
 	setupAuthDB(t)
+	createTestUser(t, "lea", false, models.DefaultPermissions())
 	seedLokiShow(t)
 
 	for _, query := range []string{"media_id=30", "tmdb_id=84958"} {

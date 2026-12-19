@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"project-player/server/database"
+	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -27,11 +28,11 @@ type libraryTMDBIndex struct {
 	Shows  map[string]int `json:"shows"`
 }
 
-func loadLibraryTMDBIndex() (libraryTMDBIndex, error) {
+func loadLibraryTMDBIndex(child parental.Limit) (libraryTMDBIndex, error) {
 	index := libraryTMDBIndex{Movies: map[string]int{}, Shows: map[string]int{}}
 	rows, err := database.DB.Query(`
 		SELECT type, tmdb_id, MIN(id) FROM medias
-		WHERE type IN ('movie', 'show') AND tmdb_id > 0
+		WHERE type IN ('movie', 'show') AND tmdb_id > 0` + child.And("medias") + `
 		GROUP BY type, tmdb_id`)
 	if err != nil {
 		return index, err
@@ -54,8 +55,12 @@ func loadLibraryTMDBIndex() (libraryTMDBIndex, error) {
 
 // GetLibraryTMDBIndex rend les films et séries de la bibliothèque par
 // identifiant TMDB (GET /api/library/tmdb-index).
-func GetLibraryTMDBIndex(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, _ int) {
-	index, err := loadLibraryTMDBIndex()
+func GetLibraryTMDBIndex(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, userID int) {
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
+	index, err := loadLibraryTMDBIndex(child)
 	if err != nil {
 		log.Printf("GetLibraryTMDBIndex: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")

@@ -3,14 +3,17 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"project-player/server/database"
 	"project-player/server/indexer"
 	"project-player/server/libraries"
 	"project-player/server/models"
+	"project-player/server/parental"
 	"project-player/server/safego"
 
 	"github.com/julienschmidt/httprouter"
@@ -48,6 +51,15 @@ func ListLibraries(w http.ResponseWriter, r *http.Request, _ httprouter.Params, 
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
+	child, ok := childLimit(w, userID)
+	if !ok {
+		return
+	}
+	if libs, err = librariesWithVisibleTitles(child, libs); err != nil {
+		log.Printf("ListLibraries: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
 	user, err := LoadUser(userID)
 	if err != nil || !user.Permissions.Has(models.PermManageSettings) {
 		for i := range libs {
@@ -56,6 +68,32 @@ func ListLibraries(w http.ResponseWriter, r *http.Request, _ httprouter.Params, 
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(libs)
+}
+
+// librariesWithVisibleTitles retire les bibliothèques où un profil enfant n'a
+// rien à voir : son onglet serait vide, et son nom en dirait déjà trop.
+func librariesWithVisibleTitles(child parental.Limit, libs []libraries.Library) ([]libraries.Library, error) {
+	if !child.Restricted() {
+		return libs, nil
+	}
+	visible := []libraries.Library{}
+	for _, lib := range libs {
+		lower, upper := libraries.PathRange(lib.Path)
+		query := `m.type = 'movie' AND m.file_path >= ? AND m.file_path < ?`
+		if lib.Kind == libraries.KindShows {
+			query = `m.type = 'show'` + showsWithinLibrary
+		}
+		var found bool
+		err := database.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM medias m WHERE `+query+child.And("m")+`)`,
+			lower, upper).Scan(&found)
+		if err != nil {
+			return nil, fmt.Errorf("look for visible titles in library %d: %w", lib.ID, err)
+		}
+		if found {
+			visible = append(visible, lib)
+		}
+	}
+	return visible, nil
 }
 
 // libraryFoldersResponse est la réponse de GET /api/libraries/folders.

@@ -62,7 +62,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final categories = settingsCategoriesFor(auth.permissions);
+    final categories = settingsCategoriesFor(
+      auth.permissions,
+      children: auth.currentUser?.managedChildren ?? const [],
+    );
     final searchIndex = buildSettingsSearchIndex(categories, auth.permissions);
 
     // Des commandes, quelle que soit leur hauteur : le pavé de la Siri Remote

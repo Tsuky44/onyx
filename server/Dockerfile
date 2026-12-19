@@ -8,6 +8,9 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 ARG TARGETARCH
 # La version annoncée sur /api/ping. Voir buildinfo.
 ARG VERSION=dev
+# Le canal de l'image (server.yml) : un serveur de test propose aussi les
+# préversions de l'app. Vide ailleurs. Voir buildinfo.Channel.
+ARG CHANNEL=
 
 WORKDIR /app
 
@@ -23,7 +26,7 @@ COPY . .
 # Build a statically-linked binary (pure Go, CGO disabled) for the image's
 # architecture — amd64 unless the build asks for another platform.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH:-amd64} go build \
-    -ldflags="-w -s -X project-player/server/buildinfo.Version=${VERSION}" -o media-server .
+    -ldflags="-w -s -X project-player/server/buildinfo.Version=${VERSION} -X project-player/server/buildinfo.Channel=${CHANNEL}" -o media-server .
 
 # --- Image amd64 : Ubuntu et le FFmpeg de BtbN -------------------------------
 #

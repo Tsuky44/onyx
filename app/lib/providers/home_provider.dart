@@ -170,13 +170,7 @@ class HomeProvider extends ChangeNotifier {
         )) {
       if (index >= 0) {
         list.removeAt(index);
-        _homeData = HomeResponse(
-          continueWatching: list,
-          recentMovies: _homeData!.recentMovies,
-          recentShows: _homeData!.recentShows,
-          discoveryMovies: _homeData!.discoveryMovies,
-          discoveryShows: _homeData!.discoveryShows,
-        );
+        _homeData = _homeData!.withContinueWatching(list);
         notifyListeners();
       }
       return;
@@ -215,13 +209,7 @@ class HomeProvider extends ChangeNotifier {
       return;
     }
 
-    _homeData = HomeResponse(
-      continueWatching: list,
-      recentMovies: _homeData!.recentMovies,
-      recentShows: _homeData!.recentShows,
-      discoveryMovies: _homeData!.discoveryMovies,
-      discoveryShows: _homeData!.discoveryShows,
-    );
+    _homeData = _homeData!.withContinueWatching(list);
     notifyListeners();
   }
 
@@ -229,13 +217,7 @@ class HomeProvider extends ChangeNotifier {
     if (_homeData == null) return;
     final list = List<HomeMediaItem>.from(_homeData!.continueWatching);
     list.removeWhere((entry) => _isSameContinueWatchingEntry(entry, item));
-    _homeData = HomeResponse(
-      continueWatching: list,
-      recentMovies: _homeData!.recentMovies,
-      recentShows: _homeData!.recentShows,
-      discoveryMovies: _homeData!.discoveryMovies,
-      discoveryShows: _homeData!.discoveryShows,
-    );
+    _homeData = _homeData!.withContinueWatching(list);
     notifyListeners();
   }
 

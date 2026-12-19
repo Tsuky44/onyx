@@ -13,6 +13,7 @@ import (
 	"project-player/server/i18n"
 	"project-player/server/listassistant"
 	"project-player/server/models"
+	"project-player/server/parental"
 	"project-player/server/tmdb"
 
 	"github.com/julienschmidt/httprouter"
@@ -82,7 +83,7 @@ func AskRecommendations(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 		fail(err)
 		return
 	}
-	index, err := loadLibraryTMDBIndex()
+	index, err := loadLibraryTMDBIndex(parental.Limit{}) // fermé aux profils enfants, voir listAssistantFor
 	if err != nil {
 		fail(fmt.Errorf("load library index: %w", err))
 		return

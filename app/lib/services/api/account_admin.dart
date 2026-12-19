@@ -40,6 +40,22 @@ mixin _AccountAdminEndpoints {
     return User.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Fait d'un compte un profil enfant de [maxAge] ans, ou lui rend ses droits
+  /// avec 0.
+  Future<User> setChildMode(int userId, int maxAge) async {
+    final response = await _dio
+        .put("/api/users/$userId/child-mode", data: {"max_age": maxAge});
+    return User.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Remplace les parents d'un profil enfant ; un ensemble vide n'en laisse
+  /// aucun.
+  Future<User> setGuardians(int childId, Set<int> guardianIds) async {
+    final response = await _dio.put("/api/users/$childId/guardians",
+        data: {"guardian_ids": guardianIds.toList()});
+    return User.fromJson(response.data as Map<String, dynamic>);
+  }
+
   Future<void> resetUserPassword(int userId, String newPassword) async {
     await _dio.post("/api/users/$userId/password",
         data: {"new_password": newPassword});

@@ -25,7 +25,7 @@ import (
 // dans une liste n'en est pas une, et /api/requests/media/:id le réclame.
 // Les épisodes spéciaux (saison 0) n'y figurent pas : 0 veut dire « le titre
 // entier » dans une liste.
-func ListWatchListSeasons(w http.ResponseWriter, r *http.Request, _ httprouter.Params, _ int) {
+func ListWatchListSeasons(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	q := r.URL.Query()
 	mediaID, _ := strconv.Atoi(q.Get("media_id"))
 	tmdbID, _ := strconv.Atoi(q.Get("tmdb_id"))
@@ -41,6 +41,9 @@ func ListWatchListSeasons(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	if err != nil {
 		log.Printf("ListWatchListSeasons: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
+	if !mediaVisible(w, userID, showID) {
 		return
 	}
 	held, err := heldSeasonEpisodes(showID)

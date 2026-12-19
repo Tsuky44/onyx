@@ -1,0 +1,24 @@
+// Maven Central servi par son miroir chez Google, le temps d'un build.
+//
+// Pose par scripts/ci/gradle-retry.sh dans ~/.gradle/init.d quand Maven Central
+// refuse de repondre au runner. Passe par un script d'initialisation parce que
+// chaque module Flutter declare ses propres depots, jusque dans le SDK.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def useMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url?.host == 'repo.maven.apache.org') {
+            repository.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+    }
+}
+
+beforeSettings { settings ->
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}

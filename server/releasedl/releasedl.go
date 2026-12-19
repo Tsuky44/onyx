@@ -7,6 +7,11 @@
 // celle-là qu'il propose — ni la dernière publiée, ni une plus ancienne : une
 // app et un serveur de la même version se parlent sans surprise.
 //
+// Une image construite par server.yml n'a pas de Release à elle. Depuis
+// `master`, elle propose la dernière version stable ; depuis une autre branche,
+// l'installeur le plus récent de chaque plateforme, préversions comprises
+// (Config.Prereleases).
+//
 // Tout passe par le disque : la liste de la Release est gardée dans un fichier,
 // chaque installeur est téléchargé une fois à la première demande puis resservi
 // depuis le cache. Un serveur qui perd Internet continue donc de proposer ce
@@ -59,8 +64,10 @@ type Asset struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	URL       string    `json:"browser_download_url"`
 
-	// tag est la Release d'où vient le fichier : le dossier de son cache.
-	tag string
+	// Tag est la Release d'où vient le fichier : le dossier de son cache. GitHub
+	// ne l'envoie pas ; il est gardé dans la liste du disque, parce que les
+	// installeurs d'un serveur de test viennent de plusieurs Releases.
+	Tag string `json:"tag,omitempty"`
 }
 
 type release struct {
@@ -78,6 +85,10 @@ type Config struct {
 	// leur propre serveur.
 	APIBase  string
 	CacheDir string
+	// Prereleases fait proposer aussi les préversions à un serveur qui n'a pas
+	// de Release à lui : buildinfo.TestImage(). Sans effet sur une version
+	// `X.Y.Z`, qui a la sienne.
+	Prereleases bool
 	// Prefetch désigne les fichiers à télécharger dès que la liste est lue,
 	// sans attendre qu'on les demande : ceux que les apps installées réclament
 	// toutes ensemble à chaque nouvelle version. Nil : aucun.
@@ -87,11 +98,12 @@ type Config struct {
 // Source rend les installeurs de la Release du serveur. La valeur nil est une
 // Source désactivée : elle ne propose rien.
 type Source struct {
-	version  string
-	repo     string
-	apiBase  string
-	cacheDir string
-	prefetch func(name string) bool
+	version     string
+	repo        string
+	apiBase     string
+	cacheDir    string
+	prereleases bool
+	prefetch    func(name string) bool
 
 	mu         sync.Mutex
 	current    *release
@@ -127,27 +139,37 @@ func New(cfg Config) *Source {
 		api = defaultAPI
 	}
 	return &Source{
-		version:  strings.TrimPrefix(strings.TrimSpace(cfg.Version), "v"),
-		repo:     repo,
-		apiBase:  api,
-		cacheDir: cfg.CacheDir,
-		prefetch: cfg.Prefetch,
-		jobs:     map[string]*job{},
+		version:     strings.TrimPrefix(strings.TrimSpace(cfg.Version), "v"),
+		repo:        repo,
+		apiBase:     api,
+		cacheDir:    cfg.CacheDir,
+		prereleases: cfg.Prereleases,
+		prefetch:    cfg.Prefetch,
+		jobs:        map[string]*job{},
 	}
 }
 
 var exactVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
 // endpoint dit quelle Release demander. Une version `X.Y.Z` a sa Release
-// `vX.Y.Z`. Une image de développement (`dev`, `main-<sha>`) n'en a pas : la
-// plus récente est alors la seule réponse sensée.
+// `vX.Y.Z`. Une image de développement (`dev`, `main-<sha>`) n'en a pas : elle
+// prend la dernière stable, la seule que `latest` connaisse, ou toutes quand
+// elle suit les préversions.
 func (s *Source) endpoint() (path, key string) {
-	if exactVersion.MatchString(s.version) {
+	base := "/repos/" + s.repo + "/releases"
+	switch {
+	case exactVersion.MatchString(s.version):
 		tag := "v" + s.version
-		return "/repos/" + s.repo + "/releases/tags/" + tag, tag
+		return base + "/tags/" + tag, tag
+	case s.prereleases:
+		return base + "?per_page=" + prereleasesPage, keyPrereleases
+	default:
+		return base + "/latest", "latest"
 	}
-	return "/repos/" + s.repo + "/releases/latest", "latest"
 }
+
+// keyPrereleases nomme la liste gardée d'un serveur qui suit les préversions.
+const keyPrereleases = "prereleases"
 
 var errUnavailable = errors.New("la Release n'est pas joignable")
 
@@ -280,7 +302,7 @@ func (s *Source) refresh(done chan struct{}) {
 	s.current = rel
 	s.freshUntil = now.Add(listingTTL)
 	s.writeListing(rel)
-	s.prune(rel.Tag)
+	s.prune(rel)
 	s.prefetchLocked(rel)
 }
 
@@ -305,7 +327,7 @@ func (s *Source) prefetchLocked(rel *release) {
 }
 
 func (s *Source) fetch(ctx context.Context) (*release, error) {
-	path, _ := s.endpoint()
+	path, key := s.endpoint()
 	ctx, cancel := context.WithTimeout(ctx, listingTimeout)
 	defer cancel()
 
@@ -323,8 +345,16 @@ func (s *Source) fetch(ctx context.Context) (*release, error) {
 		return nil, fmt.Errorf("GitHub a répondu %s", resp.Status)
 	}
 
+	body := json.NewDecoder(io.LimitReader(resp.Body, 4<<20))
+	if key == keyPrereleases {
+		var releases []release
+		if err := body.Decode(&releases); err != nil {
+			return nil, fmt.Errorf("liste illisible: %w", err)
+		}
+		return newestInstallers(releases)
+	}
 	var rel release
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&rel); err != nil {
+	if err := body.Decode(&rel); err != nil {
 		return nil, fmt.Errorf("liste illisible: %w", err)
 	}
 	if rel.Tag == "" {
@@ -334,9 +364,13 @@ func (s *Source) fetch(ctx context.Context) (*release, error) {
 	return &rel, nil
 }
 
+// tagAssets range sous le tag de la Release les fichiers qui n'en ont pas : ceux
+// que GitHub vient de rendre, et ceux d'une liste gardée par un serveur d'avant.
 func tagAssets(rel *release) {
 	for i := range rel.Assets {
-		rel.Assets[i].tag = rel.Tag
+		if rel.Assets[i].Tag == "" {
+			rel.Assets[i].Tag = rel.Tag
+		}
 	}
 }
 
@@ -380,25 +414,58 @@ func (s *Source) readListing() *release {
 	return &rel
 }
 
-// prune supprime les installeurs des versions précédentes : une mise à jour du
+// prune supprime les installeurs que rel ne propose plus : une mise à jour du
 // serveur ne doit pas laisser les anciens remplir le disque.
-func (s *Source) prune(keepTag string) {
-	entries, err := os.ReadDir(s.cacheDir)
+//
+// Fichier par fichier, et pas seulement par dossier : un serveur de test garde
+// le dossier d'une Release tant qu'une seule plateforme en vient encore, avec
+// les 300 Mo des autres.
+func (s *Source) prune(rel *release) {
+	dirs, err := os.ReadDir(s.cacheDir)
 	if err != nil {
 		return // pas de cache encore : rien à nettoyer
 	}
-	for _, e := range entries {
-		if e.IsDir() && e.Name() != keepTag {
-			if err := os.RemoveAll(filepath.Join(s.cacheDir, e.Name())); err != nil {
-				log.Printf("releasedl: nettoyage de %s: %v", e.Name(), err)
+	kept := map[string]bool{}
+	for _, a := range rel.Assets {
+		path := s.path(a)
+		kept[path], kept[filepath.Dir(path)] = true, true
+	}
+	remove := func(path string) {
+		if err := os.RemoveAll(path); err != nil {
+			log.Printf("releasedl: nettoyage de %s: %v", filepath.Base(path), err)
+		}
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue // les listes gardées
+		}
+		dir := filepath.Join(s.cacheDir, d.Name())
+		if !kept[dir] {
+			remove(dir)
+			continue
+		}
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			log.Printf("releasedl: nettoyage de %s: %v", d.Name(), err)
+			continue
+		}
+		for _, f := range files {
+			path := filepath.Join(dir, f.Name())
+			// Un téléchargement en cours n'a pas encore son vrai nom.
+			if kept[path] || strings.HasPrefix(f.Name(), partialPrefix) {
+				continue
 			}
+			remove(path)
 		}
 	}
 }
 
 func (s *Source) path(a Asset) string {
-	return filepath.Join(s.cacheDir, filepath.Base(a.tag), filepath.Base(a.Name))
+	return filepath.Join(s.cacheDir, filepath.Base(a.Tag), filepath.Base(a.Name))
 }
+
+// partialPrefix commence le nom d'un installeur en cours de téléchargement.
+const partialPrefix = ".download-"
 
 // Cached rend le chemin du fichier quand il est déjà sur le disque, entier.
 func (s *Source) Cached(a Asset) (string, bool) {
@@ -438,7 +505,7 @@ func (s *Source) Ensure(ctx context.Context, a Asset) (string, error) {
 
 // startLocked rend le téléchargement en cours de a, ou en lance un.
 func (s *Source) startLocked(a Asset) *job {
-	key := a.tag + "/" + a.Name
+	key := a.Tag + "/" + a.Name
 	if j, ok := s.jobs[key]; ok {
 		return j
 	}
@@ -476,7 +543,7 @@ func (s *Source) fetchAsset(a Asset) (string, error) {
 	}
 	// `.tmp` : ni l'extension d'un installeur, ni un nom que Cached reconnaît,
 	// donc un téléchargement coupé ne passe jamais pour le fichier entier.
-	tmp, err := os.CreateTemp(dir, ".download-*.tmp")
+	tmp, err := os.CreateTemp(dir, partialPrefix+"*.tmp")
 	if err != nil {
 		return "", fmt.Errorf("fichier temporaire: %w", err)
 	}

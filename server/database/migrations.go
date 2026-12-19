@@ -1112,6 +1112,79 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_media_genres_genre ON media_genres(genre_id, media_id);`,
 		},
 	},
+	{
+		id:   45,
+		name: "child profiles",
+		// Voir l'ADR 2026-12-18-fytroz-profil-enfant. child_max_age est l'âge
+		// d'un profil enfant, 0 pour un compte ordinaire. title_ages garde
+		// l'âge conseillé d'un titre par identité TMDB et non par fiche : une
+		// fiche corrigée ne traîne pas l'âge de l'ancien titre. min_age est
+		// NULL quand TMDB n'a aucune classification, et le titre reste alors
+		// caché aux enfants. manual_age est le choix d'un administrateur, qui
+		// l'emporte ; NULL tant qu'il n'a rien choisi.
+		stmts: []string{
+			`ALTER TABLE users ADD COLUMN child_max_age INTEGER NOT NULL DEFAULT 0;`,
+			`CREATE TABLE IF NOT EXISTS title_ages (
+				media_type TEXT NOT NULL CHECK(media_type IN ('movie', 'show')),
+				tmdb_id INTEGER NOT NULL,
+				min_age INTEGER,
+				checked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (media_type, tmdb_id)
+			);`,
+			`ALTER TABLE medias ADD COLUMN manual_age INTEGER;`,
+		},
+	},
+	{
+		id:   46,
+		name: "child guardians and added titles",
+		// Voir l'ADR 2026-12-18-fytroz-parent-d-un-profil-enfant. Un titre
+		// ajouté se retient par son identité TMDB, comme title_ages ; media_id
+		// ne sert qu'à un titre que TMDB ne connaît pas (tmdb_id vaut alors 0),
+		// et part avec sa fiche.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS child_guardians (
+				child_id INTEGER NOT NULL,
+				guardian_id INTEGER NOT NULL,
+				PRIMARY KEY (child_id, guardian_id),
+				FOREIGN KEY (child_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (guardian_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_child_guardians_guardian ON child_guardians(guardian_id);`,
+			`CREATE TABLE IF NOT EXISTS child_titles (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				child_id INTEGER NOT NULL,
+				media_type TEXT NOT NULL CHECK(media_type IN ('movie', 'show')),
+				tmdb_id INTEGER NOT NULL DEFAULT 0,
+				media_id INTEGER,
+				added_by INTEGER,
+				added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (child_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (media_id) REFERENCES medias(id) ON DELETE CASCADE,
+				FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL
+			);`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_child_titles_tmdb ON child_titles(child_id, media_type, tmdb_id) WHERE tmdb_id > 0;`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_child_titles_media ON child_titles(media_id, child_id) WHERE media_id IS NOT NULL;`,
+		},
+	},
+	{
+		id:   47,
+		name: "child page: hidden titles, selection only, screen time",
+		// Voir l'ADR 2026-12-18-fytroz-la-page-de-l-enfant. Un titre caché est
+		// une ligne de child_titles avec hidden = 1 : un titre est ajouté ou
+		// caché, jamais les deux, et les index uniques le garantissent déjà.
+		// rules est le JSON de parental.ScreenRules, lu et écrit d'un bloc ;
+		// free_until, en secondes Unix, la fin du temps accordé en plus.
+		stmts: []string{
+			`ALTER TABLE child_titles ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;`,
+			`ALTER TABLE users ADD COLUMN child_selection_only INTEGER NOT NULL DEFAULT 0;`,
+			`CREATE TABLE IF NOT EXISTS child_screen_time (
+				child_id INTEGER PRIMARY KEY,
+				rules TEXT NOT NULL DEFAULT '{}',
+				free_until INTEGER NOT NULL DEFAULT 0,
+				FOREIGN KEY (child_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

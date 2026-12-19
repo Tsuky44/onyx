@@ -9,7 +9,9 @@ name: Server
 #
 # L'image n'embarque pas les installateurs (ADR-0062) : le serveur les prend
 # dans la Release de sa version. Cette image porte un tag `main-<sha>`, qui n'a
-# pas de Release : elle propose celle de la plus recente.
+# pas de Release : depuis master elle propose la derniere stable, depuis une
+# autre branche les installateurs les plus recents, preversions comprises. C'est
+# CHANNEL qui le lui dit, le tag etant le meme partout.
 #
 # Publie par defaut sur :latest, le tag que suit docker-compose.yml (sans
 # ONYX_VERSION dans .env) : le serveur de test recupere le build par un simple
@@ -134,6 +136,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           build-args: |
             VERSION=${{ steps.meta.outputs.sha_tag }}
+            CHANNEL=${{ steps.meta.outputs.channel }}
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}

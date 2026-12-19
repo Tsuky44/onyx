@@ -95,6 +95,13 @@ func UpdateUserPermissions(w http.ResponseWriter, r *http.Request, ps httprouter
 		return
 	}
 
+	// Les droits d'un profil enfant se lisent à zéro : les réécrire perdrait
+	// ceux que le compte retrouvera.
+	if target.IsChild() {
+		writeJSONError(w, http.StatusConflict, "Un profil enfant n'a aucun droit : retirez d'abord le mode enfant")
+		return
+	}
+
 	var req UpdateUserPermissionsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
@@ -307,6 +314,10 @@ func TransferOwnership(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 	}
 	if target.ID == caller.ID {
 		writeJSONError(w, http.StatusBadRequest, "Vous êtes déjà propriétaire")
+		return
+	}
+	if target.IsChild() {
+		writeJSONError(w, http.StatusConflict, "Un administrateur ne peut pas être un profil enfant")
 		return
 	}
 

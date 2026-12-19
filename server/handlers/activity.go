@@ -547,6 +547,7 @@ func RunPlaybackActivity(ctx context.Context) {
 			return
 		case <-ticker.C:
 			playbackActivity.reap()
+			stopChildrenOutOfTime()
 		}
 	}
 }

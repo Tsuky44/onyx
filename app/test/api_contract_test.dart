@@ -45,6 +45,8 @@ void main() {
     expect(home.recentShows, hasLength(1));
     expect(home.discoveryMovies, hasLength(1));
     expect(home.discoveryShows, hasLength(1));
+    expect(home.addedForYou.single.by, 'by-value');
+    expect(home.addedForYou.single.media.title, 'title-value');
 
     final item = home.continueWatching.single;
     expect(item.media.id, greaterThan(0));
@@ -725,6 +727,7 @@ void main() {
     expect(device.name, isNotEmpty);
     expect(device.client, isNotEmpty);
     expect(device.reachable, isTrue);
+    expect(device.child?.username, 'username-value');
     final playing = device.playing!;
     expect(playing.mediaId, greaterThan(0));
     expect(playing.title, isNotEmpty);
@@ -834,6 +837,76 @@ void main() {
     expect(show.nextAirDate, '2026-12-04');
     expect(show.nextSeason, greaterThan(0));
     expect(show.nextEpisode, greaterThan(0));
+  });
+
+  test('le profil enfant : le compte, l’âge d’un titre et le ticket', () {
+    final user = User.fromJson(_contract('user'));
+    expect(user.username, 'username-value');
+    expect(user.profileLocked, isTrue);
+    expect(user.supportsChildMode, isTrue);
+    expect(user.childMaxAge, greaterThan(0));
+    expect(user.supportsGuardians, isTrue);
+    expect(user.guardians.single.username, 'username-value');
+    expect(user.children.single.id, greaterThan(0));
+    expect(user.childSelectionOnly, isTrue);
+    expect(user.supportsChildPage, isTrue);
+
+    final title = TitleChildren.fromJson(_contract('title_children'));
+    expect(title.age, greaterThan(0));
+    expect(title.children.single.username, 'username-value');
+    expect(title.children.single.added, isTrue);
+    expect(title.children.single.visible, isTrue);
+    expect(title.children.single.hidden, isTrue);
+    expect(title.children.single.selectionOnly, isTrue);
+    expect(title.children.single.canHide, isTrue);
+
+    final age = TitleAge.fromJson(_contract('title_age'));
+    expect(age.tmdbAge, greaterThan(0));
+    expect(age.manualAge, greaterThan(0));
+
+    // Lu par openPlaybackAccess, sans modèle à lui.
+    expect(_contract('playback_ticket')['min_age'], isA<int>());
+    expect(_contract('playback_ticket')['added_for'], everyElement(isA<int>()));
+    expect(
+        _contract('playback_ticket')['hidden_for'], everyElement(isA<int>()));
+  });
+
+  test('la page d’un enfant et son temps d’écran', () {
+    final page = ChildPage.fromJson(_contract('child_page'));
+    expect(page.id, greaterThan(0));
+    expect(page.username, 'username-value');
+    expect(page.avatar, 'avatar-value');
+    expect(page.maxAge, greaterThan(0));
+    expect(page.selectionOnly, isTrue);
+    expect(page.guardians, hasLength(1));
+    final title = page.titles.single;
+    expect(title.media.title, 'title-value');
+    expect(title.hidden, isTrue);
+    expect(title.by, 'by-value');
+    expect(title.age, greaterThan(0));
+    expect(page.history, hasLength(1));
+
+    for (final time in [
+      page.screenTime,
+      ScreenTime.fromJson(_contract('screen_time')),
+    ]) {
+      expect(time.rules.weekMinutes, greaterThan(0));
+      expect(time.rules.days.single.minutes, greaterThan(0));
+      expect(time.rules.days.single.bedtime, 'bedtime-value');
+      expect(time.over, isNotNull);
+      expect(time.remaining, isNotNull);
+      expect(time.watchedToday.inSeconds, greaterThan(0));
+      expect(time.watchedWeek.inSeconds, greaterThan(0));
+      expect(time.today.minutes, greaterThan(0));
+      expect(time.freeUntil, isNotNull);
+      expect(time.resumesAt, isNotNull);
+      expect(time.serverTime, 'server_time-value');
+      // Ce que l'app renvoie a les mêmes clés que ce que le serveur écrit.
+      expect(time.rules.toJson().keys,
+          (_contract('screen_time')['rules'] as Map).keys);
+      expect((time.rules.toJson()['days'] as List).single.keys,
+          {'minutes', 'bedtime'});
+    }
   });
 
   test('le Rétro : l’état de l’accueil et le Rétro complet', () {

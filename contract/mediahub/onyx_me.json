@@ -1,6 +1,10 @@
 {
   "avatar": "",
+  "child_max_age": 0,
+  "child_selection_only": false,
+  "children": [],
   "created_at": "2026-01-01T00:00:00Z",
+  "guardians": [],
   "id": 1,
   "invite_grants": {
     "delete_media": false,
