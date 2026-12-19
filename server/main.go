@@ -57,14 +57,16 @@ func main() {
 	config.LoadCache()
 
 	// Les installeurs de l'app viennent de la Release de la version du serveur
-	// (ADR-0062), gardés à côté de la base. RELEASE_REPO=off les coupe, pour un
-	// serveur sans accès à GitHub.
+	// (ADR-0062), gardés à côté de la base. Une image de test n'a pas de Release
+	// à elle : elle suit aussi les préversions. RELEASE_REPO=off les coupe, pour
+	// un serveur sans accès à GitHub.
 	if repo := strings.TrimSpace(os.Getenv("RELEASE_REPO")); repo != "off" {
 		source := releasedl.New(releasedl.Config{
-			Version:  buildinfo.Version,
-			Repo:     repo,
-			CacheDir: filepath.Join(filepath.Dir(absDbPath), "release-cache"),
-			Prefetch: handlers.UpdaterInstaller,
+			Version:     buildinfo.Version,
+			Prereleases: buildinfo.TestImage(),
+			Repo:        repo,
+			CacheDir:    filepath.Join(filepath.Dir(absDbPath), "release-cache"),
+			Prefetch:    handlers.UpdaterInstaller,
 		})
 		source.Warm()
 		handlers.SetReleaseSource(source)

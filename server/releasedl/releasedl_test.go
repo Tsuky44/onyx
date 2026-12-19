@@ -52,24 +52,20 @@ func newFakeGitHub(t *testing.T, releases map[string][]string, latest string) *f
 		if tag == "latest" {
 			tag = f.latest
 		}
-		names, ok := f.releases[tag]
-		if !ok {
+		if _, ok := f.releases[tag]; !ok {
 			http.NotFound(w, r)
 			return
 		}
-		type asset struct {
-			Name string `json:"name"`
-			Size int64  `json:"size"`
-			URL  string `json:"browser_download_url"`
+		_ = json.NewEncoder(w).Encode(f.body(tag))
+	})
+	// Sans barre finale : toutes les Releases, préversions comprises.
+	mux.HandleFunc("/repos/Tsuky44/onyx/releases", func(w http.ResponseWriter, r *http.Request) {
+		f.apiHits.Add(1)
+		all := make([]releaseBody, 0, len(f.releases))
+		for tag := range f.releases {
+			all = append(all, f.body(tag))
 		}
-		body := struct {
-			Tag    string  `json:"tag_name"`
-			Assets []asset `json:"assets"`
-		}{Tag: tag}
-		for _, n := range names {
-			body.Assets = append(body.Assets, asset{n, int64(len(payload(n))), f.server.URL + "/files/" + tag + "/" + n})
-		}
-		_ = json.NewEncoder(w).Encode(body)
+		_ = json.NewEncoder(w).Encode(all)
 	})
 	mux.HandleFunc("/files/", func(w http.ResponseWriter, r *http.Request) {
 		f.fileHits.Add(1)
@@ -88,6 +84,25 @@ func newFakeGitHub(t *testing.T, releases map[string][]string, latest string) *f
 	t.Cleanup(f.resume) // avant Close, qui attend les requêtes en cours
 	t.Cleanup(f.releaseFiles)
 	return f
+}
+
+type assetBody struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+	URL  string `json:"browser_download_url"`
+}
+
+type releaseBody struct {
+	Tag    string      `json:"tag_name"`
+	Assets []assetBody `json:"assets"`
+}
+
+func (f *fakeGitHub) body(tag string) releaseBody {
+	body := releaseBody{Tag: tag}
+	for _, n := range f.releases[tag] {
+		body.Assets = append(body.Assets, assetBody{n, int64(len(payload(n))), f.server.URL + "/files/" + tag + "/" + n})
+	}
+	return body
 }
 
 // waitRefresh attend la fin de la lecture de fond en cours, s'il y en a une.

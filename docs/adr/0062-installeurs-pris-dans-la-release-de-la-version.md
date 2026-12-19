@@ -30,6 +30,14 @@ version, et seulement celle-là.**
 2. **Sans Release exacte, la plus récente.** Une version qui n'est pas `X.Y.Z` (`dev`,
    `main-<sha>` des images de `server.yml`) n'a pas de Release : le serveur prend `releases/latest`.
    Une version `X.Y.Z` sans Release n'emprunte pas celle d'une autre : la liste est vide.
+   **2026-12-19 :** `releases/latest` ignore les préversions, et toutes les versions de test en sont.
+   Un serveur en `:dev-fytroz` proposait la 1.3.0 à une app Windows en 1.3.2 alors que la 1.3.9 était
+   sortie. `server.yml` passe donc son canal à l'image (`buildinfo.Channel`), parce que `main-<sha>`
+   nomme aussi l'image de production. Depuis `beta` ou une branche personnelle, le serveur propose
+   l'installeur le plus récent de **chaque plateforme**, préversions comprises ; depuis `master`, ou
+   sans canal, il reste sur la dernière stable. Par plateforme, et pas la dernière Release entière :
+   celle-ci reprend de la dernière stable ce qu'elle n'a pas reconstruit (point 5), et la v1.3.7
+   portait un Windows en 1.3.0 après une v1.3.6 qui avait le sien.
 3. **Téléchargement paresseux, cache disque.** La liste est tenue 15 minutes en mémoire et écrite
    dans `release-cache/` (à côté de la base). Elle est lue en fond dès le démarrage, et une liste
    connue (mémoire ou disque) se sert toujours tout de suite : périmée, elle est rafraîchie
@@ -74,6 +82,8 @@ version, et seulement celle-là.**
 - Une image publiée à la main (`publish-image.sh`) sans passer par `release.yml` n'a pas de
   Release : elle n'a rien à proposer tant que `v<version>` n'existe pas.
 - `server.yml` ne reprend plus les installateurs de l'image `:latest`.
+- Les utilisateurs d'un serveur en image de test reçoivent les versions de test de l'app, quelle que
+  soit la branche qui les a publiées : une Release ne dit pas la sienne, seulement son commit.
 
 ## Alternatives écartées
 
