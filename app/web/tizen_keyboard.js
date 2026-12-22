@@ -7,6 +7,10 @@
   le focus (et sur OK s'il est resté fermé), « Terminé » envoie 65376,
   « Annuler » 65385.
 
+  Tant que la saisie est ouverte, la page de Flutter est masquée : un élément
+  masqué ne peut pas prendre le focus, et Flutter, qui le reprend à sa guise,
+  referme sinon le clavier à peine ouvert.
+
   Chargé avant `tizen_remote.js` et Flutter : tant que le champ est ouvert, les
   touches sont pour lui seul, et le premier écouteur posé sur la fenêtre est le
   seul qui puisse les leur cacher.
@@ -18,6 +22,10 @@
   var IME_CANCEL = 65385;
   var BACK = 10009;
   var ESCAPE = 27;
+  var OK = 13;
+  // Le temps de relâcher OK, et au clavier précédent de se ranger : sans quoi
+  // la même pression arrive au clavier qui s'ouvre.
+  var FOCUS_DELAY_MS = 400;
 
   // La saisie ouverte, ou null.
   var current = null;
@@ -26,9 +34,11 @@
     var entry = current;
     if (!entry) return;
     current = null;
+    clearTimeout(entry.focusTimer);
     var value = entry.field.value;
     entry.field.blur();
     entry.backdrop.parentNode.removeChild(entry.backdrop);
+    showApp(true);
     var previous = entry.previous;
     if (previous && previous !== document.body && previous.focus) {
       previous.focus({ preventScroll: true });
@@ -37,6 +47,13 @@
     setTimeout(function () {
       entry.onClose(value, submitted);
     }, 0);
+  }
+
+  function showApp(visible) {
+    var views = document.querySelectorAll('flutter-view, flt-glass-pane');
+    for (var i = 0; i < views.length; i++) {
+      views[i].style.visibility = visible ? '' : 'hidden';
+    }
   }
 
   function onKey(event) {
@@ -51,6 +68,8 @@
     } else if (code === IME_CANCEL || code === BACK || code === ESCAPE) {
       event.preventDefault();
       finish(false);
+    } else if (code === OK && document.activeElement !== current.field) {
+      current.field.focus();
     }
   }
 
@@ -64,7 +83,7 @@
     var backdrop = document.createElement('div');
     backdrop.style.cssText =
       'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;' +
-      'background:rgba(0,0,0,0.85)';
+      'background:#0d0d0f';
 
     // En haut : le clavier de Samsung occupe le bas de l'écran.
     var panel = document.createElement('div');
@@ -91,10 +110,6 @@
     panel.appendChild(title);
     panel.appendChild(field);
     backdrop.appendChild(panel);
-    // Un clic de la télécommande-pointeur hors du champ le referme.
-    backdrop.addEventListener('click', function (event) {
-      if (event.target === backdrop) finish(false);
-    });
 
     current = {
       backdrop: backdrop,
@@ -103,13 +118,9 @@
       onClose: onClose
     };
     document.body.appendChild(backdrop);
-    field.focus();
-    // Flutter repose parfois le focus sur la page à l'image suivante (le champ
-    // suivant du formulaire) : tant que la saisie est ouverte, elle le garde.
-    field.addEventListener('blur', function () {
-      setTimeout(function () {
-        if (current && current.field === field) field.focus();
-      }, 0);
-    });
+    showApp(false);
+    current.focusTimer = setTimeout(function () {
+      field.focus();
+    }, FOCUS_DELAY_MS);
   };
 })();

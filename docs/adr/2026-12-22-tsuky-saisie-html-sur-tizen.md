@@ -28,6 +28,10 @@ touché.
 
 ## Conséquences
 
+- Constaté sur un vrai téléviseur : le clavier s'ouvrait puis se refermait
+  aussitôt. Pendant la saisie, la page de Flutter est donc masquée (elle ne peut
+  plus reprendre le focus), le champ ne le prend qu'une fois OK relâché, et un
+  clic hors du champ ne le referme plus.
 - Pendant la saisie, les touches sont pour le champ seul : `tizen_keyboard.js`
   se charge avant `tizen_remote.js` et Flutter pour les leur retirer.
 - Le texte n'arrive qu'à la fermeture : une recherche « au fil de la frappe »
