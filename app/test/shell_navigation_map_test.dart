@@ -6,7 +6,7 @@ import 'package:onyx/screens/shell/shell_tab_stack.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/tv/nav/tv_focusable.dart';
 import 'package:onyx/tv/nav/tv_region.dart';
-import 'package:onyx/widgets/global/glass_chrome.dart';
+import 'package:onyx/widgets/global/tv_tab_bar.dart';
 import 'package:onyx/widgets/global/media_card.dart';
 import 'package:onyx/widgets/global/media_row.dart';
 import 'package:provider/provider.dart';
@@ -19,7 +19,7 @@ import 'support/tv_nav_harness.dart';
 ///
 /// C'est ce qui attrape les régressions de focus que personne ne remarque au
 /// toucher. Le banc assemble les vrais morceaux du shell : la zone de
-/// l'en-tête ([ShellHeaderZone]) et ses onglets ([GlassNavTab]), la pile des
+/// l'en-tête ([ShellHeaderZone]) et ses onglets ([TvTabBarItem]), la pile des
 /// onglets ([ShellTabStack]) et deux rangées de l'accueil ([MediaRow]). Le
 /// Retour du shell (`ShellTvBack`) a sa table à lui, `tv_back_rules_test`.
 
@@ -77,27 +77,31 @@ class _ShellState extends State<_Shell> {
               focusNode: _header,
               // Ce que fait `MainShell._headerEntry`.
               entryFor: (landed) =>
-                  _tabNodes.values.contains(landed) ? _tabNodes['home'] : null,
+                  TvTabBar.holds(landed) ? _tabNodes['home'] : null,
               child: Row(
                 children: [
                   const SizedBox(width: 28),
-                  for (final MapEntry(key: tab, value: label) in _tabs.entries)
-                    GlassNavTab(
-                      label: label,
-                      selected: tab == 'home',
-                      focusNode: _tabNodes[tab],
-                      onTap: () {},
-                    ),
-                  const Spacer(),
-                  TvFocusable(
-                    onSelect: () {},
-                    child: const SizedBox(
-                      width: 60,
-                      height: 40,
-                      child: Center(child: Text('Recherche')),
-                    ),
+                  // La recherche ouvre la pilule, comme dans `ShellTvHeader`.
+                  TvTabBar(
+                    children: [
+                      TvFocusable(
+                        onSelect: () {},
+                        child: const SizedBox(
+                          width: 60,
+                          height: 40,
+                          child: Center(child: Text('Recherche')),
+                        ),
+                      ),
+                      for (final MapEntry(key: tab, value: label)
+                          in _tabs.entries)
+                        TvTabBarItem(
+                          label: label,
+                          selected: tab == 'home',
+                          focusNode: _tabNodes[tab],
+                          onTap: () {},
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 28),
                 ],
               ),
             ),
@@ -160,7 +164,7 @@ String? _focused() {
   final node = FocusManager.instance.primaryFocus;
   final context = node?.context;
   if (node == null || context == null) return null;
-  final tab = context.findAncestorWidgetOfExactType<GlassNavTab>();
+  final tab = context.findAncestorWidgetOfExactType<TvTabBarItem>();
   if (tab != null) return tab.label;
   final card = context.findAncestorWidgetOfExactType<MediaCard>();
   if (card != null) return card.media.title;
@@ -179,7 +183,7 @@ Future<void> _focusOn(WidgetTester tester, String label) async {
 
 String? _labelOf(FocusNode node) {
   final context = node.context!;
-  final tab = context.findAncestorWidgetOfExactType<GlassNavTab>();
+  final tab = context.findAncestorWidgetOfExactType<TvTabBarItem>();
   if (tab != null) return tab.label;
   final card = context.findAncestorWidgetOfExactType<MediaCard>();
   if (card != null) return card.media.title;
@@ -205,8 +209,9 @@ void main() {
       // L'en-tête : gauche et droite le parcourent sans en sortir.
       (from: 'Accueil', direction: _right, to: 'Films'),
       (from: 'Films', direction: _left, to: 'Accueil'),
-      (from: 'Séries', direction: _right, to: 'Recherche'),
-      (from: 'Accueil', direction: _left, to: 'Accueil'),
+      (from: 'Accueil', direction: _left, to: 'Recherche'),
+      (from: 'Recherche', direction: _right, to: 'Accueil'),
+      (from: 'Recherche', direction: _left, to: 'Recherche'),
       // Bas depuis l'onglet affiché entre dans l'accueil par le bandeau.
       (from: 'Accueil', direction: _down, to: 'Bandeau'),
       // Puis dans la première rangée, pas sur « Tout voir » de la suivante :

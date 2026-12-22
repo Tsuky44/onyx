@@ -47,12 +47,20 @@ abstract final class TvRailStart {
       // jusqu'à elle à l'image qui suit le focus. Sauté avant lui, le retour
       // au début était aussitôt défait ; sauté après, il l'interrompt.
       _afterFrames(2, () {
-        if (!scrollable.mounted) return;
+        // Sur un téléviseur lent, ces images durent assez pour une flèche de
+        // plus : le retour au début reprenait alors le focus à la carte ou à
+        // la rangée où l'on venait d'aller.
+        if (!scrollable.mounted || !first.hasPrimaryFocus) return;
         final position = scrollable.position;
         position.jumpTo(position.minScrollExtent);
         _afterFrames(1, () {
           if (!scrollable.mounted) return;
-          firstOf(current())?.requestFocus();
+          final cards = current().toList();
+          // Une carte partie avec le défilement a rendu le focus hors de la
+          // rangée ; une autre carte de la rangée, c'est une flèche.
+          final now = FocusManager.instance.primaryFocus;
+          if (!identical(now, first) && cards.contains(now)) return;
+          firstOf(cards)?.requestFocus();
         });
       });
     }
@@ -72,9 +80,10 @@ abstract final class TvRailStart {
 
   /// Vrai si [first] est bien la première carte de la rangée.
   ///
-  /// La première carte se tient dans la marge de tête de la liste, bien avant
-  /// la moitié de la largeur visible : plus loin dans le contenu, c'est une
-  /// carte du milieu, et le début de la rangée n'est pas construit.
+  /// Seule la marge de tête précède la première carte : à une largeur de carte
+  /// ou plus du début du contenu, il y en a une autre avant, pas construite.
+  /// La moitié de la largeur visible, comparée ici auparavant, laissait passer
+  /// la deuxième et la troisième carte pour la première.
   static bool _startIsBuilt(ScrollableState scrollable, FocusNode first) {
     final position = scrollable.position;
     if (!position.hasPixels || position.pixels <= position.minScrollExtent) {
@@ -82,11 +91,11 @@ abstract final class TvRailStart {
     }
     final box = scrollable.context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return true;
-    final viewportLeft = box.localToGlobal(Offset.zero).dx;
-    final inContent = position.pixels -
-        position.minScrollExtent +
-        first.rect.left -
-        viewportLeft;
-    return inContent < box.size.width / 2;
+    // En pixels de page, comme le défilement : [FocusNode.rect] est en pixels
+    // d'écran, une fois et demie plus grands sur un téléviseur (`TvUiScale`).
+    final left = box.globalToLocal(first.rect.topLeft).dx;
+    final right = box.globalToLocal(first.rect.topRight).dx;
+    final inContent = position.pixels - position.minScrollExtent + left;
+    return inContent < right - left;
   }
 }

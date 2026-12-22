@@ -105,6 +105,16 @@ Au premier lancement :
 2. Se connecter avec identifiant / mot de passe ou en scannant le QR code depuis
    un téléphone déjà connecté à Onyx.
 
+### Lire la console
+
+Elle est muette sur Tizen (`app/web/tizen_console.js`), pour qu'aucun texte
+technique ne s'affiche par-dessus l'app. Le journal reste dans **Paramètres →
+Journal**. Pour la rétablir, dans l'inspecteur web, puis relancer l'app :
+
+```js
+localStorage.setItem('onyx_console', '1')
+```
+
 ## 4. Soumettre sur le Samsung Apps TV Seller Office
 
 1. **Compte & Partner Group** : créer un compte sur

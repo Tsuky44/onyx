@@ -68,4 +68,20 @@ void main() {
     expect(find.text('Quitter Onyx ?'), findsNothing);
     expect(exited, isTrue);
   });
+
+  // Vu sur une capture en 1920 × 1080 : hors de `TvUiScale`, la boîte tenait
+  // dans un septième de la largeur, illisible du canapé.
+  testWidgets('la boîte est à l’échelle du téléviseur', (tester) async {
+    TvBack.debugIsTizenOverride = true;
+    await TvNavHarness.pump(tester, rootHome(), browser: true);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    final title = find.text('Quitter Onyx ?');
+    expect(
+      tester.getRect(title).height,
+      closeTo(tester.getSize(title).height * 1.5, 0.5),
+    );
+  });
 }

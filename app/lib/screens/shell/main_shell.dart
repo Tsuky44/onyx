@@ -54,6 +54,8 @@ import '../../widgets/global/remote_playback_slot.dart';
 import '../../widgets/global/remote_mini_player.dart';
 import '../../services/remote_session.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/lite_mode.dart';
+import '../../widgets/global/tv_tab_bar.dart';
 import '../../l10n/tr.dart';
 
 class MainShell extends StatefulWidget {
@@ -116,7 +118,8 @@ class _MainShellState extends State<MainShell> {
   ///
   /// Le délai est celui de [PlayerEnginePool.prewarm], et pour la même raison :
   /// le but est d'occuper un moment creux, pas de disputer le démarrage à ce
-  /// que l'utilisateur regarde.
+  /// que l'utilisateur regarde. Pas en mode léger : sur un petit processeur, ces
+  /// pages figeaient l'app plus de deux secondes, aux premières flèches.
   static const Duration _warmDelay = Duration(seconds: 3);
 
   void _warmOtherTabs() {
@@ -292,7 +295,7 @@ class _MainShellState extends State<MainShell> {
       // L'onglet des listes n'existe que si le serveur sait en tenir.
       unawaited(context.read<WatchListsProvider>().load());
       _warmTimer = Timer(_warmDelay, () {
-        if (mounted) _warmOtherTabs();
+        if (mounted && !LiteMode.isLite) _warmOtherTabs();
       });
       final code = TvPairingLink.take();
       if (code == null) {
@@ -516,11 +519,10 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// Haut depuis le contenu arrive sur l'onglet affiché, pas sur l'onglet le
-  /// plus proche à la verticale ; la recherche et le compte gardent le leur.
-  /// Voir [ShellHeaderZone].
+  /// Haut depuis le contenu arrive sur l'onglet affiché, pas sur l'entrée de
+  /// la pilule la plus proche ; le compte garde le sien ([ShellHeaderZone]).
   FocusNode? _headerEntry(FocusNode landed) =>
-      _tabNodes.values.contains(landed) ? _tabNodes[_selectedTab] : null;
+      TvTabBar.holds(landed) ? _tabNodes[_selectedTab] : null;
 
   void _focusTab(String tab) {
     // Un onglet absent de l'en-tête (pas de droit de demande, pas de

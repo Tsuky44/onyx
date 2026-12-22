@@ -15,8 +15,9 @@ import '../../tv/tv_focus_entry.dart';
 ///   depuis le contenu arrive sur l'onglet affiché ([entryFor]), comme sur
 ///   Android TV : le parcours choisissait l'onglet le plus proche à la
 ///   verticale, et depuis le bouton du bandeau on montait sur « Films » en
-///   étant sur l'accueil. La recherche et le compte, à droite, restent
-///   atteignables tels quels.
+///   étant sur l'accueil. La recherche, à gauche d'Accueil dans la pilule,
+///   compte comme un onglet : elle prenait sinon chaque montée. Le compte, à
+///   droite, reste atteignable tel quel.
 ///
 /// Les deux ne cohabitent jamais : la politique du groupe déciderait des
 /// flèches à la place de dpad. Sorti de `main_shell.dart` pour que les cartes
@@ -35,7 +36,7 @@ class ShellHeaderZone extends StatefulWidget {
   final FocusNode focusNode;
 
   /// Ancien système : l'onglet où entrer quand le parcours a trouvé [landed]
-  /// dans l'en-tête, ou nul pour garder [landed] (la recherche, le compte).
+  /// dans l'en-tête, ou nul pour garder [landed] (le compte).
   final FocusNode? Function(FocusNode landed) entryFor;
 
   final Widget child;

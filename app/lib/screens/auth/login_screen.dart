@@ -111,7 +111,13 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) _webSemantics = SemanticsBinding.instance.ensureSemantics();
+    // Pas sur un téléviseur, qui n'a pas de gestionnaire de mots de passe : le
+    // moteur web n'éteint plus cet arbre une fois allumé, même le handle rendu.
+    // Toute l'app se doublait alors en HTML à chaque image (12 images/s au lieu
+    // de 26 mesurées), avec des zones que les flèches faisaient défiler seules.
+    if (kIsWeb && !AppPlatform.isWebTv) {
+      _webSemantics = SemanticsBinding.instance.ensureSemantics();
+    }
   }
 
   @override

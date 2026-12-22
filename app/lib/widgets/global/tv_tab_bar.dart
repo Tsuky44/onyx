@@ -40,6 +40,10 @@ class TvTabBar extends StatelessWidget {
 
   static const double _inset = 4;
 
+  /// Vrai si [node] est une entrée de la pilule : un onglet, ou la recherche.
+  static bool holds(FocusNode node) =>
+      node.context?.findAncestorWidgetOfExactType<TvTabBar>() != null;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(

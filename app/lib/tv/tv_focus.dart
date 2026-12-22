@@ -419,8 +419,6 @@ class _TvLegacyFocusableState extends State<TvLegacyFocusable> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    debugPrint(
-        'ONYXKEY ${DateTime.now().millisecondsSinceEpoch} ${event.runtimeType} ${event.logicalKey.debugName} menu=${widget.onContextMenu != null}');
     if (!widget.enabled) return KeyEventResult.ignored;
 
     if (kTvSelectKeys.contains(event.logicalKey)) {

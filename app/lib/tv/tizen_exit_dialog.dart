@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/tr.dart';
 import '../services/tizen_host.dart';
 import '../theme/app_colors.dart';
+import 'tv_ui_scale.dart';
 
 /// Boîte de confirmation de sortie demandée par la QA du Samsung TV Store.
 ///
@@ -31,7 +32,10 @@ abstract final class TizenExitDialog {
     unawaited(
       showDialog<void>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        // Une boîte ne passe pas par la transition des pages, qui pose
+        // [TvUiScale] : elle s'affichait aux deux tiers de sa taille.
+        builder: (dialogContext) => TvUiScale(
+            child: AlertDialog(
           backgroundColor: AppColors.surface,
           title: Text(
             tr('Quitter Onyx ?'),
@@ -55,7 +59,7 @@ abstract final class TizenExitDialog {
               child: Text(tr('Quitter')),
             ),
           ],
-        ),
+        )),
       ).whenComplete(() {
         _isOpen = false;
       }),
