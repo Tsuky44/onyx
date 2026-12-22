@@ -96,6 +96,30 @@ abstract final class TizenHost {
     }
   }
 
+  /// Vrai quand `tizen_keyboard.js` a installé sa saisie (Tizen seulement).
+  static bool get hasKeyboard =>
+      globalContext.getProperty(_keyboard.toJS) != null;
+
+  static void openKeyboard({
+    required String value,
+    required String type,
+    required String label,
+    required bool multiline,
+    required void Function(String value, bool submitted) onClose,
+  }) {
+    void closed(JSString text, JSBoolean submitted) =>
+        onClose(text.toDart, submitted.toDart);
+    globalContext.callMethodVarArgs(_keyboard.toJS, [
+      value.toJS,
+      type.toJS,
+      label.toJS,
+      multiline.toJS,
+      closed.toJS,
+    ]);
+  }
+
+  static const _keyboard = 'onyxTizenKeyboard';
+
   static JSObject? _globalObject(String name) {
     final value = globalContext.getProperty(name.toJS);
     if (value == null || value.isUndefinedOrNull) return null;

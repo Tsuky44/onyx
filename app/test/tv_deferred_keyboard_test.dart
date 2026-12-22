@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/tv/nav/tv_nav_engine.dart';
+import 'package:onyx/tv/tizen_text_entry.dart';
 import 'package:onyx/tv/tv_deferred_keyboard.dart';
 import 'package:onyx/tv/tv_focus.dart';
 
@@ -68,6 +69,85 @@ void main() {
   }
 
   TvNavHarness.forEachEngine((engine) {
+    testWidgets(
+        'sur Samsung, OK ouvre la saisie de la page et en rend le texte',
+        (tester) async {
+      late void Function(String, bool) close;
+      final opened = <String>[];
+      TizenTextEntry.debugOpener = ({
+        required value,
+        required type,
+        required label,
+        required multiline,
+        required onClose,
+      }) {
+        opened.add('$type|$label|$value|$multiline');
+        close = onClose;
+      };
+      addTearDown(() => TizenTextEntry.debugOpener = null);
+      final changed = <String>[];
+      final submitted = <String>[];
+      final controller = TextEditingController(text: 'http://a');
+      addTearDown(controller.dispose);
+      final fieldNode = FocusNode();
+      addTearDown(fieldNode.dispose);
+      final beforeNode = FocusNode();
+      addTearDown(beforeNode.dispose);
+      final harness = await TvNavHarness.pump(
+        tester,
+        Scaffold(
+          body: Row(
+            children: [
+              TvFocusable(
+                focusNode: beforeNode,
+                onSelect: () {},
+                child: const TvTestTile('Avant', width: 40),
+              ),
+              Expanded(
+                child: TvDeferredKeyboard(
+                  fieldFocusNode: fieldNode,
+                  builder: (context, focusNode, canRequestFocus) => TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    canRequestFocus: canRequestFocus,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(labelText: 'Adresse'),
+                    onChanged: changed.add,
+                    onSubmitted: submitted.add,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        engine: engine,
+      );
+      beforeNode.requestFocus();
+      await tester.pump();
+      await reachBar(tester, harness);
+
+      await harness.select();
+
+      expect(opened, ['url|Adresse|http://a|false']);
+      expect(fieldNode.hasFocus, isFalse);
+
+      // « Annuler » garde le texte sans valider.
+      close('http://b', false);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'http://b');
+      expect(changed, ['http://b']);
+      expect(submitted, isEmpty);
+      expect(_barHasFocus(), isTrue);
+
+      // « Terminé » valide.
+      await harness.select();
+      close('http://c', true);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'http://c');
+      expect(submitted, ['http://c']);
+      expect(fieldNode.hasFocus, isFalse);
+    });
+
     testWidgets('sur téléviseur, traverser la barre n’ouvre pas le clavier',
         (tester) async {
       final bar = await pumpBar(tester, engine);

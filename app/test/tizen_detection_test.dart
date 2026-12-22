@@ -92,6 +92,19 @@ void main() {
       expect(js, contains('event.repeat'));
     });
 
+    test('tizen_keyboard.js voit les touches avant tizen_remote.js et Flutter',
+        () {
+      final html = File('web/index.html').readAsStringSync();
+      final keyboard =
+          html.indexOf('<script src="tizen_keyboard.js"></script>');
+      expect(keyboard, isNonNegative);
+      expect(keyboard, lessThan(html.indexOf('src="tizen_remote.js"')));
+      final js = File('web/tizen_keyboard.js').readAsStringSync();
+      expect(js, contains('onyxTizenKeyboard'));
+      expect(js, contains('65376'));
+      expect(js, contains('65385'));
+    });
+
     test('config.xml déclare le profil TV Samsung et les privilèges requis',
         () {
       final xml = File('tizen/config.xml').readAsStringSync();

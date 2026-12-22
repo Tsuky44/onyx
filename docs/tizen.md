@@ -12,6 +12,9 @@ L'application Samsung TV est un paquet `.wgt` **autonome** destiné au
 - la télécommande Samsung est traduite avant Flutter par `app/web/tizen_remote.js`
   (déclaration `tizen.tvinputdevice.registerKey`, Retour `10009`), avec boîte de
   confirmation de sortie à la racine (`tizen.application.getCurrentApplication().exit()`).
+- sur un champ de texte, OK ouvre un champ HTML de la page
+  (`app/web/tizen_keyboard.js`), sur lequel le clavier Samsung s'affiche ;
+  « Terminé » valide, « Annuler » et Retour referment sans valider.
 
 **Cible :** téléviseurs Samsung sous **Tizen 5.5 / 6.0+** (modèles 2020–2021 et
 plus récents).

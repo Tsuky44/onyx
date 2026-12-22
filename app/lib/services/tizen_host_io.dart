@@ -7,4 +7,14 @@ abstract final class TizenHost {
   static void setVideoPlaneTransparent(bool transparent) {}
 
   static void exitApp() {}
+
+  static bool get hasKeyboard => false;
+
+  static void openKeyboard({
+    required String value,
+    required String type,
+    required String label,
+    required bool multiline,
+    required void Function(String value, bool submitted) onClose,
+  }) {}
 }

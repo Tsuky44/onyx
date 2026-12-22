@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'nav/onyx_dpad.dart' show TvNavScope;
+import 'tizen_text_entry.dart';
 import 'tv_focus.dart';
 import 'tv_mode.dart';
 
@@ -121,6 +122,11 @@ class TvDeferredKeyboardState extends State<TvDeferredKeyboard> {
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (TvScope.of(context) && TizenTextEntry.isAvailable) {
+          setState(() => _keyboardRequested = false);
+          requestKeyboard();
+          return;
+        }
         _fieldNode.requestFocus();
         SystemChannels.textInput.invokeMethod('TextInput.show');
       });
@@ -232,6 +238,13 @@ class TvDeferredKeyboardState extends State<TvDeferredKeyboard> {
   /// lui-même à chaque fois.
   void requestKeyboard() {
     if (!mounted) return;
+    // Sur un téléviseur Samsung, la saisie se fait hors de Flutter : la
+    // télécommande reste sur le champ-bouton, et y revient à la fermeture.
+    if (TvScope.of(context) &&
+        TizenTextEntry.open(context, onClosed: focusRemote)) {
+      _remoteNode.requestFocus();
+      return;
+    }
     setState(() => _keyboardRequested = true);
     // Après la frame : le champ n'est focusable qu'une fois reconstruit avec
     // `canRequestFocus` à vrai.
