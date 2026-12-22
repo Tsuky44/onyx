@@ -125,11 +125,19 @@ rm -f "$WGT"
 
 echo "4. Empaquetage .wgt..."
 if command -v tizen >/dev/null && [ -n "${TIZEN_SECURITY_PROFILE:-}" ]; then
-  tizen package -t wgt -s "$TIZEN_SECURITY_PROFILE" -o "$OUT_DIR" -- "$STAGE_DIR"
-  BUILT="$(find "$OUT_DIR" -maxdepth 1 -name '*.wgt' | head -n 1)"
-  if [ -n "$BUILT" ] && [ "$BUILT" != "$WGT" ]; then
-    mv -f "$BUILT" "$WGT"
-  fi
+  # Dossier neuf : les paquets d'une version précédente restent dans $OUT_DIR et
+  # l'un d'eux serait pris pour celui que l'on vient de signer.
+  PKG_DIR="$OUT_DIR/pkg"
+  rm -rf "$PKG_DIR"
+  mkdir -p "$PKG_DIR"
+  tizen package -t wgt -s "$TIZEN_SECURITY_PROFILE" -o "$PKG_DIR" -- "$STAGE_DIR"
+  BUILT="$(find "$PKG_DIR" -maxdepth 1 -name '*.wgt' | head -n 1)"
+  [ -n "$BUILT" ] || {
+    echo "tizen package n'a produit aucun .wgt" >&2
+    exit 1
+  }
+  mv -f "$BUILT" "$WGT"
+  rm -rf "$PKG_DIR"
   echo "Paquet signé prêt : $WGT"
 else
   command -v zip >/dev/null || {

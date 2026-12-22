@@ -107,12 +107,17 @@ if (Test-Path $wgt) { Remove-Item $wgt -Force }
 
 Write-Host "4. Empaquetage .wgt..." -ForegroundColor Yellow
 if ((Get-Command tizen -ErrorAction SilentlyContinue) -and $env:TIZEN_SECURITY_PROFILE) {
-    tizen package -t wgt -s $env:TIZEN_SECURITY_PROFILE -o $OutDir -- $StageDir
+    # Dossier neuf : les paquets d'une version précédente restent dans $OutDir et
+    # l'un d'eux serait pris pour celui que l'on vient de signer.
+    $pkgDir = Join-Path $OutDir "pkg"
+    if (Test-Path $pkgDir) { Remove-Item $pkgDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+    tizen package -t wgt -s $env:TIZEN_SECURITY_PROFILE -o $pkgDir -- $StageDir
     if ($LASTEXITCODE -ne 0) { throw "tizen package a échoué" }
-    $built = Get-ChildItem -Path $OutDir -Filter "*.wgt" | Select-Object -First 1
-    if ($built -and ($built.FullName -ne $wgt)) {
-        Move-Item -Force $built.FullName $wgt
-    }
+    $built = @(Get-ChildItem -Path $pkgDir -Filter "*.wgt")
+    if ($built.Count -ne 1) { throw "tizen package n'a produit aucun .wgt" }
+    Move-Item -Force $built[0].FullName $wgt
+    Remove-Item $pkgDir -Recurse -Force
     Write-Host "Paquet signé prêt : $wgt" -ForegroundColor Green
 } else {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
