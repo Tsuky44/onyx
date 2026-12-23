@@ -72,7 +72,7 @@
 Onyx intègre un onglet **Demandes** optionnel directement dans l'application (ordinateur, mobile et TV) pour permettre aux utilisateurs autorisés de parcourir les tendances, rechercher des films ou séries manquants et suivre leur disponibilité sans quitter Onyx. L'onglet reste masqué tant qu'aucun service n'est connecté.
 
 - **Jellyseerr & Overseerr** — Connectez directement votre instance **Jellyseerr** (écosystème Jellyfin/Emby) ou **Overseerr** avec son URL et sa clé API depuis l'assistant ou les paramètres du serveur. Onyx associe automatiquement les demandes au compte utilisateur correspondant.
-- **MediaHub *(en phase de test)*** — **MediaHub** est le compagnon de gestion de médiathèque et de demandes conçu sur mesure pour s'intégrer avec Onyx, avec suivi d'avancement et notifications d'import en direct dans l'application. MediaHub est actuellement en **phase de test privé** : pour y avoir accès, [faites-en la demande sur le Discord Onyx](https://discord.gg/27e498duuy).
+- **MediaHub** — Le compagnon de gestion de médiathèque et de demandes conçu sur mesure pour s'intégrer avec Onyx, avec suivi d'avancement et notifications d'import en direct dans l'application. Il est ouvert à tous : l'installation est décrite sur [son dépôt GitHub](https://github.com/Tsuky44/mediahub).
 
 ---
 
