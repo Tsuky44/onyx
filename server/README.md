@@ -237,12 +237,13 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   saisons d'une série demandées d'un geste font une entrée. Sans `after`, `requests` est vide et
   `cursor` pointe sur la dernière demande. Sert à la notification « Nouvelle demande » de l'app.
 * Notifications instantanées (`RequireAuth`, capacité `push`, ADR 2026-12-24) — l'appareil s'abonne
-  auprès de Google avec la clé du serveur, puis lui confie l'adresse obtenue. L'abonnement est celui de
-  la session et disparaît avec elle.
+  auprès de Google (Android) ou du relais du projet (iPhone, [`relay/`](../relay/README.md)) avec la clé
+  du serveur, puis lui confie l'adresse obtenue. L'abonnement est celui de la session et disparaît
+  avec elle.
   * `GET /api/me/push` — `{ "public_key", "kinds": ["new_request", "request_update"] }`. `kinds` : ce
     que ce serveur peut annoncer avec son compagnon (`request_update` : MediaHub seulement).
   * `PUT /api/me/push` — `{ "endpoint", "p256dh", "auth", "language": "fr"|"en", "kinds": [...] }` →
-    `204`. `400` quand l'adresse n'est pas celle de `fcm.googleapis.com`.
+    `204`. `400` quand l'adresse n'est ni celle de `fcm.googleapis.com` ni celle de `push.tsuky.ovh`.
   * `DELETE /api/me/push` → `204`.
   * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur. Le
     message chiffré est décrit par `contract/push_message.json`.

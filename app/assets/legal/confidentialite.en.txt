@@ -2,16 +2,16 @@ Onyx Privacy Policy
 
 This English version is a translation provided for convenience. The French version is the authoritative text and prevails in case of any discrepancy.
 
-Last updated: October 21, 2026
+Last updated: December 24, 2026
 
 Who we are
 Onyx is an app published by Tsuky, an independent developer. For any question about this policy or about your data, write to tsuky.4400@gmail.com.
 
 In short
-Onyx is the player for a media library hosted on a server that you install and administer yourself, or that someone close to you administers. The publisher runs no central server: it does not receive, store, share or sell any data about you. The app contains no advertising, no audience measurement tool, no tracker and no crash reporting tool.
+Onyx is the player for a media library hosted on a server that you install and administer yourself, or that someone close to you administers. The publisher does not store, share or sell any data about you. It runs a single service, for iPhone and iPad: a relay that passes on instant notifications without being able to read them and without keeping anything (see "Notifications"). The app contains no advertising, no audience measurement tool, no tracker and no crash reporting tool.
 
 Who is responsible for your data
-Your data is only sent to the Onyx server you connect to. Its administrator, not the publisher, is the controller of that data within the meaning of the General Data Protection Regulation (GDPR). The publisher provides the software but has no access to the servers or to the data they contain.
+Your data is only sent to the Onyx server you connect to, except as described under "Third-party services" and "Notifications". Its administrator, not the publisher, is the controller of that data within the meaning of the General Data Protection Regulation (GDPR). The publisher provides the software but has no access to the servers or to the data they contain.
 
 Data processed by the server you connect to
 Account: username and password. The password is only sent when you sign in; the server keeps only an encrypted fingerprint of it.
@@ -29,12 +29,17 @@ Services connected by the administrator, for example a request manager or Emby s
 App store: Google Play or the App Store process your installation and purchase data under their own policies. The publisher only receives anonymous, aggregated statistics from them.
 
 Notifications
-If you turn on new episode alerts, the app checks your own servers from your device from time to time and shows a local notification. No notification service run by the publisher is involved.
+New episodes and requests: if you allow notifications, the app checks your own servers from your device from time to time and shows a local notification.
+Instant notifications: media requests can also be announced right away. Your server then encrypts the message for your device, which alone can read it, and hands it to the system's notification service.
+On Android, it sends it directly to Google (Firebase Cloud Messaging), which sees a device identifier specific to the app, the server's IP address, and the time and size of the message.
+On iPhone and iPad, it sends it to the publisher's relay, hosted by Cloudflare, which passes it to Apple. When the device subscribes, the relay receives its Apple notification token and sees its IP address. For each message, it sees the server's IP address, the time and the size. It receives neither your name, nor your server's address, nor the text. It records none of this: the token is sealed inside the delivery address, which only your server keeps.
+The poster attached to a notification is loaded from TMDB.
+Google, Apple and Cloudflare may process this data outside the European Union, under their own policies. You can turn these announcements off in the app's or the system's settings; the subscription disappears when you sign out. The administrator can also turn them off for the whole server.
 
 Permissions requested
 Camera: only to scan the QR code shown by a TV you are pairing. No image is saved or sent.
 Local network: to find your server on your home network and play your files from it.
-Notifications: only for new episode alerts, if you turn them on.
+Notifications: only to announce new episodes and media requests, if you allow it.
 File picker: only when an administrator chooses a file to send to their own server.
 
 Security

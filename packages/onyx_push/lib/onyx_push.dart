@@ -18,8 +18,9 @@ class PushAddress {
   final String auth;
 }
 
-/// Android seulement. Les messages reçus sont déchiffrés et affichés par le
-/// module natif, app ouverte ou fermée : rien ne repasse par ici.
+/// Android et iPhone. Les messages reçus sont déchiffrés et affichés sans le
+/// Dart, app ouverte ou fermée : par le module natif sur Android, par
+/// l'extension `NotificationService` sur iPhone.
 ///
 /// `account` est l'identifiant du compte sur l'appareil : chaque compte a son
 /// abonnement, pour la clé de son serveur.
@@ -28,12 +29,13 @@ class OnyxPush {
 
   static const MethodChannel _channel = MethodChannel('onyx/push');
 
-  /// Faux sans les services Google, ou quand les notifications de l'app ne
-  /// sont pas permises.
+  /// Faux sans les services Google (Android), ou quand les notifications de
+  /// l'app ne sont pas permises.
   Future<bool> isAvailable() async =>
       await _channel.invokeMethod<bool>('isAvailable') ?? false;
 
-  /// Crée un canal de notifications, ou le renomme s'il existe.
+  /// Crée un canal de notifications, ou le renomme s'il existe. Sans effet sur
+  /// iPhone, qui n'en a pas.
   Future<void> ensureChannel({
     required String id,
     required String name,
@@ -49,8 +51,8 @@ class OnyxPush {
   /// changer.
   ///
   /// Seules les sortes [kinds] s'affichent. [bodyPattern] habille le texte
-  /// (« {0} — sur Chez Paul »). Lève une [PlatformException] quand Google ne
-  /// répond pas.
+  /// (« {0} — sur Chez Paul »). Lève une [PlatformException] quand Google,
+  /// Apple ou le relais ne répond pas.
   Future<PushAddress> subscribe({
     required String account,
     required String vapid,

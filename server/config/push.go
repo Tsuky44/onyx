@@ -15,8 +15,8 @@ const keyPushVAPID = "push_vapid_key"
 var pushKeyMu sync.Mutex
 
 // PushEnabled dit si le serveur envoie des notifications instantanées.
-// PUSH_NOTIFICATIONS=off les coupe, pour un serveur qui ne doit pas appeler
-// Google : les apps gardent alors leur relevé périodique.
+// PUSH_NOTIFICATIONS=off les coupe, pour un serveur qui ne doit appeler ni
+// Google ni le relais du projet : les apps gardent alors leur relevé périodique.
 func PushEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("PUSH_NOTIFICATIONS"))) {
 	case "off", "false", "0", "no":

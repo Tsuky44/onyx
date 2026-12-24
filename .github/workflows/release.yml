@@ -581,6 +581,11 @@ jobs:
         if: env.ASC_KEY_ID != '' && steps.ios-archive.outcome == 'success'
         continue-on-error: true
         run: |
+          # Sans ses droits, l'app part quand meme : seules les notifications
+          # instantanees lui manquent, le releve periodique reste.
+          if ! bash scripts/ci/embed-ios-entitlements.sh app/build/ios/archive/Runner.xcarchive; then
+            echo "::warning::Droits iOS non inscrits : ce build n'aura pas les notifications instantanees."
+          fi
           if bash scripts/ci/testflight-upload.sh app/build/ios/archive/Runner.xcarchive; then
             echo "TestFlight iOS : build ${{ github.run_number }} envoye, disponible apres le traitement Apple (10 a 30 min)." >> "$GITHUB_STEP_SUMMARY"
           else

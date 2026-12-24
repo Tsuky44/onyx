@@ -13,13 +13,13 @@ import '../new_episodes/new_episode_alerts.dart';
 import '../notifications/onyx_notifications.dart';
 import 'push_sync.dart';
 
-/// Les notifications instantanées, sur Android (ADR
+/// Les notifications instantanées, sur Android et iPhone (ADR
 /// 2026-12-24-tsuky-notifications-web-push-et-relais-iphone).
 ///
 /// Ici se décide quand s'abonner ; [PushSync] fait le tour des serveurs, et le
-/// module natif affiche les messages sans passer par le Dart. Le relevé
-/// périodique de [NewEpisodeAlerts] reste le filet : téléphone sans services
-/// Google, serveur ancien, message perdu.
+/// natif affiche les messages sans passer par le Dart. Le relevé périodique de
+/// [NewEpisodeAlerts] reste le filet : téléphone sans services Google, relais
+/// en panne, serveur ancien, message perdu.
 abstract final class PushNotifications {
   static const String _myRequestsKey = 'my_request_alerts_enabled';
   static const OnyxPush _bridge = OnyxPush();
@@ -33,8 +33,9 @@ abstract final class PushNotifications {
   static final ValueNotifier<Set<String>> offered =
       ValueNotifier<Set<String>>(const {});
 
-  static bool get supported =>
-      AppPlatform.isAndroid && NewEpisodeAlerts.supported;
+  static bool get supported => _hasBridge && NewEpisodeAlerts.supported;
+
+  static bool get _hasBridge => AppPlatform.isAndroid || AppPlatform.isIOS;
 
   static ApiClient? _api;
   static Future<void>? _starting;
@@ -158,7 +159,7 @@ abstract final class PushNotifications {
   /// Les demandes du compte déjà annoncées par un message, que le relevé
   /// périodique ne redit pas. Lu aussi depuis la tâche de fond.
   static Future<Set<int>> announced(String accountId) async {
-    if (!AppPlatform.isAndroid) return const {};
+    if (!_hasBridge) return const {};
     try {
       return await _bridge.announced(accountId);
     } on Object catch (error) {

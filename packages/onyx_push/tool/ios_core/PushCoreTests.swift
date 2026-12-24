@@ -1,0 +1,117 @@
+import Foundation
+import XCTest
+
+@testable import PushCore
+
+private final class MemoryVault: PushVault {
+  var items: [String: Data] = [:]
+  func read(_ name: String) -> Data? { items[name] }
+  func write(_ name: String, _ value: Data) { items[name] = value }
+  func remove(_ name: String) { items[name] = nil }
+  func names() -> [String] { Array(items.keys) }
+}
+
+/// L'exemple de la RFC 8291, annexe A : celui de `server/webpush`.
+private let rfcKeys = PushKeys(
+  privateKey: Data(base64URL: "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94")!,
+  auth: Data(base64URL: "BTBZMqHH6r4Tts7J_aSIgg")!)
+private let rfcMessage = Data(
+  base64URL: "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27ml"
+    + "mlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPT"
+    + "pK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")!
+
+final class PushCoreTests: XCTestCase {
+  private let vault = MemoryVault()
+  private lazy var store = PushStore(vault: vault)
+
+  func testOpensTheMessageOfTheStandard() throws {
+    XCTAssertEqual(
+      String(decoding: try rfcKeys.open(rfcMessage), as: UTF8.self),
+      "When I grow up, I want to be a watermelon")
+    XCTAssertEqual(
+      try rfcKeys.publicKey().base64URL,
+      "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4")
+  }
+
+  func testRefusesAnythingElseWithoutCrashing() {
+    XCTAssertThrowsError(try PushKeys.random().open(rfcMessage))
+    var touched = rfcMessage
+    touched[touched.count - 1] ^= 1
+    XCTAssertThrowsError(try rfcKeys.open(touched))
+    for length in 0..<rfcMessage.count {
+      XCTAssertThrowsError(try rfcKeys.open(rfcMessage.prefix(length)))
+    }
+  }
+
+  func testKeysAreNewAndUsable() throws {
+    let keys = PushKeys.random()
+    XCTAssertNotEqual(keys, .random())
+    XCTAssertEqual(keys.auth.count, 16)
+    XCTAssertEqual(try keys.publicKey().count, 65)
+  }
+
+  func testAnAccountKeepsItsKeysUntilItsServerChanges() throws {
+    let first = try store.configure(id: "a", vapid: "v1", kinds: ["x"], bodyPattern: nil)
+    XCTAssertEqual(Data(base64URL: first.subscription)?.count, 16)
+    let again = try store.configure(id: "a", vapid: "v1", kinds: ["y"], bodyPattern: "{0} !")
+    XCTAssertEqual(again.keys, first.keys)
+    XCTAssertEqual(again.subscription, first.subscription)
+    XCTAssertEqual(try store.accounts(), [again])
+    let moved = try store.configure(id: "a", vapid: "v2", kinds: ["y"], bodyPattern: nil)
+    XCTAssertNotEqual(moved.keys, first.keys)
+    XCTAssertNotEqual(moved.subscription, first.subscription)
+    XCTAssertEqual(try store.accounts(), [moved])
+    try store.remove("a")
+    XCTAssertEqual(try store.accounts(), [])
+  }
+
+  func testAnUnreadableAccountIsSkipped() throws {
+    vault.items["account:cassé"] = Data("non".utf8)
+    let good = try store.configure(id: "a", vapid: "v", kinds: [], bodyPattern: nil)
+    XCTAssertEqual(try store.accounts(), [good])
+  }
+
+  func testAnnouncedRequestsAreRememberedPerAccount() throws {
+    for id in 1...250 { try store.rememberAnnounced(account: "a|b", request: id) }
+    try store.rememberAnnounced(account: "a", request: 7)
+    try store.rememberAnnounced(account: "a", request: 7)
+    XCTAssertEqual(try store.announced(account: "a"), [7])
+    let kept = try store.announced(account: "a|b")
+    XCTAssertEqual(kept.last, 250)
+    XCTAssertEqual(kept.count, 199)
+  }
+
+  /// Les champs du relais autour d'un message que `server/webpush` a chiffré.
+  private func announcement(kinds: Set<String>, pattern: String?) throws -> PushAnnouncement? {
+    let sealed = try JSONDecoder().decode(
+      Sealed.self, from: Data(contentsOf: URL(fileURLWithPath: "sealed.json")))
+    let account = PushAccount(
+      id: "home", subscription: "s1", vapid: "v", keys: rfcKeys, kinds: kinds, bodyPattern: pattern)
+    vault.items["account:home"] = try JSONEncoder().encode(account)
+    let fields: [AnyHashable: Any] = ["s": "s1", "m": sealed.message]
+    XCTAssertTrue(PushAnnouncement.isPush(fields))
+    return try PushAnnouncement.read(fields, store: store)
+  }
+  private struct Sealed: Decodable { let message: String }
+
+  func testReadsWhatTheServerSends() throws {
+    let shown = try announcement(kinds: ["new_request"], pattern: "{0} — sur Chez Paul")
+    XCTAssertEqual(shown?.title, "Nouvelle demande de Léa")
+    XCTAssertEqual(shown?.body, "Dune · Film — sur Chez Paul")
+    XCTAssertEqual(shown?.posterURL?.absoluteString, "https://image.tmdb.org/t/p/w342/dune.jpg")
+    XCTAssertEqual(shown?.quiet, false)
+    XCTAssertEqual(try store.announced(account: "home"), [12])
+  }
+
+  func testAKindTurnedOffIsQuiet() throws {
+    let shown = try announcement(kinds: ["request_update"], pattern: nil)
+    XCTAssertEqual(shown?.body, "Dune · Film")
+    XCTAssertEqual(shown?.quiet, true)
+  }
+
+  func testAnUnknownSubscriptionIsNotRead() throws {
+    XCTAssertNil(try PushAnnouncement.read(["s": "autre", "m": "AAAA"], store: store))
+    XCTAssertNil(try PushAnnouncement.read([:], store: store))
+    XCTAssertFalse(PushAnnouncement.isPush(["NotificationId": 3]))
+  }
+}

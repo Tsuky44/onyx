@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('does not receive, store, share or sell'),
+      find.textContaining('does not store, share or sell'),
       findsOneWidget,
     );
     expect(

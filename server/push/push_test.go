@@ -68,9 +68,15 @@ func TestOnlyKnownPushServicesAreCalled(t *testing.T) {
 	for _, endpoint := range []string{
 		"https://192.168.1.10/admin", "https://localhost/x", "https://fcm.googleapis.com.evil.test/x",
 		"https://fcm.googleapis.com:8443/x", "https://evil.test/fcm.googleapis.com",
+		"https://tsuky.ovh/x",
 	} {
 		if err := Save(db, device("a", 1, endpoint, KindNewRequest)); !errors.Is(err, ErrForeignHost) {
 			t.Errorf("%s : %v, want ErrForeignHost", endpoint, err)
+		}
+	}
+	for _, endpoint := range []string{"https://fcm.googleapis.com/x", "https://" + RelayHost + "/v1/push/x"} {
+		if err := Save(db, device("a", 1, endpoint, KindNewRequest)); err != nil {
+			t.Errorf("%s : %v", endpoint, err)
 		}
 	}
 }

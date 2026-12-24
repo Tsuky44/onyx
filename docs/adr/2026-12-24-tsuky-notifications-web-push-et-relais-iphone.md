@@ -1,11 +1,11 @@
 # ADR 2026-12-24 (tsuky) : notifications instantanées en Web Push, avec un relais pour l'iPhone seulement
 
-- **Statut :** accepté et codé pour le serveur et Android (demandes seulement), essayé sur
-  émulateur, pas encore sur un vrai téléphone. Le relais et l'iPhone restent proposés, non essayés.
+- **Statut :** accepté. Serveur et Android en service (demandes seulement). Relais et iPhone codés ;
+  la partie iPhone n'a encore tourné sur aucun appareil.
 - **Date :** 2026-12-24
 - **Portée :** le serveur (`webpush/`, `push/`, `handlers/push*.go`), l'app Android
-  (`packages/onyx_push`, `app/lib/services/push/`), plus tard l'app iPhone/iPad (avec une extension
-  de notification) et un petit service, `relay/`. Téléviseurs, ordinateurs et web ne sont pas
+  et iPhone/iPad (`packages/onyx_push`, `app/lib/services/push/`, l'extension
+  `app/ios/NotificationService`) et un petit service, `relay/`. Téléviseurs, ordinateurs et web ne sont pas
   concernés.
 - **Remplace :** [ADR 2026-11-25](2026-11-25-tsuky-notifications-instantanees-par-un-relais-aveugle.md),
   dont il garde les évènements poussés (§5) et le repli sur le sondage, et change le transport.
@@ -58,11 +58,19 @@ iPhone  :  serveur Onyx ──Web Push chiffré──▶ relais ──▶ Apple 
   avoir. Il n'a donc pas de base de données.
 - À chaque envoi, il vérifie la signature VAPID contre la clé scellée. Une adresse volée ne sert à
   rien à un autre serveur.
-- Il limite le débit par adresse et répond `410` quand Apple dit que l'appareil n'existe plus.
+- Il limite le débit (30 par minute et par appareil) et répond `410` quand Apple dit que l'appareil
+  n'existe plus.
 - Il voit l'adresse IP du serveur, l'heure et la taille des envois. L'administrateur en est informé
   dans ses réglages et peut couper les notifications instantanées.
-- Un binaire Go en image Docker, ou un Worker Cloudflare (voir « Questions ouvertes »). APNs est
-  gratuit.
+- **C'est un Worker Cloudflare, à `push.tsuky.ovh`, et rien d'autre** : pas d'image Docker, pas de
+  copie chez un administrateur. Seul l'éditeur a la clé APNs. L'offre gratuite donne 100 000 requêtes
+  par jour ; au-delà, Cloudflare refuse jusqu'à minuit UTC sans rien facturer, et le sondage prend le
+  relais.
+- Il garde une seule valeur, dans Workers KV : le jeton signé qui l'identifie auprès d'Apple. Apple
+  refuse qu'on en refasse un à chaque envoi.
+- Ses deux secrets (clé APNs, clé de scellement) sont posés chez Cloudflare, qui ne
+  les montre plus ensuite. Changer la clé de scellement oblige chaque iPhone à se réabonner, ce que
+  l'app fait à son ouverture suivante.
 
 ### 3. Serveur
 
@@ -95,8 +103,14 @@ iPhone  :  serveur Onyx ──Web Push chiffré──▶ relais ──▶ Apple 
   derniers.
 - Un distributeur UnifiedPush installé à côté (ntfy) n'est pas utilisé : le serveur n'accepterait pas
   son adresse.
-- **iPhone/iPad (Fytroz) :** droit `aps-environment`, et une extension de notification en Swift qui
-  déchiffre avec CryptoKit avant l'affichage.
+- **iPhone/iPad :** le même module abonne l'appareil. L'extension `NotificationService`, qu'iOS lance
+  même app fermée, déchiffre avec CryptoKit et écrit le vrai texte à la place du texte neutre du
+  relais.
+- L'app et l'extension partagent les clés par un groupe de trousseau à part. Les sessions restent
+  dans celui de l'app, que l'extension n'ouvre pas. Pas d'App Group : il n'y a que ça à partager.
+- Les fichiers communs sont compilés deux fois, dans le module et dans l'extension : une extension ne
+  peut pas lier un module qui dépend de Flutter. `packages/onyx_push/tool/test_ios_core.sh` les teste
+  sans Mac, sur un message chiffré par le code du serveur.
 
 ### 5. Le sondage reste le filet
 
@@ -139,8 +153,25 @@ Essai de bout en bout le même jour : le vrai serveur, un faux MediaHub, l'app e
 
 Non essayé : un vrai téléphone, un build release, deux serveurs à la fois dans Onyx.
 
+## Essai du relais (2026-12-24)
+
+Un Worker déployé chez Cloudflare, appelé de l'extérieur, joint `api.push.apple.com` et
+`api.sandbox.push.apple.com` : `403 MissingProviderToken`, la réponse normale d'Apple à qui n'a pas de
+clé. La liaison en HTTP/2 qu'exige Apple marche donc, malgré un échec signalé le 2026-12-01 dans
+l'issue 4841 de workerd. Cloudflare ne la documente toujours pas : si elle cassait, le sondage reste.
+
+Le relais est en ligne le même jour à `push.tsuky.ovh`. Avec un faux jeton : abonnement accepté, envoi
+d'un autre serveur refusé (`403`), signature faite pour une autre adresse refusée (`401`), adresse
+modifiée inconnue (`404`), message trop long refusé (`413`). Sans clé APNs,
+un envoi valable reçoit `503`, que les serveurs réessaient sans désabonner personne. La clé posée,
+Apple répond en test comme en production que le faux appareil est inconnu (`410`) : elle est acceptée.
+
 ## Limites à connaître
 
+- **iOS ne laisse pas l'app cacher un message reçu.** Une annonce coupée dans l'app alors que le
+  serveur est injoignable s'affiche encore, sans son ni bandeau, jusqu'à la prochaine
+  synchronisation.
+- **Un serveur antérieur à cette version refuse l'adresse du relais.** Son iPhone garde le sondage.
 - **L'IPA de sideloading n'aura pas le direct.** Sideloadly et AltStore la resignent avec le compte
   de l'utilisateur, et un compte Apple gratuit n'a pas droit au push. Seules les versions TestFlight
   et App Store l'auront.
@@ -160,6 +191,8 @@ Non essayé : un vrai téléphone, un build release, deux serveurs à la fois da
 
 - **Relais pour les deux plateformes** (Home Assistant, ADR de novembre) : fait dépendre Android d'un
   service central sans nécessité.
+- **Relais sur Google Cloud Run ou chez Tsuky** : le premier demande un compte de facturation, le
+  second couperait tous les iPhone à chaque panne chez lui.
 - **Clés Firebase ou APNs chez chaque administrateur** : ce sont celles de l'éditeur de l'app.
 - **Connexion permanente app fermée** : interdite par iOS, notification fixe et batterie sur Android.
 - **OneSignal, Pushover, ntfy.sh** : un tiers de plus, avec ses tarifs et ses limites.
@@ -168,21 +201,10 @@ Non essayé : un vrai téléphone, un build release, deux serveurs à la fois da
 
 1. **Essai Android :** fait sur émulateur. Reste à le voir sur un vrai téléphone, avec la phase 2.
 2. **Serveur et Android :** fait pour les évènements de demande.
-3. **Relais et iPhone (Fytroz pour l'app).** L'archive TestFlight est produite sans signature :
-   vérifier que le droit de push survit à `scripts/ci/testflight-upload.sh`.
+3. **Relais et iPhone :** codés. L'archive TestFlight est produite sans signature et perdait ses
+   droits : `scripts/ci/embed-ios-entitlements.sh` les y inscrit avant l'envoi. À vérifier sur un vrai
+   iPhone, par TestFlight.
 4. **Les autres évènements** de l'ADR de novembre (§5), nouveaux épisodes compris.
-
-## Questions ouvertes
-
-1. **Hébergement du relais.** Il doit rester en ligne pour tous les iPhone, sur un sous-domaine à
-   nous pour pouvoir le déplacer sans toucher aux apps. Sans état, il tient dans une offre gratuite :
-   - *Cloudflare Workers* : 100 000 requêtes par jour, 10 ms de calcul par requête. À écrire en
-     TypeScript et non en Go. APNs exige HTTP/2 : des développeurs disent que ça marche une fois
-     déployé, Cloudflare ne le documente pas. C'est à essayer en premier.
-   - *Google Cloud Run* : 2 millions de requêtes par mois, avec l'image Docker en Go, mais il faut un
-     compte de facturation.
-   - *Le serveur de Tsuky* : gratuit, mais une coupure chez lui touche tous les iPhone.
-2. **Qui crée la clé APNs (`.p8`)** dans le compte Apple Developer du projet.
 
 ## Sources
 

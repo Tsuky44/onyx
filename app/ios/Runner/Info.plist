@@ -92,6 +92,10 @@
 	<array>
 		<string>com.tsuky.onyx.new-episodes</string>
 	</array>
+	<key>OnyxPushRelay</key>
+	<string>https://push.tsuky.ovh</string>
+	<key>OnyxPushKeychainGroup</key>
+	<string>$(DEVELOPMENT_TEAM).com.tsuky.onyx.push</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

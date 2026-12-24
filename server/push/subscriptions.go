@@ -32,10 +32,15 @@ var kinds = []Kind{KindNewRequest, KindRequestUpdate}
 // ErrForeignHost : l'adresse n'est pas celle d'un service de push connu.
 var ErrForeignHost = errors.New("push: endpoint host not allowed")
 
+// RelayHost est le relais du projet, qui remet les messages à Apple : lui seul
+// a la clé de l'app iPhone (dossier relay/). La même adresse est dans
+// l'Info.plist de l'app iOS.
+const RelayHost = "push.tsuky.ovh"
+
 // allowedHosts : les seules machines que le serveur appelle. L'adresse vient
 // d'un compte quelconque : sans cette liste, il ferait poster le serveur sur
-// n'importe quel hôte du réseau local. Le relais de l'iPhone s'y ajoutera.
-var allowedHosts = []string{"fcm.googleapis.com"}
+// n'importe quel hôte du réseau local.
+var allowedHosts = []string{"fcm.googleapis.com", RelayHost}
 
 // Subscription est un appareil abonné, au nom de la session qui l'a déclaré.
 type Subscription struct {

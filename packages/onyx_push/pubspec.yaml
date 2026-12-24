@@ -1,8 +1,8 @@
 name: onyx_push
 description: >-
-  Les notifications instantanées d'Onyx sur Android : l'abonnement auprès des
-  services Google avec la clé de chaque serveur, et l'affichage du message
-  sans démarrer Flutter. Voir l'ADR 2026-12-24.
+  Les notifications instantanées d'Onyx : l'abonnement pour la clé de chaque
+  serveur, auprès des services Google ou du relais vers Apple, et la lecture
+  du message sans démarrer Flutter. Voir l'ADR 2026-12-24.
 version: 0.1.0
 publish_to: none
 
@@ -17,10 +17,11 @@ dependencies:
 dev_dependencies:
   flutter_lints: ^6.0.0
 
-# Android seul. L'iPhone passera par un relais et une extension en Swift.
 flutter:
   plugin:
     platforms:
       android:
         package: com.projectplayer.onyx_push
+        pluginClass: OnyxPushPlugin
+      ios:
         pluginClass: OnyxPushPlugin

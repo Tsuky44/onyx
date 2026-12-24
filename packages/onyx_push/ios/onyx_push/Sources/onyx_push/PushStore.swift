@@ -1,0 +1,114 @@
+import Foundation
+
+/// Un compte abonné, tel que l'app l'a réglé.
+struct PushAccount: Codable, Equatable {
+  let id: String
+  /// Ce qu'Apple voit à la place du compte : 16 octets au hasard, en base64url.
+  let subscription: String
+  /// La clé publique du serveur pour laquelle l'abonnement vaut.
+  let vapid: String
+  let keys: PushKeys
+  var kinds: Set<String>
+  /// « {0} — sur Chez Paul », ou nil quand l'appareil n'a qu'un serveur.
+  var bodyPattern: String?
+}
+
+/// Où ranger les abonnements. Le trousseau sur l'appareil, la mémoire dans les
+/// tests.
+protocol PushVault {
+  func read(_ name: String) throws -> Data?
+  func write(_ name: String, _ value: Data) throws
+  func remove(_ name: String) throws
+  func names() throws -> [String]
+}
+
+/// Ce que l'app et son extension partagent : l'app abonne, l'extension ouvre
+/// les messages, dans un autre processus et souvent app fermée.
+final class PushStore {
+  private let vault: PushVault
+  private static let lock = NSLock()
+  private static let accountPrefix = "account:"
+  private static let announcedName = "announced"
+  private static let maxAnnounced = 200
+
+  init(vault: PushVault) {
+    self.vault = vault
+  }
+
+  func accounts() throws -> [PushAccount] {
+    try Self.lock.withLock { try readAccounts() }
+  }
+
+  func account(subscription: String) throws -> PushAccount? {
+    try accounts().first { $0.subscription == subscription }
+  }
+
+  /// Écrit les réglages d'un compte. Ses clés restent, sauf si celle du serveur
+  /// a changé : des messages en route se liraient encore.
+  func configure(id: String, vapid: String, kinds: Set<String>, bodyPattern: String?) throws
+    -> PushAccount
+  {
+    try Self.lock.withLock {
+      let known = try readAccounts().first { $0.id == id && $0.vapid == vapid }
+      let account = PushAccount(
+        id: id,
+        subscription: known?.subscription ?? Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }).base64URL,
+        vapid: vapid,
+        keys: known?.keys ?? .random(),
+        kinds: kinds,
+        bodyPattern: bodyPattern)
+      if account != known { try write(account) }
+      return account
+    }
+  }
+
+  /// Vaut tout de suite, serveur joignable ou non.
+  func setKinds(_ kinds: Set<String>) throws {
+    try Self.lock.withLock {
+      for var account in try readAccounts() where account.kinds != kinds {
+        account.kinds = kinds
+        try write(account)
+      }
+    }
+  }
+
+  func remove(_ id: String) throws {
+    try Self.lock.withLock { try vault.remove(Self.accountPrefix + id) }
+  }
+
+  /// Retient une demande annoncée, pour que l'app ne la redise pas en relevant
+  /// le flux.
+  func rememberAnnounced(account: String, request: Int) throws {
+    try Self.lock.withLock {
+      let entry = "\(account)|\(request)"
+      let kept = try readAnnounced().filter { $0 != entry }.suffix(Self.maxAnnounced - 1) + [entry]
+      try vault.write(Self.announcedName, JSONEncoder().encode(Array(kept)))
+    }
+  }
+
+  func announced(account: String) throws -> [Int] {
+    try Self.lock.withLock {
+      try readAnnounced().compactMap { entry in
+        guard let bar = entry.lastIndex(of: "|"), entry[..<bar] == account else { return nil }
+        return Int(entry[entry.index(after: bar)...])
+      }
+    }
+  }
+
+  private func readAccounts() throws -> [PushAccount] {
+    try vault.names().filter { $0.hasPrefix(Self.accountPrefix) }.compactMap { name in
+      // Illisible : l'app réabonne le compte à son prochain lancement.
+      try vault.read(name).flatMap { try? JSONDecoder().decode(PushAccount.self, from: $0) }
+    }
+  }
+
+  private func write(_ account: PushAccount) throws {
+    try vault.write(Self.accountPrefix + account.id, JSONEncoder().encode(account))
+  }
+
+  private func readAnnounced() throws -> [String] {
+    // Liste perdue : au pire, une demande est annoncée deux fois.
+    try vault.read(Self.announcedName).flatMap { try? JSONDecoder().decode([String].self, from: $0) }
+      ?? []
+  }
+}

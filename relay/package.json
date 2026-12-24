@@ -1,0 +1,16 @@
+{
+  "name": "onyx-push-relay",
+  "private": true,
+  "type": "module",
+  "description": "Le relais des notifications instantanées d'Onyx vers l'iPhone. Voir README.md.",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.0.0",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.0.0"
+  }
+}

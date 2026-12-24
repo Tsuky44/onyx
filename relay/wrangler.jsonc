@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "onyx-push-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // L'adresse que l'app et les serveurs connaissent. Pas de workers.dev : une
+  // adresse scellée ne vaut que pour l'origine qui l'a donnée.
+  "routes": [{ "pattern": "push.tsuky.ovh", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "APNS_TEAM_ID": "J399YTMT5R",
+    "APNS_KEY_ID": "LYF8ZPH9CR",
+    "APNS_TOPIC": "com.tsuky.onyx"
+  },
+  // À poser avec `wrangler secret put` : APNS_KEY, SEAL_KEY.
+  "kv_namespaces": [{ "binding": "TOKENS", "id": "1da54806ebfc4db386dd4dcd8535031e" }],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // Ni adresse IP ni adresse d'envoi dans des journaux gardés par Cloudflare.
+  // `wrangler tail` montre les erreurs en direct.
+  "observability": { "enabled": false }
+}

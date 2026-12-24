@@ -1,15 +1,15 @@
 Politique de confidentialité d'Onyx
 
-Dernière mise à jour : 21 octobre 2026
+Dernière mise à jour : 24 décembre 2026
 
 Qui sommes-nous
 Onyx est une application éditée par Tsuky, développeur indépendant. Pour toute question sur cette politique ou sur vos données, écrivez à tsuky.4400@gmail.com.
 
 En bref
-Onyx est le lecteur d'une médiathèque hébergée sur un serveur que vous installez et administrez vous-même, ou que quelqu'un de votre entourage administre. L'éditeur n'exploite aucun serveur central : il ne reçoit, ne stocke, ne partage et ne vend aucune donnée vous concernant. L'app ne contient ni publicité, ni outil de mesure d'audience, ni traceur, ni outil de rapport de plantage.
+Onyx est le lecteur d'une médiathèque hébergée sur un serveur que vous installez et administrez vous-même, ou que quelqu'un de votre entourage administre. L'éditeur ne stocke, ne partage et ne vend aucune donnée vous concernant. Il n'exploite qu'un seul service, pour l'iPhone et l'iPad : un relais qui fait suivre les notifications instantanées, sans pouvoir les lire et sans rien en garder (voir « Notifications »). L'app ne contient ni publicité, ni outil de mesure d'audience, ni traceur, ni outil de rapport de plantage.
 
 Qui est responsable de vos données
-Vos données ne sont envoyées qu'au serveur Onyx auquel vous vous connectez. Son administrateur, et non l'éditeur, est le responsable de leur traitement au sens du Règlement général sur la protection des données (RGPD). L'éditeur fournit le logiciel, mais n'a aucun accès aux serveurs ni aux données qu'ils contiennent.
+Vos données ne sont envoyées qu'au serveur Onyx auquel vous vous connectez, à l'exception de ce que décrivent les parties « Services tiers » et « Notifications ». Son administrateur, et non l'éditeur, est le responsable de leur traitement au sens du Règlement général sur la protection des données (RGPD). L'éditeur fournit le logiciel, mais n'a aucun accès aux serveurs ni aux données qu'ils contiennent.
 
 Données traitées par le serveur auquel vous vous connectez
 Compte : nom d'utilisateur et mot de passe. Le mot de passe n'est envoyé qu'au moment de la connexion ; le serveur n'en conserve qu'une empreinte chiffrée.
@@ -27,12 +27,17 @@ Services reliés par l'administrateur, par exemple un gestionnaire de demandes o
 Magasin d'applications : Google Play ou l'App Store traitent vos données d'installation et d'achat selon leurs propres politiques. L'éditeur n'en reçoit que des statistiques anonymes et agrégées.
 
 Notifications
-Si vous activez les alertes de nouveaux épisodes, l'app interroge de temps en temps vos propres serveurs depuis votre appareil et affiche une notification locale. Aucun service de notification de l'éditeur n'intervient.
+Nouveaux épisodes et demandes : si vous autorisez les notifications, l'app interroge de temps en temps vos propres serveurs depuis votre appareil et affiche une notification locale.
+Notifications instantanées : les demandes de médias peuvent aussi s'annoncer tout de suite. Votre serveur chiffre alors le message pour votre appareil, qui est seul à pouvoir le lire, et le confie au service de notification du système.
+Sur Android, il l'envoie directement à Google (Firebase Cloud Messaging), qui voit un identifiant de l'appareil propre à l'app, l'adresse IP du serveur, l'heure et la taille du message.
+Sur iPhone et iPad, il l'envoie au relais de l'éditeur, hébergé par Cloudflare, qui le remet à Apple. Quand l'appareil s'abonne, le relais reçoit son jeton de notification Apple et voit son adresse IP. À chaque message, il voit l'adresse IP du serveur, l'heure et la taille. Il ne reçoit ni votre nom, ni l'adresse de votre serveur, ni le texte. Il n'enregistre rien de tout cela : le jeton est scellé dans l'adresse d'envoi, que seul votre serveur conserve.
+L'affiche jointe à une notification est chargée depuis TMDB.
+Google, Apple et Cloudflare peuvent traiter ces données hors de l'Union européenne, selon leurs propres politiques. Vous pouvez couper ces annonces dans les réglages de l'app ou du système ; l'abonnement disparaît quand vous vous déconnectez. L'administrateur peut aussi les couper pour tout son serveur.
 
 Autorisations demandées
 Caméra : uniquement pour scanner le QR code affiché par un téléviseur à appairer. Aucune image n'est enregistrée ni envoyée.
 Réseau local : pour trouver votre serveur sur le réseau de votre maison et lire vos fichiers depuis celui-ci.
-Notifications : uniquement pour les alertes de nouveaux épisodes, si vous les activez.
+Notifications : uniquement pour annoncer les nouveaux épisodes et les demandes de médias, si vous l'acceptez.
 Sélecteur de fichiers : uniquement quand un administrateur choisit un fichier à envoyer à son propre serveur.
 
 Sécurité

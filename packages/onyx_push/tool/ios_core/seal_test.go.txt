@@ -1,0 +1,29 @@
+package webpush
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"os"
+	"testing"
+)
+
+// TestSealForTheBench écrit le message que le banc Swift ouvre, chiffré par le
+// code du serveur pour les clés de la RFC 8291.
+func TestSealForTheBench(t *testing.T) {
+	payload := `{"v":1,"kind":"new_request","id":12,"title":"Nouvelle demande de Léa",` +
+		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg"}`
+	sealed, err := encrypt(Subscription{
+		P256DH: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+		Auth:   "BTBZMqHH6r4Tts7J_aSIgg",
+	}, []byte(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(map[string]string{"message": base64.StdEncoding.EncodeToString(sealed)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(os.Getenv("SEALED"), out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

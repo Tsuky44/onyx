@@ -479,9 +479,10 @@ void main() async {
     unawaited(PushNotifications.start(apiClient));
     void lookForNewEpisodes() {
       if (!authProvider.isAuthenticated) return;
-      unawaited(NewEpisodeAlerts.askPermissionOnce());
+      // Dans cet ordre : sans la permission, l'appareil ne s'abonne pas.
+      unawaited(NewEpisodeAlerts.askPermissionOnce()
+          .then((_) => PushNotifications.refresh()));
       unawaited(NewEpisodeAlerts.checkInForeground(apiClient));
-      unawaited(PushNotifications.refresh());
     }
 
     authProvider.addListener(lookForNewEpisodes);
