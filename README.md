@@ -72,7 +72,7 @@
 Onyx includes an optional **Requests** tab directly inside the app (desktop, mobile, and TV) so invited users can browse trending titles, search for missing movies or shows, and track when they become available — without leaving Onyx. The tab stays hidden unless you connect a request service.
 
 - **Jellyseerr & Overseerr** — Connect your existing **Jellyseerr** (Jellyfin/Emby ecosystem) or **Overseerr** instance with its URL and API key right from the setup wizard or server settings. Onyx automatically maps requests to matching user accounts.
-- **MediaHub *(testing phase)*** — **MediaHub** is a companion media-management and request service built specifically to pair tightly with Onyx, adding live progress tracking and instant import notifications inside the app. MediaHub is currently in **private testing** — if you'd like to try it, [ask for access on the Onyx Discord](https://discord.gg/27e498duuy).
+- **MediaHub** — A companion media-management and request service built specifically to pair tightly with Onyx, adding live progress tracking and instant import notifications inside the app. It is open to everyone: see [its GitHub repository](https://github.com/Tsuky44/mediahub) to install it.
 
 ---
 
