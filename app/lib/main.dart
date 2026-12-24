@@ -30,6 +30,7 @@ import 'services/network_status.dart';
 import 'services/new_episodes/new_episode_alerts.dart';
 import 'services/notices/notices.dart';
 import 'services/notifications/onyx_notifications.dart';
+import 'services/push/push_notifications.dart';
 import 'services/server_reachability.dart';
 import 'providers/auth_provider.dart';
 import 'providers/calendar_provider.dart';
@@ -475,10 +476,12 @@ void main() async {
   if (NewEpisodeAlerts.supported) {
     OnyxNotifications.onOpen = newEpisodeOpener.open;
     unawaited(NewEpisodeAlerts.start());
+    unawaited(PushNotifications.start(apiClient));
     void lookForNewEpisodes() {
       if (!authProvider.isAuthenticated) return;
       unawaited(NewEpisodeAlerts.askPermissionOnce());
       unawaited(NewEpisodeAlerts.checkInForeground(apiClient));
+      unawaited(PushNotifications.refresh());
     }
 
     authProvider.addListener(lookForNewEpisodes);

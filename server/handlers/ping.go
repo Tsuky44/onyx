@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"project-player/server/buildinfo"
+	"project-player/server/config"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -156,6 +157,11 @@ const (
 	// enfant depuis une page, avec son temps d'écran (ADR
 	// 2026-12-18-fytroz-la-page-de-l-enfant).
 	CapabilityChildPage = "child_page"
+	// GET, PUT et DELETE /api/me/push existent : le serveur envoie des
+	// notifications instantanées (ADR
+	// 2026-12-24-tsuky-notifications-web-push-et-relais-iphone). Absente quand
+	// PUSH_NOTIFICATIONS les coupe.
+	CapabilityPush = "push"
 )
 
 type pingResponse struct {
@@ -169,7 +175,7 @@ type pingResponse struct {
 }
 
 func pingPayload() pingResponse {
-	return pingResponse{
+	ping := pingResponse{
 		Status:                "ok",
 		Message:               "Project Player Server is running",
 		PlaybackTicketVersion: 1,
@@ -217,6 +223,10 @@ func pingPayload() pingResponse {
 			CapabilityChildPage,
 		},
 	}
+	if config.PushEnabled() {
+		ping.Capabilities = append(ping.Capabilities, CapabilityPush)
+	}
+	return ping
 }
 
 // Ping dit que le serveur répond, quelle version il est et ce qu'il sait

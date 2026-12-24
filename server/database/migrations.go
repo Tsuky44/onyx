@@ -1185,6 +1185,28 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   48,
+		name: "push subscriptions",
+		// Voir l'ADR 2026-12-24-tsuky-notifications-web-push-et-relais-iphone.
+		// Un abonnement est celui d'une session : fermer la session l'emporte.
+		// kinds : les sortes de notification voulues, séparées par des virgules.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS push_subscriptions (
+				session_token TEXT PRIMARY KEY,
+				user_id INTEGER NOT NULL,
+				endpoint TEXT NOT NULL UNIQUE,
+				p256dh TEXT NOT NULL,
+				auth TEXT NOT NULL,
+				language TEXT NOT NULL DEFAULT 'fr',
+				kinds TEXT NOT NULL DEFAULT '',
+				updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (session_token) REFERENCES sessions(token) ON DELETE CASCADE,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

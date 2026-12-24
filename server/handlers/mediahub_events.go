@@ -95,6 +95,12 @@ func applyMediaHubEvent(event mediahub.Event) error {
 			return errors.New("bad request event data")
 		}
 		invalidateMediaHubStatus(data.Request.TMDBID)
+		switch event.Event {
+		case mediahub.EventCreated:
+			newRequestPush.nudge()
+		case mediahub.EventStatusChanged:
+			requestUpdatePush.observe(data)
+		}
 	case mediahub.EventTest:
 		log.Printf("MediaHubEvents: évènement de test reçu (%s)", event.ID)
 	}

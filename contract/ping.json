@@ -43,6 +43,7 @@
     "remote_state",
     "child_profiles",
     "child_guardians",
-    "child_page"
+    "child_page",
+    "push"
   ]
 }

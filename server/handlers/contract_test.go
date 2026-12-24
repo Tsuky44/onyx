@@ -15,6 +15,7 @@ import (
 	"project-player/server/mediahub"
 	"project-player/server/models"
 	"project-player/server/parental"
+	"project-player/server/push"
 	"project-player/server/streaming"
 	"project-player/server/streaming/capacity"
 )
@@ -195,6 +196,13 @@ func TestAPIContract(t *testing.T) {
 	requestProgress.Transfers[0].Import.Step = &importStep
 	requestFeed := filled[mediahub.Feed]()
 	requestFeed.Requests[0].MediaType = "tv"
+	// Le message chiffré d'une notification : l'app le lit sans le serveur.
+	pushMessage := filled[push.Message]()
+	pushMessage.Version = push.MessageVersion
+	pushMessage.Kind = push.KindNewRequest
+	pushMessage.MediaType = "tv"
+	pushKey := filled[pushKeyResponse]()
+	pushKey.Kinds = []push.Kind{push.KindNewRequest, push.KindRequestUpdate}
 	requestAccess := filled[mediahub.Access]()
 	requestAccess.Service = "mediahub"
 	linkTest := filled[mediaHubLinkResult]()
@@ -284,6 +292,8 @@ func TestAPIContract(t *testing.T) {
 		"child_page":            filled[childPage](),
 		"screen_time":           filled[parental.ScreenTime](),
 		"playback_ticket":       filled[playbackTicketResponse](),
+		"push_key":              pushKey,
+		"push_message":          pushMessage,
 	}
 
 	update := os.Getenv("ONYX_UPDATE_CONTRACT") != ""

@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
+import '../../../models/push_offer.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/new_episodes/new_episode_alerts.dart';
+import '../../../services/push/push_notifications.dart';
 import 'settings_ui.dart';
 
-/// Les réglages des notifications : nouveaux épisodes (ADR-0059) et, pour un
-/// administrateur, nouvelles demandes (ADR-0077).
+/// Les réglages des notifications : nouveaux épisodes (ADR-0059), pour un
+/// administrateur nouvelles demandes (ADR-0077), et le sort de ses propres
+/// demandes là où un serveur sait le dire tout de suite (ADR 2026-12-24).
 ///
 /// N'est monté que là où [NewEpisodeAlerts.supported] est vrai : un
 /// interrupteur sans effet sur un téléviseur serait une promesse non tenue.
@@ -33,12 +36,15 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     // Le serveur ne rend le flux des demandes qu'à `manage_settings` : ailleurs
     // l'interrupteur ne commanderait rien.
-    final admin =
-        context.watch<AuthProvider>().currentUser?.permissions.manageSettings ??
-            false;
+    final permissions = context.watch<AuthProvider>().currentUser?.permissions;
+    final admin = permissions?.manageSettings ?? false;
     return ListenableBuilder(
-      listenable: Listenable.merge(
-          [NewEpisodeAlerts.enabled, NewEpisodeAlerts.requestsEnabled]),
+      listenable: Listenable.merge([
+        NewEpisodeAlerts.enabled,
+        NewEpisodeAlerts.requestsEnabled,
+        PushNotifications.myRequestsEnabled,
+        PushNotifications.offered,
+      ]),
       builder: (context, _) => SettingsGroup(
         icon: Icons.notifications_none_rounded,
         title: tr('Notifications'),
@@ -62,6 +68,16 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
               value: NewEpisodeAlerts.requestsEnabled.value,
               onChanged: (value) =>
                   _toggle(context, NewEpisodeAlerts.setRequestsEnabled, value),
+            ),
+          if ((permissions?.requestMedia ?? false) &&
+              PushNotifications.offered.value.contains(PushOffer.requestUpdate))
+            SettingsSwitchTile(
+              title: tr('Mes demandes'),
+              subtitle: tr('Une notification quand votre demande est acceptée, '
+                  'refusée ou disponible.'),
+              value: PushNotifications.myRequestsEnabled.value,
+              onChanged: (value) => _toggle(
+                  context, PushNotifications.setMyRequestsEnabled, value),
             ),
         ],
       ),

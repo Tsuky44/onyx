@@ -1,0 +1,135 @@
+package push
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"sync"
+	"time"
+
+	"project-player/server/webpush"
+)
+
+// Message est ce que l'app reçoit et affiche. Le texte est rédigé par le
+// serveur, dans la langue de l'appareil : il s'affiche sans joindre le
+// serveur, et une app plus ancienne sait montrer une sorte qu'elle ignore.
+// Voir contract/push_message.json.
+type Message struct {
+	Version int  `json:"v"`
+	Kind    Kind `json:"kind"`
+	// ID est celui de la demande dans le flux que l'app relève
+	// (GET /api/requests/feed), pour ne pas l'annoncer deux fois. 0 ailleurs.
+	ID    int    `json:"id"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	// MediaType : "movie" ou "tv", comme les demandes.
+	MediaType  string  `json:"media_type"`
+	TMDBID     int     `json:"tmdb_id"`
+	PosterPath *string `json:"poster_path"`
+}
+
+// MessageVersion change le jour où une app d'avant ne saurait plus lire.
+const MessageVersion = 1
+
+const (
+	// messageLife : au-delà, une demande n'est plus une nouvelle. Le service de
+	// push la garde jusque-là pour un téléphone éteint.
+	messageLife = 24 * time.Hour
+	attempts    = 3
+	workers     = 4
+	queueSize   = 256
+)
+
+// retryDelay espace les essais ; il double à chaque fois.
+var retryDelay = 5 * time.Second
+
+type delivery struct {
+	to      Subscription
+	payload []byte
+	attempt int
+}
+
+// Sender envoie les messages en tâche de fond : celui qui annonce n'attend
+// jamais le service de push.
+type Sender struct {
+	db     func() *sql.DB
+	key    func() (*webpush.Key, error)
+	client *http.Client
+	queue  chan delivery
+}
+
+// NewSender : db et key sont lus à chaque envoi, la base n'étant ouverte
+// qu'après la construction.
+func NewSender(db func() *sql.DB, key func() (*webpush.Key, error), client *http.Client) *Sender {
+	return &Sender{db: db, key: key, client: client, queue: make(chan delivery, queueSize)}
+}
+
+// Send met un message en file pour un appareil.
+func (s *Sender) Send(to Subscription, message Message) {
+	message.Version = MessageVersion
+	payload, err := json.Marshal(message)
+	if err != nil {
+		log.Printf("push: message illisible: %v", err)
+		return
+	}
+	s.enqueue(delivery{to: to, payload: payload, attempt: 1})
+}
+
+func (s *Sender) enqueue(d delivery) {
+	select {
+	case s.queue <- d:
+	default:
+		// Le service de push ne répond plus depuis longtemps. Le relevé
+		// périodique de l'app rattrapera les nouvelles demandes.
+		log.Printf("push: file pleine, notification abandonnée")
+	}
+}
+
+// Run envoie ce qui est en file jusqu'à l'arrêt du serveur.
+func (s *Sender) Run(ctx context.Context) {
+	var group sync.WaitGroup
+	for range workers {
+		group.Go(func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case d := <-s.queue:
+					s.deliver(ctx, d)
+				}
+			}
+		})
+	}
+	group.Wait()
+}
+
+func (s *Sender) deliver(ctx context.Context, d delivery) {
+	key, err := s.key()
+	if err != nil {
+		log.Printf("push: clé du serveur illisible: %v", err)
+		return
+	}
+	err = key.Send(ctx, s.client, d.to.Device, d.payload, messageLife)
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	var refused *webpush.StatusError
+	isStatus := errors.As(err, &refused)
+	switch {
+	// 403 : l'appareil s'est abonné pour une autre clé que celle du serveur
+	// (base restaurée). L'app se réabonne à son prochain lancement.
+	case errors.Is(err, webpush.ErrGone), isStatus && refused.Status == http.StatusForbidden:
+		if err := forget(s.db(), d.to.Device.Endpoint); err != nil {
+			log.Printf("push: abonnement mort non effacé: %v", err)
+		}
+	case isStatus && !refused.Temporary(), d.attempt >= attempts:
+		log.Printf("push: notification abandonnée après %d essai(s): %v", d.attempt, err)
+	default:
+		delay := retryDelay << (d.attempt - 1)
+		d.attempt++
+		time.AfterFunc(delay, func() { s.enqueue(d) })
+	}
+}

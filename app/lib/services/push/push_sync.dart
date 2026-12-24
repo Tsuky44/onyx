@@ -1,0 +1,99 @@
+import 'package:flutter/foundation.dart';
+import 'package:onyx_push/onyx_push.dart';
+
+import '../../l10n/tr.dart';
+import '../../models/push_offer.dart';
+import '../../models/server_account.dart';
+
+/// Ce qu'un passage a donné.
+class PushSyncResult {
+  const PushSyncResult({required this.offered, required this.complete});
+
+  /// Les sortes qu'au moins un serveur de l'appareil peut annoncer.
+  final Set<String> offered;
+
+  /// Faux quand un serveur, ou Google, n'a pas répondu : à refaire.
+  final bool complete;
+}
+
+/// Met les abonnements de l'appareil d'accord avec ses comptes et ses
+/// réglages : un abonnement par compte, pour la clé de son serveur.
+class PushSync {
+  const PushSync({
+    required this.accounts,
+    required this.offer,
+    required this.save,
+    required this.delete,
+    this.bridge = const OnyxPush(),
+  });
+
+  final List<ServerAccount> Function() accounts;
+
+  /// Null quand le serveur n'envoie rien ; lève quand il ne répond pas.
+  final Future<PushOffer?> Function(ServerAccount account) offer;
+  final Future<void> Function(
+    ServerAccount account,
+    PushAddress address,
+    Set<String> kinds,
+  ) save;
+  final Future<void> Function(ServerAccount account) delete;
+  final OnyxPush bridge;
+
+  Future<PushSyncResult> run(Set<String> kinds) async {
+    final current = accounts();
+    final subscribed = await bridge.accounts();
+    for (final id in subscribed.difference({for (final a in current) a.id})) {
+      await bridge.unsubscribe(id);
+    }
+    // Ce qu'on vient de couper se tait tout de suite, même si son serveur est
+    // hors de portée et continue d'envoyer.
+    await bridge.setKinds(kinds);
+
+    final results = await Future.wait(current.map((account) async {
+      try {
+        return (
+          ok: true,
+          offered: await _sync(
+            account,
+            kinds,
+            subscribed: subscribed.contains(account.id),
+            nameServer: current.length > 1,
+          ),
+        );
+      } on Object catch (error) {
+        // Rien n'est défait : l'abonnement d'avant vaut toujours, et le
+        // relevé périodique (ADR-0077) couvre le reste.
+        debugPrint('PushSync: ${account.prettyHost} remis à plus tard '
+            '(${error.runtimeType})');
+        return (ok: false, offered: const <String>{});
+      }
+    }));
+    return PushSyncResult(
+      offered: {for (final result in results) ...result.offered},
+      complete: results.every((result) => result.ok),
+    );
+  }
+
+  Future<Set<String>> _sync(
+    ServerAccount account,
+    Set<String> kinds, {
+    required bool subscribed,
+    required bool nameServer,
+  }) async {
+    final offered = await offer(account);
+    if (offered == null || kinds.isEmpty) {
+      if (offered != null) await delete(account);
+      if (subscribed) await bridge.unsubscribe(account.id);
+      return offered?.kinds ?? const {};
+    }
+    final address = await bridge.subscribe(
+      account: account.id,
+      vapid: offered.publicKey,
+      kinds: kinds,
+      bodyPattern:
+          nameServer ? tr('{0} — sur {1}', ['{0}', account.displayName]) : null,
+    );
+    await save(account, address, kinds);
+    return offered.kinds;
+  }
+}

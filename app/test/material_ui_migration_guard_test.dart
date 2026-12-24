@@ -38,6 +38,7 @@ const Map<String, String> _otherIgnores = {
 const List<String> _forks = [
   '../packages/media_kit_video/lib',
   '../packages/onyx_background_downloads/lib',
+  '../packages/onyx_push/lib',
   '../packages/onyx_mpv_macos/lib',
   '../packages/onyx_player_android/lib',
   '../packages/onyx_player_apple/lib',

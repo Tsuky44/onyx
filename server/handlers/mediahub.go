@@ -103,6 +103,7 @@ func MediaHubRequest(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 		writeMediaHubFailure(w, "MediaHubRequest", &mediahub.StatusError{Status: status, Body: answer})
 		return
 	}
+	newRequestPush.nudge()
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(answer)

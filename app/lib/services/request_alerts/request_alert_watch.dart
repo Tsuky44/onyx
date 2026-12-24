@@ -89,6 +89,7 @@ class RequestAlertWatch {
   RequestAlertWatch({
     required this.accounts,
     required this.fetch,
+    this.alreadyAnnounced,
     this.ledger = const RequestFeedLedger(),
     this.timeout = const Duration(seconds: 20),
   });
@@ -100,6 +101,10 @@ class RequestAlertWatch {
   /// Lève quand le serveur ne répond pas.
   final Future<RequestFeed?> Function(ServerAccount account, int? after) fetch;
   final RequestFeedLedger ledger;
+
+  /// Les demandes d'un compte que son serveur a déjà annoncées par une
+  /// notification instantanée.
+  final Future<Set<int>> Function(String accountId)? alreadyAnnounced;
 
   /// La même borne que [NewEpisodeWatch] : iOS n'accorde qu'une trentaine de
   /// secondes à la tâche de fond.
@@ -139,11 +144,14 @@ class RequestAlertWatch {
       // Sans curseur, OnyxHub ne rend rien ; la garde tient même si un
       // serveur se mettait à rendre l'historique.
       if (cursors.containsKey(account.id)) {
-        alerts.addAll(feed.requests.map((entry) => NewRequestAlert(
-              accountId: account.id,
-              serverName: account.displayName,
-              entry: entry,
-            )));
+        final known = await alreadyAnnounced?.call(account.id) ?? const <int>{};
+        alerts.addAll(feed.requests
+            .where((entry) => !known.contains(entry.id))
+            .map((entry) => NewRequestAlert(
+                  accountId: account.id,
+                  serverName: account.displayName,
+                  entry: entry,
+                )));
       }
       cursors[account.id] = feed.cursor;
     }

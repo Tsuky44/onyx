@@ -97,6 +97,7 @@ func main() {
 	go safego.Forever("handlers.RunPlaybackActivity", func() { handlers.RunPlaybackActivity(playbackContext) })
 	go safego.Forever("handlers.RunWatchParties", func() { handlers.RunWatchParties(playbackContext) })
 	go safego.Forever("handlers.RunRemoteControl", func() { handlers.RunRemoteControl(playbackContext) })
+	go safego.Forever("handlers.RunPush", func() { handlers.RunPush(playbackContext) })
 	// Les genres des titres, lus après le scan pour « Mes stats ».
 	go safego.Forever("indexer.RunGenreFiller", func() { indexer.RunGenreFiller(playbackContext) })
 	// Leur âge conseillé, pour les profils enfants. Lu même quand il n'y en a
@@ -298,6 +299,10 @@ func main() {
 	// compte se lit avec n'importe quelle session du serveur — une séance
 	// commune ou « Qui regarde ? » affichent celle des autres —, jamais sans.
 	router.PUT("/api/me/avatar", handlers.RequireAuth(handlers.SetMyAvatar))
+	// Les notifications de l'appareil : chaque session n'abonne qu'elle-même.
+	router.GET("/api/me/push", handlers.RequireAuth(handlers.GetPushKey))
+	router.PUT("/api/me/push", handlers.RequireAuth(handlers.SavePushSubscription))
+	router.DELETE("/api/me/push", handlers.RequireAuth(handlers.DeletePushSubscription))
 	router.POST("/api/me/avatar/photo", handlers.RequireAuth(handlers.UploadMyAvatarPhoto))
 	router.GET("/api/users/:id/avatar", handlers.RequireAuth(handlers.GetUserAvatar))
 	// Son nom et le code de son profil (ADR 2026-12-02-tsuky-mon-compte-et-

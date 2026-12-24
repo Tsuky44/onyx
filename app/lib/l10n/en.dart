@@ -1200,6 +1200,10 @@ const Map<String, String> kEnglish = <String, String>{
       'An account on your server has just requested a movie or a series.',
   'Une notification quand un compte demande un film ou une série, avec son nom et les saisons voulues. Réservé aux administrateurs.':
       'A notification when an account requests a movie or a series, with its name and the seasons wanted. For administrators only.',
+  'Une notification quand votre demande est acceptée, refusée ou disponible.':
+      'A notification when your request is approved, declined or available.',
+  'Votre demande est acceptée, refusée ou disponible.':
+      'Your request is approved, declined or available.',
   'Néerlandais': 'Dutch',
   'Obligatoire pour ce compte sur ce serveur.':
       'Required for this account on this server.',

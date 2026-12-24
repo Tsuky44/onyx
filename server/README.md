@@ -236,6 +236,18 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "mediaType", "tmdbId", "title", "posterPath", "seasons", "requester", "requestedAt" }] }`. Les
   saisons d'une série demandées d'un geste font une entrée. Sans `after`, `requests` est vide et
   `cursor` pointe sur la dernière demande. Sert à la notification « Nouvelle demande » de l'app.
+* Notifications instantanées (`RequireAuth`, capacité `push`, ADR 2026-12-24) — l'appareil s'abonne
+  auprès de Google avec la clé du serveur, puis lui confie l'adresse obtenue. L'abonnement est celui de
+  la session et disparaît avec elle.
+  * `GET /api/me/push` — `{ "public_key", "kinds": ["new_request", "request_update"] }`. `kinds` : ce
+    que ce serveur peut annoncer avec son compagnon (`request_update` : MediaHub seulement).
+  * `PUT /api/me/push` — `{ "endpoint", "p256dh", "auth", "language": "fr"|"en", "kinds": [...] }` →
+    `204`. `400` quand l'adresse n'est pas celle de `fcm.googleapis.com`.
+  * `DELETE /api/me/push` → `204`.
+  * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur. Le
+    message chiffré est décrit par `contract/push_message.json`.
+  * **Configuration :** `PUSH_NOTIFICATIONS` (`on` par défaut). `off` retire la capacité, et les routes
+    `GET` et `PUT` répondent `501`.
 * `GET /api/library/tmdb-index` (`RequireAuth`, ADR-0073) — `{ "movies": { "<tmdb>": id },
   "shows": { "<tmdb>": id } }`, la plus ancienne fiche de chaque titre. L'app web ouvre une fiche
   depuis `?movie=ID` ou `?show=ID`. Capacité `library_tmdb_index`.

@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "kind": "new_request",
+  "id": 2,
+  "title": "title-value",
+  "body": "body-value",
+  "media_type": "tv",
+  "tmdb_id": 3,
+  "poster_path": "poster_path-value"
+}

@@ -22,7 +22,11 @@ abstract final class OnyxNotifications {
   /// attache les réglages que l'utilisateur a faits (son, silence), et en
   /// changer les remettrait à zéro.
   static const String _episodesChannelId = 'new_episodes';
-  static const String _requestsChannelId = 'new_requests';
+  static const String requestsChannelId = 'new_requests';
+
+  /// Le sort des demandes du compte. Seul le module natif des notifications
+  /// instantanées y affiche (PushNotifier.kt).
+  static const String myRequestsChannelId = 'my_requests';
 
   /// L'icône de la barre d'état, `res/drawable/ic_stat_onyx.xml`. Android n'en
   /// garde que la silhouette : l'icône de l'app y deviendrait un carré blanc.
@@ -144,7 +148,7 @@ abstract final class OnyxNotifications {
                 summaryText: body,
                 hideExpandedLargeIcon: true,
               ),
-        _requestsChannelId,
+        requestsChannelId,
         tr('Nouvelles demandes'),
         channelDescription:
             tr('Un compte de votre serveur vient de demander un film ou une '

@@ -781,6 +781,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  onyx_push:
+    dependency: "direct main"
+    description:
+      path: "../packages/onyx_push"
+      relative: true
+    source: path
+    version: "0.1.0"
   package_config:
     dependency: transitive
     description:

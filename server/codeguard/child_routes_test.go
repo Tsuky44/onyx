@@ -25,6 +25,7 @@ var childReviewed = map[string]string{
 	"LookupDevicePairing": noTitle, "ApproveDevicePairing": noTitle, "DenyDevicePairing": noTitle,
 	"CreateDeviceSession": noTitle, "ListMyDevices": ownData, "RevokeMyDevice": ownData,
 	"SetMyAvatar": ownData, "UploadMyAvatarPhoto": ownData, "GetUserAvatar": noTitle,
+	"GetPushKey": noTitle, "SavePushSubscription": noTitle, "DeletePushSubscription": noTitle,
 	"RenameMe": ownData, "SetProfilePin": ownData, "VerifyProfilePin": ownData,
 	"GetPlaybackPreferences": ownData, "UpdatePlaybackPreferences": ownData,
 	"GetMyScreenTime": ownData, "ListAccountLinks": ownData, "CreateAccountLink": ownData, "CreateLinkCode": ownData, "DeleteAccountLink": ownData,

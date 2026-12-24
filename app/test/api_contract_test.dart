@@ -14,6 +14,7 @@ import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
+import 'package:onyx/models/push_offer.dart';
 import 'package:onyx/models/request_feed.dart';
 import 'package:onyx/models/request_release.dart';
 import 'package:onyx/models/server_activity.dart';
@@ -562,6 +563,10 @@ void main() {
     final feed = RequestFeed.fromJson(_contract('requests_feed'));
     expect(feed.requests.single.mediaType, RequestMediaType.tv);
     expect(feed.requests.single.requester, isNotEmpty);
+
+    final push = PushOffer.tryParse(_contract('push_key'))!;
+    expect(push.publicKey, isNotEmpty);
+    expect(push.kinds, {PushOffer.newRequest, PushOffer.requestUpdate});
 
     final access = RequestAccess.fromJson(_contract('requests_access'));
     expect(access.service, 'mediahub');

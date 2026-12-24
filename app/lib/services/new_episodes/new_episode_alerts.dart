@@ -9,6 +9,7 @@ import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
 import '../api_client.dart';
 import '../notifications/onyx_notifications.dart';
+import '../push/push_notifications.dart';
 import '../request_alerts/request_alert_watch.dart';
 import 'new_episode_watch.dart';
 
@@ -244,6 +245,7 @@ abstract final class NewEpisodeAlerts {
     final alerts = await RequestAlertWatch(
       accounts: () => api.servers.accounts,
       fetch: (account, after) => api.requestFeedOf(account.id, after: after),
+      alreadyAnnounced: PushNotifications.announced,
     ).check();
     final nameServer = api.servers.hasMultipleServers;
     for (final alert in alerts) {

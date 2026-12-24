@@ -143,6 +143,13 @@ dependencies:
   # sur iPhone. Le paquet ne déclare que ces deux plateformes.
   onyx_background_downloads:
     path: ../packages/onyx_background_downloads
+  # Les notifications instantanées sur Android (ADR 2026-12-24) : l'abonnement
+  # auprès des services Google avec la clé de chaque serveur, et l'affichage du
+  # message. Pas le paquet `unifiedpush_android` : il ne relance aucun moteur
+  # Flutter quand la tâche de fond (workmanager) en a déjà lancé un dans le
+  # processus, et le message attendrait l'ouverture de l'app.
+  onyx_push:
+    path: ../packages/onyx_push
   # Garde l'écran allumé pendant une lecture AetherEngine sur iPhone et Mac
   # (`ScreenAwake`). mpv l'avait sans rien demander : le widget `Video` de
   # media_kit s'en sert (d'où le plancher, celui que media_kit tire déjà).

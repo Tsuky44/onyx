@@ -1,7 +1,8 @@
 # ADR 2026-11-25 (tsuky) : les notifications arrivent tout de suite, par un relais aveugle
 
-- **Statut :** proposé. Recherche faite, rien n'est codé. Trois points attendent la décision de
-  Tsuky et Mathis (voir « Questions ouvertes »).
+- **Statut :** remplacé par
+  [ADR 2026-12-24](2026-12-24-tsuky-notifications-web-push-et-relais-iphone.md) : Android n'a pas
+  besoin de relais. Rien n'a été codé d'après cet ADR.
 - **Date :** 2026-11-25
 - **Portée :** un nouveau service, le relais (`relay/`, Go), le serveur (inscription au relais,
   appareils à prévenir, envoi des évènements), l'app Android et iPhone/iPad (jeton de push, clé de
