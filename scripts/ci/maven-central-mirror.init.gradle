@@ -5,15 +5,32 @@
 // chaque module Flutter declare ses propres depots, jusque dans le SDK.
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
 def useMirror = { repositories ->
     repositories.withType(MavenArtifactRepository).configureEach { repository ->
         if (repository.url?.host == 'repo.maven.apache.org') {
-            repository.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+            repository.url = new URI(mirror)
         }
     }
 }
 
 beforeSettings { settings ->
+    // Le portail de plugins (plugins.gradle.org) redirige vers Maven Central
+    // tout ce qui ne lui appartient pas : changer l'adresse de Maven Central ne
+    // suffit pas, il y ramene quand meme (release du 2026-12-24, trois
+    // tentatives en 429). Le build Gradle du SDK Flutter n'a que lui, par
+    // defaut. Google et le miroir passent donc avant ; le portail reste, en
+    // dernier, pour les plugins qui ne sont que chez lui. Il faut le nommer :
+    // Gradle ne l'ajoute de lui-meme que si la liste est vide.
+    settings.pluginManagement.repositories {
+        google()
+        maven {
+            name = 'MavenCentralMirror'
+            url = new URI(mirror)
+        }
+        gradlePluginPortal()
+    }
     useMirror(settings.pluginManagement.repositories)
     useMirror(settings.dependencyResolutionManagement.repositories)
 }
