@@ -12,6 +12,7 @@ import '../../services/tv_link_host.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
+import '../../utils/on_screen.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
 
@@ -90,6 +91,7 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
   @override
   void initState() {
     super.initState();
+    AppForeground.visible.addListener(_renewAfterSleep);
     if (_direct) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openDirect());
     } else if (widget.serverUrl != null) {
@@ -117,8 +119,17 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
     }
   }
 
+  /// Comme sur un téléviseur (`TvLoginScreen`) : un iPhone ou un iPad suspendu
+  /// perd son port d'écoute, et le code affiché ne mène plus nulle part.
+  void _renewAfterSleep() {
+    if (!mounted || !_direct || !AppForeground.isVisible) return;
+    if (_phase == _Phase.signingIn) return;
+    unawaited(_openDirect());
+  }
+
   @override
   void dispose() {
+    AppForeground.visible.removeListener(_renewAfterSleep);
     _cancelTimers();
     unawaited(_session?.stop());
     super.dispose();

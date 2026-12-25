@@ -14,6 +14,7 @@ extension PlayerControllerRescue on PlayerController {
       session: () => session,
       visible: () => AppForeground.isVisible,
     );
+    final starved = _newStarvedWatch();
     return PlaybackRescue(
       waiting: () => isBuffering,
       // Avant la première image, c'est le délai de démarrage qui veille.
@@ -28,13 +29,45 @@ extension PlayerControllerRescue on PlayerController {
       advancing: _shouldAdvance,
       positionMs: () => position.inMilliseconds,
       frames: frames.read,
-      onSample: trace.sample,
+      onSample: (count) {
+        trace.sample(count);
+        starved.sample();
+      },
       onFrozen: (seconds) => ClientLog.error(
           'Player: lecture figée à ${seconds}s sans tampon — le moteur se '
           'dit en lecture (${currentQuality ?? 'Direct Play'}), '
           '${(_rescue?.isFrozenUnderRunningClock ?? false) ? 'la position avance mais aucune image ne s’affiche' : 'la position ne bouge plus'}'),
     );
   }
+
+  /// Un tampon vide en pleine lecture, sans recherche ni panne annoncée : la
+  /// source ne livre plus rien. Traité comme une coupure, qui se réessaie tant
+  /// que le serveur ne répond pas.
+  ///
+  /// Le fichier d'origine seulement : rouvrir une session HLS relancerait
+  /// FFmpeg, ce qui aggraverait un serveur qui peine déjà à transcoder.
+  StarvedPlayback _newStarvedWatch() => StarvedPlayback(
+        starving: () =>
+            wantsPlay &&
+            hasFirstFrame &&
+            isBuffering &&
+            !isSwitchingQuality &&
+            !isDraggingSlider &&
+            !rescueExhausted &&
+            currentQuality == null &&
+            _localFilePath == null &&
+            AppForeground.isVisible &&
+            !(_cuts?.isRecovering ?? false),
+        positionMs: () => position.inMilliseconds,
+        aheadMs: () => session.bufferedAhead.inMilliseconds,
+        onStarved: (waited) {
+          final cuts = _cuts;
+          if (cuts == null) return;
+          ClientLog.error('Player: tampon vide à ${position.inSeconds}s, rien '
+              'reçu depuis $waited s — flux rouvert');
+          unawaited(_recoverCut(cuts, position.inSeconds));
+        },
+      );
 
   /// L'état du moteur en clair, pour [StallTrace] : ce qu'il dit de lui-même,
   /// et non ce qu'on lui a demandé.

@@ -13,6 +13,7 @@ import 'package:onyx/screens/auth/tv_login_screen.dart';
 import 'package:onyx/screens/auth/widgets/closes_on_sign_in.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/tv_link.dart';
+import 'package:onyx/utils/on_screen.dart';
 import 'package:onyx/tv/nav/tv_nav_engine.dart';
 
 import 'support/tv_nav_harness.dart';
@@ -244,6 +245,26 @@ void main() {
       }
 
       expect(session.starts, 2);
+
+      await unmount(tester);
+    });
+
+    testWidgets('coming back from sleep replaces a code nobody answers behind',
+        (tester) async {
+      final session = _FakeLinkSession(_offer);
+      await pumpTv(tester, engine, ApiClient(), session);
+      expect(session.starts, 1);
+
+      // tvOS may take the listening port of a suspended app.
+      AppForeground.debugSetVisible(false);
+      await tester.pump();
+      expect(session.starts, 1);
+      AppForeground.debugSetVisible(true);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(session.starts, 2);
+      expect(find.byType(QrImageView), findsOneWidget);
 
       await unmount(tester);
     });
