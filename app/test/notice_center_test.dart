@@ -85,8 +85,6 @@ void main() {
 
     expect(center.suspended, isFalse);
     expect(center.confirmation?.notice.message, '22 épisodes marqués vus');
-    expect(center.confirmation?.anchor, isNull,
-        reason: 'le bouton touché n’est plus là : la bulle monte du bas');
     expect(center.flight?.notice.message, '2 notifications pendant ta lecture');
   });
 

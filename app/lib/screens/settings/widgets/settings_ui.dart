@@ -545,14 +545,14 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
-/// La réponse d'un réglage, par le service des messages : une bulle née du
-/// geste (ADR 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+/// La réponse d'un réglage, par le service des messages (ADR
+/// 2026-12-08-fytroz-notifications-ancrees-et-cloche).
 void showSettingsSnack(
   BuildContext context,
   String message, {
   bool error = false,
 }) {
-  Notices.confirm(message, anchor: context, error: error);
+  Notices.confirm(message, error: error);
 }
 
 /// Le message du serveur quand il en donne un, sinon [fallback].

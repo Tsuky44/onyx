@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
+import '../../../theme/app_theme.dart';
 import '../../../theme/app_type.dart';
 import '../../../tv/tv_mode.dart';
 import '../../../tv/tv_ui_scale.dart';
@@ -42,7 +43,12 @@ abstract final class NoticeStyle {
         ),
       ];
 
+  // La police et l'approche sont dites ici : la bulle mesure son texte avec ces
+  // styles, hors du thème. Sans elles, elle le mesurait dans une autre police
+  // que celle affichée, et le dernier mot était coupé.
   static TextStyle message(double k) => TextStyle(
+        fontFamily: AppTheme.fontFamily,
+        letterSpacing: 0,
         color: AppColors.textPrimary,
         fontSize: AppType.body * k,
         fontWeight: FontWeight.w700,
@@ -50,6 +56,8 @@ abstract final class NoticeStyle {
       );
 
   static TextStyle detail(double k) => TextStyle(
+        fontFamily: AppTheme.fontFamily,
+        letterSpacing: 0,
         color: AppColors.textSecondary,
         fontSize: AppType.subhead * k,
         fontWeight: FontWeight.w500,
@@ -57,6 +65,8 @@ abstract final class NoticeStyle {
       );
 
   static TextStyle action(double k) => TextStyle(
+        fontFamily: AppTheme.fontFamily,
+        letterSpacing: 0,
         color: AppColors.textPrimary,
         fontSize: AppType.subhead * k,
         fontWeight: FontWeight.w700,

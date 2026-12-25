@@ -17,6 +17,7 @@ import '../../utils/format.dart';
 import '../../utils/responsive.dart';
 import '../../l10n/tr.dart';
 import 'app_update_pill.dart';
+import 'notices/notice_floor.dart';
 import 'onyx_dialog.dart';
 import '../../theme/app_icons.dart';
 
@@ -637,7 +638,7 @@ class _PillHost extends StatelessWidget {
               onEnd: () {
                 if (leaving) onGone();
               },
-              child: child,
+              child: NoticeFloor(child: child),
             ),
           ),
         ),

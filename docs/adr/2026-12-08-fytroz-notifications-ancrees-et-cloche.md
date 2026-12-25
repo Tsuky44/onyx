@@ -5,6 +5,8 @@
   SDK Flutter sur le poste : ni `flutter analyze` ni `flutter test` lancés en local, la CI
   tranche. Pas encore vu sur un appareil.
 - **Date :** 2026-12-08
+- **Amendé** par `2026-12-25-fytroz-les-reponses-ont-une-place-fixe.md` : les points 2 et 3 ne
+  valent plus, la bulle a une place fixe.
 - **Portée :** `app/lib/services/notices/`, `app/lib/widgets/global/notices/`,
   `app/lib/main.dart` (qui pose `NoticeRoot`, `widgets/global/notices/notice_root.dart`), les trois en-têtes de la coquille
   (`shell_desktop_header.dart`, `mobile_top_bar.dart`, `shell_tv_header.dart`),

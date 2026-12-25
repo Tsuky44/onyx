@@ -16,6 +16,7 @@ import '../../utils/on_screen.dart';
 import '../../utils/poster_url.dart';
 import 'app_network_image.dart';
 import 'glass_chrome.dart';
+import 'notices/notice_floor.dart';
 import 'remote_device_info.dart';
 
 /// Le mini-lecteur de la télé pilotée (docs/telecommande-telephone.md, 5.4) :
@@ -236,28 +237,30 @@ class _RemoteMiniPlayerState extends State<RemoteMiniPlayer>
       ),
     );
 
-    return Semantics(
-      container: true,
-      label: tr('En lecture sur {0} : {1}. Ouvrir la télécommande.',
-          [name, remoteMediaHeadline(media)]),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _open,
-        onVerticalDragEnd: (details) {
-          if ((details.primaryVelocity ?? 0) < -150) _open();
-        },
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: radius,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-            ],
+    return NoticeFloor(
+      child: Semantics(
+        container: true,
+        label: tr('En lecture sur {0} : {1}. Ouvrir la télécommande.',
+            [name, remoteMediaHeadline(media)]),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _open,
+          onVerticalDragEnd: (details) {
+            if ((details.primaryVelocity ?? 0) < -150) _open();
+          },
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: card,
           ),
-          child: card,
         ),
       ),
     );

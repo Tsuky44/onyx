@@ -1,5 +1,3 @@
-import 'dart:ui' show Rect;
-
 import 'package:flutter/foundation.dart';
 
 /// Le ton d'un message : la couleur de son icône, et rien d'autre.
@@ -31,25 +29,19 @@ class Notice {
   bool get hasAction => actionLabel != null && onAction != null;
 }
 
-/// Une réponse à un geste : elle naît de ce qu'on vient de toucher et ne va
-/// pas dans la cloche.
+/// Une réponse à un geste : elle se pose en bas de l'écran et ne va pas dans
+/// la cloche.
 @immutable
 class NoticeConfirmation {
   const NoticeConfirmation({
     required this.id,
     required this.notice,
-    required this.anchor,
     required this.at,
     required this.duration,
   });
 
   final int id;
   final Notice notice;
-
-  /// Ce qui a été touché, dans le repère de l'écran ; nul quand on ne sait
-  /// pas (message parti après la fermeture du lecteur) : la bulle se pose
-  /// alors en bas de l'écran.
-  final Rect? anchor;
   final DateTime at;
   final Duration duration;
 }

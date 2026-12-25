@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 
 import '../../l10n/tr.dart';
 import '../player_presence.dart';
 import 'notice.dart';
-import 'notice_anchor.dart';
 import 'notice_history_store.dart';
 
 export 'notice.dart' show NoticeTone;
@@ -16,8 +14,10 @@ export 'notice.dart' show NoticeTone;
 ///
 /// Deux sortes, et seulement deux :
 ///  * [confirm] répond à un geste (« 22 épisodes marqués vus », « Ajouté à
-///    Ma liste », un échec) : une bulle naît de ce qu'on vient de toucher,
-///    vit quelques secondes et s'en va. Elle ne va pas dans la cloche.
+///    Ma liste », un échec) : une bulle se pose en bas au centre, toujours
+///    au même endroit (ADR
+///    2026-12-25-fytroz-les-reponses-ont-une-place-fixe), vit quelques
+///    secondes et s'en va. Elle ne va pas dans la cloche.
 ///  * [announce] dit ce qui arrive sans geste (un média demandé est là, la
 ///    télé ne répond plus) : la carte file dans la cloche de la barre du
 ///    haut, qui en garde l'historique.
@@ -26,14 +26,11 @@ export 'notice.dart' show NoticeTone;
 /// ([PlayerPresence]), tout attend, et ce qui reste à dire arrive à la
 /// fermeture.
 abstract final class Notices {
-  /// Répond à un geste. [anchor] : le widget du geste quand on le tient
-  /// (sinon le dernier appui, ou le focus, voir [NoticeAnchor]). [error] :
-  /// un échec, en rouge. Six secondes avec une action (ADR-0160 §6), quatre
+  /// Répond à un geste. [error] : un échec, en rouge. Six secondes avec une action (ADR-0160 §6), quatre
   /// sinon, sauf [duration]. Rend de quoi la replier avant l'heure
   /// ([dismiss]).
   static int confirm(
     String message, {
-    BuildContext? anchor,
     String? detail,
     bool error = false,
     NoticeTone? tone,
@@ -49,7 +46,6 @@ abstract final class Notices {
           actionLabel: actionLabel,
           onAction: onAction,
         ),
-        anchor: anchor,
         duration: duration,
       );
 
@@ -148,7 +144,7 @@ class NoticeCenter extends ChangeNotifier {
   /// Augmente à chaque annonce arrivée dans la cloche : elle oscille.
   int get landings => _landings;
 
-  int confirm(Notice notice, {BuildContext? anchor, Duration? duration}) {
+  int confirm(Notice notice, {Duration? duration}) {
     final now = _clock();
     final life =
         duration ?? (notice.hasAction ? undoLife : shortLife);
@@ -159,13 +155,12 @@ class NoticeCenter extends ChangeNotifier {
         return ++_seq;
       }
       _held.add(NoticeConfirmation(
-          id: ++_seq, notice: notice, anchor: null, at: now, duration: life));
+          id: ++_seq, notice: notice, at: now, duration: life));
       return _seq;
     }
     _confirmation = NoticeConfirmation(
       id: ++_seq,
       notice: notice,
-      anchor: NoticeAnchor.resolve(context: anchor, now: now),
       at: now,
       duration: life,
     );
@@ -329,7 +324,6 @@ class NoticeCenter extends ChangeNotifier {
       _confirmation = NoticeConfirmation(
         id: ++_seq,
         notice: fresh.notice,
-        anchor: null,
         at: now,
         duration: fresh.duration,
       );

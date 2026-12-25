@@ -54,7 +54,6 @@ void _openRequestFor(BuildContext context, CatalogItem item) {
   if (!canRequestMedia(context) || item.tmdbId <= 0) {
     Notices.confirm(
       tr('« {0} » n’est pas dans ta bibliothèque', [item.title]),
-      anchor: context,
       tone: NoticeTone.info,
       duration: const Duration(seconds: 2),
     );

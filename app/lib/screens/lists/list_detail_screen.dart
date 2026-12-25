@@ -25,6 +25,7 @@ import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/watch_list_editor_dialog.dart';
 import '../../widgets/global/watch_list_members_sheet.dart';
+import '../../widgets/global/notices/notice_floor.dart';
 import '../requests/request_availability.dart';
 import '../requests/request_detail_launch.dart';
 import 'add/list_add_panel.dart';
@@ -201,7 +202,6 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     } else {
       Notices.confirm(
           tr('« {0} » n’est pas encore sur le serveur', [item.fullTitle]),
-          anchor: cardContext,
           error: true);
       return;
     }
@@ -693,21 +693,23 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                   right: padding,
                   bottom: 20 + MediaQuery.paddingOf(context).bottom,
                   child: Center(
-                    child: ListSelectionBar(
-                      count: selectedItems.length,
-                      total: shown.length,
-                      canMoveOrCopy: hasOthers,
-                      onClose: () => _setSelecting(false),
-                      onSelectAll: () => setState(
-                          () => _selected.addAll(shown.map((i) => i.id))),
-                      onMove: (anchor) =>
-                          _transfer(selectedItems, move: true, anchor: anchor),
-                      onCopy: (anchor) =>
-                          _transfer(selectedItems, move: false, anchor: anchor),
-                      onRemove: () => _remove(selectedItems),
-                      onFile: canArrange
-                          ? (anchor) => _file(selectedItems, anchor: anchor)
-                          : null,
+                    child: NoticeFloor(
+                      child: ListSelectionBar(
+                        count: selectedItems.length,
+                        total: shown.length,
+                        canMoveOrCopy: hasOthers,
+                        onClose: () => _setSelecting(false),
+                        onSelectAll: () => setState(
+                            () => _selected.addAll(shown.map((i) => i.id))),
+                        onMove: (anchor) =>
+                            _transfer(selectedItems, move: true, anchor: anchor),
+                        onCopy: (anchor) =>
+                            _transfer(selectedItems, move: false, anchor: anchor),
+                        onRemove: () => _remove(selectedItems),
+                        onFile: canArrange
+                            ? (anchor) => _file(selectedItems, anchor: anchor)
+                            : null,
+                      ),
                     ),
                   ),
                 ),
