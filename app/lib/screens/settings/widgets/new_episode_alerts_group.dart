@@ -83,7 +83,7 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
             ),
           if (PushNotifications.offered.value.contains(PushOffer.tonightIdea))
             SettingsSwitchTile(
-              title: tr('Idée pour ce soir'),
+              title: tr('Idées pour ce soir'),
               subtitle: tr('Un film de votre serveur que vous n’avez pas vu, '
                   'choisi d’après ce que vous regardez. Une notification par '
                   'jour, vers 19 h.'),

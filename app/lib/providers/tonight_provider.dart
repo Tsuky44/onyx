@@ -2,32 +2,34 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/media.dart';
 import '../models/tonight_idea.dart';
 import '../services/api_client.dart';
 
-/// « Une idée pour ce soir » du compte connecté (ADR
+/// « Des idées pour ce soir » du compte connecté (ADR
 /// 2026-12-25-fytroz-une-idee-pour-ce-soir).
 ///
-/// Le serveur choisit le film et s'en souvient : ce provider le relit et lui
+/// Le serveur choisit les titres et s'en souvient : ce provider le relit et lui
 /// transmet « Autre idée » et « Déjà vu ». Un serveur qui ne connaît pas l'idée
-/// du soir laisse [idea] nulle : rien ne s'affiche.
+/// du soir laisse [ideas] vide : rien ne s'affiche.
 class TonightProvider extends ChangeNotifier {
   TonightProvider(this.apiClient);
 
   final ApiClient apiClient;
 
-  TonightIdea? _idea;
+  List<TonightIdea> _ideas = const [];
   bool _busy = false;
   int _request = 0;
   bool _disposed = false;
 
-  TonightIdea? get idea => _idea;
+  /// Au plus trois, dans l'ordre du serveur.
+  List<TonightIdea> get ideas => _ideas;
 
   /// Un geste attend la réponse du serveur. Les boutons restent actifs : en
   /// désactiver un qui a le focus le ferait perdre à la télécommande.
   bool get busy => _busy;
 
-  /// Relit l'idée. Un échec garde celle qu'on avait : une coupure réseau ne
+  /// Relit les idées. Un échec garde celles qu'on avait : une coupure réseau ne
   /// doit pas faire sauter l'accueil.
   Future<void> load() async {
     if (_busy) return;
@@ -35,35 +37,41 @@ class TonightProvider extends ChangeNotifier {
     try {
       final fresh = await apiClient.getTonight();
       if (_disposed || request != _request) return;
-      _idea = fresh;
+      _ideas = fresh;
       notifyListeners();
     } catch (e) {
       debugPrint('TonightProvider: idée du soir indisponible: $e');
     }
   }
 
-  /// « Autre idée ». Faux quand il n'y en a plus ; lève quand le serveur ne
-  /// répond pas, et l'idée affichée reste.
-  Future<bool> next() => _replace((id) => apiClient.nextTonight(id));
+  /// « Autre idée », à la place de [idea]. Faux quand le serveur n'en a plus ;
+  /// lève quand il ne répond pas, et les idées affichées restent.
+  Future<bool> next(TonightIdea idea) =>
+      _replace(() => apiClient.nextTonight(idea.media.id));
 
-  /// « Déjà vu » : le film rejoint l'historique, et le serveur en propose un
+  /// « Déjà vu » : le titre rejoint l'historique, et le serveur en propose un
   /// autre. Rend et lève comme [next].
-  Future<bool> markSeen() => _replace((id) async {
-        await apiClient.setMediaWatched(id, true);
+  Future<bool> markSeen(TonightIdea idea) => _replace(() async {
+        // Une série, c'est tous ses épisodes : le serveur les connaît. Un film
+        // passe par la route de toujours, qu'un serveur d'avant a aussi.
+        if (idea.media.type == MediaType.show) {
+          return apiClient.nextTonight(idea.media.id, seen: true);
+        }
+        await apiClient.setMediaWatched(idea.media.id, true);
         return apiClient.getTonight();
       });
 
-  Future<bool> _replace(Future<TonightIdea?> Function(int mediaId) ask) async {
-    final current = _idea;
-    if (current == null || _busy) return true;
+  Future<bool> _replace(Future<List<TonightIdea>> Function() ask) async {
+    if (_busy) return true;
+    final before = _ideas.length;
     final request = ++_request;
     _busy = true;
     notifyListeners();
     try {
-      final fresh = await ask(current.media.id);
+      final fresh = await ask();
       if (_disposed || request != _request) return true;
-      _idea = fresh;
-      return fresh != null;
+      _ideas = fresh;
+      return fresh.length >= before;
     } finally {
       // Un changement de serveur en cours de route a déjà tout remis à zéro.
       if (!_disposed && request == _request) {
@@ -76,7 +84,7 @@ class TonightProvider extends ChangeNotifier {
   /// Vide l'état du serveur qu'on quitte. Voir `LibraryProvider.reset`.
   void reset() {
     _request++;
-    _idea = null;
+    _ideas = const [];
     _busy = false;
     notifyListeners();
     unawaited(load());

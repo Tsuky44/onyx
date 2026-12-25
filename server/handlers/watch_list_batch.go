@@ -71,6 +71,13 @@ func AddWatchListBatch(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 		writeWatchListError(w, "AddWatchListBatch", err)
 		return
 	}
+	added := []string{}
+	for _, sec := range req.Sections {
+		for _, item := range sec.Items {
+			added = append(added, item.Title)
+		}
+	}
+	noticeListChanged(userID, listID, added, nil)
 	writeWatchListJSON(w, http.StatusOK, batch)
 }
 

@@ -31,6 +31,55 @@ abstract final class OnyxNotifications {
   /// L'idée du soir, affichée elle aussi par le seul module natif.
   static const String tonightChannelId = 'tonight_idea';
 
+  /// Les familles arrivées avec les réglages du compte. PushNotifier.kt choisit
+  /// le canal d'après la famille du message.
+  static const String togetherChannelId = 'together';
+  static const String accountChannelId = 'account';
+  static const String familyChannelId = 'family';
+
+  /// Un pourcentage de plus : la notification change sans sonner.
+  static const String progressChannelId = 'request_progress';
+
+  /// Les canaux que seul le module natif remplit, nommés dans la langue de
+  /// l'app : identifiant, nom, description.
+  static List<(String, String, String)> pushChannels() => [
+        (
+          requestsChannelId,
+          tr('Administration'),
+          tr('Les demandes à traiter et la santé de votre serveur.'),
+        ),
+        (
+          myRequestsChannelId,
+          tr('Mes demandes'),
+          tr('Votre demande est acceptée, refusée ou disponible.'),
+        ),
+        (
+          _episodesChannelId,
+          tr('Nouveaux épisodes'),
+          tr('Un épisode vient de sortir pour une série que vous suivez.'),
+        ),
+        (
+          tonightChannelId,
+          tr('Films et listes'),
+          tr('Vos listes, les nouveautés et l’idée du soir.'),
+        ),
+        (
+          togetherChannelId,
+          tr('À plusieurs'),
+          tr('Les séances, les liens partagés et le Rétro.'),
+        ),
+        (
+          accountChannelId,
+          tr('Compte et sécurité'),
+          tr('Les connexions à votre compte et les messages du serveur.'),
+        ),
+        (
+          familyChannelId,
+          tr('Famille'),
+          tr('Le temps d’écran des enfants.'),
+        ),
+      ];
+
   /// L'icône de la barre d'état, `res/drawable/ic_stat_onyx.xml`. Android n'en
   /// garde que la silhouette : l'icône de l'app y deviendrait un carré blanc.
   static const String _androidIcon = 'ic_stat_onyx';

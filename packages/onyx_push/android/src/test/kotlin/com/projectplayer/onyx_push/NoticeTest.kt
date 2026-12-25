@@ -23,6 +23,26 @@ class NoticeTest {
         assertNotEquals(approved, notificationId("maison_2", notice("request_update")))
     }
 
+    /** « Les Marées noires est prêt » remplace « Prêt dans 9 min ». */
+    @Test
+    fun aRequestKeepsItsNotificationToTheEnd() {
+        val progress = notice("request_progress").copy(thread = "request:7")
+        val ready = notice("request_ready").copy(thread = "request:7")
+        assertEquals(notificationId("maison_1", progress), notificationId("maison_1", ready))
+        assertNotEquals(notificationId("maison_1", ready), notificationId("maison_1", ready.copy(thread = "request:8")))
+    }
+
+    @Test
+    fun withoutAPosterTheStepsAndFactsAreWritten() {
+        val told = notice("request_ready").copy(
+            steps = listOf(
+                Notice.Step("Demandée", "20:41", STEP_DONE), Notice.Step("Prête", null, "todo"),
+            ),
+            facts = listOf(Notice.Fact("Durée", "2 h 11")),
+        )
+        assertEquals("Bonne séance.\nDemandée 20:41\nDurée : 2 h 11", expandedText(told, "Bonne séance."))
+    }
+
     @Test
     fun aPosterIsATmdbPathOrAFullAddress() {
         assertEquals("https://image.tmdb.org/t/p/w342/got.jpg", posterUrl("/got.jpg"))

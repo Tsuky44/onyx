@@ -11,6 +11,8 @@ import 'pages/dashboard_page.dart';
 import 'pages/device_page.dart';
 import 'pages/library_page.dart';
 import 'pages/my_stats_page.dart';
+import 'pages/notification_groups_page.dart';
+import 'pages/notifications_page.dart';
 import 'pages/playback_page.dart';
 import 'pages/server_page.dart';
 import 'pages/servers_page.dart';
@@ -115,6 +117,22 @@ List<SettingsCategory> settingsCategoriesFor(
         ),
       ],
     ),
+    // Ce qui prévient le compte, où qu'il soit ouvert : réglé une fois pour
+    // tous ses appareils (ADR 2026-12-25-fytroz-notifications-par-groupes).
+    SettingsCategory(
+      id: SettingsSections.notifications,
+      label: tr('Notifications'),
+      icon: Icons.notifications_rounded,
+      hint: tr('Ce qui vous prévient, où et quand'),
+      admin: false,
+      sections: [
+        SettingsSection(
+          id: SettingsSections.notifications,
+          label: tr('Notifications'),
+          builder: (_) => const NotificationsPage(),
+        ),
+      ],
+    ),
     // Ce que le compte a regardé, pour tout le monde : une entrée à elle
     // plutôt qu'un onglet de Mon compte, qui gère le compte (ADR
     // 2026-11-26-tsuky-statistiques-personnelles).
@@ -174,7 +192,7 @@ List<SettingsCategory> settingsCategoriesFor(
       label: tr('Cet appareil'),
       icon: Icons.tune_rounded,
       hint: AppPlatform.isWeb
-          ? tr('Langue, affichage, notifications, aide')
+          ? tr('Langue, affichage, aide')
           : AppPlatform.isTvOS
               ? tr('Langue, affichage, cache des images, aide')
               : tr('Affichage, téléchargements, stockage, aide'),
@@ -239,7 +257,7 @@ List<SettingsCategory> settingsCategoriesFor(
       id: SettingsSections.users,
       label: tr('Utilisateurs'),
       icon: Icons.group_rounded,
-      hint: tr('Comptes, demandes d’accès, invitations, appareils'),
+      hint: tr('Comptes, groupes, invitations, appareils'),
       admin: true,
       layout: SettingsSectionsLayout.tabbed,
       sections: [
@@ -248,6 +266,14 @@ List<SettingsCategory> settingsCategoriesFor(
             id: SettingsSections.users,
             label: tr('Comptes'),
             builder: (_) => const UsersPage(),
+          ),
+        // Un groupe est fait de comptes : un onglet d'ici plutôt qu'une
+        // onzième entrée (ADR-0071).
+        if (p.manageUsers)
+          SettingsSection(
+            id: SettingsSections.notificationGroups,
+            label: tr('Groupes'),
+            builder: (_) => const NotificationGroupsPage(),
           ),
         if (p.manageUsers)
           SettingsSection(

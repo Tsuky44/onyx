@@ -7,6 +7,12 @@
 /// l'une ouvre sa catégorie à cet endroit.
 abstract final class SettingsSections {
   static const account = 'account';
+
+  /// Ce qui prévient ce compte, et où.
+  static const notifications = 'notifications';
+
+  /// Les groupes de l'administration.
+  static const notificationGroups = 'notification-groups';
   static const playback = 'playback';
   static const downloads = 'downloads';
   static const servers = 'servers';

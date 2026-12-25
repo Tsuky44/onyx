@@ -42,7 +42,7 @@ type DeviceSession struct {
 //
 // A session of its own rather than a copy of the phone's: signing the
 // television out later must not sign the phone out with it.
-func CreateDeviceSession(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, userID int) {
+func CreateDeviceSession(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
 	token, err := GenerateRandomToken()
@@ -58,6 +58,7 @@ func CreateDeviceSession(w http.ResponseWriter, _ *http.Request, _ httprouter.Pa
 		return
 	}
 
+	noticeOtherDevice(userID, token, r)
 	user, err := LoadUser(userID)
 	if err != nil {
 		log.Printf("CreateDeviceSession: failed to load user %d: %v", userID, err)

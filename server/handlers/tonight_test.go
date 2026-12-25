@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/models"
 	"project-player/server/parental"
 	"project-player/server/push"
 )
@@ -33,22 +34,38 @@ func seedTonight(t *testing.T) {
 	}
 }
 
-func readTonight(t *testing.T, recorder *httptest.ResponseRecorder) *tonightIdea {
+func readTonight(t *testing.T, recorder *httptest.ResponseRecorder) tonightResponse {
 	t.Helper()
 	var answer tonightResponse
-	if err := json.Unmarshal(recorder.Body.Bytes(), &answer); err != nil || recorder.Code != http.StatusOK {
+	if err := json.Unmarshal(recorder.Body.Bytes(), &answer); err != nil || recorder.Code != http.StatusOK || answer.Ideas == nil {
 		t.Fatalf("HTTP %d : %s", recorder.Code, recorder.Body.String())
 	}
-	return answer.Idea
+	return answer
 }
 
+func nextTonight(t *testing.T, body tonightNextRequest) tonightResponse {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	NextTonight(recorder, httptest.NewRequest(http.MethodPost, "/api/tonight/next", strings.NewReader(string(raw))), nil, 1)
+	return readTonight(t, recorder)
+}
+
+// Une app d'avant ne lit que « idea », et passe d'un film au suivant.
 func TestTonightGoesFromOneIdeaToTheNextThenToNone(t *testing.T) {
 	seedTonight(t)
 	recorder := httptest.NewRecorder()
 	GetTonight(recorder, httptest.NewRequest(http.MethodGet, "/api/tonight", nil), nil, 1)
-	idea := readTonight(t, recorder)
+	answer := readTonight(t, recorder)
+	if len(answer.Ideas) != 2 {
+		t.Fatalf("%d idées", len(answer.Ideas))
+	}
 	titles := map[string]bool{}
-	for idea != nil {
+	for answer.Idea != nil {
+		idea := answer.Idea
 		if titles[idea.Media.Title] {
 			t.Fatalf("« %s » proposé deux fois", idea.Media.Title)
 		}
@@ -59,13 +76,35 @@ func TestTonightGoesFromOneIdeaToTheNextThenToNone(t *testing.T) {
 		if idea.Media.Title == "Le Dernier Phare" && len(idea.Media.Versions) != 2 {
 			t.Errorf("%d versions", len(idea.Media.Versions))
 		}
-		body, _ := json.Marshal(tonightNextRequest{MediaID: idea.Media.ID})
-		recorder = httptest.NewRecorder()
-		NextTonight(recorder, httptest.NewRequest(http.MethodPost, "/api/tonight/next", strings.NewReader(string(body))), nil, 1)
-		idea = readTonight(t, recorder)
+		answer = nextTonight(t, tonightNextRequest{MediaID: idea.Media.ID})
 	}
-	if len(titles) != 2 {
-		t.Errorf("proposés : %v", titles)
+	if len(titles) != 2 || len(answer.Ideas) != 0 {
+		t.Errorf("proposés : %v, reste %d", titles, len(answer.Ideas))
+	}
+}
+
+func TestAShowAlreadySeenJoinsTheHistoryWithAllItsEpisodes(t *testing.T) {
+	seedTonight(t)
+	if _, err := database.DB.Exec(`INSERT INTO medias (id, type, title, poster_url, tmdb_id, parent_id) VALUES
+		(20, 'show', 'Borée', '/p.jpg', 900, NULL), (21, 'season', 'Saison 1', '', 0, 20),
+		(22, 'episode', 'Un', '', 0, 21), (23, 'episode', 'Deux', '', 0, 21)`); err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	GetTonight(recorder, httptest.NewRequest(http.MethodGet, "/api/tonight", nil), nil, 1)
+	answer := readTonight(t, recorder)
+	if len(answer.Ideas) != 3 || answer.Ideas[1].Media.ID != 20 || answer.Idea.Media.Type != models.TypeMovie {
+		t.Fatalf("réponse = %+v", answer)
+	}
+	answer = nextTonight(t, tonightNextRequest{MediaID: 20, Seen: true})
+	for _, idea := range answer.Ideas {
+		if idea.Media.ID == 20 {
+			t.Error("la série vue est encore proposée")
+		}
+	}
+	var seen int
+	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM progressions WHERE user_id = 1 AND is_finished = 1 AND media_id IN (22, 23)`).Scan(&seen); err != nil || seen != 2 {
+		t.Errorf("%d épisodes vus, %v", seen, err)
 	}
 }
 
@@ -81,29 +120,29 @@ func TestTonightNextNeedsTheFilmShown(t *testing.T) {
 func TestTheEveningNotificationGoesOnceToThePhonesThatAskedForIt(t *testing.T) {
 	seedTonight(t)
 	now := time.Now()
-	var sent sentMessages
+	sent := captureNotices(t)
 	subscribePhone(t, "new_request")
-	if err := announceTonight(now, sent.send); err != nil || len(sent.messages) != 0 {
+	if err := announceTonight(now.AddDate(0, 0, -1)); err != nil || len(sent.messages) != 0 {
 		t.Fatalf("sans l'avoir demandée : %v, %v", sent.messages, err)
 	}
 	subscribePhone(t, "tonight_idea")
 	for range 2 {
-		if err := announceTonight(now, sent.send); err != nil {
+		if err := announceTonight(now); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if len(sent.messages) != 1 {
 		t.Fatalf("%d notifications", len(sent.messages))
 	}
-	idea, err := tonightFor(1, parental.Limit{}, mediaLanguage{code: "en"}, now)
-	if err != nil || idea == nil {
-		t.Fatalf("%v, %v", idea, err)
+	ideas, err := tonightFor(1, parental.Limit{}, mediaLanguage{code: "en"}, now)
+	if err != nil || len(ideas) != 2 {
+		t.Fatalf("%v, %v", ideas, err)
 	}
-	// Le téléphone est en anglais ; le film est celui de l'accueil.
+	// Le téléphone est en anglais ; les titres sont ceux de l'accueil.
 	message := sent.messages[0]
-	if message.Kind != push.KindTonightIdea || message.Title != "An idea for tonight" ||
-		message.Body != idea.Media.Title+", because you watched Les Marées noires" ||
-		message.TMDBID != idea.Media.TMDBID || message.PosterPath == nil {
+	if message.Kind != push.KindTonightIdea || message.Title != "Ideas for tonight" ||
+		message.Body != ideas[0].Media.Title+" or "+ideas[1].Media.Title ||
+		message.TMDBID != ideas[0].Media.TMDBID || message.PosterPath == nil {
 		t.Errorf("message = %+v", message)
 	}
 }

@@ -11,6 +11,7 @@ class Notice {
     required this.message,
     this.detail,
     this.tone = NoticeTone.success,
+    this.imageUrl,
     this.actionLabel,
     this.onAction,
   });
@@ -20,6 +21,9 @@ class Notice {
   /// Une seconde ligne, plus discrète : où, ou quoi faire.
   final String? detail;
   final NoticeTone tone;
+
+  /// L'affiche du titre dont elle parle, à la place de l'icône du ton.
+  final String? imageUrl;
 
   /// Au plus une action (« Annuler », « Voir »). Sans [onAction], pas de
   /// bouton.

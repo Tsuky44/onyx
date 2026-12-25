@@ -287,6 +287,7 @@ func main() {
 	router.GET("/api/me/push", handlers.RequireAuth(handlers.GetPushKey))
 	router.PUT("/api/me/push", handlers.RequireAuth(handlers.SavePushSubscription))
 	router.DELETE("/api/me/push", handlers.RequireAuth(handlers.DeletePushSubscription))
+	registerNoticeRoutes(router)
 	router.POST("/api/me/avatar/photo", handlers.RequireAuth(handlers.UploadMyAvatarPhoto))
 	router.GET("/api/users/:id/avatar", handlers.RequireAuth(handlers.GetUserAvatar))
 	// Son nom et le code de son profil (ADR 2026-12-02-tsuky-mon-compte-et-

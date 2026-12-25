@@ -9,10 +9,12 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"project-player/server/database"
 	"project-player/server/i18n"
 	"project-player/server/models"
+	"project-player/server/notify"
 
 	"github.com/julienschmidt/httprouter"
 	"golang.org/x/crypto/bcrypt"
@@ -314,7 +316,7 @@ func Login(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 			// Même coût qu'un mauvais mot de passe : sans cette comparaison
 			// pour rien, la réponse rapide disait que le compte n'existe pas.
 			_ = bcrypt.CompareHashAndPassword(unknownUserHash(), []byte(req.Password))
-			accountLoginLimiter.allow(account)
+			failedLogin(r, account)
 			writeJSONError(w, http.StatusUnauthorized, "Nom d’utilisateur ou mot de passe incorrect")
 		} else {
 			log.Printf("Login database query error: %v", err)
@@ -326,7 +328,7 @@ func Login(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 	// Verify the password before doing any more work: a wrong one must not cost
 	// the server a full profile load.
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
-		accountLoginLimiter.allow(account)
+		failedLogin(r, account)
 		writeJSONError(w, http.StatusUnauthorized, "Nom d’utilisateur ou mot de passe incorrect")
 		return
 	}
@@ -345,13 +347,13 @@ func Login(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 		return
 	}
 
-	openLoginSession(w, user, nil)
+	openLoginSession(w, r, user, nil)
 }
 
 // openLoginSession ouvre la session d'une connexion réussie et répond avec son
 // jeton. recoveryCodes n'est rempli que lorsque la connexion vient de
 // configurer la validation en deux étapes.
-func openLoginSession(w http.ResponseWriter, user models.User, recoveryCodes []string) {
+func openLoginSession(w http.ResponseWriter, r *http.Request, user models.User, recoveryCodes []string) {
 	token, err := GenerateRandomToken()
 	if err != nil {
 		log.Printf("Failed to generate token: %v", err)
@@ -364,6 +366,7 @@ func openLoginSession(w http.ResponseWriter, user models.User, recoveryCodes []s
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
 	}
+	noticeLogin(r, user.ID, token)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(LoginResponse{
@@ -469,6 +472,9 @@ func ChangePassword(w http.ResponseWriter, r *http.Request, _ httprouter.Params,
 	// Other devices keep their session: the user knows the old password here, so
 	// this is a rotation, not a recovery. An admin reset is the one that kills
 	// every session.
+	notice := notify.Password(false, time.Now())
+	notice.UserID = userID
+	notices.Post(notice)
 	w.Write([]byte(`{"status": "success"}`))
 }
 

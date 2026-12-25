@@ -65,7 +65,7 @@ var fetchGenreIDs = func(ctx context.Context, kind string, tmdbID int) ([]int, e
 	return ids, nil
 }
 
-// genreWake et ageWake réveillent leur tâche de fond dès qu'un titre identifié
+// genreWake, ageWake et traitWake réveillent leur tâche de fond dès qu'un titre identifié
 // arrive ou change de fiche. Les genres servent aussi au filtre Animation (ADR
 // 2026-12-15-tsuky-filtre-animation) : un animé tout juste importé ne doit
 // pas attendre la passe suivante, jusqu'à genreIdle plus tard, pour y entrer.
@@ -74,12 +74,13 @@ var fetchGenreIDs = func(ctx context.Context, kind string, tmdbID int) ([]int, e
 var (
 	genreWake = make(chan struct{}, 1)
 	ageWake   = make(chan struct{}, 1)
+	traitWake = make(chan struct{}, 1)
 )
 
 // wakeTitleFillers demande une passe tout de suite à chaque tâche, sans jamais
 // bloquer l'indexeur qui l'appelle.
 func wakeTitleFillers() {
-	for _, wake := range []chan struct{}{genreWake, ageWake} {
+	for _, wake := range []chan struct{}{genreWake, ageWake, traitWake} {
 		select {
 		case wake <- struct{}{}:
 		default:

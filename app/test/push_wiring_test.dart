@@ -21,6 +21,19 @@ Map<String, dynamic> _message() =>
     jsonDecode(File('../contract/push_message.json').readAsStringSync())
         as Map<String, dynamic>;
 
+/// Ce que `OnyxPush.takeTap` lit de la notification touchée.
+Iterable<String> _tapKeys() {
+  final bridge =
+      File('../packages/onyx_push/lib/onyx_push.dart').readAsStringSync();
+  final take = bridge.substring(bridge.indexOf('Future<PushTap?> takeTap'));
+  final keys = RegExp(r"(?:text\(|raw\[)'(\w+)'")
+      .allMatches(take.substring(0, take.indexOf('\n  }')))
+      .map((match) => match.group(1)!)
+      .toSet();
+  expect(keys, hasLength(8));
+  return keys;
+}
+
 void _android() {
   const native = '../packages/onyx_push/android/src/main';
   final notifier = File('$native/kotlin/com/projectplayer/onyx_push/'
@@ -40,6 +53,24 @@ void _android() {
         notifier,
         contains('CHANNEL_TONIGHT = '
             '"${OnyxNotifications.tonightChannelId}"'));
+    for (final (name, id) in [
+      ('TOGETHER', OnyxNotifications.togetherChannelId),
+      ('ACCOUNT', OnyxNotifications.accountChannelId),
+      ('FAMILY', OnyxNotifications.familyChannelId),
+      ('PROGRESS', OnyxNotifications.progressChannelId),
+    ]) {
+      expect(notifier, contains('CHANNEL_$name = "$id"'));
+    }
+    // Tous ceux que le natif emploie existent : un message sur un canal
+    // inconnu disparaît sans un mot.
+    final created = {
+      for (final (id, _, _) in OnyxNotifications.pushChannels()) id,
+      OnyxNotifications.progressChannelId,
+    };
+    for (final used
+        in RegExp(r'CHANNEL_\w+ = "(\w+)"').allMatches(notifier)) {
+      expect(created, contains(used.group(1)));
+    }
   });
 
   test('l’idée du soir a son canal des deux côtés', () {
@@ -56,11 +87,18 @@ void _android() {
   });
 
   test('le natif lit chaque champ du message que le serveur écrit', () {
-    final service = File('$native/kotlin/com/projectplayer/onyx_push/'
-            'OnyxPushService.kt')
+    final notice = File('$native/kotlin/com/projectplayer/onyx_push/Notice.kt')
         .readAsStringSync();
     for (final field in _message().keys.where((key) => key != 'v')) {
-      expect(service, contains('"$field"'));
+      expect(notice, contains('"$field"'));
+    }
+  });
+
+  test('une notification touchée rend les clés que l’app lit', () {
+    final tap = File('$native/kotlin/com/projectplayer/onyx_push/PushTap.kt')
+        .readAsStringSync();
+    for (final key in _tapKeys()) {
+      expect(tap, contains('"$key" to'));
     }
   });
 
@@ -97,8 +135,40 @@ void _iphone() {
     }
   });
 
+  test('une notification touchée rend les clés que l’app lit', () {
+    final plugin = File('$shared/OnyxPushPlugin.swift').readAsStringSync();
+    for (final key in _tapKeys()) {
+      expect(plugin, anyOf(contains('"$key": '), contains('tap["$key"]')));
+    }
+  });
+
+  test('la carte de l’appui long s’ouvre pour nos notifications', () {
+    final category = RegExp(r'static let category = "(\w+)"')
+        .firstMatch(File('$shared/PushNotice.swift').readAsStringSync())!
+        .group(1)!;
+    expect(
+        value(File('ios/NoticeContent/Info.plist').readAsStringSync(),
+            'UNNotificationExtensionCategory'),
+        category);
+  });
+
+  test('l’activité en direct lit l’état que le relais laisse passer', () {
+    final activity = File('$shared/OnyxLiveActivity.swift').readAsStringSync();
+    final relay = File('../relay/src/apns.ts').readAsStringSync();
+    for (final field in ['progress', 'step', 'eta']) {
+      expect(activity, contains('var $field: '));
+      expect(relay, contains('$field: value.$field'));
+    }
+    final server = File('../server/handlers/notices.go').readAsStringSync();
+    for (final step in ['download', 'stalled', 'import', 'ready', 'failed']) {
+      expect(server, contains('"$step"'));
+      expect(activity, contains('`$step`'));
+    }
+    expect(info, contains('<key>NSSupportsLiveActivities</key>'));
+  });
+
   test('l’extension lit ce que le relais ajoute', () {
-    final notice = File('$shared/PushNotice.swift').readAsStringSync();
+    final notice = File('$shared/PushAnnouncement.swift').readAsStringSync();
     final relay = File('../relay/src/apns.ts').readAsStringSync();
     for (final name in ['subscription', 'message']) {
       final field =
@@ -133,8 +203,13 @@ void _iphone() {
       'PushKeys',
       'PushStore',
       'PushNotice',
+      'PushAnnouncement',
       'PushKeychain',
       'NotificationService',
+      'NoticeContentController',
+      'NoticeCard',
+      'OnyxLiveWidget',
+      'OnyxLiveActivity',
     ]) {
       expect(project, contains('/* $name.swift in Sources */,'));
     }
@@ -144,8 +219,14 @@ void _iphone() {
               .allMatches(project),
           hasLength(3));
     }
-    expect(project,
-        contains('NotificationService.appex in Embed Foundation Extensions'));
+    final signing =
+        File('../scripts/ci/embed-ios-entitlements.sh').readAsStringSync();
+    for (final name in ['NotificationService', 'NoticeContent', 'OnyxLive']) {
+      expect(project,
+          contains('/* $name.appex in Embed Foundation Extensions */,'));
+      // Une extension oubliée à la signature fait refuser l'app entière.
+      expect(signing, contains(name));
+    }
   });
 
   test('le texte neutre du relais existe dans les deux langues', () {

@@ -1,0 +1,157 @@
+package notify
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+)
+
+const (
+	// InboxDays : au-delà, une ligne quitte la cloche.
+	InboxDays = 14
+	// inboxLimit borne ce qu'une lecture rend.
+	inboxLimit = 100
+)
+
+// inboxRow est une ligne de la cloche.
+type inboxRow struct {
+	ID     int
+	Notice Notice
+	Rev    int64
+	Shown  bool
+	Alert  bool
+	Held   bool
+	Read   bool
+	At     time.Time
+}
+
+const inboxColumns = `id, user_id, thread, notice, rev, shown, alert, held, read, updated_at`
+
+func scanInbox(row interface{ Scan(...any) error }) (inboxRow, error) {
+	var r inboxRow
+	var raw string
+	var at int64
+	if err := row.Scan(&r.ID, &r.Notice.UserID, &r.Notice.Thread, &raw, &r.Rev, &r.Shown, &r.Alert, &r.Held, &r.Read, &at); err != nil {
+		return r, err
+	}
+	r.At = time.Unix(at, 0)
+	if err := json.Unmarshal([]byte(raw), &r.Notice); err != nil {
+		return r, fmt.Errorf("notify: decode notice %d: %w", r.ID, err)
+	}
+	return r, nil
+}
+
+// put écrit la ligne du fil, à la place de la précédente. Une mise à jour
+// silencieuse garde l'état lu et l'annonce en attente.
+func (s Store) put(n Notice, shown, alert, held bool, now time.Time) error {
+	raw, err := json.Marshal(n)
+	if err != nil {
+		return fmt.Errorf("notify: encode notice: %w", err)
+	}
+	if _, err := s.DB().Exec(`INSERT INTO notification_inbox
+			(user_id, thread, kind, notice, rev, shown, alert, held, read, updated_at)
+		VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(rev), 0) + 1 FROM notification_inbox), ?5, ?6, ?7, 0, ?8)
+		ON CONFLICT (user_id, thread) DO UPDATE SET kind = excluded.kind, notice = excluded.notice,
+			rev = excluded.rev,
+			shown = CASE WHEN ?9 THEN MAX(shown, excluded.shown) ELSE excluded.shown END,
+			alert = excluded.alert,
+			held = CASE WHEN ?9 THEN held ELSE excluded.held END,
+			read = CASE WHEN ?9 THEN read ELSE 0 END,
+			updated_at = excluded.updated_at`,
+		n.UserID, n.Thread, n.Kind, string(raw), shown, alert, held, now.Unix(), n.Quiet); err != nil {
+		return fmt.Errorf("notify: write inbox: %w", err)
+	}
+	return nil
+}
+
+// Last rend le dernier Notice de ce fil, et quand il a été écrit.
+func (s Store) Last(userID int, thread string) (Notice, time.Time, bool, error) {
+	row, err := scanInbox(s.DB().QueryRow(`SELECT `+inboxColumns+` FROM notification_inbox
+		WHERE user_id = ? AND thread = ?`, userID, thread))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Notice{}, time.Time{}, false, nil
+	}
+	if err != nil {
+		return Notice{}, time.Time{}, false, fmt.Errorf("notify: read thread: %w", err)
+	}
+	return row.Notice, row.At, true, nil
+}
+
+func (s Store) rows(where string, args ...any) ([]inboxRow, error) {
+	rows, err := s.DB().Query(`SELECT `+inboxColumns+` FROM notification_inbox WHERE `+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("notify: read inbox: %w", err)
+	}
+	defer rows.Close()
+	var out []inboxRow
+	for rows.Next() {
+		row, err := scanInbox(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+// Bell est la cloche d'un compte.
+type Bell struct {
+	// Revision est à redonner pour attendre la suite.
+	Revision int64  `json:"revision"`
+	Items    []View `json:"items"`
+}
+
+// BellOf rend la cloche d'un compte, la plus récente d'abord.
+func (s Store) BellOf(userID int, lang string, zone *time.Location) (Bell, error) {
+	bell := Bell{Items: []View{}}
+	revision, err := s.revision(userID)
+	if err != nil {
+		return bell, err
+	}
+	bell.Revision = revision
+	rows, err := s.rows(`user_id = ? AND shown = 1 ORDER BY updated_at DESC, id DESC LIMIT ?`, userID, inboxLimit)
+	if err != nil {
+		return bell, err
+	}
+	for _, row := range rows {
+		view := row.Notice.ViewIn(lang, zone)
+		view.ID, view.At, view.Read, view.Alert = row.ID, row.At.UTC(), row.Read, row.Alert
+		bell.Items = append(bell.Items, view)
+	}
+	return bell, nil
+}
+
+func (s Store) revision(userID int) (int64, error) {
+	var revision int64
+	if err := s.DB().QueryRow(`SELECT COALESCE(MAX(rev), 0) FROM notification_inbox WHERE user_id = ?`, userID).
+		Scan(&revision); err != nil {
+		return 0, fmt.Errorf("notify: read revision: %w", err)
+	}
+	return revision, nil
+}
+
+// markRead marque lues les lignes données, ou toutes quand ids est vide.
+func (s Store) markRead(userID int, ids []int) error {
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return fmt.Errorf("notify: encode ids: %w", err)
+	}
+	if _, err := s.DB().Exec(`UPDATE notification_inbox
+		SET read = 1, rev = (SELECT COALESCE(MAX(rev), 0) + 1 FROM notification_inbox)
+		WHERE user_id = ?1 AND read = 0 AND (?2 OR id IN (SELECT value FROM json_each(?3)))`,
+		userID, len(ids) == 0, string(raw)); err != nil {
+		return fmt.Errorf("notify: mark read: %w", err)
+	}
+	return nil
+}
+
+// prune retire ce qui est trop vieux pour la cloche.
+func (s Store) prune(now time.Time) error {
+	if _, err := s.DB().Exec(`DELETE FROM notification_inbox WHERE updated_at < ?`,
+		now.AddDate(0, 0, -InboxDays).Unix()); err != nil {
+		return fmt.Errorf("notify: prune inbox: %w", err)
+	}
+	return nil
+}

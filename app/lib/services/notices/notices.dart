@@ -195,6 +195,12 @@ class NoticeCenter extends ChangeNotifier {
     );
     _history = _trim([entry, ..._history], now);
     _persist();
+    show(notice);
+  }
+
+  /// Fait voler [notice] vers la cloche sans l'y ranger : elle est déjà dans
+  /// celle que le serveur garde.
+  void show(Notice notice) {
     if (_suspended) {
       _heldAnnouncements.add(notice);
     } else {
@@ -232,18 +238,15 @@ class NoticeCenter extends ChangeNotifier {
     notifyListeners();
   }
 
-  void markAllRead() {
+  /// Marque lue la ligne [id], ou toutes.
+  void markRead([String? id]) {
     if (unread == 0) return;
     _history = [
-      for (final entry in _history) entry.read ? entry : entry.copyWith(read: true),
+      for (final entry in _history)
+        entry.read || (id != null && entry.id != id)
+            ? entry
+            : entry.copyWith(read: true),
     ];
-    _persist();
-    notifyListeners();
-  }
-
-  void clearHistory() {
-    if (_history.isEmpty) return;
-    _history = const [];
     _persist();
     notifyListeners();
   }

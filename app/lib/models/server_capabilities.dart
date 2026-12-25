@@ -107,6 +107,10 @@ class ServerCapabilities {
   /// soir.
   static const tonight = 'tonight';
 
+  /// `/api/me/notifications` et `/api/notification-groups` : la cloche et les
+  /// réglages de notifications sont gardés par le serveur.
+  static const notificationCenter = 'notification_center';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

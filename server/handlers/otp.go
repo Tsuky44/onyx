@@ -145,7 +145,7 @@ func VerifyLoginOTP(w http.ResponseWriter, r *http.Request, _ httprouter.Params)
 	if c.Setup {
 		step, matched := otp.MatchTOTP(c.Secret, req.Code, time.Now(), 0)
 		if !matched {
-			accountLoginLimiter.allow(account)
+			failedLogin(r, account)
 			writeJSONError(w, http.StatusUnauthorized, "Code incorrect")
 			return
 		}
@@ -176,9 +176,12 @@ func VerifyLoginOTP(w http.ResponseWriter, r *http.Request, _ httprouter.Params)
 			return
 		}
 		if verdict == otp.Rejected {
-			accountLoginLimiter.allow(account)
+			failedLogin(r, account)
 			writeJSONError(w, http.StatusUnauthorized, "Code incorrect")
 			return
+		}
+		if verdict == otp.AcceptedRecovery {
+			noticeRecoveryUsed(c.UserID)
 		}
 	}
 	loginChallenges.Finish(req.Challenge)
@@ -189,7 +192,7 @@ func VerifyLoginOTP(w http.ResponseWriter, r *http.Request, _ httprouter.Params)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
 	}
-	openLoginSession(w, user, recoveryCodes)
+	openLoginSession(w, r, user, recoveryCodes)
 }
 
 // OTPStatus est l'état de la validation en deux étapes du compte appelant

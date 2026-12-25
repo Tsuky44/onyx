@@ -98,7 +98,7 @@ final class PushCoreTests: XCTestCase {
     let shown = try announcement(kinds: ["new_request"], pattern: "{0} — sur Chez Paul")
     XCTAssertEqual(shown?.title, "Nouvelle demande de Léa")
     XCTAssertEqual(shown?.body, "Dune · Film — sur Chez Paul")
-    XCTAssertEqual(shown?.posterURL?.absoluteString, "https://image.tmdb.org/t/p/w342/dune.jpg")
+    XCTAssertEqual(shown?.posterURL?.absoluteString, "https://image.tmdb.org/t/p/w500/dune.jpg")
     XCTAssertEqual(shown?.quiet, false)
     XCTAssertEqual(try store.announced(account: "home"), [12])
   }
@@ -107,6 +107,36 @@ final class PushCoreTests: XCTestCase {
     let shown = try announcement(kinds: ["request_update"], pattern: nil)
     XCTAssertEqual(shown?.body, "Dune · Film")
     XCTAssertEqual(shown?.quiet, true)
+  }
+
+  /// Le serveur du compte tient les réglages : ce qu'il envoie se montre.
+  func testAnAccountWithServerSettingsShowsEveryKind() throws {
+    XCTAssertEqual(try announcement(kinds: ["*"], pattern: nil)?.quiet, false)
+    try store.setKinds(["request_update"])
+    XCTAssertEqual(try store.account(id: "home")?.kinds, ["*"])
+  }
+
+  func testTheNextStepReplacesThePreviousOne() throws {
+    func opened(_ kind: String, _ thread: String, account: String = "a") throws -> OpenedNotice {
+      let fields: [String: Any] = [
+        "kind": kind, "id": 0, "title": "t", "body": "b", "media_type": "movie", "tmdb_id": 1,
+        "thread": thread, "steps": [["label": "Demandée", "at": "20:41", "state": "done"]],
+        "progress": 64, "quiet": true,
+      ]
+      let notice = try JSONDecoder().decode(
+        PushNotice.self, from: JSONSerialization.data(withJSONObject: fields))
+      return OpenedNotice(account: account, notice: notice)
+    }
+    let ready = try opened("request_ready", "request:movie:1")
+    XCTAssertTrue(ready.replaces(try opened("request_progress", "request:movie:1")))
+    XCTAssertFalse(ready.replaces(try opened("request_ready", "request:movie:2")))
+    XCTAssertFalse(ready.replaces(try opened("request_ready", "request:movie:1", account: "b")))
+    XCTAssertFalse(try opened("x", "").replaces(try opened("x", "")))
+
+    var fields: [AnyHashable: Any] = ["s": "s1"]
+    try ready.attach(to: &fields)
+    XCTAssertEqual(OpenedNotice.read(fields), ready)
+    XCTAssertNil(OpenedNotice.read(["s": "s1"]))
   }
 
   func testAnUnknownSubscriptionIsNotRead() throws {

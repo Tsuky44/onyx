@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen>
     _loadTonight();
   }
 
-  /// L'idée du soir change de jour en jour, et quand le film a été vu.
+  /// Les idées du soir changent de jour en jour, et quand un titre a été vu.
   void _loadTonight() =>
       Provider.of<TonightProvider?>(context, listen: false)?.load();
 
@@ -170,6 +170,16 @@ class _HomeScreenState extends State<HomeScreen>
     HeroSeriesPreviewCache.clear();
     if (!context.mounted) return;
     Provider.of<HomeProvider>(context, listen: false).loadHome(silent: true);
+    _loadTonight();
+  }
+
+  /// Une série proposée ce soir s'ouvre sur sa fiche, qui lance le premier
+  /// épisode : elle seule sait lequel.
+  Future<void> _playIdea(BuildContext context, Media title) async {
+    if (title.type != MediaType.show) return _playMedia(context, title);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ShowDetailScreen(show: title, autoPlay: true),
+    ));
     _loadTonight();
   }
 
@@ -396,8 +406,8 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                             SliverToBoxAdapter(
                               child: HomeTonightCard(
-                                onPlay: (film) => _playMedia(context, film),
-                                onOpen: (film) => _openMedia(context, film),
+                                onPlay: (title) => _playIdea(context, title),
+                                onOpen: (title) => _openMedia(context, title),
                               ),
                             ),
                             const SliverToBoxAdapter(

@@ -22,6 +22,8 @@ var sinks = map[string]int{
 	"i18n.T":             1,
 	"i18n.Respond":       1,
 	"i18n.Key":           0,
+	"notify.Say":         0,
+	"Say":                0,
 	"i18n.Errorf":        0,
 }
 

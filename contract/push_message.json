@@ -5,6 +5,31 @@
   "title": "title-value",
   "body": "body-value",
   "media_type": "tv",
+  "media_title": "media_title-value",
   "tmdb_id": 3,
-  "poster_path": "poster_path-value"
+  "poster_path": "poster_path-value",
+  "category": "admin",
+  "thread": "thread-value",
+  "route": "title",
+  "steps": [
+    {
+      "label": "label-value",
+      "at": "at-value",
+      "state": "done"
+    }
+  ],
+  "facts": [
+    {
+      "label": "label-value",
+      "value": "value-value"
+    }
+  ],
+  "actions": [
+    {
+      "id": "watch",
+      "label": "label-value"
+    }
+  ],
+  "progress": 4,
+  "quiet": true
 }

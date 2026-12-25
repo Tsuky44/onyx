@@ -45,6 +45,7 @@
     "child_guardians",
     "child_page",
     "tonight",
+    "notification_center",
     "push"
   ]
 }

@@ -307,6 +307,7 @@ func AddWatchListItem(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 		writeWatchListError(w, "AddWatchListItem", err)
 		return
 	}
+	noticeListChanged(userID, listID, []string{item.Title}, &item)
 	items := []models.WatchListItem{item}
 	if err := attachWatchListMedia(r, userID, items); err != nil {
 		writeWatchListError(w, "AddWatchListItem", err)

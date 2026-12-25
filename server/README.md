@@ -251,12 +251,24 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     chiffré est décrit par `contract/push_message.json`.
   * **Configuration :** `PUSH_NOTIFICATIONS` (`on` par défaut). `off` retire la capacité, et les routes
     `GET` et `PUT` répondent `501`.
-* `GET /api/tonight` (`RequireAuth`, capacité `tonight`, ADR 2026-12-25) — l'idée du soir du compte :
-  `{ "idea": { "media": {...}, "genres": [53], "because": "titre vu" } }`, ou `{ "idea": null }` quand le
-  serveur n'a plus de film à proposer. La même toute la journée, qui commence à 6 h. `because` est vide
-  quand rien de ce que le compte a vu ne ressemble au film. Un profil enfant n'a que des titres de son âge.
-* `POST /api/tonight/next` — `{ "media_id" }`, l'idée affichée : l'écarte et rend la suivante, sous la
-  même forme. Un film marqué comme vu laisse aussi sa place, au `GET` suivant.
+* Notifications du compte (`RequireAuth`, capacité `notification_center`, ADR
+  2026-12-25-fytroz-notifications-par-groupes). Les formes sont dans `contract/notification_*.json`.
+  * `GET /api/me/notifications[?after=<revision>]` — la cloche du compte, sur 14 jours. Avec `after`, attend
+    jusqu'à 25 secondes qu'elle change. `POST /api/me/notifications/read` — `{ "ids": [...] }`, vide pour tout.
+  * `GET`/`PUT /api/me/notifications/settings` — le groupe du compte, ce qu'il a changé pour lui, ses
+    appareils et chaque sorte avec son exemple. `PUT …/devices/:id` coupe un appareil, `POST …/sample` envoie
+    un essai.
+  * `GET`/`POST /api/notification-groups`, `PUT`/`DELETE /api/notification-groups/:id` (`manage_users`) — les
+    groupes et leurs membres.
+  * `PUT /api/me/push/live` — l'adresse d'une activité en direct de l'iPhone.
+* `GET /api/tonight` (`RequireAuth`, capacité `tonight`, ADR 2026-12-25-fytroz-une-idee-pour-ce-soir) — les
+  idées du soir du compte, trois au plus, films et séries :
+  `{ "ideas": [{ "media": {...}, "genres": [53], "because": "titre vu" }], "idea": {...} }`. Les mêmes toute
+  la journée, qui commence à 6 h. `because` est vide quand rien de ce que le compte a vu ne ressemble au
+  titre. `idea` est le premier film, ou `null`, pour une app d'avant. Un profil enfant n'a que des titres de
+  son âge.
+* `POST /api/tonight/next` — `{ "media_id", "seen": false }`, une idée affichée : l'écarte et rend les idées,
+  une autre à sa place. `seen` la met d'abord dans l'historique, une série avec tous ses épisodes.
 * `GET /api/library/tmdb-index` (`RequireAuth`, ADR-0073) — `{ "movies": { "<tmdb>": id },
   "shows": { "<tmdb>": id } }`, la plus ancienne fiche de chaque titre. L'app web ouvre une fiche
   depuis `?movie=ID` ou `?show=ID`. Capacité `library_tmdb_index`.

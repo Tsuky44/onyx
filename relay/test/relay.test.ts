@@ -246,3 +246,42 @@ test("le reste n'existe pas", async () => {
   assert.equal((await relay.handle(new Request(`${ORIGIN}/v1/subscriptions`), "ip")).status, 404);
   assert.equal((await relay.handle(post(`${ORIGIN}/autre`, "x"), "ip")).status, 404);
 });
+
+test("une activité en direct part en clair, et ne porte que des nombres", async () => {
+  const relay = newRelay();
+  const answered = await subscribe(relay, { live: true });
+  const { endpoint, live } = (await answered.json()) as { endpoint: string; live: boolean };
+  assert.equal(live, true);
+  const state = { event: "update", progress: 64, step: "download", eta: NOW + 540 };
+  const response = await push(relay, endpoint, { body: utf8(JSON.stringify(state)) });
+  assert.equal(response.status, 201);
+  const request = sent[0]!;
+  assert.equal(request.headers.get("apns-push-type"), "liveactivity");
+  assert.equal(request.headers.get("apns-topic"), "com.tsuky.onyx.push-type.liveactivity");
+  const { aps } = JSON.parse(await request.text());
+  assert.deepEqual(aps["content-state"], { progress: 64, step: "download", eta: NOW + 540 });
+  assert.equal(aps.event, "update");
+  assert.equal(aps.timestamp, NOW);
+});
+
+test("une activité en direct refuse un titre, ou un pourcentage impossible", async () => {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  for (const state of [
+    { event: "update", progress: 10, step: "Les Marées noires", eta: null },
+    { event: "update", progress: 101, step: "download", eta: null },
+    { event: "start", progress: 10, step: "download", eta: null },
+  ]) {
+    assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(state)) })).status, 400);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test("un titre glissé dans l'état d'une activité ne sort pas du relais", async () => {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  await push(relay, endpoint, {
+    body: utf8(JSON.stringify({ event: "end", progress: 100, step: "ready", eta: null, title: "Les Marées noires" })),
+  });
+  assert.ok(!(await sent[0]!.text()).includes("Marées"));
+});

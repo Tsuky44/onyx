@@ -2,9 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
-import '../../models/push_offer.dart';
-import '../../services/new_episodes/new_episode_alerts.dart';
-import '../../services/push/push_notifications.dart';
 import '../../tv/tv_mode.dart';
 import '../../tv/tv_navigation_sound.dart';
 import '../../utils/app_platform.dart';
@@ -189,6 +186,24 @@ List<_Setting> _settings(Permissions p) {
     _s(SettingsSections.account, tr('Session'), tr('Supprimer mon compte'),
         'delete effacer'),
 
+    // — Notifications
+    _s(
+        SettingsSections.notifications,
+        tr('Notifications'),
+        tr('Ce qui vous prévient'),
+        'notifications alertes episodes series demandes idee soir cloche '
+            'push alerts bell'),
+    _s(SettingsSections.notifications, tr('Au bon moment'), tr('Silence'),
+        'nuit deranger heures notifications quiet hours night'),
+    _s(SettingsSections.notifications, tr('Notifications'),
+        tr('Vos appareils'), 'telephone notifications push recevoir phone'),
+    if (p.manageUsers)
+      _s(
+          SettingsSections.notificationGroups,
+          tr('Groupes'),
+          tr('Groupes de notifications'),
+          'notifications utilisateurs membres defaut groups members'),
+
     // — Mes enfants, écartés plus haut quand le compte n'est pas un parent
     _s(SettingsSections.children, tr('Temps d’écran'), tr('Temps d’écran'),
         'limite duree jour semaine controle parental screen time parent kid'),
@@ -211,16 +226,6 @@ List<_Setting> _settings(Permissions p) {
         tr('Affichage et langue'),
         tr('Langue de l’interface'),
         'language francais english langue traduction'),
-    if (NewEpisodeAlerts.supported) ...[
-      _s(SettingsSections.device, tr('Notifications'), tr('Nouveaux épisodes'),
-          'notifications alertes episodes series'),
-      if (p.manageSettings)
-        _s(SettingsSections.device, tr('Notifications'),
-            tr('Nouvelles demandes'), 'notifications alertes requests'),
-      if (PushNotifications.offered.value.contains(PushOffer.tonightIdea))
-        _s(SettingsSections.device, tr('Notifications'),
-            tr('Idée pour ce soir'), 'notifications film soiree tonight idea'),
-    ],
     _s(SettingsSections.device, tr('Aide'), tr('Revoir la présentation'),
         'tour tutoriel onboarding visite guide'),
     if (HoverPreviewPreference.supported && !isTv)

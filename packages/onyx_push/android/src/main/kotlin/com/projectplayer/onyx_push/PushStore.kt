@@ -40,9 +40,12 @@ class PushStore(context: Context) {
         write(Account(id, vapid, kinds, bodyPattern, known?.endpoint?.takeIf { known.vapid == vapid }))
     }
 
-    /** Vaut tout de suite, serveur joignable ou non. */
+    /**
+     * Vaut tout de suite, serveur joignable ou non. Un compte dont le serveur
+     * tient les réglages ([EVERY_KIND]) garde les siens.
+     */
     fun setKinds(kinds: Set<String>) = synchronized(lock) {
-        accounts().mapNotNull(::read).forEach { write(it.copy(kinds = kinds)) }
+        accounts().mapNotNull(::read).filter { EVERY_KIND !in it.kinds }.forEach { write(it.copy(kinds = kinds)) }
     }
 
     fun setEndpoint(id: String, endpoint: Endpoint?) = synchronized(lock) {

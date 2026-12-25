@@ -12,6 +12,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/notify"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -211,6 +212,9 @@ func PublishAnnouncement(w http.ResponseWriter, r *http.Request, _ httprouter.Pa
 		log.Printf("PublishAnnouncement: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
+	}
+	if published != nil {
+		announce(notify.Announcement(published.ID, published.Title, published.Message), userID)
 	}
 	writeAnnouncement(w, published)
 }

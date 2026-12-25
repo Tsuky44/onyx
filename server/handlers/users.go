@@ -6,9 +6,11 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/notify"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -176,6 +178,11 @@ func UpdateUserPermissions(w http.ResponseWriter, r *http.Request, ps httprouter
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
 	}
+	if target.ID != userID && updated.Permissions != target.Permissions {
+		notice := notify.Rights()
+		notice.UserID = target.ID
+		notices.Post(notice)
+	}
 
 	json.NewEncoder(w).Encode(updated)
 }
@@ -234,6 +241,9 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 	// Après la suppression, pas avant : une requête glissée entre les deux
 	// remettrait en cache une session encore en base.
 	forgetCachedSessionsOf(target.ID)
+	notice := notify.Password(true, time.Now())
+	notice.UserID = target.ID
+	notices.Post(notice)
 
 	w.Write([]byte(`{"status": "success"}`))
 }

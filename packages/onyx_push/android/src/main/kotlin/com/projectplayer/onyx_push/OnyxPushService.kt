@@ -2,7 +2,6 @@ package com.projectplayer.onyx_push
 
 import android.util.Log
 import org.json.JSONException
-import org.json.JSONObject
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
 import org.unifiedpush.android.connector.data.PushEndpoint
@@ -20,7 +19,7 @@ class OnyxPushService : PushService() {
         // Compte retiré de l'appareil hors ligne : son serveur ne le sait pas encore.
         val account = store.account(instance) ?: return
         val notice = parse(message.content) ?: return
-        if (notice.kind !in account.kinds) return
+        if (EVERY_KIND !in account.kinds && notice.kind !in account.kinds) return
         if (notice.kind == KIND_NEW_REQUEST) store.rememberAnnounced(instance, notice.id)
         PushNotifier(this).show(account, notice)
     }
@@ -44,16 +43,7 @@ class OnyxPushService : PushService() {
     }
 
     private fun parse(content: ByteArray): Notice? = try {
-        val json = JSONObject(String(content, Charsets.UTF_8))
-        Notice(
-            kind = json.getString("kind"),
-            id = json.optInt("id"),
-            title = json.getString("title"),
-            body = json.getString("body"),
-            mediaType = json.optString("media_type"),
-            tmdbId = json.optInt("tmdb_id"),
-            posterPath = if (json.isNull("poster_path")) null else json.getString("poster_path"),
-        )
+        Notice.parse(String(content, Charsets.UTF_8))
     } catch (error: JSONException) {
         Log.w("OnyxPush", "message illisible", error)
         null

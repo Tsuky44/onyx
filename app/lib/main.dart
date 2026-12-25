@@ -337,7 +337,10 @@ void main() async {
   // lectures y partent.
   final remoteSession = RemoteSession.install(authProvider);
   installTvPlayback(remoteSession);
-  installNotices(remoteMessages: remoteSession.messages);
+  final noticeOpener = installNotices(
+      remoteMessages: remoteSession.messages,
+      auth: authProvider,
+      navigatorKey: rootNavigatorKey);
 
   // Les réglages de lecture suivent le compte (ADR-0043) : dès qu'on sait qui
   // est connecté, et sur quel serveur, l'appareil s'aligne sur lui. La clé ne
@@ -480,7 +483,7 @@ void main() async {
   if (NewEpisodeAlerts.supported) {
     OnyxNotifications.onOpen = newEpisodeOpener.open;
     unawaited(NewEpisodeAlerts.start());
-    unawaited(PushNotifications.start(apiClient));
+    unawaited(PushNotifications.start(apiClient, opener: noticeOpener));
     void lookForNewEpisodes() {
       if (!authProvider.isAuthenticated) return;
       // Dans cet ordre : sans la permission, l'appareil ne s'abonne pas.

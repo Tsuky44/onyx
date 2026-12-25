@@ -20,7 +20,6 @@ import (
 	"project-player/server/episodeorder"
 	"project-player/server/httpx"
 	"project-player/server/mediahub"
-	"project-player/server/push"
 )
 
 // Le contrat avec MediaHub, vu d'Onyx (ADR-0089).
@@ -425,7 +424,7 @@ func TestMediaHubContractRequestEventsAreAccepted(t *testing.T) {
 	// Le vrai guetteur annoncerait le changement trois secondes plus tard, en
 	// lisant la base d'un autre test pendant que celui-ci la remplace.
 	previous := requestUpdatePush
-	requestUpdatePush = newRequestUpdateWatch(time.Hour, func(push.Subscription, push.Message) {})
+	requestUpdatePush = newRequestUpdateWatch(time.Hour)
 	t.Cleanup(func() { requestUpdatePush = previous })
 	for _, name := range []string{"event_request_created.json", "event_request_status_changed.json"} {
 		mediaHubStatusCache.Put("1399", map[int]string{1: "pending"})

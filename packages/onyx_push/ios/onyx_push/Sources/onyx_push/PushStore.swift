@@ -11,6 +11,13 @@ struct PushAccount: Codable, Equatable {
   var kinds: Set<String>
   /// « {0} — sur Chez Paul », ou nil quand l'appareil n'a qu'un serveur.
   var bodyPattern: String?
+
+  /// La sorte qui les vaut toutes : le serveur du compte tient les réglages.
+  static let everyKind = "*"
+
+  func shows(_ kind: String) -> Bool {
+    kinds.contains(Self.everyKind) || kinds.contains(kind)
+  }
 }
 
 /// Où ranger les abonnements. Le trousseau sur l'appareil, la mémoire dans les
@@ -62,10 +69,16 @@ final class PushStore {
     }
   }
 
-  /// Vaut tout de suite, serveur joignable ou non.
+  func account(id: String) throws -> PushAccount? {
+    try accounts().first { $0.id == id }
+  }
+
+  /// Vaut tout de suite, serveur joignable ou non. Un compte dont le serveur
+  /// tient les réglages garde les siens.
   func setKinds(_ kinds: Set<String>) throws {
     try Self.lock.withLock {
-      for var account in try readAccounts() where account.kinds != kinds {
+      for var account in try readAccounts()
+      where account.kinds != kinds && !account.kinds.contains(PushAccount.everyKind) {
         account.kinds = kinds
         try write(account)
       }

@@ -11,7 +11,9 @@ import '../models/watch_list.dart';
 import '../models/app_download.dart';
 import '../models/device_pairing.dart';
 import '../models/server_account.dart';
+import '../models/notification_settings.dart';
 import '../models/push_offer.dart';
+import '../models/server_notice.dart';
 import '../models/server_capabilities.dart';
 import '../models/watch_party_invite.dart';
 import '../models/remote_control.dart';
@@ -74,6 +76,7 @@ part 'api/artwork.dart';
 part 'api/watch_lists.dart';
 part 'api/my_requests.dart';
 part 'api/push.dart';
+part 'api/notification_center.dart';
 part 'api/request_feed.dart';
 part 'api/request_releases.dart';
 part 'api/avatars.dart';
@@ -106,6 +109,7 @@ class ApiClient
         _WatchListEndpoints,
         _MyRequestEndpoints,
         _PushEndpoints,
+        _NotificationCenterEndpoints,
         _RequestFeedEndpoints,
         _RequestReleaseEndpoints,
         _AvatarEndpoints,

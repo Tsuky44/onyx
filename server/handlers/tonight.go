@@ -8,22 +8,21 @@ import (
 	"net/http"
 	"time"
 
-	"project-player/server/config"
 	"project-player/server/database"
 	"project-player/server/i18n"
 	"project-player/server/models"
+	"project-player/server/notify"
 	"project-player/server/parental"
-	"project-player/server/push"
 	"project-player/server/tonight"
 
 	"github.com/julienschmidt/httprouter"
 )
 
-// « Une idée pour ce soir » (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir) : la
-// carte de l'accueil et la notification du soir. Le choix du film est dans
+// « Des idées pour ce soir » (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir) : les
+// cartes de l'accueil et la notification du soir. Le choix des titres est dans
 // tonight.
 
-// tonightIdea est le film proposé ce soir au compte.
+// tonightIdea est un film ou une série proposés ce soir au compte.
 type tonightIdea struct {
 	Media models.Media `json:"media"`
 	// Genres : numéros TMDB, que l'app nomme dans sa langue.
@@ -34,20 +33,26 @@ type tonightIdea struct {
 }
 
 type tonightResponse struct {
-	// Idea est nul quand le serveur n'a plus rien à proposer.
+	// Idea est le premier film des idées, pour une app d'avant, qui n'en montre
+	// qu'une et la lance comme un film. Nul quand il n'y en a pas.
 	Idea *tonightIdea `json:"idea"`
+	// Ideas : au plus tonight.Count, dans l'ordre où elles se montrent.
+	Ideas []tonightIdea `json:"ideas"`
 }
 
 type tonightNextRequest struct {
 	MediaID int `json:"media_id"`
+	// Seen : « Déjà vu ». Le titre rejoint l'historique ; une série, tous ses
+	// épisodes d'un coup, que l'app n'a pas sous la main.
+	Seen bool `json:"seen"`
 }
 
-// GetTonight rend l'idée du soir (GET /api/tonight).
+// GetTonight rend les idées du soir (GET /api/tonight).
 func GetTonight(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	writeTonight(w, r, userID, time.Now())
 }
 
-// NextTonight écarte l'idée affichée et en rend une autre
+// NextTonight écarte une idée affichée et rend les idées, une autre à sa place
 // (POST /api/tonight/next).
 func NextTonight(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	var body tonightNextRequest
@@ -56,6 +61,13 @@ func NextTonight(w http.ResponseWriter, r *http.Request, _ httprouter.Params, us
 		return
 	}
 	now := time.Now()
+	if body.Seen {
+		if err := markTitleSeen(userID, body.MediaID); err != nil {
+			log.Printf("NextTonight: %v", err)
+			writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+			return
+		}
+	}
 	if err := tonight.Pass(database.DB, userID, body.MediaID, now); err != nil {
 		log.Printf("NextTonight: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
@@ -69,48 +81,117 @@ func writeTonight(w http.ResponseWriter, r *http.Request, userID int, now time.T
 	if !ok {
 		return
 	}
-	idea, err := tonightFor(userID, limit, languageOf(r), now)
+	ideas, err := tonightFor(userID, limit, languageOf(r), now)
 	if err != nil {
 		log.Printf("Tonight: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
+	answer := tonightResponse{Ideas: ideas}
+	for i := range ideas {
+		if ideas[i].Media.Type == models.TypeMovie {
+			answer.Idea = &ideas[i]
+			break
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(tonightResponse{Idea: idea})
+	_ = json.NewEncoder(w).Encode(answer)
 }
 
-// tonightFor rend l'idée du soir prête à montrer, ou nil quand il n'y en a pas.
-func tonightFor(userID int, limit parental.Limit, lang mediaLanguage, now time.Time) (*tonightIdea, error) {
-	chosen, ok, err := tonight.Of(database.DB, userID, limit, now)
-	if err != nil || !ok {
+// markTitleSeen marque un film vu, ou tous les épisodes d'une série.
+func markTitleSeen(userID, mediaID int) error {
+	ids, err := playableIDs(mediaID)
+	if err != nil {
+		return err
+	}
+	tx, err := database.DB.Begin()
+	if err != nil {
+		return fmt.Errorf("mark title %d seen: %w", mediaID, err)
+	}
+	defer tx.Rollback()
+	for _, id := range ids {
+		if _, err := applyWatched(tx, userID, id, true); err != nil {
+			return fmt.Errorf("mark media %d seen: %w", id, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("mark title %d seen: %w", mediaID, err)
+	}
+	return nil
+}
+
+// playableIDs rend le film lui-même, ou les épisodes de la série.
+func playableIDs(mediaID int) ([]int, error) {
+	rows, err := database.DB.Query(`
+		SELECT id FROM medias WHERE id = ?1 AND type = 'movie'
+		UNION ALL
+		SELECT e.id FROM medias e JOIN medias up ON up.id = e.parent_id
+		WHERE e.type = 'episode' AND (up.id = ?1 OR (up.type = 'season' AND up.parent_id = ?1))`, mediaID)
+	if err != nil {
+		return nil, fmt.Errorf("list playable media of %d: %w", mediaID, err)
+	}
+	defer rows.Close()
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan playable media of %d: %w", mediaID, err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// tonightFor rend les idées du soir prêtes à montrer. Jamais nil : une liste vide
+// s'écrit [], pas null.
+func tonightFor(userID int, limit parental.Limit, lang mediaLanguage, now time.Time) ([]tonightIdea, error) {
+	chosen, err := tonight.Of(database.DB, userID, limit, now)
+	if err != nil {
 		return nil, err
 	}
-	// Tous les fichiers du film : « Regarder » offre les mêmes versions que
-	// depuis une rangée de l'accueil.
-	files, err := queryMediaList("Tonight", `
-		SELECT `+mediaColumns+` FROM medias m
-		WHERE m.type = 'movie' AND `+movieCardKey("m")+` = (SELECT `+movieCardKey("own")+` FROM medias own WHERE own.id = ?)`+limit.And("m"),
-		chosen.MediaID)
-	if err != nil {
-		return nil, fmt.Errorf("load tonight film %d: %w", chosen.MediaID, err)
+	ideas := make([]tonightIdea, 0, len(chosen))
+	for _, choice := range chosen {
+		media, found, err := tonightMedia(choice, limit)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
+		}
+		genres, err := genresOf(choice.MediaID)
+		if err != nil {
+			return nil, err
+		}
+		because, err := tonightReason(choice.BecauseID, limit, lang)
+		if err != nil {
+			return nil, err
+		}
+		lang.media(&media)
+		ideas = append(ideas, tonightIdea{Media: media, Genres: genres, Because: because})
 	}
-	cards, err := groupMovieCards(files)
+	return ideas, nil
+}
+
+// tonightMedia lit la fiche d'une idée. Un film vient avec tous ses fichiers :
+// « Regarder » offre les mêmes versions que depuis une rangée de l'accueil.
+func tonightMedia(choice tonight.Idea, limit parental.Limit) (models.Media, bool, error) {
+	where := `m.id = ?`
+	if choice.Type == models.TypeMovie {
+		where = `m.type = 'movie' AND ` + movieCardKey("m") + ` = (SELECT ` + movieCardKey("own") + ` FROM medias own WHERE own.id = ?)`
+	}
+	cards, err := queryMediaList("Tonight", `
+		SELECT `+mediaColumns+` FROM medias m
+		WHERE `+where+limit.And("m"), choice.MediaID)
+	if err == nil && choice.Type == models.TypeMovie {
+		cards, err = groupMovieCards(cards)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("group tonight film %d: %w", chosen.MediaID, err)
+		return models.Media{}, false, fmt.Errorf("load tonight title %d: %w", choice.MediaID, err)
 	}
 	if len(cards) == 0 {
-		return nil, nil
+		return models.Media{}, false, nil
 	}
-	genres, err := genresOf(chosen.MediaID)
-	if err != nil {
-		return nil, err
-	}
-	because, err := tonightReason(chosen.BecauseID, limit, lang)
-	if err != nil {
-		return nil, err
-	}
-	lang.media(&cards[0])
-	return &tonightIdea{Media: cards[0], Genres: genres, Because: because}, nil
+	return cards[0], true, nil
 }
 
 // tonightReason nomme le titre vu qui explique l'idée. Un titre que ses parents
@@ -160,11 +241,8 @@ const (
 	tonightLastHour = 22
 )
 
-// RunTonight annonce l'idée du soir aux appareils qui l'ont demandée.
+// RunTonight annonce l'idée du soir.
 func RunTonight(ctx context.Context) {
-	if !config.PushEnabled() {
-		return
-	}
 	// Chaque minute plutôt qu'un réveil posé pour 19 h : l'horloge d'une machine
 	// mise en veille, ou qui change d'heure, le ferait sonner à côté.
 	ticker := time.NewTicker(time.Minute)
@@ -173,7 +251,7 @@ func RunTonight(ctx context.Context) {
 	for {
 		now := time.Now()
 		if hour := now.Hour(); hour >= tonightHour && hour < tonightLastHour && done != tonight.Day(now) {
-			if err := announceTonight(now, pushSender.Send); err != nil {
+			if err := announceTonight(now); err != nil {
 				log.Printf("RunTonight: %v", err)
 			} else {
 				done = tonight.Day(now)
@@ -187,65 +265,73 @@ func RunTonight(ctx context.Context) {
 	}
 }
 
-// announceTonight envoie une notification par appareil abonné, une seule fois
-// par compte et par soir. Rejouable après une erreur : un compte déjà servi ne
-// l'est pas deux fois.
-func announceTonight(now time.Time, send func(push.Subscription, push.Message)) error {
-	devices, err := push.Subscribers(database.DB, push.KindTonightIdea)
+// announceTonight annonce l'idée du soir une seule fois par compte et par soir.
+// Rejouable après une erreur : un compte déjà servi ne l'est pas deux fois.
+func announceTonight(now time.Time) error {
+	users, err := accountsFor(notify.TonightIdea)
 	if err != nil {
 		return err
 	}
-	byUser := map[int][]push.Subscription{}
-	for _, device := range devices {
-		byUser[device.UserID] = append(byUser[device.UserID], device)
-	}
-	for userID, phones := range byUser {
-		if err := announceTonightTo(userID, phones, now, send); err != nil {
-			return fmt.Errorf("announce tonight to user %d: %w", userID, err)
+	for _, user := range users {
+		if err := announceTonightTo(user.ID, now); err != nil {
+			return fmt.Errorf("announce tonight to user %d: %w", user.ID, err)
 		}
 	}
 	return nil
 }
 
-func announceTonightTo(userID int, phones []push.Subscription, now time.Time, send func(push.Subscription, push.Message)) error {
+func announceTonightTo(userID int, now time.Time) error {
 	limit, err := parental.LimitOf(userID)
 	if err != nil {
 		return err
 	}
-	// Rédigés avant d'être réservés : une erreur ici laisse la minute suivante
+	// Rédigée avant d'être réservée : une erreur ici laisse la minute suivante
 	// recommencer.
-	messages := make([]push.Message, len(phones))
-	mediaID := 0
-	for i, phone := range phones {
-		idea, err := tonightFor(userID, limit, mediaLanguage{code: phone.Language}, now)
-		if err != nil || idea == nil {
+	var picks []notify.TonightPick
+	for _, lang := range i18n.Languages() {
+		ideas, err := tonightFor(userID, limit, mediaLanguage{code: lang}, now)
+		if err != nil || len(ideas) == 0 {
 			return err
 		}
-		mediaID = idea.Media.ID
-		messages[i] = tonightMessage(phone.Language, idea)
+		if picks == nil {
+			picks = make([]notify.TonightPick, len(ideas))
+		}
+		if len(ideas) != len(picks) {
+			// Un titre vu ou retiré entre deux langues : la minute suivante relit tout.
+			return fmt.Errorf("tonight ideas of user %d changed while being written", userID)
+		}
+		for i, idea := range ideas {
+			writeTonightPick(&picks[i], lang, idea)
+		}
 	}
 	claimed, err := tonight.ClaimAnnouncement(database.DB, userID, now)
 	if err != nil || !claimed {
 		return err
 	}
-	log.Printf("RunTonight: film %d annoncé au compte %d", mediaID, userID)
-	for i, phone := range phones {
-		send(phone, messages[i])
-	}
+	notice := notify.Tonight(picks, now)
+	notice.UserID = userID
+	notices.Post(notice)
 	return nil
 }
 
-func tonightMessage(language string, idea *tonightIdea) push.Message {
-	body := idea.Media.Title
-	if idea.Because != "" {
-		body = i18n.T(language, "{0}, parce que vous avez regardé {1}", idea.Media.Title, idea.Because)
+// writeTonightPick ajoute à pick les noms de l'idée dans une langue.
+func writeTonightPick(pick *notify.TonightPick, lang string, idea tonightIdea) {
+	kind := "movie"
+	if idea.Media.Type == models.TypeShow {
+		kind = "tv"
 	}
-	return push.Message{
-		Kind:       push.KindTonightIdea,
-		Title:      i18n.T(language, "Une idée pour ce soir"),
-		Body:       body,
-		MediaType:  "movie",
-		TMDBID:     idea.Media.TMDBID,
-		PosterPath: tmdbPosterPath(idea.Media.PosterURL),
+	pick.Title = notify.Title{
+		MediaType: kind, TMDBID: idea.Media.TMDBID, PosterPath: tmdbPosterPath(idea.Media.PosterURL),
 	}
+	if pick.Name.Spoken == nil {
+		pick.Name.Spoken = map[string]string{}
+	}
+	pick.Name.Spoken[lang] = idea.Media.Title
+	if idea.Because == "" {
+		return
+	}
+	if pick.Because.Spoken == nil {
+		pick.Because.Spoken = map[string]string{}
+	}
+	pick.Because.Spoken[lang] = idea.Because
 }

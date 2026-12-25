@@ -1,0 +1,45 @@
+{
+  "revision": 7,
+  "items": [
+    {
+      "id": 1,
+      "kind": "request_progress",
+      "category": "requests",
+      "thread": "thread-value",
+      "title": "title-value",
+      "body": "body-value",
+      "media_type": "movie",
+      "media_title": "media_title-value",
+      "tmdb_id": 2,
+      "poster_path": "poster_path-value",
+      "route": "title",
+      "steps": [
+        {
+          "label": "label-value",
+          "at": "at-value",
+          "state": "current"
+        }
+      ],
+      "facts": [
+        {
+          "label": "label-value",
+          "value": "value-value"
+        }
+      ],
+      "progress": 3,
+      "actions": [
+        {
+          "id": "open",
+          "label": "label-value"
+        }
+      ],
+      "request_ids": [
+        4
+      ],
+      "at": "2026-01-02T03:04:05Z",
+      "read": true,
+      "alert": true,
+      "quiet": true
+    }
+  ]
+}

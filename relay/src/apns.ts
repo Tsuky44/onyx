@@ -93,6 +93,49 @@ export function applePayload(device: Device, message: Bytes): string {
   });
 }
 
+/** L'état d'une activité en direct (OnyxLiveActivity.swift). */
+export interface LiveState {
+  /** De 0 à 100. */
+  progress: number;
+  /** Une étape que l'app nomme dans sa langue. */
+  step: string;
+  /** L'arrivée prévue, en secondes Unix ; null quand rien ne la dit. */
+  eta: number | null;
+}
+
+/** Une étape est un nom de code, jamais un texte : le relais ne porte pas de titre. */
+const STEP = /^[a-z_]{1,24}$/;
+
+/**
+ * L'écran verrouillé et la Dynamic Island. iOS n'appelle aucun code de l'app :
+ * ce contenu ne peut pas être fermé. Il se borne donc à des nombres, le titre
+ * et l'affiche restant sur le téléphone. Null pour tout autre contenu.
+ */
+export function livePayload(message: Bytes, now: number): string | null {
+  let value: { event?: unknown; progress?: unknown; step?: unknown; eta?: unknown } | null;
+  try {
+    value = JSON.parse(new TextDecoder().decode(message));
+  } catch {
+    // L'appelant répond 400.
+    return null;
+  }
+  if (value?.event !== "update" && value?.event !== "end") return null;
+  if (!Number.isInteger(value.progress) || (value.progress as number) < 0 || (value.progress as number) > 100) return null;
+  if (typeof value.step !== "string" || !STEP.test(value.step)) return null;
+  if (value.eta !== null && !Number.isInteger(value.eta)) return null;
+  const state = { progress: value.progress, step: value.step, eta: value.eta } as LiveState;
+  return JSON.stringify({
+    aps: {
+      timestamp: now,
+      event: value.event,
+      "content-state": state,
+      // Sans nouvelle au bout d'un quart d'heure, l'app le dit au lieu de
+      // montrer un pourcentage qui n'avance plus.
+      ...(value.event === "update" ? { "stale-date": now + 15 * 60 } : { "dismissal-date": now + 30 * 60 }),
+    },
+  });
+}
+
 export function appleRequest(
   device: Device,
   payload: string,
@@ -104,8 +147,8 @@ export function appleRequest(
     method: "POST",
     headers: {
       authorization: `bearer ${options.token}`,
-      "apns-topic": options.topic,
-      "apns-push-type": "alert",
+      "apns-topic": device.live ? `${options.topic}.push-type.liveactivity` : options.topic,
+      "apns-push-type": device.live ? "liveactivity" : "alert",
       "apns-priority": options.urgent ? "10" : "5",
       "apns-expiration": String(options.expires),
       "content-type": "application/json",

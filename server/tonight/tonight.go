@@ -1,22 +1,21 @@
-// Package tonight choisit « une idée pour ce soir » : un film du serveur que le
-// compte n'a pas vu, d'après les genres de ce qu'il a regardé (ADR
-// 2026-12-25-fytroz-une-idee-pour-ce-soir).
+// Package tonight choisit « des idées pour ce soir » : deux ou trois titres du
+// serveur que le compte n'a pas vus, des films d'après ses films et des séries
+// d'après ses séries (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
 //
-// Rien ne sort du serveur : ni TMDB, ni assistant. L'idée est la même toute la
-// journée, sur tous les appareils du compte et dans la notification du soir,
-// jusqu'à ce qu'il en demande une autre ou voie le film.
+// L'historique ne sort pas du serveur : ni TMDB, ni assistant ne l'apprennent.
+// Le choix part de tout ce que le compte a vu (history.go) et de ce qu'on sait
+// des titres (taste.go). Les idées sont les mêmes toute
+// la journée, sur tous les appareils du compte et dans la notification du soir,
+// jusqu'à ce qu'il en demande une autre ou voie le titre.
 package tonight
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"math/rand/v2"
-	"sort"
-	"strconv"
-	"strings"
 	"time"
 
+	"project-player/server/models"
 	"project-player/server/parental"
 )
 
@@ -24,26 +23,21 @@ const (
 	// dayStartHour : à deux heures du matin, c'est encore « ce soir ». La même
 	// heure que les journées du temps d'écran.
 	dayStartHour = 6
-	// restDays : un film proposé ne revient pas avant ce délai, tant que le
+	// restDays : un titre proposé ne revient pas avant ce délai, tant que le
 	// serveur en a d'autres.
 	restDays = 30
-	// maxTastes : les derniers titres vus, assez pour cerner des goûts, assez
-	// peu pour suivre leur changement.
-	maxTastes = 20
-	// shortlist : l'idée est tirée parmi les mieux notés, sans quoi deux
-	// personnes aux goûts proches verraient toujours les mêmes films dans le
-	// même ordre.
-	shortlist = 12
-	// likeEnough : en dessous, « parce que vous avez regardé » serait un
-	// prétexte, pas une raison.
-	likeEnough = 0.5
 )
 
-// Idea est le film proposé. BecauseID est le titre vu qui l'explique, 0 quand
-// aucun ne lui ressemble assez.
+// Count est le nombre d'idées d'une soirée : un choix, sans devenir une rangée de
+// plus. Un petit serveur en a parfois moins.
+const Count = 3
+
+// Idea est un titre proposé. BecauseID est le titre vu qui l'explique, un film
+// pour un film et une série pour une série, 0 quand aucun ne lui ressemble assez.
 type Idea struct {
 	MediaID   int
 	BecauseID int
+	Type      models.MediaType
 }
 
 // draw tire un rang parmi n. Remplacé par les tests.
@@ -54,41 +48,109 @@ func Day(now time.Time) string {
 	return now.Add(-dayStartHour * time.Hour).Format(time.DateOnly)
 }
 
-// filmKey est ce qui fait un seul film de plusieurs fichiers, comme les cartes
-// de l'accueil : son numéro TMDB, ou l'opposé de son id quand il n'est pas
-// identifié.
-func filmKey(alias string) string {
+// titleKey est ce qui fait un seul titre de plusieurs fiches, comme les cartes de
+// l'accueil : son numéro TMDB, ou l'opposé de son id quand il n'est pas
+// identifié. Un film et une série peuvent porter le même numéro : elle ne se
+// compare qu'entre titres du même type.
+func titleKey(alias string) string {
 	return "COALESCE(NULLIF(" + alias + ".tmdb_id, 0), -" + alias + ".id)"
 }
 
-// Of rend l'idée du jour du compte, choisie au premier appel. ok est faux quand
-// le serveur n'a plus rien à lui proposer.
-func Of(db *sql.DB, userID int, limit parental.Limit, now time.Time) (idea Idea, ok bool, err error) {
-	idea, ok, err = current(db, userID, limit, now)
-	if ok || err != nil {
-		return idea, ok, err
+// playedFrom rend le FROM ... WHERE des titres de ce type que le compte ?1 a
+// lus : p est la progression, w le titre. Une série l'est par ses épisodes, rangés
+// dans une saison ou posés directement sous elle.
+func playedFrom(kind models.MediaType) string {
+	if kind == models.TypeShow {
+		return `
+			FROM progressions p
+			JOIN medias e ON e.id = p.media_id AND e.type = 'episode'
+			JOIN medias up ON up.id = e.parent_id
+			JOIN medias w ON w.id = CASE up.type WHEN 'season' THEN up.parent_id ELSE up.id END AND w.type = 'show'
+			WHERE p.user_id = ?1`
 	}
-	candidates, err := candidatesFor(db, userID, limit, now)
-	if err != nil || len(candidates) == 0 {
-		return Idea{}, false, err
-	}
-	tastes, err := tastesOf(db, userID)
-	if err != nil {
-		return Idea{}, false, err
-	}
-	idea = choose(candidates, tastes)
-	// Deux appareils qui ouvrent l'accueil ensemble : le second garde l'idée du
-	// premier.
-	if _, err := db.Exec(`
-		INSERT INTO tonight_ideas (user_id, day, media_id, because_id) VALUES (?, ?, ?, NULLIF(?, 0))
-		ON CONFLICT DO NOTHING`,
-		userID, Day(now), idea.MediaID, idea.BecauseID); err != nil {
-		return Idea{}, false, fmt.Errorf("save tonight idea: %w", err)
-	}
-	return current(db, userID, limit, now)
+	return `
+			FROM progressions p JOIN medias w ON w.id = p.media_id AND w.type = 'movie'
+			WHERE p.user_id = ?1`
 }
 
-// Pass écarte l'idée du jour : la suivante sera une autre. mediaID est celle
+// Of rend les idées du jour du compte, choisies au premier appel, dans l'ordre où
+// elles se montrent. Vide quand le serveur n'a plus rien à lui proposer.
+func Of(db *sql.DB, userID int, limit parental.Limit, now time.Time) ([]Idea, error) {
+	open, err := current(db, userID, limit, now)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) < Count {
+		if err := fill(db, userID, limit, now, open); err != nil {
+			return nil, err
+		}
+		if open, err = current(db, userID, limit, now); err != nil {
+			return nil, err
+		}
+	}
+	ideas := make([]Idea, 0, Count)
+	for slot := range Count {
+		if idea, ok := open[slot]; ok {
+			ideas = append(ideas, idea)
+		}
+	}
+	return ideas, nil
+}
+
+// fill choisit une idée pour chaque place libre. Une idée écartée est remplacée à
+// sa place : à l'écran, les autres ne bougent pas.
+func fill(db *sql.DB, userID int, limit parental.Limit, now time.Time, open map[int]Idea) error {
+	tastes := map[models.MediaType][]seen{}
+	for _, kind := range []models.MediaType{models.TypeMovie, models.TypeShow} {
+		found, err := historyOf(db, userID, kind, now)
+		if err != nil {
+			return err
+		}
+		tastes[kind] = found
+	}
+	for slot, kind := range kindsFor(tastes) {
+		if _, taken := open[slot]; taken {
+			continue
+		}
+		other := models.TypeShow
+		if kind == models.TypeShow {
+			other = models.TypeMovie
+		}
+		// Un serveur sans séries propose trois films, et l'inverse.
+		for _, kind := range []models.MediaType{kind, other} {
+			candidates, err := candidatesFor(db, userID, kind, limit, now)
+			if err != nil {
+				return err
+			}
+			if len(candidates) == 0 {
+				continue
+			}
+			idea := choose(candidates, tastes[kind])
+			// Deux appareils qui ouvrent l'accueil ensemble : le second garde les
+			// idées du premier.
+			if _, err := db.Exec(`
+				INSERT INTO tonight_ideas (user_id, day, slot, media_id, because_id) VALUES (?, ?, ?, ?, NULLIF(?, 0))
+				ON CONFLICT DO NOTHING`,
+				userID, Day(now), slot, idea.MediaID, idea.BecauseID); err != nil {
+				return fmt.Errorf("save tonight idea: %w", err)
+			}
+			break
+		}
+	}
+	return nil
+}
+
+// kindsFor donne le type de chaque place : un film, une série, puis ce que le
+// compte regarde le plus.
+func kindsFor(tastes map[models.MediaType][]seen) [Count]models.MediaType {
+	third := models.TypeMovie
+	if len(tastes[models.TypeShow]) > len(tastes[models.TypeMovie]) {
+		third = models.TypeShow
+	}
+	return [Count]models.MediaType{models.TypeMovie, models.TypeShow, third}
+}
+
+// Pass écarte une idée du jour : une autre prendra sa place. mediaID est celle
 // que la personne avait sous les yeux, dans l'un ou l'autre de ses fichiers ;
 // une autre a pu la remplacer depuis un autre appareil, et celle-là n'a pas été
 // refusée.
@@ -96,8 +158,8 @@ func Pass(db *sql.DB, userID, mediaID int, now time.Time) error {
 	if _, err := db.Exec(`
 		UPDATE tonight_ideas SET passed = 1
 		WHERE user_id = ? AND day = ? AND media_id IN (
-			SELECT m.id FROM medias m
-			WHERE m.type = 'movie' AND `+filmKey("m")+` = (SELECT `+filmKey("own")+` FROM medias own WHERE own.id = ?))`,
+			SELECT m.id FROM medias m JOIN medias own ON own.type = m.type AND `+titleKey("own")+` = `+titleKey("m")+`
+			WHERE own.id = ?)`,
 		userID, Day(now), mediaID); err != nil {
 		return fmt.Errorf("pass tonight idea: %w", err)
 	}
@@ -120,146 +182,75 @@ func ClaimAnnouncement(db *sql.DB, userID int, now time.Time) (bool, error) {
 	return claimed > 0, err
 }
 
-// current relit l'idée déjà choisie. Quand elle ne tient plus (le compte a vu le
-// film, ou n'y a plus droit), elle est écartée : l'index n'en laisse qu'une
-// ouverte par jour, et la suivante ne pourrait pas s'enregistrer.
-func current(db *sql.DB, userID int, limit parental.Limit, now time.Time) (Idea, bool, error) {
-	var idea Idea
-	var holds bool
-	err := db.QueryRow(`
-		SELECT t.media_id, COALESCE(t.because_id, 0), COALESCE((NOT EXISTS (
-			SELECT 1 FROM progressions p JOIN medias w ON w.id = p.media_id AND w.type = 'movie'
-			WHERE p.user_id = ?1 AND p.is_finished = 1 AND `+filmKey("w")+` = `+filmKey("m")+`)`+limit.And("m")+`), 0)
+// current relit les idées déjà choisies, par place. Celle qui ne tient plus (le
+// compte a vu le titre, ou n'y a plus droit) est écartée : l'index n'en laisse
+// qu'une par place, et la suivante ne pourrait pas s'enregistrer.
+func current(db *sql.DB, userID int, limit parental.Limit, now time.Time) (map[int]Idea, error) {
+	watched := func(kind models.MediaType) string {
+		return titleKey("m") + ` IN (SELECT ` + titleKey("w") + playedFrom(kind) + ` AND p.is_finished = 1)`
+	}
+	rows, err := db.Query(`
+		SELECT t.slot, t.media_id, COALESCE(t.because_id, 0), m.type,
+			COALESCE((NOT CASE m.type WHEN 'show' THEN `+watched(models.TypeShow)+` ELSE `+watched(models.TypeMovie)+` END`+limit.And("m")+`), 0)
 		FROM tonight_ideas t JOIN medias m ON m.id = t.media_id
 		WHERE t.user_id = ?1 AND t.day = ?2 AND t.passed = 0`,
-		userID, Day(now)).Scan(&idea.MediaID, &idea.BecauseID, &holds)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Idea{}, false, nil
-	}
+		userID, Day(now))
 	if err != nil {
-		return Idea{}, false, fmt.Errorf("load tonight idea: %w", err)
+		return nil, fmt.Errorf("load tonight ideas: %w", err)
 	}
-	if !holds {
-		return Idea{}, false, Pass(db, userID, idea.MediaID, now)
+	defer rows.Close()
+	open := map[int]Idea{}
+	var stale []int
+	for rows.Next() {
+		var slot int
+		var idea Idea
+		var holds bool
+		if err := rows.Scan(&slot, &idea.MediaID, &idea.BecauseID, &idea.Type, &holds); err != nil {
+			return nil, fmt.Errorf("scan tonight idea: %w", err)
+		}
+		if holds {
+			open[slot] = idea
+		} else {
+			stale = append(stale, idea.MediaID)
+		}
 	}
-	return idea, true, nil
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("load tonight ideas: %w", err)
+	}
+	rows.Close()
+	for _, mediaID := range stale {
+		if err := Pass(db, userID, mediaID, now); err != nil {
+			return nil, err
+		}
+	}
+	return open, nil
 }
 
-// title est un titre et ses genres TMDB.
-type title struct {
-	id     int
-	genres map[int]bool
-}
+// hasEpisodes écarte une série sans rien à lire.
+const hasEpisodes = ` AND EXISTS (
+				SELECT 1 FROM medias c WHERE c.parent_id = m.id AND (c.type = 'episode'
+					OR EXISTS (SELECT 1 FROM medias e WHERE e.parent_id = c.id AND e.type = 'episode')))`
 
-// candidatesFor rend les films que le compte n'a ni vus ni commencés. Ceux
-// proposés ces derniers jours ne reviennent que si le serveur n'a rien d'autre,
-// et ceux d'aujourd'hui jamais.
-func candidatesFor(db *sql.DB, userID int, limit parental.Limit, now time.Time) ([]title, error) {
+// candidatesFor rend les titres de ce type que le compte n'a ni vus ni commencés.
+// Ceux proposés ces derniers jours ne reviennent que si le serveur n'a rien
+// d'autre, et ceux d'aujourd'hui jamais.
+func candidatesFor(db *sql.DB, userID int, kind models.MediaType, limit parental.Limit, now time.Time) ([]candidate, error) {
+	playable := ""
+	if kind == models.TypeShow {
+		playable = hasEpisodes
+	}
 	since := Day(now.AddDate(0, 0, -restDays))
 	for _, from := range []string{since, Day(now)} {
-		found, err := loadTitles(db, `
-			SELECT MAX(m.id), COALESCE(GROUP_CONCAT(g.genre_id), '')
-			FROM medias m LEFT JOIN media_genres g ON g.media_id = m.id
-			WHERE m.type = 'movie' AND COALESCE(m.poster_url, '') != ''`+limit.And("m")+`
-			  AND `+filmKey("m")+` NOT IN (
-				SELECT `+filmKey("w")+` FROM progressions p JOIN medias w ON w.id = p.media_id AND w.type = 'movie'
-				WHERE p.user_id = ?1 AND (p.is_finished = 1 OR p.current_position_seconds > 0))
-			  AND `+filmKey("m")+` NOT IN (
-				SELECT `+filmKey("w")+` FROM tonight_ideas t JOIN medias w ON w.id = t.media_id
-				WHERE t.user_id = ?1 AND t.day >= ?2)
-			GROUP BY `+filmKey("m"), userID, from)
+		found, err := loadCandidates(db, `
+			WHERE m.type = ?3 AND COALESCE(m.poster_url, '') != ''`+limit.And("m")+playable+`
+			  AND `+titleKey("m")+` NOT IN (
+				SELECT `+titleKey("w")+playedFrom(kind)+` AND (p.is_finished = 1 OR p.current_position_seconds > 0))
+			  AND `+titleKey("m")+` NOT IN (
+				SELECT `+titleKey("w")+` FROM tonight_ideas t JOIN medias w ON w.id = t.media_id AND w.type = ?3
+				WHERE t.user_id = ?1 AND t.day >= ?2)`, userID, from, string(kind))
 		if err != nil || len(found) > 0 {
 			return found, err
 		}
 	}
 	return nil, nil
-}
-
-// tastesOf rend les derniers films terminés et les dernières séries dont un
-// épisode l'a été, le plus récent d'abord.
-func tastesOf(db *sql.DB, userID int) ([]title, error) {
-	return loadTitles(db, `
-		WITH seen(id, at) AS (
-			SELECT m.id, p.updated_at FROM progressions p
-			JOIN medias m ON m.id = p.media_id AND m.type = 'movie'
-			WHERE p.user_id = ?1 AND p.is_finished = 1
-			UNION ALL
-			SELECT sn.parent_id, p.updated_at FROM progressions p
-			JOIN medias e ON e.id = p.media_id AND e.type = 'episode'
-			JOIN medias sn ON sn.id = e.parent_id AND sn.type = 'season'
-			WHERE p.user_id = ?1 AND p.is_finished = 1 AND sn.parent_id IS NOT NULL
-		), latest AS (
-			SELECT id, MAX(at) AS at FROM seen GROUP BY id ORDER BY MAX(at) DESC, id DESC LIMIT ?2
-		)
-		SELECT l.id, COALESCE((SELECT GROUP_CONCAT(genre_id) FROM media_genres WHERE media_id = l.id), '')
-		FROM latest l ORDER BY l.at DESC, l.id DESC`, userID, maxTastes)
-}
-
-func loadTitles(db *sql.DB, query string, args ...any) ([]title, error) {
-	rows, err := db.Query(query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("load titles for tonight: %w", err)
-	}
-	defer rows.Close()
-	var out []title
-	for rows.Next() {
-		var t title
-		var genres string
-		if err := rows.Scan(&t.id, &genres); err != nil {
-			return nil, fmt.Errorf("scan title for tonight: %w", err)
-		}
-		t.genres = map[int]bool{}
-		for _, text := range strings.Split(genres, ",") {
-			if id, err := strconv.Atoi(text); err == nil {
-				t.genres[id] = true
-			}
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
-}
-
-// choose tire l'idée parmi les films les plus proches des goûts. candidates
-// n'est pas vide. Sans goûts connus, tous se valent et le tirage décide.
-func choose(candidates, tastes []title) Idea {
-	type scored struct {
-		Idea
-		score float64
-	}
-	ranked := make([]scored, len(candidates))
-	for i, candidate := range candidates {
-		ranked[i].MediaID = candidate.id
-		best := 0.0
-		for rank, taste := range tastes {
-			like := likeness(candidate.genres, taste.genres)
-			// Le dernier titre vu compte double du vingtième.
-			weighted := like * (1 - float64(rank)/float64(2*maxTastes))
-			ranked[i].score += weighted
-			if like >= likeEnough && weighted > best {
-				best, ranked[i].BecauseID = weighted, taste.id
-			}
-		}
-	}
-	// À score égal (aucun goût, mêmes genres), l'ordre de la base ferait
-	// toujours sortir les derniers fichiers ajoutés.
-	for i := len(ranked) - 1; i > 0; i-- {
-		j := draw(i + 1)
-		ranked[i], ranked[j] = ranked[j], ranked[i]
-	}
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
-	return ranked[draw(min(shortlist, len(ranked)))].Idea
-}
-
-// likeness est la part de genres communs entre deux titres, de 0 à 1.
-func likeness(a, b map[int]bool) float64 {
-	common := 0
-	for id := range a {
-		if b[id] {
-			common++
-		}
-	}
-	if common == 0 {
-		return 0
-	}
-	return float64(common) / float64(len(a)+len(b)-common)
 }

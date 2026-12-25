@@ -12,6 +12,7 @@ import (
 	"project-player/server/database"
 	"project-player/server/httpx"
 	"project-player/server/i18n"
+	"project-player/server/notify"
 	"project-player/server/push"
 	"project-player/server/safego"
 	"project-player/server/webpush"
@@ -44,6 +45,9 @@ type pushKeyResponse struct {
 	// Kinds : ce que ce serveur peut annoncer tel qu'il est réglé. L'app n'offre
 	// pas d'interrupteur pour le reste.
 	Kinds []push.Kind `json:"kinds"`
+	// FollowsAccount : ce serveur tient les réglages de notifications du
+	// compte ; l'app s'abonne à tout et le laisse trier.
+	FollowsAccount bool `json:"follows_account"`
 }
 
 // pushKinds dit ce que ce serveur peut annoncer. L'idée du soir ne dépend que
@@ -69,6 +73,10 @@ type pushSubscriptionRequest struct {
 	Auth     string   `json:"auth"`
 	Language string   `json:"language"`
 	Kinds    []string `json:"kinds"`
+	// FollowsAccount : l'app suit les réglages du compte ; Kinds ne sert plus.
+	FollowsAccount bool `json:"follows_account"`
+	// UTCOffset, en minutes : l'heure de la personne, pour son silence de nuit.
+	UTCOffset *int `json:"utc_offset"`
 }
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
@@ -86,7 +94,7 @@ func GetPushKey(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, _ i
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(pushKeyResponse{PublicKey: key.Public(), Kinds: pushKinds()})
+	_ = json.NewEncoder(w).Encode(pushKeyResponse{PublicKey: key.Public(), Kinds: pushKinds(), FollowsAccount: true})
 }
 
 // SavePushSubscription enregistre l'appareil de la session
@@ -106,6 +114,8 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		Language: body.Language,
 		Kinds:    push.KnownKinds(body.Kinds),
 		Device:   webpush.Subscription{Endpoint: body.Endpoint, P256DH: body.P256DH, Auth: body.Auth},
+
+		FollowsAccount: body.FollowsAccount,
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)
@@ -113,6 +123,13 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 	if err := subscription.Device.Check(); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Abonnement aux notifications invalide")
 		return
+	}
+	if body.FollowsAccount {
+		if err := adoptPhoneChoices(subscription, body.UTCOffset); err != nil {
+			log.Printf("SavePushSubscription: %v", err)
+			writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
+			return
+		}
 	}
 	switch err := push.Save(database.DB, subscription); {
 	case errors.Is(err, push.ErrForeignHost):
@@ -137,6 +154,44 @@ func DeletePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// adoptPhoneChoices reprend dans les réglages du compte ce que la personne
+// avait choisi sur ce téléphone, la première fois que son app les suit : une
+// notification qu'elle avait coupée ne doit pas revenir avec la mise à jour.
+func adoptPhoneChoices(s push.Subscription, utcOffset *int) error {
+	settings, err := notices.SettingsOf(s.UserID)
+	if err != nil {
+		return err
+	}
+	personal, changed := settings.Personal, false
+	if utcOffset != nil && (personal.UTCOffset == nil || *personal.UTCOffset != *utcOffset) {
+		personal.UTCOffset, changed = utcOffset, true
+	}
+	before, known, err := push.Of(database.DB, s.Session)
+	if err != nil {
+		return err
+	}
+	if known && !before.FollowsAccount {
+		for legacy, kinds := range map[push.Kind][]notify.Kind{
+			push.KindRequestUpdate: {notify.RequestApproved, notify.RequestDeclined, notify.RequestReady},
+			push.KindTonightIdea:   {notify.TonightIdea},
+			push.KindNewRequest:    {notify.NewRequest},
+		} {
+			for _, kind := range kinds {
+				entry, _ := notify.Find(kind)
+				channels := settings.Channels(entry)
+				if _, chosen := personal.Overrides[kind]; !chosen && channels.Phone != before.Wants(legacy) {
+					channels.Phone = before.Wants(legacy)
+					personal.Overrides[kind], changed = channels, true
+				}
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return notices.SavePersonal(s.UserID, personal)
 }
 
 func refusePushWhenOff(w http.ResponseWriter) bool {

@@ -1,18 +1,30 @@
 package com.projectplayer.onyx_push
 
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
 import org.unifiedpush.android.connector.UnifiedPush
 
-/** Le canal `onyx/push` : abonner et désabonner les comptes de l'appareil. */
-class OnyxPushPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+/**
+ * Le canal `onyx/push` : abonner et désabonner les comptes de l'appareil, et
+ * dire à l'app quelle notification on vient de toucher.
+ */
+class OnyxPushPlugin :
+    FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware, PluginRegistry.NewIntentListener {
     private lateinit var channel: MethodChannel
     private lateinit var context: Context
     private lateinit var store: PushStore
+    private var activity: ActivityPluginBinding? = null
+
+    /** La notification touchée que l'app n'a pas encore lue. */
+    private var tap: Map<String, Any?>? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -25,6 +37,38 @@ class OnyxPushPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         channel.setMethodCallHandler(null)
     }
 
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding
+        binding.addOnNewIntentListener(this)
+        // Rouverte depuis les apps récentes, l'activité garde l'intention d'une
+        // notification touchée la veille : elle ne vaut plus.
+        val intent = binding.activity.intent ?: return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) take(intent)
+    }
+
+    override fun onDetachedFromActivity() {
+        activity?.removeOnNewIntentListener(this)
+        activity = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
+        onAttachedToActivity(binding)
+
+    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+
+    override fun onNewIntent(intent: Intent): Boolean {
+        if (take(intent)) channel.invokeMethod("tapped", null)
+        // D'autres modules lisent la même intention.
+        return false
+    }
+
+    private fun take(intent: Intent): Boolean {
+        val touched = PushTap.read(intent) ?: return false
+        tap = touched
+        PushTap.clear(context, intent)
+        return true
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             // S'abonner pour des messages que le système cacherait ferait passer
@@ -33,6 +77,7 @@ class OnyxPushPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "ensureChannel" -> {
                 PushNotifier(context).ensureChannel(
                     call.text("id"), call.text("name"), call.text("description"),
+                    silent = call.argument<Boolean>("silent") == true,
                 )
                 result.success(null)
             }
@@ -46,6 +91,10 @@ class OnyxPushPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "setKinds" -> {
                 store.setKinds(call.argument<List<String>>("kinds").orEmpty().toSet())
                 result.success(null)
+            }
+            "takeTap" -> {
+                result.success(tap)
+                tap = null
             }
             "accounts" -> result.success(store.accounts().toList())
             "announced" -> result.success(store.announced(call.text("account")))

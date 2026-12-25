@@ -1,0 +1,91 @@
+{
+  "group": {
+    "id": 1,
+    "name": "name-value",
+    "level": 2,
+    "can_adjust": true
+  },
+  "custom": true,
+  "level": 3,
+  "personal": {
+    "level": 3,
+    "overrides": {
+      "request_progress": {
+        "phone": true,
+        "desktop": false,
+        "bell": true
+      }
+    },
+    "quiet_on": true,
+    "quiet_from": "23:00",
+    "quiet_to": "08:00",
+    "not_during_film": true,
+    "group_by_title": true,
+    "utc_offset": 60
+  },
+  "devices": [
+    {
+      "id": 6,
+      "name": "name-value",
+      "client": "client-value",
+      "enabled": true,
+      "current": true,
+      "follows": true
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "request_progress",
+      "category": "requests",
+      "level": 1,
+      "label": "label-value",
+      "urgent": true,
+      "channels": {
+        "phone": true,
+        "desktop": true,
+        "bell": true
+      },
+      "sample": {
+        "id": 1,
+        "kind": "request_progress",
+        "category": "requests",
+        "thread": "thread-value",
+        "title": "title-value",
+        "body": "body-value",
+        "media_type": "movie",
+        "media_title": "media_title-value",
+        "tmdb_id": 2,
+        "poster_path": "poster_path-value",
+        "route": "title",
+        "steps": [
+          {
+            "label": "label-value",
+            "at": "at-value",
+            "state": "current"
+          }
+        ],
+        "facts": [
+          {
+            "label": "label-value",
+            "value": "value-value"
+          }
+        ],
+        "progress": 3,
+        "actions": [
+          {
+            "id": "open",
+            "label": "label-value"
+          }
+        ],
+        "request_ids": [
+          4
+        ],
+        "at": "2026-01-02T03:04:05Z",
+        "read": true,
+        "alert": true,
+        "quiet": true
+      }
+    }
+  ],
+  "push": true
+}

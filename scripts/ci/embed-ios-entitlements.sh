@@ -42,6 +42,15 @@ sign() {
 while IFS= read -r -d '' nested; do
   /usr/bin/codesign --force --sign - "$nested"
 done < <(find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0)
+# Celles qui ne demandent aucun droit : la carte de l'appui long et l'activite
+# en direct. L'app ne se signe pas tant qu'elles ne le sont pas.
+for name in NoticeContent OnyxLive; do
+  if [[ ! -d "$APP/PlugIns/$name.appex" ]]; then
+    echo "::error::Extension absente de l'archive : $name.appex" >&2
+    exit 1
+  fi
+  /usr/bin/codesign --force --sign - "$APP/PlugIns/$name.appex"
+done
 sign "$EXTENSION" "$IOS/NotificationService/NotificationService.entitlements" extension
 sign "$APP" "$IOS/Runner/Runner.entitlements" app
 

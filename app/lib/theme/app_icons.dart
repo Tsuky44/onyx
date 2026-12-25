@@ -163,6 +163,22 @@ abstract final class AppIcons {
 
   // Fiches, personnes, métadonnées.
   static const IconData person = IconData(0xe4c2, fontFamily: _regular); // user
+  static const IconData people =
+      IconData(0xe4d6, fontFamily: _regular); // users
+  // Les familles de notifications et leurs réglages.
+  static const IconData send =
+      IconData(0xe398, fontFamily: _regular); // paperPlaneTilt
+  static const IconData shield =
+      IconData(0xe40c, fontFamily: _regular); // shieldCheck
+  static const IconData server =
+      IconData(0xe2a0, fontFamily: _regular); // hardDrives
+  static const IconData moon = IconData(0xe330, fontFamily: _regular); // moon
+  static const IconData laptop =
+      IconData(0xe586, fontFamily: _regular); // laptop
+  static const IconData package =
+      IconData(0xe390, fontFamily: _regular); // package
+  static const IconData arrowUp =
+      IconData(0xe08e, fontFamily: _regular); // arrowUp
   static const IconData child = IconData(0xe774, fontFamily: _regular); // baby
   static const IconData birthday =
       IconData(0xe780, fontFamily: _regular); // cake

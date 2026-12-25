@@ -1,297 +1,243 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
-import '../../../services/notices/notice.dart';
+import '../../../models/server_notice.dart';
+import '../../../services/notices/notices.dart';
+import '../../../services/notices/server_bell_feed.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
-import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
-import '../../../tv/nav/tv_focusable.dart';
 import '../../../tv/nav/tv_region.dart';
+import 'bell_line.dart';
+import 'notice_panel_line.dart';
+import 'notice_panel_row.dart';
 import 'notice_style.dart';
 
-/// Ce qu'on choisit dans la cloche.
+/// Ce qu'on choisit dans la cloche, et qui la ferme.
 sealed class NoticePanelChoice {
   const NoticePanelChoice();
 }
 
 final class NoticePanelOpen extends NoticePanelChoice {
-  const NoticePanelOpen(this.entry);
-  final NoticeEntry entry;
+  const NoticePanelOpen(this.line, {this.action = NoticeAction.open});
+  final BellLine line;
+  final String action;
 }
 
-final class NoticePanelClear extends NoticePanelChoice {
-  const NoticePanelClear();
+final class NoticePanelSettings extends NoticePanelChoice {
+  const NoticePanelSettings();
 }
 
-/// L'historique de la cloche, posé sous elle comme le menu du compte.
-class NoticePanel extends StatelessWidget {
+/// L'historique de la cloche, posé sous elle comme le menu du compte : ce que
+/// le serveur garde pour le compte, et ce que l'app a dit sur cet appareil
+/// (ADR 2026-12-25-fytroz-notifications-par-groupes).
+///
+/// Il reste vivant tant qu'il est ouvert : un téléchargement y avance, une
+/// demande acceptée y change de texte.
+class NoticePanel extends StatefulWidget {
   const NoticePanel({
     super.key,
-    required this.entries,
-    required this.unseen,
+    required this.center,
+    required this.feed,
     required this.scale,
     required this.onChoice,
+    this.onDecide,
   });
 
-  final List<NoticeEntry> entries;
-
-  /// Les lignes neuves à l'ouverture : elles gardent leur point.
-  final Set<String> unseen;
+  final NoticeCenter center;
+  final ServerBellFeed feed;
   final double scale;
   final ValueChanged<NoticePanelChoice> onChoice;
 
-  static const double width = 340;
+  /// Accepte ou refuse sans fermer la cloche ; rend vrai quand c'est fait.
+  /// [reason] : le motif tapé dans la ligne, null pour le demander.
+  final Future<bool> Function(ServerNotice notice, String action,
+      {String? reason})? onDecide;
+
+  static const double width = 460;
 
   @override
-  Widget build(BuildContext context) {
-    final s = scale;
-    return Container(
-      width: width * s,
-      padding: EdgeInsets.all(10 * s),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(18 * s),
-        border: Border.all(color: AppColors.glassBorder),
-        boxShadow: NoticeStyle.shadow(s),
-      ),
-      child: TvRegion.list(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(8 * s, 6 * s, 2 * s, 8 * s),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      tr('Notifications'),
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: AppType.headline * s,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  if (entries.isNotEmpty)
-                    _PanelRow(
-                      scale: s,
-                      compact: true,
-                      label: tr('Tout effacer'),
-                      onSelect: () => onChoice(const NoticePanelClear()),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(AppIcons.clearAll,
-                              size: 16 * s, color: AppColors.textSecondary),
-                          SizedBox(width: 6 * s),
-                          Text(
-                            tr('Tout effacer'),
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: AppType.subhead * s,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (entries.isEmpty)
-              _PanelRow(
-                scale: s,
-                first: true,
-                label: tr('Rien de nouveau pour l’instant.'),
-                // Une ligne qui prend le focus, pour que la télécommande ait
-                // où se poser ; la toucher ferme la cloche.
-                onSelect: () => Navigator.of(context).maybePop(),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18 * s),
-                  child: Text(
-                    tr('Rien de nouveau pour l’instant.'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: AppType.body * s,
-                    ),
-                  ),
-                ),
-              )
-            else
-              for (final (index, entry) in entries.indexed)
-                _PanelRow(
-                  scale: s,
-                  first: index == 0,
-                  label: entry.message,
-                  onSelect: () => onChoice(NoticePanelOpen(entry)),
-                  child: _EntryLine(
-                    entry: entry,
-                    fresh: unseen.contains(entry.id),
-                    scale: s,
-                  ),
-                ),
-          ],
-        ),
-      ),
-    );
+  State<NoticePanel> createState() => _NoticePanelState();
+}
+
+class _NoticePanelState extends State<NoticePanel> {
+  BellFilter _filter = BellFilter.all;
+
+  /// La ligne dépliée : une seule, pour que la cloche garde sa taille.
+  String? _expanded;
+
+  void _markRead(BellLine line) {
+    if (line.read) return;
+    final notice = line.notice;
+    if (notice != null) {
+      widget.feed.markRead([notice.id]);
+    } else {
+      widget.center.markRead(line.id);
+    }
   }
-}
 
-class _EntryLine extends StatelessWidget {
-  const _EntryLine({
-    required this.entry,
-    required this.fresh,
-    required this.scale,
-  });
-
-  final NoticeEntry entry;
-  final bool fresh;
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = scale;
-    final detail = entry.detail;
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 8 * s),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          NoticeToneBadge(tone: entry.tone, size: 30 * s),
-          SizedBox(width: 10 * s),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: NoticeStyle.message(s),
-                ),
-                if (detail != null)
-                  Text(
-                    detail,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: NoticeStyle.detail(s),
-                  ),
-                SizedBox(height: 2 * s),
-                Text(
-                  noticeAge(entry.at, DateTime.now()),
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: AppType.caption * s,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (fresh)
-            Padding(
-              padding: EdgeInsets.only(left: 8 * s, top: 6 * s),
-              child: Container(
-                width: 8 * s,
-                height: 8 * s,
-                decoration: const BoxDecoration(
-                  color: AppColors.accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+  void _select(BellLine line) {
+    _markRead(line);
+    if (line.hasDetails) {
+      setState(() => _expanded = _expanded == line.id ? null : line.id);
+    } else if (line.opens) {
+      widget.onChoice(NoticePanelOpen(line));
+    }
   }
-}
 
-/// « À l’instant », « Il y a 5 min »… : l'âge d'une ligne de la cloche.
-String noticeAge(DateTime at, DateTime now) {
-  final elapsed = now.difference(at);
-  if (elapsed.inMinutes < 1) return tr('À l’instant');
-  if (elapsed.inHours < 1) return tr('Il y a {0} min', [elapsed.inMinutes]);
-  if (elapsed.inDays < 1) return tr('Il y a {0} h', [elapsed.inHours]);
-  return tr('Il y a {0} j', [elapsed.inDays]);
-}
-
-/// Une ligne qu'on touche, qu'on survole ou qu'on vise à la télécommande,
-/// éclairée comme celles du menu du compte.
-class _PanelRow extends StatefulWidget {
-  const _PanelRow({
-    required this.scale,
-    required this.label,
-    required this.onSelect,
-    required this.child,
-    this.first = false,
-    this.compact = false,
-  });
-
-  final double scale;
-  final String label;
-  final VoidCallback onSelect;
-  final Widget child;
-  final bool first;
-  final bool compact;
-
-  @override
-  State<_PanelRow> createState() => _PanelRowState();
-}
-
-class _PanelRowState extends State<_PanelRow> {
-  bool _focused = false;
-  bool _hovered = false;
+  void _markAllRead() {
+    widget.feed.markRead();
+    widget.center.markRead();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = widget.scale;
-    final lit = _focused || _hovered;
-    final radius = BorderRadius.circular(10 * s);
-    return Semantics(
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      child: TvFocusable(
-        autofocus: widget.first,
-        entry: widget.first,
-        focusScale: 1.0,
-        showRing: false,
-        borderRadius: radius,
-        onSelect: widget.onSelect,
-        onFocusChange: (focused) {
-          if (_focused != focused) setState(() => _focused = focused);
-        },
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onSelect,
-            child: AnimatedContainer(
-              duration: AppMotion.fade(context, AppMotion.micro),
-              curve: AppMotion.curve,
-              padding: EdgeInsets.symmetric(
-                  horizontal: (widget.compact ? 8 : 10) * s,
-                  vertical: widget.compact ? 6 * s : 0),
-              decoration: BoxDecoration(
-                // Un voile et non le blanc plein du menu : une ligne a trois
-                // textes, qui se liraient mal en noir sur blanc.
-                color: lit
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.transparent,
-                borderRadius: radius,
-                border: Border.all(
-                  color: _focused ? AppColors.focus : Colors.transparent,
-                  width: 2,
-                ),
-              ),
-              child: widget.child,
+    return Container(
+      width: NoticePanel.width * s,
+      padding: EdgeInsets.all(12 * s),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(20 * s),
+        border: Border.all(color: AppColors.glassBorder),
+        boxShadow: NoticeStyle.shadow(s),
+      ),
+      child: TvRegion.list(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([widget.center, widget.feed]),
+          builder: (context, _) => _content(s),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(double s) {
+    final lines = BellLine.merge(widget.feed.items, widget.center.history);
+    final filters = BellFilter.forLines(lines);
+    // Le filtre choisi peut perdre sa dernière ligne pendant qu'on regarde.
+    final filter = filters.contains(_filter) ? _filter : BellFilter.all;
+    final shown = lines.where(filter.keeps).toList();
+    final now = DateTime.now();
+    String? day;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(s, unread: lines.any((line) => !line.read)),
+        if (filters.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(6 * s, 2 * s, 6 * s, 6 * s),
+            child: Wrap(
+              spacing: 6 * s,
+              runSpacing: 6 * s,
+              children: [
+                for (final choice in filters)
+                  NoticePanelButton(
+                    label: choice.label,
+                    scale: s,
+                    primary: choice == filter,
+                    round: true,
+                    onPressed: () => setState(() => _filter = choice),
+                  ),
+              ],
             ),
           ),
-        ),
+        if (shown.isEmpty)
+          NoticePanelRow(
+            scale: s,
+            first: true,
+            label: tr('Rien de nouveau pour l’instant.'),
+            // Une ligne qui prend le focus, pour que la télécommande ait
+            // où se poser ; la toucher ferme la cloche.
+            onSelect: () => Navigator.of(context).maybePop(),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 22 * s),
+              child: Text(
+                tr('Rien de nouveau pour l’instant.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: AppType.body * s,
+                ),
+              ),
+            ),
+          )
+        else
+          for (final (index, line) in shown.indexed) ...[
+            if (bellDay(line.at, now) != day)
+              Padding(
+                padding: EdgeInsets.fromLTRB(10 * s, 10 * s, 10 * s, 4 * s),
+                child: Text(
+                  day = bellDay(line.at, now),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: AppType.footnote * s,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            NoticePanelLine(
+              key: ValueKey(line.id),
+              line: line,
+              first: index == 0,
+              expanded: _expanded == line.id,
+              scale: s,
+              now: now,
+              onSelect: () => _select(line),
+              onOpen: (action) {
+                _markRead(line);
+                widget.onChoice(NoticePanelOpen(line, action: action));
+              },
+              onDecide: widget.onDecide,
+            ),
+          ],
+      ],
+    );
+  }
+
+  Widget _header(double s, {required bool unread}) {
+    // Sur un téléphone, la phrase entière couperait « Notifications » en deux.
+    final short = MediaQuery.sizeOf(context).width < NoticePanel.width * s;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(10 * s, 4 * s, 2 * s, 8 * s),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('Notifications'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: AppType.title3 * s,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          if (unread)
+            NoticePanelRow(
+              scale: s,
+              compact: true,
+              label: tr('Tout marquer comme lu'),
+              onSelect: _markAllRead,
+              child: Text(
+                short ? tr('Tout lire') : tr('Tout marquer comme lu'),
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppType.subhead * s,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          NoticePanelRow(
+            scale: s,
+            compact: true,
+            label: tr('Régler les notifications'),
+            onSelect: () => widget.onChoice(const NoticePanelSettings()),
+            child: Icon(AppIcons.settings,
+                size: 20 * s, color: AppColors.textPrimary),
+          ),
+        ],
       ),
     );
   }
