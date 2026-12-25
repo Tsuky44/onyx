@@ -1207,6 +1207,31 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);`,
 		},
 	},
+	{
+		id:   49,
+		name: "tonight ideas",
+		// Voir l'ADR 2026-12-25-fytroz-une-idee-pour-ce-soir. Les films proposés à
+		// un compte, un jour donné. passed : il en a demandé une autre.
+		// announced : la notification du soir est partie. L'index unique
+		// garantit une seule idée en cours par jour.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS tonight_ideas (
+				user_id INTEGER NOT NULL,
+				day TEXT NOT NULL,
+				media_id INTEGER NOT NULL,
+				because_id INTEGER,
+				passed INTEGER NOT NULL DEFAULT 0,
+				announced INTEGER NOT NULL DEFAULT 0,
+				PRIMARY KEY (user_id, day, media_id),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (media_id) REFERENCES medias(id) ON DELETE CASCADE,
+				FOREIGN KEY (because_id) REFERENCES medias(id) ON DELETE SET NULL
+			);`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_tonight_ideas_open ON tonight_ideas(user_id, day) WHERE passed = 0;`,
+			`CREATE INDEX IF NOT EXISTS idx_tonight_ideas_media ON tonight_ideas(media_id);`,
+			`CREATE INDEX IF NOT EXISTS idx_tonight_ideas_because ON tonight_ideas(because_id);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

@@ -26,7 +26,6 @@ import (
 	"project-player/server/middleware"
 	"project-player/server/models"
 	"project-player/server/releasedl"
-	"project-player/server/safego"
 	"project-player/server/streaming"
 	"project-player/server/webui"
 
@@ -91,22 +90,7 @@ func main() {
 	handlers.StartShareProgressReaper()
 	playbackContext, stopPlaybackReaper := context.WithCancel(context.Background())
 	defer stopPlaybackReaper()
-	go safego.Forever("handlers.PlaybackTickets.RunReaper", func() { handlers.PlaybackTickets.RunReaper(playbackContext) })
-	go safego.Forever("handlers.RunFederation", func() { handlers.RunFederation(playbackContext) })
-	go safego.Forever("handlers.RunEmbySync", func() { handlers.RunEmbySync(playbackContext) })
-	go safego.Forever("handlers.RunPlaybackActivity", func() { handlers.RunPlaybackActivity(playbackContext) })
-	go safego.Forever("handlers.RunWatchParties", func() { handlers.RunWatchParties(playbackContext) })
-	go safego.Forever("handlers.RunRemoteControl", func() { handlers.RunRemoteControl(playbackContext) })
-	go safego.Forever("handlers.RunPush", func() { handlers.RunPush(playbackContext) })
-	// Les genres des titres, lus après le scan pour « Mes stats ».
-	go safego.Forever("indexer.RunGenreFiller", func() { indexer.RunGenreFiller(playbackContext) })
-	// Leur âge conseillé, pour les profils enfants. Lu même quand il n'y en a
-	// aucun : le premier ne doit pas s'ouvrir sur une bibliothèque vide.
-	go safego.Forever("indexer.RunAgeFiller", func() { indexer.RunAgeFiller(playbackContext) })
-	// Les titres connus de TMDB, pour compléter la recherche des demandes (ADR-0135).
-	handlers.StartRequestTitleIndex(playbackContext, filepath.Dir(absDbPath))
-	// Les affiches qu'un compagnon ne donne pas avec ses demandes.
-	handlers.StartRequestPosters()
+	startBackground(playbackContext, filepath.Dir(absDbPath))
 
 	// Initialize router
 	router := httprouter.New()
@@ -316,6 +300,9 @@ func main() {
 
 	// 2. Dashboard & Progress Routes
 	router.GET("/api/home", handlers.RequireAuth(handlers.Home))
+	// « Une idée pour ce soir » : chacun la sienne, bornée à ce qu'il peut voir.
+	router.GET("/api/tonight", handlers.RequireAuth(handlers.GetTonight))
+	router.POST("/api/tonight/next", handlers.RequireAuth(handlers.NextTonight))
 	router.GET("/api/media-identities", handlers.RequireAuth(handlers.GetMediaIdentities))
 	router.POST("/api/media-resolve", handlers.RequireAuth(handlers.ResolveMedia))
 	// Ce que la bibliothèque a, par identifiant TMDB, pour OnyxHub (ADR-0073) :

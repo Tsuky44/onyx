@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"project-player/server/webpush"
 )
@@ -25,9 +26,21 @@ const (
 	// KindRequestUpdate : une demande du compte est acceptée, refusée ou
 	// disponible.
 	KindRequestUpdate Kind = "request_update"
+	// KindTonightIdea : un film à regarder ce soir, une fois par jour.
+	KindTonightIdea Kind = "tonight_idea"
 )
 
-var kinds = []Kind{KindNewRequest, KindRequestUpdate}
+var kinds = []Kind{KindNewRequest, KindRequestUpdate, KindTonightIdea}
+
+// life est le temps pendant lequel le service de push garde un message pour un
+// téléphone éteint. Au-delà, ce n'est plus une nouvelle : une idée pour ce soir
+// lue le lendemain matin serait absurde.
+func (k Kind) life() time.Duration {
+	if k == KindTonightIdea {
+		return 4 * time.Hour
+	}
+	return 24 * time.Hour
+}
 
 // ErrForeignHost : l'adresse n'est pas celle d'un service de push connu.
 var ErrForeignHost = errors.New("push: endpoint host not allowed")

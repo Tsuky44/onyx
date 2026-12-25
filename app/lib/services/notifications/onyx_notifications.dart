@@ -28,6 +28,9 @@ abstract final class OnyxNotifications {
   /// instantanées y affiche (PushNotifier.kt).
   static const String myRequestsChannelId = 'my_requests';
 
+  /// L'idée du soir, affichée elle aussi par le seul module natif.
+  static const String tonightChannelId = 'tonight_idea';
+
   /// L'icône de la barre d'état, `res/drawable/ic_stat_onyx.xml`. Android n'en
   /// garde que la silhouette : l'icône de l'app y deviendrait un carré blanc.
   static const String _androidIcon = 'ic_stat_onyx';

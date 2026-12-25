@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
+import '../../models/push_offer.dart';
 import '../../services/new_episodes/new_episode_alerts.dart';
+import '../../services/push/push_notifications.dart';
 import '../../tv/tv_mode.dart';
 import '../../tv/tv_navigation_sound.dart';
 import '../../utils/app_platform.dart';
@@ -215,6 +217,9 @@ List<_Setting> _settings(Permissions p) {
       if (p.manageSettings)
         _s(SettingsSections.device, tr('Notifications'),
             tr('Nouvelles demandes'), 'notifications alertes requests'),
+      if (PushNotifications.offered.value.contains(PushOffer.tonightIdea))
+        _s(SettingsSections.device, tr('Notifications'),
+            tr('Idée pour ce soir'), 'notifications film soiree tonight idea'),
     ],
     _s(SettingsSections.device, tr('Aide'), tr('Revoir la présentation'),
         'tour tutoriel onboarding visite guide'),

@@ -23,7 +23,7 @@ import (
 //
 // L'app s'abonne auprès du service de push de son téléphone avec la clé
 // publique de ce serveur, puis lui confie l'adresse obtenue. Ce qui est
-// annoncé, et à qui, est dans push_requests.go.
+// annoncé, et à qui, est dans push_requests.go et tonight.go.
 
 var pushSender = push.NewSender(
 	func() *sql.DB { return database.DB }, config.PushKey, httpx.Standard)
@@ -46,10 +46,11 @@ type pushKeyResponse struct {
 	Kinds []push.Kind `json:"kinds"`
 }
 
-// pushKinds dit ce que le compagnon réglé permet d'annoncer. Overseerr et
-// Jellyseerr ne disent rien à Onyx du sort d'une demande.
+// pushKinds dit ce que ce serveur peut annoncer. L'idée du soir ne dépend que
+// de lui ; les demandes, du compagnon réglé : Overseerr et Jellyseerr ne disent
+// rien à Onyx du sort de l'une d'elles.
 func pushKinds() []push.Kind {
-	kinds := []push.Kind{}
+	kinds := []push.Kind{push.KindTonightIdea}
 	if !mediaHubClient(mediaHubHTTPClient).Configured() {
 		return kinds
 	}

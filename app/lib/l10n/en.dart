@@ -1359,6 +1359,17 @@ const Map<String, String> kEnglish = <String, String>{
   'Refuser le lien': 'Decline the link',
   'Refuser {0} ?': 'Decline {0}?',
   'Regarder': 'Watch',
+  'Une idée pour ce soir': 'An idea for tonight',
+  'Idée pour ce soir': 'Idea for tonight',
+  'Parce que vous avez regardé {0}': 'Because you watched {0}',
+  'Autre idée': 'Another idea',
+  'Déjà vu': 'Already seen',
+  'Plus d’autre idée ce soir': 'No more ideas tonight',
+  'Le serveur n’a pas répondu': 'The server didn’t respond',
+  'Un film de votre serveur à regarder ce soir.':
+      'A movie on your server to watch tonight.',
+  'Un film de votre serveur que vous n’avez pas vu, choisi d’après ce que vous regardez. Une notification par jour, vers 19 h.':
+      'A movie on your server you haven’t seen, picked from what you watch. One notification a day, around 7 PM.',
   'Regarder ensemble': 'Watch together',
   'Rejoindre': 'Join',
   'Rejoindre une séance': 'Join a session',

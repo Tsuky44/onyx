@@ -35,12 +35,9 @@ type Message struct {
 const MessageVersion = 1
 
 const (
-	// messageLife : au-delà, une demande n'est plus une nouvelle. Le service de
-	// push la garde jusque-là pour un téléphone éteint.
-	messageLife = 24 * time.Hour
-	attempts    = 3
-	workers     = 4
-	queueSize   = 256
+	attempts  = 3
+	workers   = 4
+	queueSize = 256
 )
 
 // retryDelay espace les essais ; il double à chaque fois.
@@ -49,6 +46,7 @@ var retryDelay = 5 * time.Second
 type delivery struct {
 	to      Subscription
 	payload []byte
+	life    time.Duration
 	attempt int
 }
 
@@ -75,7 +73,7 @@ func (s *Sender) Send(to Subscription, message Message) {
 		log.Printf("push: message illisible: %v", err)
 		return
 	}
-	s.enqueue(delivery{to: to, payload: payload, attempt: 1})
+	s.enqueue(delivery{to: to, payload: payload, life: message.Kind.life(), attempt: 1})
 }
 
 func (s *Sender) enqueue(d delivery) {
@@ -112,7 +110,7 @@ func (s *Sender) deliver(ctx context.Context, d delivery) {
 		log.Printf("push: clé du serveur illisible: %v", err)
 		return
 	}
-	err = key.Send(ctx, s.client, d.to.Device, d.payload, messageLife)
+	err = key.Send(ctx, s.client, d.to.Device, d.payload, d.life)
 	if err == nil || ctx.Err() != nil {
 		return
 	}

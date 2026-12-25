@@ -240,15 +240,23 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   auprès de Google (Android) ou du relais du projet (iPhone, [`relay/`](../relay/README.md)) avec la clé
   du serveur, puis lui confie l'adresse obtenue. L'abonnement est celui de la session et disparaît
   avec elle.
-  * `GET /api/me/push` — `{ "public_key", "kinds": ["new_request", "request_update"] }`. `kinds` : ce
-    que ce serveur peut annoncer avec son compagnon (`request_update` : MediaHub seulement).
+  * `GET /api/me/push` — `{ "public_key", "kinds": ["tonight_idea", "new_request", "request_update"] }`.
+    `kinds` : ce que ce serveur peut annoncer. Les deux derniers dépendent de son compagnon
+    (`request_update` : MediaHub seulement).
   * `PUT /api/me/push` — `{ "endpoint", "p256dh", "auth", "language": "fr"|"en", "kinds": [...] }` →
     `204`. `400` quand l'adresse n'est ni celle de `fcm.googleapis.com` ni celle de `push.tsuky.ovh`.
   * `DELETE /api/me/push` → `204`.
-  * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur. Le
-    message chiffré est décrit par `contract/push_message.json`.
+  * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur,
+    `tonight_idea` une fois par jour à partir de 19 h, dans le fuseau du serveur (`TZ`). Le message
+    chiffré est décrit par `contract/push_message.json`.
   * **Configuration :** `PUSH_NOTIFICATIONS` (`on` par défaut). `off` retire la capacité, et les routes
     `GET` et `PUT` répondent `501`.
+* `GET /api/tonight` (`RequireAuth`, capacité `tonight`, ADR 2026-12-25) — l'idée du soir du compte :
+  `{ "idea": { "media": {...}, "genres": [53], "because": "titre vu" } }`, ou `{ "idea": null }` quand le
+  serveur n'a plus de film à proposer. La même toute la journée, qui commence à 6 h. `because` est vide
+  quand rien de ce que le compte a vu ne ressemble au film. Un profil enfant n'a que des titres de son âge.
+* `POST /api/tonight/next` — `{ "media_id" }`, l'idée affichée : l'écarte et rend la suivante, sous la
+  même forme. Un film marqué comme vu laisse aussi sa place, au `GET` suivant.
 * `GET /api/library/tmdb-index` (`RequireAuth`, ADR-0073) — `{ "movies": { "<tmdb>": id },
   "shows": { "<tmdb>": id } }`, la plus ancienne fiche de chaque titre. L'app web ouvre une fiche
   depuis `?movie=ID` ou `?show=ID`. Capacité `library_tmdb_index`.

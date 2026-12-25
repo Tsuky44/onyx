@@ -7,6 +7,7 @@ import '../../providers/calendar_provider.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/retro_provider.dart';
+import '../../providers/tonight_provider.dart';
 import '../../services/hero_series_preview.dart';
 import '../../services/notices/notices.dart';
 import '../../theme/app_colors.dart';
@@ -37,6 +38,7 @@ import '../setup/widgets/setup_home_card.dart';
 import 'home_calendar_row.dart';
 import 'home_empty_view.dart';
 import 'home_recent_rows.dart';
+import 'home_tonight_card.dart';
 import '../../l10n/tr.dart';
 import '../../widgets/global/sliver_scroll_end.dart';
 
@@ -71,7 +73,14 @@ class _HomeScreenState extends State<HomeScreen>
   /// l'écran, et pendant qu'il reste affiché dès que la série avance ailleurs.
   /// Le tout premier chargement est celui d'`initState`.
   @override
-  void onProgressChanged() => _homeProvider?.loadHome(silent: true);
+  void onProgressChanged() {
+    _homeProvider?.loadHome(silent: true);
+    _loadTonight();
+  }
+
+  /// L'idée du soir change de jour en jour, et quand le film a été vu.
+  void _loadTonight() =>
+      Provider.of<TonightProvider?>(context, listen: false)?.load();
 
   @override
   void initState() {
@@ -88,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen>
       // La rangée « Cette semaine » et l'onglet « À venir » (ADR
       // 2026-11-27-tsuky-calendrier-sorties-serveur).
       Provider.of<CalendarProvider?>(context, listen: false)?.ensureLoaded();
+      _loadTonight();
       // Un serveur neuf ouvre l'assistant d'installation à son propriétaire
       // (ADR-0165).
       maybeOpenSetupWizard(context);
@@ -160,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen>
     HeroSeriesPreviewCache.clear();
     if (!context.mounted) return;
     Provider.of<HomeProvider>(context, listen: false).loadHome(silent: true);
+    _loadTonight();
   }
 
   void _onHeroPlay(BuildContext context, HeroSlide slide) {
@@ -383,6 +394,12 @@ class _HomeScreenState extends State<HomeScreen>
                                   ),
                                 ),
                               ),
+                            SliverToBoxAdapter(
+                              child: HomeTonightCard(
+                                onPlay: (film) => _playMedia(context, film),
+                                onOpen: (film) => _openMedia(context, film),
+                              ),
+                            ),
                             const SliverToBoxAdapter(
                               child: HomeCalendarRow(),
                             ),

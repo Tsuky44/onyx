@@ -22,11 +22,16 @@ import 'push_sync.dart';
 /// en panne, serveur ancien, message perdu.
 abstract final class PushNotifications {
   static const String _myRequestsKey = 'my_request_alerts_enabled';
+  static const String _tonightKey = 'tonight_alerts_enabled';
   static const OnyxPush _bridge = OnyxPush();
 
   /// Le sort de ses propres demandes. Vrai par défaut, comme les autres.
   static final ValueNotifier<bool> myRequestsEnabled =
       ValueNotifier<bool>(true);
+
+  /// L'idée du soir. Faux par défaut, à l'inverse des autres : elle n'annonce
+  /// rien qu'on attende, et une notification par jour se demande.
+  static final ValueNotifier<bool> tonightEnabled = ValueNotifier<bool>(false);
 
   /// Ce qu'au moins un serveur de l'appareil peut annoncer : les réglages ne
   /// montrent pas d'interrupteur pour le reste.
@@ -55,10 +60,12 @@ abstract final class PushNotifications {
     await NewEpisodeAlerts.start();
     final prefs = await SharedPreferences.getInstance();
     myRequestsEnabled.value = prefs.getBool(_myRequestsKey) ?? true;
+    tonightEnabled.value = prefs.getBool(_tonightKey) ?? false;
     for (final source in <Listenable>[
       api.servers,
       NewEpisodeAlerts.requestsEnabled,
       myRequestsEnabled,
+      tonightEnabled,
       AppLanguage.notifier,
     ]) {
       source.addListener(() => unawaited(refresh()));
@@ -95,6 +102,7 @@ abstract final class PushNotifications {
     final kinds = {
       if (NewEpisodeAlerts.requestsEnabled.value) PushOffer.newRequest,
       if (myRequestsEnabled.value) PushOffer.requestUpdate,
+      if (tonightEnabled.value) PushOffer.tonightIdea,
     };
     final language = AppLanguage.current.code;
     // Le jeton en fait partie : une nouvelle session du même compte n'est pas
@@ -144,14 +152,30 @@ abstract final class PushNotifications {
       name: tr('Mes demandes'),
       description: tr('Votre demande est acceptée, refusée ou disponible.'),
     );
+    await _bridge.ensureChannel(
+      id: OnyxNotifications.tonightChannelId,
+      name: tr('Idée pour ce soir'),
+      description: tr('Un film de votre serveur à regarder ce soir.'),
+    );
   }
 
   /// Le réglage « Mes demandes », qui se comporte comme
   /// [NewEpisodeAlerts.setRequestsEnabled].
-  static Future<bool> setMyRequestsEnabled(bool value) async {
-    myRequestsEnabled.value = value;
+  static Future<bool> setMyRequestsEnabled(bool value) =>
+      _set(myRequestsEnabled, _myRequestsKey, value);
+
+  /// Le réglage « Idée pour ce soir ». Voir [setMyRequestsEnabled].
+  static Future<bool> setTonightEnabled(bool value) =>
+      _set(tonightEnabled, _tonightKey, value);
+
+  static Future<bool> _set(
+    ValueNotifier<bool> setting,
+    String key,
+    bool value,
+  ) async {
+    setting.value = value;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_myRequestsKey, value);
+    await prefs.setBool(key, value);
     if (!value) return true;
     return OnyxNotifications.requestPermission();
   }

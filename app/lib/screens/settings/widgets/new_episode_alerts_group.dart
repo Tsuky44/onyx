@@ -10,7 +10,8 @@ import 'settings_ui.dart';
 
 /// Les réglages des notifications : nouveaux épisodes (ADR-0059), pour un
 /// administrateur nouvelles demandes (ADR-0077), et le sort de ses propres
-/// demandes là où un serveur sait le dire tout de suite (ADR 2026-12-24).
+/// demandes et l'idée du soir là où un serveur sait les dire (ADR 2026-12-24 et
+/// 2026-12-25).
 ///
 /// N'est monté que là où [NewEpisodeAlerts.supported] est vrai : un
 /// interrupteur sans effet sur un téléviseur serait une promesse non tenue.
@@ -43,6 +44,7 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
         NewEpisodeAlerts.enabled,
         NewEpisodeAlerts.requestsEnabled,
         PushNotifications.myRequestsEnabled,
+        PushNotifications.tonightEnabled,
         PushNotifications.offered,
       ]),
       builder: (context, _) => SettingsGroup(
@@ -78,6 +80,16 @@ class NewEpisodeAlertsGroup extends StatelessWidget {
               value: PushNotifications.myRequestsEnabled.value,
               onChanged: (value) => _toggle(
                   context, PushNotifications.setMyRequestsEnabled, value),
+            ),
+          if (PushNotifications.offered.value.contains(PushOffer.tonightIdea))
+            SettingsSwitchTile(
+              title: tr('Idée pour ce soir'),
+              subtitle: tr('Un film de votre serveur que vous n’avez pas vu, '
+                  'choisi d’après ce que vous regardez. Une notification par '
+                  'jour, vers 19 h.'),
+              value: PushNotifications.tonightEnabled.value,
+              onChanged: (value) =>
+                  _toggle(context, PushNotifications.setTonightEnabled, value),
             ),
         ],
       ),

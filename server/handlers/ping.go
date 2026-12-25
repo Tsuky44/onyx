@@ -162,6 +162,9 @@ const (
 	// 2026-12-24-tsuky-notifications-web-push-et-relais-iphone). Absente quand
 	// PUSH_NOTIFICATIONS les coupe.
 	CapabilityPush = "push"
+	// GET /api/tonight et POST /api/tonight/next existent : un film proposé
+	// chaque soir (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
+	CapabilityTonight = "tonight"
 )
 
 type pingResponse struct {
@@ -221,6 +224,7 @@ func pingPayload() pingResponse {
 			CapabilityChildProfiles,
 			CapabilityChildGuardians,
 			CapabilityChildPage,
+			CapabilityTonight,
 		},
 	}
 	if config.PushEnabled() {

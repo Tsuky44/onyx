@@ -9,6 +9,9 @@ class PushOffer {
   /// Le sort d'une demande du compte : acceptée, refusée ou disponible.
   static const String requestUpdate = 'request_update';
 
+  /// Un film à regarder ce soir, une fois par jour.
+  static const String tonightIdea = 'tonight_idea';
+
   /// La clé avec laquelle le serveur signe ses envois : l'appareil s'abonne
   /// pour elle seule.
   final String publicKey;

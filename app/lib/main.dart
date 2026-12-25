@@ -40,6 +40,7 @@ import 'providers/media_requests_provider.dart';
 import 'providers/watch_lists_provider.dart';
 import 'providers/search_provider.dart';
 import 'providers/setup_provider.dart';
+import 'providers/tonight_provider.dart';
 import 'providers/retro_provider.dart';
 import 'navigation/new_episode_opener.dart';
 import 'navigation/search_route_observer.dart';
@@ -410,6 +411,7 @@ void main() async {
   final setupProvider = SetupProvider(apiClient);
   final retroProvider = RetroProvider(apiClient);
   final calendarProvider = CalendarProvider(apiClient);
+  final tonightProvider = TonightProvider(apiClient);
   authProvider.onServerChanged = () {
     MediaDetailsCache.clear();
     MediaTracksCache.clear();
@@ -420,6 +422,7 @@ void main() async {
     setupProvider.reset();
     retroProvider.reset();
     calendarProvider.reset();
+    tonightProvider.reset();
     unawaited(downloads.onServerChanged());
     // Les plans de réserve sont indexés par identifiant de série, et un
     // identifiant ne veut rien dire sur un autre serveur : on repart de zéro.
@@ -438,6 +441,7 @@ void main() async {
     mediaRequestsProvider.reset();
     watchListsProvider.reset();
     calendarProvider.reset();
+    tonightProvider.reset();
   });
 
   // Le retour du serveur est le seul moment qui compte pour les deux : la
@@ -509,6 +513,7 @@ void main() async {
         ChangeNotifierProvider<SetupProvider>.value(value: setupProvider),
         ChangeNotifierProvider<RetroProvider>.value(value: retroProvider),
         ChangeNotifierProvider<CalendarProvider>.value(value: calendarProvider),
+        ChangeNotifierProvider<TonightProvider>.value(value: tonightProvider),
         ChangeNotifierProvider(create: (_) => SearchProvider()),
       ],
       // Changer de langue reconstruit l'app entière : les textes sont lus par

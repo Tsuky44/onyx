@@ -36,7 +36,7 @@ var childReviewed = map[string]string{
 	"GetScanStatus": "avancement des analyses ; l'app n'en montre le détail que dans l'administration",
 
 	"CreatePlaybackTicket": filters, "UpdatePlaybackTicket": filters,
-	"Home": filters, "GetMovies": filters, "GetShows": filters, "ListLibraries": filters,
+	"Home": filters, "GetTonight": filters, "NextTonight": filters, "GetMovies": filters, "GetShows": filters, "ListLibraries": filters,
 	"GetPersonDetails": filters, "GetCollectionDetails": filters,
 	"GetLibraryTMDBIndex": filters, "GetLibraryShowEpisodes": filters, "ResolveMedia": filters,
 	"GetMediaIdentities": "numéros TMDB seuls : ni titre, ni affiche",

@@ -100,14 +100,14 @@ func TestThePushKeyStaysTheSameAndIsNeverInTheSettings(t *testing.T) {
 func TestThePhoneIsOnlyOfferedWhatTheCompanionCanTell(t *testing.T) {
 	t.Setenv("MEDIAHUB_URL", "http://hub.test")
 	t.Setenv("MEDIAHUB_API_KEY", "cle")
-	for service, want := range map[string]int{"mediahub": 2, "overseerr": 1} {
+	for service, want := range map[string]int{"mediahub": 3, "overseerr": 2} {
 		t.Setenv("REQUEST_SERVICE", service)
 		if got := pushKinds(); len(got) != want {
 			t.Errorf("%s : %v", service, got)
 		}
 	}
 	t.Setenv("MEDIAHUB_URL", "")
-	if got := pushKinds(); len(got) != 0 {
+	if got := pushKinds(); !slices.Equal(got, []push.Kind{push.KindTonightIdea}) {
 		t.Errorf("sans compagnon : %v", got)
 	}
 }

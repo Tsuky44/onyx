@@ -14,6 +14,7 @@ import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
+import 'package:onyx/models/tonight_idea.dart';
 import 'package:onyx/models/push_offer.dart';
 import 'package:onyx/models/request_feed.dart';
 import 'package:onyx/models/request_release.dart';
@@ -566,7 +567,11 @@ void main() {
 
     final push = PushOffer.tryParse(_contract('push_key'))!;
     expect(push.publicKey, isNotEmpty);
-    expect(push.kinds, {PushOffer.newRequest, PushOffer.requestUpdate});
+    expect(push.kinds, {
+      PushOffer.newRequest,
+      PushOffer.requestUpdate,
+      PushOffer.tonightIdea,
+    });
 
     final access = RequestAccess.fromJson(_contract('requests_access'));
     expect(access.service, 'mediahub');
@@ -912,6 +917,20 @@ void main() {
       expect((time.rules.toJson()['days'] as List).single.keys,
           {'minutes', 'bedtime'});
     }
+  });
+
+  test('une idée pour ce soir, et le soir sans idée', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.tonight),
+        isTrue);
+    final idea = TonightIdea.fromResponse(_contract('tonight'))!;
+    expect(idea.media.id, greaterThan(0));
+    expect(idea.media.type, MediaType.movie);
+    expect(idea.media.versions, isNotEmpty);
+    expect(idea.genreIds, [53]);
+    expect(idea.because, isNotEmpty);
+    expect(TonightIdea.fromResponse(_contract('tonight_none')), isNull);
   });
 
   test('le Rétro : l’état de l’accueil et le Rétro complet', () {

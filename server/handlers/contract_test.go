@@ -202,7 +202,11 @@ func TestAPIContract(t *testing.T) {
 	pushMessage.Kind = push.KindNewRequest
 	pushMessage.MediaType = "tv"
 	pushKey := filled[pushKeyResponse]()
-	pushKey.Kinds = []push.Kind{push.KindNewRequest, push.KindRequestUpdate}
+	pushKey.Kinds = []push.Kind{push.KindTonightIdea, push.KindNewRequest, push.KindRequestUpdate}
+	tonightIdeas := filled[tonightResponse]()
+	tonightIdeas.Idea.Media.Type = models.TypeMovie
+	tonightIdeas.Idea.Media.Versions[0].Type = models.TypeMovie
+	tonightIdeas.Idea.Genres = []int{53}
 	requestAccess := filled[mediahub.Access]()
 	requestAccess.Service = "mediahub"
 	linkTest := filled[mediaHubLinkResult]()
@@ -293,6 +297,8 @@ func TestAPIContract(t *testing.T) {
 		"screen_time":           filled[parental.ScreenTime](),
 		"playback_ticket":       filled[playbackTicketResponse](),
 		"push_key":              pushKey,
+		"tonight":               tonightIdeas,
+		"tonight_none":          tonightResponse{},
 		"push_message":          pushMessage,
 	}
 

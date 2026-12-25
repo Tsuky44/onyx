@@ -103,6 +103,10 @@ class ServerCapabilities {
   /// `POST /api/me/retro/:year/seen` : le Rétro de fin d'année.
   static const retro = 'retro';
 
+  /// `GET /api/tonight` et `POST /api/tonight/next` : un film proposé chaque
+  /// soir.
+  static const tonight = 'tonight';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

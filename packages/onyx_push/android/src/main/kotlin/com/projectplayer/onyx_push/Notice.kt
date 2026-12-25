@@ -13,6 +13,7 @@ data class Notice(
 )
 
 const val KIND_NEW_REQUEST = "new_request"
+const val KIND_TONIGHT = "tonight_idea"
 
 /**
  * L'identifiant de la notification : la même annonce se remplace au lieu de

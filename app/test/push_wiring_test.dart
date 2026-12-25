@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:onyx/models/push_offer.dart';
 import 'package:onyx/services/notifications/onyx_notifications.dart';
 
 /// Ce que le module natif des notifications instantanées partage avec le Dart
@@ -35,6 +36,16 @@ void _android() {
         notifier,
         contains('CHANNEL_MY_REQUESTS = '
             '"${OnyxNotifications.myRequestsChannelId}"'));
+    expect(
+        notifier,
+        contains('CHANNEL_TONIGHT = '
+            '"${OnyxNotifications.tonightChannelId}"'));
+  });
+
+  test('l’idée du soir a son canal des deux côtés', () {
+    final notice = File('$native/kotlin/com/projectplayer/onyx_push/Notice.kt')
+        .readAsStringSync();
+    expect(notice, contains('KIND_TONIGHT = "${PushOffer.tonightIdea}"'));
   });
 
   test('l’icône est celle que le build release garde', () {

@@ -55,7 +55,11 @@ class PushNotifier(private val context: Context) {
     }
 
     private fun build(notice: Notice, body: String, poster: Bitmap?): Notification {
-        val channel = if (notice.kind == KIND_NEW_REQUEST) CHANNEL_NEW_REQUESTS else CHANNEL_MY_REQUESTS
+        val channel = when (notice.kind) {
+            KIND_NEW_REQUEST -> CHANNEL_NEW_REQUESTS
+            KIND_TONIGHT -> CHANNEL_TONIGHT
+            else -> CHANNEL_MY_REQUESTS
+        }
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, channel)
@@ -120,6 +124,7 @@ class PushNotifier(private val context: Context) {
         private const val MAX_POSTER = 2 shl 20
         const val CHANNEL_NEW_REQUESTS = "new_requests"
         const val CHANNEL_MY_REQUESTS = "my_requests"
+        const val CHANNEL_TONIGHT = "tonight_idea"
         const val SMALL_ICON = "ic_stat_onyx"
     }
 }

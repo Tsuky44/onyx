@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/announcement.dart';
 import '../models/retro.dart';
+import '../models/tonight_idea.dart';
 import '../models/watch_list.dart';
 import '../models/app_download.dart';
 import '../models/device_pairing.dart';
@@ -79,6 +80,7 @@ part 'api/avatars.dart';
 part 'api/storage_admin.dart';
 part 'api/peers.dart';
 part 'api/retro.dart';
+part 'api/tonight.dart';
 part 'api/calendar.dart';
 part 'api/children.dart';
 
@@ -110,6 +112,7 @@ class ApiClient
         _StorageAdminEndpoints,
         _PeersEndpoints,
         _RetroEndpoints,
+        _TonightEndpoints,
         _CalendarEndpoints,
         _ChildrenEndpoints {
   static String get _defaultBaseUrl {
@@ -407,29 +410,6 @@ class ApiClient
       client.close();
     }
     await refreshAccountLinks();
-  }
-
-  // Côté administrateur : les serveurs liés au serveur actif.
-
-  Future<List<PeerServer>> getPeerServers() async {
-    final response = await _dio.get('/api/peers');
-    return (response.data as List)
-        .map((e) => PeerServer.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-  }
-
-  Future<PeerServer> approvePeerServer(int id) async {
-    final response = await _dio.post('/api/peers/$id/approve');
-    return PeerServer.fromJson(Map<String, dynamic>.from(response.data as Map));
-  }
-
-  Future<PeerServer> updatePeerServerUrl(int id, String url) async {
-    final response = await _dio.put('/api/peers/$id', data: {'url': url});
-    return PeerServer.fromJson(Map<String, dynamic>.from(response.data as Map));
-  }
-
-  Future<void> removePeerServer(int id) async {
-    await _dio.delete('/api/peers/$id');
   }
 
   // Get current active base URL
