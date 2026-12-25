@@ -493,7 +493,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Le telechargement de Flutter peut se couper en route, et l'action ne le
+      # reprend pas : son `curl --retry` ignore les connexions perdues (code 56,
+      # release du 2026-12-25). Un second essai repart de zero.
       - uses: subosito/flutter-action@v2
+        id: flutter
+        continue-on-error: true
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Flutter, second essai
+        if: steps.flutter.outcome == 'failure'
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
