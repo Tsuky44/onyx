@@ -6,8 +6,10 @@ import (
 	"net/http"
 
 	"github.com/julienschmidt/httprouter"
+	"project-player/server/database"
 	"project-player/server/parental"
 	"project-player/server/playbackauth"
+	"project-player/server/streamcache"
 )
 
 var PlaybackTickets = playbackauth.NewStore()
@@ -70,12 +72,30 @@ func CreatePlaybackTicket(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		writeJSONError(w, http.StatusServiceUnavailable, "Ticket de lecture indisponible")
 		return
 	}
+	if body.Purpose != "download" {
+		warmForPlayback(body.MediaID)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(playbackTicketResponse{
 		Ticket: token, ExpiresAt: ticket.ExpiresAt, RenewAfterSeconds: ticketRenewAfterSeconds,
 		MinAge: minAge, AddedFor: addedFor, HiddenFor: hiddenFor,
 	})
+}
+
+// warmForPlayback réveille le disque pendant que l'app se prépare (voir
+// streamcache.Warm). Le chemin se lit ici, avant de rendre la main ; le disque,
+// lui, n'est touché qu'en arrière-plan.
+func warmForPlayback(mediaID int) {
+	var path string
+	err := database.DB.QueryRow("SELECT COALESCE(file_path, '') FROM medias WHERE id = ?", mediaID).Scan(&path)
+	if err != nil {
+		log.Printf("CreatePlaybackTicket: préchargement de %d: %v", mediaID, err)
+		return
+	}
+	if path != "" {
+		streamcache.Warm(path)
+	}
 }
 
 // Secrets travel in the body, never in the management URL or access logs.
