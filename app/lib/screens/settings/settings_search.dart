@@ -201,6 +201,12 @@ List<_Setting> _settings(Permissions p) {
           tr('Notifications'),
           tr('Groupes de notifications'),
           'notifications utilisateurs membres comptes defaut groups members'),
+    if (p.manageUsers)
+      _s(
+          SettingsSections.notifications,
+          tr('Notifications'),
+          tr('Afficher le nom du serveur'),
+          'notifications adresse domaine plusieurs serveurs server name'),
 
     // — Mes enfants, écartés plus haut quand le compte n'est pas un parent
     _s(SettingsSections.children, tr('Temps d’écran'), tr('Temps d’écran'),

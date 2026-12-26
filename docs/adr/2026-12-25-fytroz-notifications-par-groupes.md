@@ -29,9 +29,13 @@ régler pour eux.
    exceptions par sorte ; la personne peut s'en écarter si le groupe le permet, et y revenir d'un bouton.
    Choisir un niveau efface les exceptions : « Essentiel » veut dire l'essentiel. Le silence, « pas pendant
    un film » et les appareils restent à la personne et ne viennent jamais du groupe.
-3. **Une demande, une notification.** Le `thread` (`request:movie:603`) réunit les étapes. Android
-   remplace par identifiant ; sur iPhone l'extension retire la précédente du même fil. Un pourcentage qui
-   avance est `quiet` : il met à jour sans sonner ni redevenir non lu.
+3. **Une demande, une notification.** Le `thread` (`request:movie:603`) réunit les étapes, et chacune met
+   à jour la notification sur place. Android le fait par identifiant ; sur iPhone, le serveur nomme le fil
+   dans l'en-tête `Topic` du Web Push, que le relais remet à Apple (`apns-collapse-id`). Ce nom est un code
+   propre à l'appareil (HMAC) : ni le relais ni Apple n'apprennent quel film est demandé. Il ne part pas
+   vers Google, qui n'en garde que quatre par téléphone éteint et freine ces messages. Un pourcentage qui
+   avance est `quiet` : il met à jour sans sonner ni redevenir non lu, et garde sur Android le canal de la
+   notification affichée.
 4. **La cloche est au compte.** Quatorze jours sur le serveur, une révision, un long-polling tant que l'app
    est vue. Ce que l'app dit de cet appareil (un téléviseur qui ne répond plus) reste local et se mêle à
    la liste. Un ordinateur ou un navigateur montre les nouvelles dans l'app ouverte.
@@ -68,6 +72,12 @@ régler pour eux.
 - La catégorie `onyx_notice` est déclarée au lancement de l'app, puis revérifiée par l'extension avant
   chaque message (`PushCategory`). Déclarée par la seule extension, elle arrivait parfois trop tard et iOS
   montrait sa vue à lui, texte et affiche entière (version 1.3.18).
+- L'affiche se garde sur le téléphone (`PushPoster` sur iPhone, `PosterCache` sur Android) et se redemande
+  quand le réseau traîne. Retéléchargée à chaque étape, en cinq secondes au plus, elle manquait à une étape
+  sur deux. Sur iPhone, la carte de l'appui long va la chercher elle-même si le message est arrivé sans
+  elle. Côté serveur, une étape sans affiche reprend celle de l'étape d'avant, ou l'attend de TMDB.
+- La mise à jour sur place demande de redéployer le relais. Avant, il ignore `Topic` et l'extension retire
+  l'ancienne notification comme elle le faisait.
 - L'essai d'une notification parle du dernier film ou de la dernière série du serveur, avec sa vraie
   affiche. Les titres inventés ne restent que pour une bibliothèque vide.
 - Sans source pour les dire, trois idées des maquettes ne sont pas là : version française arrivée,

@@ -229,7 +229,7 @@ func SendNoticeSample(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
-	notices.SendTo(device, sample, settings.Personal)
+	notices.SendTo(device, sample, settings)
 	w.WriteHeader(http.StatusNoContent)
 }
 

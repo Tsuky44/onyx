@@ -9,9 +9,11 @@ import '../l10n/tr.dart';
 import '../models/media.dart';
 import '../models/media_request.dart';
 import '../models/my_request.dart';
+import '../models/password_reset.dart';
 import '../models/server_notice.dart';
 import '../providers/auth_provider.dart';
 import '../providers/retro_provider.dart';
+import '../screens/auth/new_password_screen.dart';
 import '../screens/lists/list_detail_screen.dart';
 import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/request_detail_launch.dart';
@@ -21,6 +23,7 @@ import '../screens/settings/pages/my_notifications_page.dart';
 import '../screens/settings/settings_sections.dart';
 import '../services/api_client.dart';
 import '../services/notices/notices.dart';
+import '../services/signed_out_accounts.dart';
 import 'detail_flight.dart';
 import 'home_return.dart';
 import 'play_link.dart';
@@ -92,10 +95,19 @@ class NoticeOpener {
   final AuthProvider auth;
   final GlobalKey<NavigatorState> navigatorKey;
 
+  /// La route d'un nouveau mot de passe, suivie de « :jeton »
+  /// (`handlers/password_reset.go`).
+  static const _passwordReset = 'password_reset:';
+
   NoticeTarget? _pending;
+  PasswordResetLink? _reset;
   bool _opening = false;
 
   void open(NoticeTarget target) {
+    if (target.route.startsWith(_passwordReset)) {
+      unawaited(_openReset(target));
+      return;
+    }
     _pending = target;
     unawaited(_tryOpen());
   }
@@ -107,10 +119,49 @@ class NoticeOpener {
     if (tap != null) open(NoticeTarget.ofTap(tap));
   }
 
+  /// Ouvre l'écran du nouveau mot de passe, session ou non : qui l'a oublié
+  /// n'en a justement pas.
+  void openPasswordReset(PasswordResetLink link) {
+    _reset = link;
+    unawaited(_tryOpen());
+  }
+
+  /// Le message ne dit que le compte : son adresse est au carnet, ou parmi ceux
+  /// qui se sont déconnectés.
+  Future<void> _openReset(NoticeTarget target) async {
+    final servers = auth.apiClient.servers;
+    await servers.load();
+    final id = target.accountId ?? '';
+    final account =
+        servers.accountById(id) ?? await SignedOutAccounts.find(id);
+    if (account == null) {
+      Notices.confirm(
+        tr('Cet appareil ne connaît plus ce compte. Demandez un lien à '
+            'l’administrateur.'),
+        error: true,
+      );
+      return;
+    }
+    openPasswordReset(PasswordResetLink(
+      serverUrl: account.url,
+      token: target.route.substring(_passwordReset.length),
+    ));
+  }
+
   Future<void> _tryOpen() async {
+    if (auth.isInitializing) return;
+    if (_reset case final link?) {
+      _reset = null;
+      await WidgetsBinding.instance.endOfFrame;
+      final navigator = navigatorKey.currentState
+        ?..popUntil((route) => route.isFirst);
+      unawaited(navigator?.push(MaterialPageRoute<void>(
+          builder: (_) => NewPasswordScreen(link: link))));
+      return;
+    }
     final target = _pending;
     if (target == null || _opening) return;
-    if (auth.isInitializing || !auth.isAuthenticated) return;
+    if (!auth.isAuthenticated) return;
     _opening = true;
     _pending = null;
     try {

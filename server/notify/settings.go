@@ -53,8 +53,12 @@ type Group struct {
 	// pas : l'app ne montre pas celles que ce serveur ne peut pas annoncer.
 	Kinds Choices `json:"kinds"`
 	// IsDefault : les nouveaux comptes y entrent.
-	IsDefault bool  `json:"is_default"`
-	Members   []int `json:"members"`
+	IsDefault bool `json:"is_default"`
+	// NameServer : un téléphone qui suit plusieurs serveurs écrit d'où vient
+	// chaque notification. Toujours là en lecture ; en écriture, nil (une app
+	// d'avant) ne change rien.
+	NameServer *bool `json:"name_server"`
+	Members    []int `json:"members"`
 }
 
 // Personal est ce que la personne règle pour elle-même : le moment, jamais les
@@ -145,14 +149,16 @@ var ErrNotFound = errors.New("notify: not found")
 // ErrDefaultGroup : le groupe par défaut ne se supprime pas.
 var ErrDefaultGroup = errors.New("notify: default group")
 
-const groupColumns = `g.id, g.name, g.kinds, g.is_default`
+const groupColumns = `g.id, g.name, g.kinds, g.is_default, g.name_server`
 
 func scanGroup(row interface{ Scan(...any) error }) (Group, error) {
 	var g Group
 	var raw string
-	if err := row.Scan(&g.ID, &g.Name, &raw, &g.IsDefault); err != nil {
+	var nameServer bool
+	if err := row.Scan(&g.ID, &g.Name, &raw, &g.IsDefault, &nameServer); err != nil {
 		return Group{}, err
 	}
+	g.NameServer = &nameServer
 	choices, err := decodeChoices(raw)
 	g.Kinds, g.Members = choices.complete(), []int{}
 	return g, err
@@ -297,8 +303,8 @@ func (s Store) SaveGroup(g Group) (int, error) {
 		return 0, ErrInvalid
 	}
 	if g.ID == 0 {
-		result, err := tx.Exec(`INSERT INTO notification_groups (name, kinds, is_default) VALUES (?, ?, 0)`,
-			g.Name, string(raw))
+		result, err := tx.Exec(`INSERT INTO notification_groups (name, kinds, is_default, name_server) VALUES (?, ?, 0, COALESCE(?, 0))`,
+			g.Name, string(raw), g.NameServer)
 		if err != nil {
 			return 0, fmt.Errorf("notify: create group: %w", err)
 		}
@@ -308,8 +314,9 @@ func (s Store) SaveGroup(g Group) (int, error) {
 		}
 		g.ID = int(id)
 	} else {
-		result, err := tx.Exec(`UPDATE notification_groups SET name = ?, kinds = json_patch(kinds, ?) WHERE id = ?`,
-			g.Name, string(raw), g.ID)
+		result, err := tx.Exec(`UPDATE notification_groups SET name = ?, kinds = json_patch(kinds, ?),
+				name_server = COALESCE(?, name_server) WHERE id = ?`,
+			g.Name, string(raw), g.NameServer, g.ID)
 		if err != nil {
 			return 0, fmt.Errorf("notify: update group %d: %w", g.ID, err)
 		}

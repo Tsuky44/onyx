@@ -11,7 +11,7 @@ import (
 // code du serveur pour les clés de la RFC 8291.
 func TestSealForTheBench(t *testing.T) {
 	payload := `{"v":1,"kind":"new_request","id":12,"title":"Nouvelle demande de Léa",` +
-		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg"}`
+		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg","name_server":true}`
 	sealed, err := encrypt(Subscription{
 		P256DH: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
 		Auth:   "BTBZMqHH6r4Tts7J_aSIgg",

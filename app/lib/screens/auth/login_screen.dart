@@ -21,6 +21,7 @@ import '../../widgets/global/onyx_mark.dart';
 import '../../widgets/global/onyx_wordmark.dart';
 import '../../widgets/global/otp_code_dialog.dart';
 import 'login_password_field.dart';
+import 'reset_link_dialog.dart';
 import '../shared_link/shared_link_guest.dart';
 import 'phone_sign_in_panel.dart';
 import 'widgets/phone_sign_in_split.dart';
@@ -719,6 +720,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                   () => _mode = _LoginMode.request),
                           child: Text(
                               tr('Pas d’invitation ? Demander l’accès')),
+                        ),
+                      if (!_setupRequired && _mode == _LoginMode.signIn)
+                        TextButton(
+                          onPressed: authProvider.isLoading
+                              ? null
+                              : () => openResetLink(
+                                  context, _serverController.text),
+                          child: Text(tr('Mot de passe oublié ?')),
                         ),
                       // Un lien de partage se regarde sans compte ni serveur
                       // enregistré (ADR-0037 §9). Pas sur un téléviseur, qui

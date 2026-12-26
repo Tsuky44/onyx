@@ -117,7 +117,7 @@ func TestSendSignsForTheOriginOfThePushService(t *testing.T) {
 	sub := rfcDevice
 	sub.Endpoint = service.URL + "/fcm/send/abc"
 
-	if err := key.Send(context.Background(), service.Client(), sub, []byte("{}"), time.Hour); err != nil {
+	if err := key.Send(context.Background(), service.Client(), sub, []byte("{}"), time.Hour, ""); err != nil {
 		t.Fatal(err)
 	}
 	for header, want := range map[string]string{"TTL": "3600", "Urgency": "high", "Content-Encoding": "aes128gcm"} {
@@ -169,7 +169,7 @@ func TestSendTellsAGoneDeviceFromAPassingFailure(t *testing.T) {
 	sub := rfcDevice
 	sub.Endpoint = service.URL + "/x"
 	send := func() error {
-		return key.Send(context.Background(), service.Client(), sub, []byte("{}"), time.Hour)
+		return key.Send(context.Background(), service.Client(), sub, []byte("{}"), time.Hour, "")
 	}
 
 	for _, status = range []int{http.StatusGone, http.StatusNotFound} {
@@ -196,7 +196,7 @@ func TestANetworkErrorDoesNotLeakTheAddressOfTheDevice(t *testing.T) {
 	sub := rfcDevice
 	sub.Endpoint = service.URL + "/fcm/send/SECRET"
 	service.Close()
-	err = key.Send(context.Background(), client, sub, []byte("{}"), time.Hour)
+	err = key.Send(context.Background(), client, sub, []byte("{}"), time.Hour, "")
 	if err == nil || strings.Contains(err.Error(), "SECRET") {
 		t.Errorf("err = %v", err)
 	}

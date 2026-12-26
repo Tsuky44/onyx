@@ -12,6 +12,7 @@ import '../models/app_download.dart';
 import '../models/device_pairing.dart';
 import '../models/server_account.dart';
 import '../models/notification_settings.dart';
+import '../models/password_reset.dart';
 import '../models/push_offer.dart';
 import '../models/server_notice.dart';
 import '../models/server_capabilities.dart';

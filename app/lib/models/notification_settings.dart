@@ -203,6 +203,7 @@ class NoticeGroup {
     this.kinds = const {},
     this.isDefault = false,
     this.members = const [],
+    this.nameServer,
   });
 
   final int id;
@@ -217,6 +218,10 @@ class NoticeGroup {
   final bool isDefault;
   final List<int> members;
 
+  /// Un téléphone qui suit plusieurs serveurs écrit d'où vient chaque
+  /// notification. Null : le serveur est trop ancien pour le garder.
+  final bool? nameServer;
+
   bool has(NoticeKind kind) => kinds[kind.kind] ?? kind.on;
 
   NoticeGroup copyWith({
@@ -224,6 +229,7 @@ class NoticeGroup {
     Map<String, bool>? kinds,
     bool? isDefault,
     List<int>? members,
+    bool? nameServer,
   }) =>
       NoticeGroup(
         id: id,
@@ -231,6 +237,7 @@ class NoticeGroup {
         kinds: kinds ?? this.kinds,
         isDefault: isDefault ?? this.isDefault,
         members: members ?? this.members,
+        nameServer: nameServer ?? this.nameServer,
       );
 
   factory NoticeGroup.fromJson(Map<String, dynamic> json) => NoticeGroup(
@@ -245,6 +252,7 @@ class NoticeGroup {
           for (final id in json['members'] as List? ?? const [])
             if (id is int) id,
         ],
+        nameServer: json['name_server'] as bool?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -252,6 +260,7 @@ class NoticeGroup {
         'kinds': kinds,
         'is_default': isDefault,
         'members': members,
+        if (nameServer != null) 'name_server': nameServer,
       };
 }
 

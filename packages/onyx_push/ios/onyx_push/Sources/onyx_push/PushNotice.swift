@@ -4,6 +4,7 @@ import Foundation
 /// `contract/push_message.json`.
 struct PushNotice: Codable, Equatable {
   static let newRequest = "new_request"
+  static let passwordReset = "password_reset"
 
   /// Une étape du parcours d'une demande, et son heure (« 20:41 ») quand elle
   /// est passée.
@@ -46,6 +47,8 @@ struct PushNotice: Codable, Equatable {
   let progress: Int?
   /// Une étape qui avance : elle met à jour sans sonner.
   let quiet: Bool
+  /// Le groupe du compte veut lire de quel serveur vient la notification.
+  let nameServer: Bool
 
   private enum CodingKeys: String, CodingKey {
     case kind = "kind"
@@ -64,6 +67,7 @@ struct PushNotice: Codable, Equatable {
     case actions = "actions"
     case progress = "progress"
     case quiet = "quiet"
+    case nameServer = "name_server"
   }
 
   /// Un serveur plus ancien n'envoie que les premiers champs.
@@ -85,6 +89,13 @@ struct PushNotice: Codable, Equatable {
     actions = try fields.decodeIfPresent([Action].self, forKey: .actions) ?? []
     progress = try fields.decodeIfPresent(Int.self, forKey: .progress)
     quiet = try fields.decodeIfPresent(Bool.self, forKey: .quiet) ?? false
+    nameServer = try fields.decodeIfPresent(Bool.self, forKey: .nameServer) ?? false
+  }
+
+  /// Le texte affiché. [pattern] vient de `PushAccount.bodyPattern`.
+  func shownBody(pattern: String?) -> String {
+    guard nameServer, let pattern else { return body }
+    return pattern.replacingOccurrences(of: "{0}", with: body)
   }
 
   /// L'adresse de l'affiche, comme `tmdbImageUrl` du Dart. Assez large pour la

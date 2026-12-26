@@ -8,7 +8,8 @@ import UserNotificationsUI
 /// boutons d'iOS dessous.
 ///
 /// Tout vient de la notification, que `NotificationService` a ouverte et
-/// complétée : rien n'est demandé au réseau.
+/// complétée. Seule l'affiche se demande au réseau, quand elle n'a pas eu le
+/// temps d'arriver avec le message.
 ///
 /// Le projet lie `UserNotificationsUI` à la main (`OTHER_LDFLAGS`). Ce fichier
 /// n'en appelle aucun symbole, l'éditeur de liens retire donc le lien que pose
@@ -17,19 +18,35 @@ import UserNotificationsUI
 final class NoticeContentController: UIViewController, UNNotificationContentExtension {
   private var host: UIHostingController<NoticeCard>?
   private var hostHeight: NSLayoutConstraint?
+  private var loading: Task<Void, Never>?
 
+  /// iOS la rappelle carte ouverte, quand l'étape suivante arrive.
   func didReceive(_ notification: UNNotification) {
+    loading?.cancel()
     let content = notification.request.content
     let opened = OpenedNotice.read(content.userInfo)
-    show(
+    func card(poster: UIImage?, isComing: Bool = false) -> NoticeCard {
       NoticeCard(
         title: content.title,
         message: content.body,
         age: Self.age(of: notification.date),
-        poster: Self.poster(of: content),
+        poster: poster,
+        posterIsComing: isComing,
         steps: opened?.notice.steps ?? [],
         facts: opened?.notice.facts ?? [],
-        progress: opened?.notice.progress))
+        progress: opened?.notice.progress)
+    }
+    if let poster = Self.poster(of: content) {
+      show(card(poster: poster))
+    } else if let url = opened?.notice.posterURL {
+      show(card(poster: nil, isComing: true))
+      loading = Task { @MainActor [weak self] in
+        let poster = await PushPoster.load(url).flatMap(UIImage.init(data:))
+        if !Task.isCancelled { self?.show(card(poster: poster)) }
+      }
+    } else {
+      show(card(poster: nil))
+    }
     // Les boutons dépendent du message : iOS les accepte ici, alors qu'une
     // catégorie les fixerait pour toutes les notifications. Tous ouvrent l'app,
     // qui sait lire un film ou demander le motif d'un refus.

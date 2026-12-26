@@ -43,6 +43,8 @@ mixin _PushEndpoints {
           'auth': auth,
           'language': language,
           'kinds': kinds.toList(),
+          // Cette app sait ouvrir « Nouveau mot de passe », même déconnectée.
+          'password_reset': true,
           if (followsAccount) ...{
             'follows_account': true,
             // L'heure de la personne : son silence de nuit se compte chez

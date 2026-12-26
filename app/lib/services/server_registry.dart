@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/server_account.dart';
+import 'signed_out_accounts.dart';
 
 /// Le carnet d'adresses de l'app : les serveurs auxquels cet appareil a un
 /// compte, celui qui est actif, et les demandes d'accès encore en attente.
@@ -472,6 +473,7 @@ class ServerRegistry extends ChangeNotifier {
     ];
     if (activate || _activeId == null) _activeId = id;
     await _writeToken(id, token);
+    await SignedOutAccounts.forget(id);
     // Une demande satisfaite n'a plus lieu d'attendre.
     await dropPendingRequestFor(normalized, username, persist: false);
     await _persist();
@@ -568,7 +570,8 @@ class ServerRegistry extends ChangeNotifier {
   /// suivant prend la place : se déconnecter d'un serveur ne doit pas renvoyer
   /// à l'écran de connexion tant qu'il en reste un autre.
   Future<ServerAccount?> forget(String id, {bool persist = true}) async {
-    if (accountById(id) == null) return active;
+    final leaving = accountById(id);
+    if (leaving == null) return active;
     _accounts = [
       for (final account in _accounts)
         if (account.id != id) account,
@@ -584,6 +587,8 @@ class ServerRegistry extends ChangeNotifier {
       _activeId = _accounts.isEmpty ? null : _accounts.first.id;
     }
     if (persist) {
+      // Sans [persist], le compte ne fait que changer d'adresse.
+      await SignedOutAccounts.remember(leaving);
       await _persist();
       notifyListeners();
     }

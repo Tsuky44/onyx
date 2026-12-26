@@ -15,6 +15,7 @@ import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
 import 'package:onyx/models/tonight_idea.dart';
+import 'package:onyx/models/password_reset.dart';
 import 'package:onyx/models/push_offer.dart';
 import 'package:onyx/models/request_feed.dart';
 import 'package:onyx/models/notification_settings.dart';
@@ -596,6 +597,15 @@ void main() {
     final feed = RequestFeed.fromJson(_contract('requests_feed'));
     expect(feed.requests.single.mediaType, RequestMediaType.tv);
     expect(feed.requests.single.requester, isNotEmpty);
+
+    final phone = ResetPhone.fromJson(
+        ((_contract('password_reset_phones') as Map)['phones'] as List).single
+            as Map<String, dynamic>);
+    expect([phone.id, phone.name, phone.client], everyElement(isNotEmpty));
+    expect(phone.signedOutAt, isNotNull);
+    final reset = PasswordResetTicket.fromJson(_contract('password_reset_ticket'));
+    expect(reset.token, isNotEmpty);
+    expect(reset.sent, greaterThan(0));
 
     final push = PushOffer.tryParse(_contract('push_key'))!;
     expect(push.publicKey, isNotEmpty);

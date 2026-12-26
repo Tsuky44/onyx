@@ -270,4 +270,5 @@ abstract final class AppIcons {
       IconData(0xe4d6, fontFamily: _regular); // users
   static const IconData privateList =
       IconData(0xe308, fontFamily: _regular); // lockSimple
+  static const IconData password = privateList;
 }

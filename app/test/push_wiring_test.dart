@@ -15,6 +15,24 @@ import 'package:onyx/services/notifications/onyx_notifications.dart';
 void main() {
   group('Android', _android);
   group('iPhone', _iphone);
+
+  // Sans lui, un téléphone déconnecté perdrait ses clés, ou montrerait encore
+  // les films de qui l'a quitté.
+  test('les deux savent garder un compte déconnecté pour un mot de passe', () {
+    const android = '../packages/onyx_push/android/src/main/kotlin/com/'
+        'projectplayer/onyx_push';
+    const iphone = '../packages/onyx_push/ios/onyx_push/Sources/onyx_push';
+    for (final (file, needle) in [
+      ('$android/OnyxPushPlugin.kt', '"signOut" ->'),
+      ('$android/Notice.kt', 'KIND_PASSWORD_RESET = "password_reset"'),
+      ('$iphone/OnyxPushPlugin.swift', 'case "signOut":'),
+      ('$iphone/PushNotice.swift', 'passwordReset = "password_reset"'),
+      ('../server/push/subscriptions.go',
+          'KindPasswordReset Kind = "password_reset"'),
+    ]) {
+      expect(File(file).readAsStringSync(), contains(needle), reason: file);
+    }
+  });
 }
 
 Map<String, dynamic> _message() =>
@@ -77,6 +95,16 @@ void _android() {
     final notice = File('$native/kotlin/com/projectplayer/onyx_push/Notice.kt')
         .readAsStringSync();
     expect(notice, contains('KIND_TONIGHT = "${PushOffer.tonightIdea}"'));
+  });
+
+  test('le téléchargement porte le nom que le serveur lui donne', () {
+    final kind = RegExp(r'KIND_PROGRESS = "(\w+)"')
+        .firstMatch(
+            File('$native/kotlin/com/projectplayer/onyx_push/Notice.kt')
+                .readAsStringSync())!
+        .group(1)!;
+    expect(File('../server/notify/catalog.go').readAsStringSync(),
+        matches(RegExp('RequestProgress\\s+Kind = "$kind"')));
   });
 
   test('l’icône est celle que le build release garde', () {
@@ -162,6 +190,29 @@ void _iphone() {
       expect(File(file).readAsStringSync(),
           contains('await PushCategory.register()'));
     }
+  });
+
+  test('les deux extensions gardent l’affiche, et la même', () {
+    // Retéléchargée à chaque étape, elle manquait à une sur deux.
+    for (final file in [
+      'ios/NotificationService/NotificationService.swift',
+      'ios/NoticeContent/NoticeContentController.swift',
+    ]) {
+      expect(File(file).readAsStringSync(), contains('PushPoster.load(url)'));
+    }
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    expect('/* PushPoster.swift in Sources */,'.allMatches(project),
+        hasLength(2));
+  });
+
+  test('une étape met la notification à jour sans la retirer', () {
+    expect(File('../relay/src/apns.ts').readAsStringSync(),
+        contains('"apns-collapse-id": options.replaces'));
+    expect(
+        File('ios/NotificationService/NotificationService.swift')
+            .readAsStringSync(),
+        contains('keeping: request.identifier'));
   });
 
   test('l’extension de l’appui long garde son lien vers UserNotificationsUI', () {

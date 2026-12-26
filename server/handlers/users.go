@@ -192,28 +192,38 @@ type ResetUserPasswordRequest struct {
 	NewPassword string `json:"new_password"`
 }
 
+// loadResetTarget charge le compte dont userID veut changer le mot de passe, ou
+// refuse : celui du propriétaire n'est qu'à lui, et personne n'agit sur plus
+// gradé que soi.
+func loadResetTarget(w http.ResponseWriter, ps httprouter.Params, userID int) (models.User, bool) {
+	target, ok := loadTarget(w, ps)
+	if !ok {
+		return target, false
+	}
+	caller, err := LoadUser(userID)
+	if err != nil {
+		log.Printf("loadResetTarget: failed to load caller %d: %v", userID, err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
+		return target, false
+	}
+	if target.IsOwner && !caller.IsOwner {
+		writeJSONError(w, http.StatusForbidden, "Le mot de passe du propriétaire ne peut pas être réinitialisé")
+		return target, false
+	}
+	if !mayManage(caller, target) {
+		writeJSONError(w, http.StatusForbidden, errOutranked)
+		return target, false
+	}
+	return target, true
+}
+
 // ResetUserPassword sets another account's password. Without this, a forgotten
 // password means hand-writing a bcrypt hash into SQLite.
 func ResetUserPassword(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
-	target, ok := loadTarget(w, ps)
+	target, ok := loadResetTarget(w, ps, userID)
 	if !ok {
-		return
-	}
-
-	caller, err := LoadUser(userID)
-	if err != nil {
-		log.Printf("ResetUserPassword: failed to load caller %d: %v", userID, err)
-		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
-		return
-	}
-	if target.IsOwner && !caller.IsOwner {
-		writeJSONError(w, http.StatusForbidden, "Le mot de passe du propriétaire ne peut pas être réinitialisé")
-		return
-	}
-	if !mayManage(caller, target) {
-		writeJSONError(w, http.StatusForbidden, errOutranked)
 		return
 	}
 

@@ -87,18 +87,25 @@ func (c *Center) post(n Notice) error {
 			continue
 		}
 		if wanted && !later && !device.Paused {
-			c.Send(device, c.message(n, device.Language, settings.Personal))
+			c.Send(device, c.message(n, device.Language, settings))
 		}
 	}
 	return nil
 }
 
 // message : sans regroupement, chaque étape est une notification à part.
-func (c *Center) message(n Notice, lang string, p Personal) push.Message {
-	message := n.Message(lang, p.Zone())
-	if !p.GroupByTitle {
+func (c *Center) message(n Notice, lang string, s Settings) push.Message {
+	message := phoneMessage(n, lang, s)
+	if !s.Personal.GroupByTitle {
 		message.Thread = n.Thread + "|" + string(n.Kind)
 	}
+	return message
+}
+
+// phoneMessage écrit un Notice pour un téléphone qui suit ces réglages.
+func phoneMessage(n Notice, lang string, s Settings) push.Message {
+	message := n.Message(lang, s.Personal.Zone())
+	message.NameServer = s.Group.NameServer != nil && *s.Group.NameServer
 	return message
 }
 
@@ -115,10 +122,10 @@ func legacyKind(kind Kind) push.Kind {
 	return ""
 }
 
-// SendTo envoie un Notice à un seul téléphone, sans passer par les réglages :
+// SendTo envoie un Notice à un seul téléphone, que le groupe le reçoive ou non :
 // « M'envoyer cet exemple ».
-func (c *Center) SendTo(device push.Subscription, n Notice, p Personal) {
-	c.Send(device, n.Message(device.Language, p.Zone()))
+func (c *Center) SendTo(device push.Subscription, n Notice, s Settings) {
+	c.Send(device, phoneMessage(n, device.Language, s))
 }
 
 // ReleaseHeld envoie ce qui attendait la fin du silence ou du film : tel quel
@@ -163,10 +170,10 @@ func (c *Center) ReleaseHeld() error {
 				continue
 			}
 			if len(waiting) == 1 {
-				c.Send(device, c.message(waiting[0].Notice, device.Language, settings.Personal))
+				c.Send(device, c.message(waiting[0].Notice, device.Language, settings))
 				continue
 			}
-			c.Send(device, summary(waiting).Message(device.Language, settings.Personal.Zone()))
+			c.Send(device, phoneMessage(summary(waiting), device.Language, settings))
 		}
 	}
 	return nil

@@ -176,7 +176,10 @@ func decode(text string) ([]byte, error) {
 //
 // L’urgence est haute : c’est ce qui réveille un téléphone en veille, et ce
 // que Google n’admet que pour un message suivi d’une notification visible.
-func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, payload []byte, ttl time.Duration) error {
+//
+// topic (RFC 8030, 5.4) nomme ce que le message remplace ; vide, il ne remplace
+// rien. 32 caractères base64url au plus, que le service de push lit.
+func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, payload []byte, ttl time.Duration, topic string) error {
 	if err := to.Check(); err != nil {
 		return err
 	}
@@ -184,17 +187,17 @@ func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, pa
 	if err != nil {
 		return err
 	}
-	return k.post(ctx, client, to.Endpoint, body, ttl, "aes128gcm")
+	return k.post(ctx, client, to.Endpoint, body, ttl, "aes128gcm", topic)
 }
 
 // SendOpen remet un contenu en clair, que le relais iPhone lit : iOS ne laisse
 // aucune app déchiffrer l’état d’une activité en direct. N’y mettre que ce que
 // tout le monde peut lire.
 func (k *Key) SendOpen(ctx context.Context, client *http.Client, endpoint string, body []byte, ttl time.Duration) error {
-	return k.post(ctx, client, endpoint, body, ttl, "")
+	return k.post(ctx, client, endpoint, body, ttl, "", "")
 }
 
-func (k *Key) post(ctx context.Context, client *http.Client, address string, body []byte, ttl time.Duration, encoding string) error {
+func (k *Key) post(ctx context.Context, client *http.Client, address string, body []byte, ttl time.Duration, encoding, topic string) error {
 	endpoint, err := url.Parse(address)
 	if err != nil {
 		return fmt.Errorf("webpush: endpoint: %w", err)
@@ -215,6 +218,9 @@ func (k *Key) post(ctx context.Context, client *http.Client, address string, bod
 	}
 	req.Header.Set("TTL", strconv.Itoa(int(ttl.Seconds())))
 	req.Header.Set("Urgency", "high")
+	if topic != "" {
+		req.Header.Set("Topic", topic)
+	}
 
 	resp, err := client.Do(req)
 	if err != nil {

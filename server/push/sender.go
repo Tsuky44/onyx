@@ -2,11 +2,16 @@ package push
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -46,6 +51,9 @@ type Message struct {
 	Progress *int     `json:"progress,omitempty"`
 	// Quiet met à jour sans sonner.
 	Quiet bool `json:"quiet,omitempty"`
+	// NameServer demande au téléphone de dire de quel serveur il s'agit, s'il en
+	// suit plusieurs. Lui seul le sait, et connaît le nom qu'on lui a donné.
+	NameServer bool `json:"name_server,omitempty"`
 }
 
 // Step est une étape d'un parcours. At est l'heure, déjà écrite (« 21:17 »),
@@ -84,6 +92,7 @@ type delivery struct {
 	to      Subscription
 	payload []byte
 	life    time.Duration
+	topic   string
 	attempt int
 }
 
@@ -110,7 +119,24 @@ func (s *Sender) Send(to Subscription, message Message) {
 		log.Printf("push: message illisible: %v", err)
 		return
 	}
-	s.enqueue(delivery{to: to, payload: payload, life: message.Kind.life(), attempt: 1})
+	s.enqueue(delivery{to: to, payload: payload, life: message.Kind.life(), topic: topicOf(to, message.Thread), attempt: 1})
+}
+
+// topicOf nomme, pour Apple, la notification que ce message met à jour sur
+// place : sans lui, l'iPhone retire l'ancienne et en pose une autre. Le nom est
+// un code propre à l'appareil : le fil dit quel film est demandé, et ni le
+// relais ni Apple n'ont à le lire.
+//
+// Rien pour Google : il ne garde que quatre noms par téléphone éteint et freine
+// ces messages-là. Android remplace de lui-même, par identifiant.
+func topicOf(to Subscription, thread string) string {
+	endpoint, err := url.Parse(to.Device.Endpoint)
+	if err != nil || thread == "" || !strings.EqualFold(endpoint.Host, RelayHost) {
+		return ""
+	}
+	code := hmac.New(sha256.New, []byte(to.Device.Auth))
+	code.Write([]byte(thread))
+	return base64.RawURLEncoding.EncodeToString(code.Sum(nil)[:24])
 }
 
 func (s *Sender) enqueue(d delivery) {
@@ -147,7 +173,7 @@ func (s *Sender) deliver(ctx context.Context, d delivery) {
 		log.Printf("push: clé du serveur illisible: %v", err)
 		return
 	}
-	err = key.Send(ctx, s.client, d.to.Device, d.payload, d.life)
+	err = key.Send(ctx, s.client, d.to.Device, d.payload, d.life, d.topic)
 	if err == nil || ctx.Err() != nil {
 		return
 	}

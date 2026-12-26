@@ -15,6 +15,7 @@ import (
 	"project-player/server/i18n"
 	"project-player/server/models"
 	"project-player/server/notify"
+	"project-player/server/push"
 
 	"github.com/julienschmidt/httprouter"
 	"golang.org/x/crypto/bcrypt"
@@ -404,6 +405,13 @@ func Logout(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 
 	token := parts[1]
 
+	// Le téléphone reste joignable pour un mot de passe oublié. Un échec ici ne
+	// retient pas la déconnexion : il restera le lien.
+	if err := push.RememberSignedOut(database.DB, time.Now(), `s.token = ?`,
+		database.SessionTokenDigest(token)); err != nil {
+		log.Printf("Logout: %v", err)
+	}
+
 	// Delete session from DB
 	if err := deleteSession(token); err != nil {
 		log.Printf("Logout database deletion error: %v", err)
@@ -484,6 +492,10 @@ func setUserPassword(userID int, password string) error {
 	if err != nil {
 		return err
 	}
-	_, err = database.DB.Exec("UPDATE users SET password_hash = ? WHERE id = ?", string(hash), userID)
+	if _, err := database.DB.Exec("UPDATE users SET password_hash = ? WHERE id = ?", string(hash), userID); err != nil {
+		return err
+	}
+	// Un lien de réinitialisation encore valable déferait ce mot de passe-ci.
+	_, err = database.DB.Exec("DELETE FROM password_resets WHERE user_id = ?", userID)
 	return err
 }

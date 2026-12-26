@@ -69,6 +69,42 @@ func settle(t *testing.T, p *Posters) {
 	t.Fatal("le complément ne se termine pas")
 }
 
+// Une notification ne repasse pas : elle attend l'affiche au lieu de partir sans.
+func TestANoticeWaitsForThePosterItDoesNotHave(t *testing.T) {
+	calls := 0
+	p := NewPosters(func(_ string, tmdbID int) (TitleFacts, error) {
+		calls++
+		if tmdbID == 404 {
+			return TitleFacts{}, nil
+		}
+		return TitleFacts{Poster: "/tmdb.jpg"}, nil
+	})
+	for _, c := range []struct {
+		name  string
+		p     *Posters
+		id    int
+		known []*string
+		want  string
+		calls int
+	}{
+		{"la sienne", p, 1, []*string{strptr("/a.jpg"), strptr("/b.jpg")}, "/a.jpg", 0},
+		{"celle de l'étape d'avant", p, 1, []*string{strptr("/MediaCover/1/poster.jpg"), strptr("/b.jpg")}, "/b.jpg", 0},
+		{"celle de TMDB", p, 1, []*string{nil, nil}, "/tmdb.jpg", 1},
+		{"TMDB n'est lu qu'une fois", p, 1, nil, "/tmdb.jpg", 1},
+		{"aucune", p, 404, nil, "", 2},
+		{"aucune, sans redemander", p, 404, nil, "", 2},
+		{"sans complément", nil, 1, nil, "", 2},
+	} {
+		got := ""
+		if poster := c.p.Wait("movie", c.id, c.known...); poster != nil {
+			got = *poster
+		}
+		if got != c.want || calls != c.calls {
+			t.Errorf("%s : %q après %d lectures, attendu %q après %d", c.name, got, calls, c.want, c.calls)
+		}
+	}
+}
+
 func TestPostersFillWithoutMakingTheListWait(t *testing.T) {
 	var mu sync.Mutex
 	calls, running, most := map[string]int{}, 0, 0

@@ -28,6 +28,9 @@ const (
 	KindRequestUpdate Kind = "request_update"
 	// KindTonightIdea : un film à regarder ce soir, une fois par jour.
 	KindTonightIdea Kind = "tonight_idea"
+	// KindPasswordReset : un administrateur propose au compte de choisir un
+	// nouveau mot de passe. Personne ne s'y abonne : elle répond à une demande.
+	KindPasswordReset Kind = "password_reset"
 )
 
 var kinds = []Kind{KindNewRequest, KindRequestUpdate, KindTonightIdea}
@@ -36,11 +39,18 @@ var kinds = []Kind{KindNewRequest, KindRequestUpdate, KindTonightIdea}
 // téléphone éteint. Au-delà, ce n'est plus une nouvelle : une idée pour ce soir
 // lue le lendemain matin serait absurde.
 func (k Kind) life() time.Duration {
-	if k == KindTonightIdea {
+	switch k {
+	case KindTonightIdea:
 		return 4 * time.Hour
+	case KindPasswordReset:
+		return PasswordResetLife
 	}
 	return 24 * time.Hour
 }
+
+// PasswordResetLife est le temps qu'a la personne pour choisir son nouveau mot
+// de passe. Au-delà, la notification n'ouvrirait plus rien.
+const PasswordResetLife = 30 * time.Minute
 
 // ErrForeignHost : l'adresse n'est pas celle d'un service de push connu.
 var ErrForeignHost = errors.New("push: endpoint host not allowed")
@@ -67,6 +77,8 @@ type Subscription struct {
 	FollowsAccount bool
 	// Paused : la personne a coupé cet appareil dans « Vos appareils ».
 	Paused bool
+	// PasswordReset : l'app sait ouvrir [KindPasswordReset], même déconnectée.
+	PasswordReset bool
 }
 
 // Wants dit si l'appareil accepte cette sorte de notification.
@@ -116,11 +128,16 @@ func Save(db *sql.DB, s Subscription) error {
 		s.Device.Endpoint, s.Session); err != nil {
 		return fmt.Errorf("push: replace: %w", err)
 	}
+	// Reconnecté : c'est le même téléphone, il n'a pas à figurer deux fois. Ses
+	// clés le reconnaissent, son adresse a pu changer.
+	if _, err := tx.Exec(`DELETE FROM push_signed_out WHERE p256dh = ?`, s.Device.P256DH); err != nil {
+		return fmt.Errorf("push: signed in again: %w", err)
+	}
 	if _, err := tx.Exec(`INSERT INTO push_subscriptions
-			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.Session, s.UserID, s.Device.Endpoint, s.Device.P256DH, s.Device.Auth, s.Language,
-		strings.Join(names, ","), s.FollowsAccount, s.Paused); err != nil {
+		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset); err != nil {
 		return fmt.Errorf("push: insert: %w", err)
 	}
 	return tx.Commit()
@@ -137,7 +154,10 @@ func Delete(db *sql.DB, session string) error {
 // forget oublie l'appareil de cette adresse. Par l'adresse et non par la
 // session : l'app a pu se réabonner pendant l'envoi qui a échoué.
 func forget(db *sql.DB, endpoint string) error {
-	_, err := db.Exec(`DELETE FROM push_subscriptions WHERE endpoint = ?`, endpoint)
+	if _, err := db.Exec(`DELETE FROM push_subscriptions WHERE endpoint = ?`, endpoint); err != nil {
+		return err
+	}
+	_, err := db.Exec(`DELETE FROM push_signed_out WHERE endpoint = ?`, endpoint)
 	return err
 }
 

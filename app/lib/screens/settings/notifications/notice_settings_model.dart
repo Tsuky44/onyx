@@ -324,6 +324,7 @@ class GroupNoticeSettings extends ChangeNotifier {
         id: 0,
         name: name,
         kinds: from?.kinds ?? {for (final kind in kinds) kind.kind: false},
+        nameServer: from?.nameServer,
       )),
       select: (groups) =>
           groups.where((group) => !known.contains(group.id)).firstOrNull,

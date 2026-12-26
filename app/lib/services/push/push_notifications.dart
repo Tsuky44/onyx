@@ -12,6 +12,7 @@ import '../../utils/app_platform.dart';
 import '../api_client.dart';
 import '../new_episodes/new_episode_alerts.dart';
 import '../notifications/onyx_notifications.dart';
+import '../signed_out_accounts.dart';
 import 'live_downloads.dart';
 import 'push_sync.dart';
 
@@ -129,11 +130,15 @@ abstract final class PushNotifications {
       if (tonightEnabled.value) PushOffer.tonightIdea,
     };
     final language = AppLanguage.current.code;
+    final signedOut = {
+      for (final account in await SignedOutAccounts.load()) account.id,
+    };
     // Le jeton en fait partie : une nouvelle session du même compte n'est pas
     // abonnée.
     final state = [
       language,
       ...kinds,
+      ...signedOut,
       for (final account in api.servers.accounts)
         '${account.id}|${account.url}|${account.displayName}|'
             '${await api.servers.tokenFor(account.id)}',
@@ -154,6 +159,7 @@ abstract final class PushNotifications {
         followsAccount: follows,
       ),
       delete: (account) => api.deletePushSubscription(account.id),
+      signedOut: signedOut,
     ).run(kinds);
     if (result.complete) {
       _applied = state;

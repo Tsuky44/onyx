@@ -265,6 +265,79 @@ func TestARequestIsOneNoticeThatMovesForward(t *testing.T) {
 	}
 }
 
+// « — sur player.exemple.fr » est éteint au départ, et une app d'avant qui
+// enregistre le groupe ne change pas ce qu'on a choisi.
+func TestTheServerIsNamedOnlyWhenTheGroupAsks(t *testing.T) {
+	seedPushUser(t, false, true)
+	sent := captureNotices(t)
+	subscribeNewApp(t)
+	announced := func() bool {
+		t.Helper()
+		notice := notify.Password(false, time.Now())
+		notice.UserID = 1
+		notices.Post(notice)
+		return sent.messages[len(sent.messages)-1].NameServer
+	}
+	if announced() {
+		t.Error("nommé sans l'avoir demandé")
+	}
+	groups, err := notices.Groups([]int{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := groups[0]
+	for _, choice := range []*bool{new(true), nil} {
+		group.NameServer = choice
+		if _, err := notices.SaveGroup(group); err != nil {
+			t.Fatal(err)
+		}
+		if !announced() {
+			t.Errorf("choix perdu (%v)", choice)
+		}
+	}
+	group.NameServer = new(false)
+	if _, err := notices.SaveGroup(group); err != nil {
+		t.Fatal(err)
+	}
+	if announced() {
+		t.Error("toujours nommé")
+	}
+}
+
+// « Dernière étape : rangement » est arrivée sans affiche sur un iPhone, entre
+// deux étapes qui l'avaient (2026-12-26).
+func TestTheImportStepKeepsThePoster(t *testing.T) {
+	seedPushUser(t, false, true)
+	receiveEverything(t)
+	now := time.Now()
+	lot := `"posterPath":"/f.jpg","status":"processing","transfer":{"step":"download","state":"active","progress":98,"count":1}`
+	v1Stub(t, map[string]http.HandlerFunc{
+		"GET /requests": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{"requests":[{"id":7,"mediaType":"movie","tmdbId":550,"title":"Fight Club","seasons":[],
+				"requester":"lea","requestedAt":%q,"updatedAt":%q,%s}],"nextBefore":null}`,
+				now.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339), lot)
+		},
+		"GET /progress/550": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprint(w, `{"transfers":[]}`)
+		},
+	})
+	sent := captureNotices(t)
+	subscribeNewApp(t)
+	follow := func() {
+		t.Helper()
+		if _, err := requestTrack.follow(context.Background(), 1, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	follow()
+	lot = `"posterPath":null,"status":"processing","transfer":{"step":"import","state":"active","progress":100,"count":1}`
+	follow()
+	last := sent.messages[len(sent.messages)-1]
+	if string(last.Kind) != string(notify.RequestImporting) || last.PosterPath == nil || *last.PosterPath != "/f.jpg" {
+		t.Errorf("annoncé : %+v", last)
+	}
+}
+
 func TestOnlyRecentEpisodesReachThoseWhoFollowTheShow(t *testing.T) {
 	seedPushUser(t, false, true)
 	seedMedia(t, `INSERT INTO users (id, username, password_hash) VALUES (2, 'paul', 'x')`)

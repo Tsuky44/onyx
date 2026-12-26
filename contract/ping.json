@@ -47,6 +47,7 @@
     "tonight",
     "notification_center",
     "notification_kinds",
+    "password_reset",
     "push"
   ]
 }

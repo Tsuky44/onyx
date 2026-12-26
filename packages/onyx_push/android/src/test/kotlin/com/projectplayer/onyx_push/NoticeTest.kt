@@ -1,8 +1,10 @@
 package com.projectplayer.onyx_push
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoticeTest {
@@ -41,6 +43,23 @@ class NoticeTest {
             facts = listOf(Notice.Fact("Durée", "2 h 11")),
         )
         assertEquals("Bonne séance.\nDemandée 20:41\nDurée : 2 h 11", expandedText(told, "Bonne séance."))
+    }
+
+    /** « Prêt vers 15:42 » privait de l'affiche tout le téléchargement. */
+    @Test
+    fun aDownloadShowsItsPosterAndARefusalItsReason() {
+        assertTrue(fitsUnderPicture(notice(KIND_PROGRESS), "Dragons · Film\nPrêt vers 15:42"))
+        assertTrue(fitsUnderPicture(notice("request_ready"), "Dragons · Film"))
+        assertFalse(fitsUnderPicture(notice("request_declined"), "Dragons · Film\nPas de place"))
+    }
+
+    /** « — sur Chez Paul » ne s'ajoute que si le groupe l'a demandé. */
+    @Test
+    fun theServerIsNamedOnlyWhenAsked() {
+        val pattern = "{0} — sur Chez Paul"
+        assertEquals("texte", shownBody(notice("request_ready"), pattern))
+        assertEquals("texte — sur Chez Paul", shownBody(notice("request_ready").copy(nameServer = true), pattern))
+        assertEquals("texte", shownBody(notice("request_ready").copy(nameServer = true), null))
     }
 
     @Test

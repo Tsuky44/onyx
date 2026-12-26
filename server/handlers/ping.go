@@ -170,6 +170,10 @@ const (
 	// sorte par sorte (ADR
 	// 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes).
 	CapabilityNotificationKinds = "notification_kinds"
+	// GET et POST /api/users/:id/password-reset existent : un administrateur
+	// envoie de quoi choisir un nouveau mot de passe (ADR
+	// 2026-12-26-fytroz-un-administrateur-relance-un-mot-de-passe).
+	CapabilityPasswordReset = "password_reset"
 	// GET /api/tonight et POST /api/tonight/next existent : un film proposé
 	// chaque soir (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
 	CapabilityTonight = "tonight"
@@ -235,6 +239,7 @@ func pingPayload() pingResponse {
 			CapabilityTonight,
 			CapabilityNotificationCenter,
 			CapabilityNotificationKinds,
+			CapabilityPasswordReset,
 		},
 	}
 	if config.PushEnabled() {

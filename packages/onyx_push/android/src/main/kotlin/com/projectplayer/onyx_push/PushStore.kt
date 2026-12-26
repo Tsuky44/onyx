@@ -14,10 +14,16 @@ data class Account(
     /** La clé publique du serveur pour laquelle l'abonnement vaut. */
     val vapid: String,
     val kinds: Set<String>,
-    /** « {0} — sur Chez Paul », ou null quand l'appareil n'a qu'un serveur. */
+    /**
+     * « {0} — sur Chez Paul », ou null quand l'appareil n'a qu'un serveur. Ne sert
+     * qu'aux messages qui le demandent ([Notice.nameServer]).
+     */
     val bodyPattern: String?,
     val endpoint: Endpoint?,
-)
+) {
+    /** Déconnecté de l'appareil : seul un nouveau mot de passe le concerne encore. */
+    val signedOut get() = kinds == setOf(KIND_PASSWORD_RESET)
+}
 
 /**
  * Ce qu'il faut savoir pour afficher un message sans démarrer Flutter.
@@ -45,7 +51,16 @@ class PushStore(context: Context) {
      * tient les réglages ([EVERY_KIND]) garde les siens.
      */
     fun setKinds(kinds: Set<String>) = synchronized(lock) {
-        accounts().mapNotNull(::read).filter { EVERY_KIND !in it.kinds }.forEach { write(it.copy(kinds = kinds)) }
+        accounts().mapNotNull(::read).filter { EVERY_KIND !in it.kinds && !it.signedOut }
+            .forEach { write(it.copy(kinds = kinds)) }
+    }
+
+    /**
+     * Garde les clés d'un compte déconnecté, pour qu'un administrateur puisse lui
+     * proposer un nouveau mot de passe. Il ne montre plus rien d'autre.
+     */
+    fun signOut(id: String) = synchronized(lock) {
+        read(id)?.let { write(it.copy(kinds = setOf(KIND_PASSWORD_RESET))) }
     }
 
     fun setEndpoint(id: String, endpoint: Endpoint?) = synchronized(lock) {

@@ -61,6 +61,53 @@ mixin _AccountAdminEndpoints {
         data: {"new_password": newPassword});
   }
 
+  Future<bool> _serverSupports(String capability);
+
+  /// Faux sur un serveur d'avant : l'administrateur y tape le mot de passe.
+  Future<bool> supportsPasswordReset() =>
+      _serverSupports(ServerCapabilities.passwordReset);
+
+  /// Les téléphones qui recevraient la notification, déconnectés compris.
+  Future<List<ResetPhone>> getPasswordResetPhones(int userId) async {
+    final response = await _dio.get("/api/users/$userId/password-reset");
+    return [
+      for (final phone in (response.data as Map)['phones'] as List? ?? const [])
+        ResetPhone.fromJson(phone as Map<String, dynamic>),
+    ];
+  }
+
+  /// Ouvre une autorisation de trente minutes, à la place de la précédente, et
+  /// l'envoie à [phones]. Sans téléphone, il ne reste que le lien.
+  Future<PasswordResetTicket> createPasswordReset(
+      int userId, Set<String> phones) async {
+    final response = await _dio.post("/api/users/$userId/password-reset",
+        data: {"phones": phones.toList()});
+    return PasswordResetTicket.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Composé ici pour la même raison que [invitationLink].
+  String passwordResetLink(PasswordResetTicket ticket) =>
+      PasswordResetLink(serverUrl: baseUrl, token: ticket.token).url;
+
+  /// Le compte que [link] permet de reprendre. Lève quand il ne vaut plus.
+  /// Sans session, sur un serveur qui n'est pas forcément l'actif.
+  Future<String> checkPasswordReset(PasswordResetLink link) async {
+    final response = await _bareClient().post(
+      "${link.serverUrl}/api/auth/password-reset/check",
+      data: {"token": link.token},
+    );
+    return (response.data as Map)['username'] as String? ?? '';
+  }
+
+  /// Pose le nouveau mot de passe et ferme les sessions du compte. N'en ouvre
+  /// pas : c'est une connexion ordinaire qui suit, code compris.
+  Future<void> completePasswordReset(
+          PasswordResetLink link, String newPassword) =>
+      _bareClient().post<void>(
+        "${link.serverUrl}/api/auth/password-reset",
+        data: {"token": link.token, "new_password": newPassword},
+      );
+
   Future<void> deleteUser(int userId) async {
     await _dio.delete("/api/users/$userId");
   }

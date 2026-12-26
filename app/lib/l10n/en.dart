@@ -4229,6 +4229,9 @@ const Map<String, String> kEnglish = <String, String>{
   'Groupe par défaut': 'Default group',
   'Les nouveaux comptes y entrent tout seuls':
       'New accounts join it automatically',
+  'Afficher le nom du serveur': 'Show the server name',
+  'À la fin du texte, sur un téléphone connecté à plusieurs serveurs':
+      'At the end of the text, on a phone connected to several servers',
   'Choisir': 'Choose',
   'Téléphone': 'Phone',
   'Ordinateur': 'Computer',
@@ -4280,4 +4283,34 @@ const Map<String, String> kEnglish = <String, String>{
   'Le téléchargement a échoué': 'The download failed',
   'Prêt vers': 'Ready around',
   'En attente de nouvelles du serveur': 'Waiting for news from the server',
+  'Mot de passe enregistré. Vous êtes connecté.':
+      'Password saved. You’re signed in.',
+  'Mot de passe enregistré. Connectez-vous avec.':
+      'Password saved. Sign in with it.',
+  'Pour le compte {0}, sur {1}.': 'For the account {0}, on {1}.',
+  'Vos autres appareils seront déconnectés.':
+      'Your other devices will be signed out.',
+  'Enregistrer et me connecter': 'Save and sign in',
+  'Collez le lien ou le code, tel que vous l’avez reçu.':
+      'Paste the link or the code exactly as you received it.',
+  'Mot de passe oublié': 'Forgotten password',
+  'Mot de passe oublié ?': 'Forgot your password?',
+  'Demandez à l’administrateur du serveur de réinitialiser votre mot de passe. Vous recevrez une notification, ou un lien à coller ici.':
+      'Ask the server administrator to reset your password. You’ll get a notification, or a link to paste here.',
+  'Lien ou code': 'Link or code',
+  'Aucun téléphone à prévenir pour ce compte. Créez un lien et envoyez-le à {0} par message.':
+      'There is no phone to notify for this account. Create a link and send it to {0} in a message.',
+  'Une notification permettra à {0} de choisir son mot de passe, même sur un téléphone déconnecté. Décochez un appareil que d’autres utilisent.':
+      'A notification will let {0} choose a password, even on a signed-out phone. Clear any device that others use.',
+  'Choisir le mot de passe moi-même': 'Choose the password myself',
+  'Créer un lien': 'Create a link',
+  'Déconnecté le {0}': 'Signed out on {0}',
+  'Notification envoyée': 'Notification sent',
+  'Envoyez-le à {0} par message.': 'Send it to {0} in a message.',
+  'Si rien n’arrive sur son téléphone, envoyez ce lien à {0}.':
+      'If nothing arrives on their phone, send this link to {0}.',
+  'Valable 30 minutes, utilisable une seule fois.':
+      'Valid for 30 minutes, can be used once.',
+  'Cet appareil ne connaît plus ce compte. Demandez un lien à l’administrateur.':
+      'This device no longer knows this account. Ask the administrator for a link.',
 };

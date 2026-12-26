@@ -271,6 +271,7 @@ class _NoticeGroupScreenState extends State<NoticeGroupScreen> {
               ),
           const SizedBox(height: 6),
           NoticeDefaultTile(model: _model, group: group),
+          NoticeServerNameTile(model: _model, group: group),
         ],
       ),
     );

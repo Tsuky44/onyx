@@ -115,6 +115,10 @@ class ServerCapabilities {
   /// reçoivent. Sans elle, il n'a qu'un niveau (serveur 1.3.15).
   static const notificationKinds = 'notification_kinds';
 
+  /// `/api/users/:id/password-reset` : un administrateur envoie de quoi choisir
+  /// un nouveau mot de passe, sans le voir.
+  static const passwordReset = 'password_reset';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

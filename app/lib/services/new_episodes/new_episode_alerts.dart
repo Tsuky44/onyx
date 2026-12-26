@@ -248,9 +248,8 @@ abstract final class NewEpisodeAlerts {
       accounts: () => accounts,
       fetch: (account) => api.continueWatchingOf(account.id),
     ).check(quiet: quiet);
-    final nameServer = api.servers.hasMultipleServers;
     for (final alert in alerts) {
-      await OnyxNotifications.showEpisode(alert, nameServer: nameServer);
+      await OnyxNotifications.showEpisode(alert);
     }
   }
 
@@ -261,9 +260,8 @@ abstract final class NewEpisodeAlerts {
       fetch: (account, after) => api.requestFeedOf(account.id, after: after),
       alreadyAnnounced: PushNotifications.announced,
     ).check();
-    final nameServer = api.servers.hasMultipleServers;
     for (final alert in alerts) {
-      await OnyxNotifications.showRequest(alert, nameServer: nameServer);
+      await OnyxNotifications.showRequest(alert);
     }
   }
 

@@ -82,6 +82,10 @@ class OnyxPushPlugin :
                 result.success(null)
             }
             "subscribe" -> subscribe(call, result)
+            "signOut" -> {
+                store.signOut(call.text("account"))
+                result.success(null)
+            }
             "unsubscribe" -> {
                 val account = call.text("account")
                 UnifiedPush.unregister(context, account)

@@ -86,7 +86,8 @@ class OnyxPush {
   /// changer.
   ///
   /// Seules les sortes [kinds] s'affichent. [bodyPattern] habille le texte
-  /// (« {0} — sur Chez Paul »). Lève une [PlatformException] quand Google,
+  /// (« {0} — sur Chez Paul ») des messages dont le serveur demande qu'on le
+  /// nomme (`name_server`). Lève une [PlatformException] quand Google,
   /// Apple ou le relais ne répond pas.
   Future<PushAddress> subscribe({
     required String account,
@@ -113,6 +114,12 @@ class OnyxPush {
   /// compte abonné à [everyKind] garde tout.
   Future<void> setKinds(Set<String> kinds) =>
       _channel.invokeMethod<void>('setKinds', {'kinds': kinds.toList()});
+
+  /// Garde l'abonnement d'un compte déconnecté pour une seule sorte,
+  /// `password_reset` : un administrateur peut encore lui proposer un nouveau
+  /// mot de passe. [subscribe] lui rend tout quand il se reconnecte.
+  Future<void> signOut(String account) =>
+      _channel.invokeMethod<void>('signOut', {'account': account});
 
   Future<void> unsubscribe(String account) =>
       _channel.invokeMethod<void>('unsubscribe', {'account': account});

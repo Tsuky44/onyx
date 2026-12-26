@@ -186,6 +186,32 @@ func TestAPassingFailureIsRetriedAndKeepsTheDevice(t *testing.T) {
 	}
 }
 
+func TestAStepReplacesThePreviousOneOnAnIPhoneOnly(t *testing.T) {
+	iphone := device("a", 1, "https://"+RelayHost+"/v1/push/x")
+	other := iphone
+	other.Device.Auth = "AAAAAAAAAAAAAAAAAAAAAA"
+	topic := topicOf(iphone, "request:movie:603")
+	if len(topic) != 32 || strings.Contains(topic, "603") {
+		t.Errorf("nom %q", topic)
+	}
+	if topicOf(iphone, "request:movie:603") != topic {
+		t.Error("deux étapes d'une demande ont deux noms : elles s'empileraient")
+	}
+	for name, got := range map[string]string{
+		"une autre demande":    topicOf(iphone, "request:movie:604"),
+		"un autre appareil":    topicOf(other, "request:movie:603"),
+		"sans fil":             topicOf(iphone, ""),
+		"un message de Google": topicOf(device("a", 1, "https://fcm.googleapis.com/x"), "request:movie:603"),
+	} {
+		if got == topic {
+			t.Errorf("%s porte le même nom", name)
+		}
+	}
+	if got := topicOf(device("a", 1, "https://fcm.googleapis.com/x"), "request:movie:603"); got != "" {
+		t.Errorf("Google reçoit %q", got)
+	}
+}
+
 func TestADeadPushServiceIsNotCalledForever(t *testing.T) {
 	db := openDB(t)
 	sender, calls, url := startSender(t, db, func(int32) int { return http.StatusBadGateway })

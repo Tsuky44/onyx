@@ -139,7 +139,7 @@ export function livePayload(message: Bytes, now: number): string | null {
 export function appleRequest(
   device: Device,
   payload: string,
-  options: { token: string; topic: string; expires: number; urgent: boolean },
+  options: { token: string; topic: string; expires: number; urgent: boolean; replaces: string | null },
 ): Request {
   const host = device.sandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com";
   const token = Array.from(device.token, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -151,6 +151,8 @@ export function appleRequest(
       "apns-push-type": device.live ? "liveactivity" : "alert",
       "apns-priority": options.urgent ? "10" : "5",
       "apns-expiration": String(options.expires),
+      // iOS met à jour sur place la notification du même nom.
+      ...(options.replaces ? { "apns-collapse-id": options.replaces } : {}),
       "content-type": "application/json",
     },
     body: payload,

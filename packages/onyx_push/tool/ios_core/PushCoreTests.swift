@@ -109,11 +109,42 @@ final class PushCoreTests: XCTestCase {
     XCTAssertEqual(shown?.quiet, true)
   }
 
+  /// « — sur Chez Paul » ne s'ajoute que si le groupe l'a demandé.
+  func testTheServerIsNamedOnlyWhenAsked() throws {
+    func body(_ asked: [String: Any]) throws -> String {
+      let fields: [String: Any] = [
+        "kind": "k", "id": 0, "title": "t", "body": "Dune · Film", "media_type": "movie", "tmdb_id": 1,
+      ].merging(asked) { $1 }
+      return try JSONDecoder().decode(
+        PushNotice.self, from: JSONSerialization.data(withJSONObject: fields)
+      ).shownBody(pattern: "{0} — sur Chez Paul")
+    }
+    XCTAssertEqual(try body([:]), "Dune · Film")
+    XCTAssertEqual(try body(["name_server": true]), "Dune · Film — sur Chez Paul")
+  }
+
   /// Le serveur du compte tient les réglages : ce qu'il envoie se montre.
   func testAnAccountWithServerSettingsShowsEveryKind() throws {
     XCTAssertEqual(try announcement(kinds: ["*"], pattern: nil)?.quiet, false)
     try store.setKinds(["request_update"])
     XCTAssertEqual(try store.account(id: "home")?.kinds, ["*"])
+  }
+
+  /// Déconnecté, le compte garde ses clés mais ne lit plus qu'un nouveau mot de
+  /// passe, même si son serveur n'a pas su la déconnexion.
+  func testASignedOutAccountOnlyReadsAPasswordReset() throws {
+    _ = try announcement(kinds: ["*"], pattern: nil)
+    let keys = try store.account(id: "home")?.keys
+    try store.signOut("home")
+    try store.setKinds(["new_request"])
+    let account = try store.account(id: "home")
+    XCTAssertEqual(account?.kinds, ["password_reset"])
+    XCTAssertEqual(account?.keys, keys)
+    XCTAssertNil(try announcement(kinds: ["password_reset"], pattern: nil))
+    // Reconnecté, il retrouve tout avec les mêmes clés.
+    let back = try store.configure(id: "home", vapid: "v", kinds: ["*"], bodyPattern: nil)
+    XCTAssertEqual(back.keys, keys)
+    XCTAssertFalse(back.signedOut)
   }
 
   func testTheNextStepReplacesThePreviousOne() throws {

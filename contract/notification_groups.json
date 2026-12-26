@@ -8,6 +8,7 @@
         "request_progress": true
       },
       "is_default": true,
+      "name_server": true,
       "members": [
         2
       ]

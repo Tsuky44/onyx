@@ -29,6 +29,8 @@ data class Notice(
     val quiet: Boolean = false,
     /** Le nom du film ou de la série, là où [title] est une phrase. */
     val mediaTitle: String = "",
+    /** Le groupe du compte veut lire de quel serveur vient la notification. */
+    val nameServer: Boolean = false,
 ) {
     /** Une étape du parcours d'une demande, et son heure (« 20:41 ») quand elle est passée. */
     data class Step(val label: String, val at: String?, val state: String)
@@ -60,6 +62,7 @@ data class Notice(
                 progress = if (json.isNull("progress")) null else json.getInt("progress").coerceIn(0, 100),
                 quiet = json.optBoolean("quiet"),
                 mediaTitle = json.optString("media_title"),
+                nameServer = json.optBoolean("name_server"),
             )
         }
 
@@ -77,7 +80,9 @@ const val STEP_FAILED = "failed"
 /** La sorte qui les vaut toutes : le serveur du compte tient les réglages. */
 const val EVERY_KIND = "*"
 const val KIND_NEW_REQUEST = "new_request"
+const val KIND_PROGRESS = "request_progress"
 const val KIND_TONIGHT = "tonight_idea"
+const val KIND_PASSWORD_RESET = "password_reset"
 
 /**
  * L'identifiant de la notification : la même annonce se remplace au lieu de
@@ -94,6 +99,10 @@ fun notificationId(account: String, notice: Notice): Int = when {
     else -> fnv1a("${notice.kind}|$account|${notice.mediaType}|${notice.tmdbId}")
 }
 
+/** Le texte affiché. [pattern] vient de [Account.bodyPattern]. */
+fun shownBody(notice: Notice, pattern: String?): String =
+    if (notice.nameServer && pattern != null) pattern.replace("{0}", notice.body) else notice.body
+
 /**
  * Le texte d'une notification dépliée sans affiche : le parcours et les
  * informations s'écrivent sous le message.
@@ -105,6 +114,14 @@ fun expandedText(notice: Notice, body: String): String {
     return (listOf(body, steps) + notice.facts.map { "${it.label} : ${it.value}" })
         .filter { it.isNotEmpty() }.joinToString("\n")
 }
+
+/**
+ * Dit si le message tient sur la ligne que l'image dépliée laisse au texte. Le
+ * motif d'un refus ou d'un blocage passe avant l'affiche ; l'heure d'arrivée
+ * d'un téléchargement s'écrit à la suite du titre.
+ */
+fun fitsUnderPicture(notice: Notice, body: String): Boolean =
+    notice.kind == KIND_PROGRESS || !body.contains('\n')
 
 internal fun fnv1a(text: String): Int {
     var hash = 0x811c9dc5.toInt()
