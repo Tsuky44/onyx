@@ -238,9 +238,13 @@ internal class PlayerInstance(
                     t.maxBufferMs.toInt(),
                     t.bufferForPlaybackMs.toInt(),
                     // Ce qu'il faut avoir remis en mémoire après une coupure
-                    // avant de repartir. Le même que le démarrage : une reprise
-                    // n'a pas de raison d'être plus prudente qu'un départ.
-                    t.bufferForPlaybackMs.toInt(),
+                    // avant de repartir. Plus qu'au départ : une ligne qui
+                    // vient de laisser le tampon se vider le referait aussitôt,
+                    // et l'image alternerait entre lecture et attente.
+                    REBUFFER_MS.coerceIn(
+                        t.bufferForPlaybackMs.toInt(),
+                        t.minBufferMs.toInt(),
+                    ),
                 )
                 setBackBuffer(t.backBufferMs.toInt(), true)
             }
@@ -712,6 +716,10 @@ internal class PlayerInstance(
     private fun emit() = onStatusChanged(status())
 
     private companion object {
+        /// L'avance exigée après une coupure, en millisecondes. La valeur par
+        /// défaut de media3 : deux secondes.
+        const val REBUFFER_MS = 2_000
+
         fun parseTrackId(id: String): Pair<Int, Int>? {
             val parts = id.split(':')
             if (parts.size != 2) return null

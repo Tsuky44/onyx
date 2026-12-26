@@ -425,8 +425,9 @@ class ExoPlaybackSession implements PlaybackSession {
       maxBufferMs: readahead * 1000,
       // Court, et c'est délibéré : c'est du temps ajouté devant la première
       // image à chaque ouverture. mpv posait `cache-pause-initial=no` pour la
-      // même raison.
-      bufferForPlaybackMs: 1000,
+      // même raison. Après une coupure, le natif en demande davantage (voir
+      // `REBUFFER_MS` dans PlayerHost.kt).
+      bufferForPlaybackMs: 500,
       backBufferMs: profile.backBufferMs,
     );
   }

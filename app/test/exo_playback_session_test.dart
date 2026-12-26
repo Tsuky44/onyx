@@ -24,7 +24,8 @@ void main() {
   setUp(() {
     answer('create', () => [1]);
     messenger.setMockMethodCallHandler(
-        const MethodChannel('dev.flutter.pigeon.onyx_player_android.OnyxPlayerEventApi.statusChanged'),
+        const MethodChannel(
+            'dev.flutter.pigeon.onyx_player_android.OnyxPlayerEventApi.statusChanged'),
         (_) async => null);
   });
 
