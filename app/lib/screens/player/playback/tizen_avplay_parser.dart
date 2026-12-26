@@ -38,6 +38,18 @@ List<PlaybackTrack> parseAvPlayAudioTracks(
   return tracks;
 }
 
+/// Si AVPlay a démarré ailleurs qu'au point de reprise [target] donné avant la
+/// préparation.
+///
+/// La documentation de Samsung l'autorise dans l'état `IDLE`, celle de ses
+/// écrans professionnels non : un téléviseur qui l'ignore part du début du
+/// film. La marge laisse à AVPlay l'image clé qui précède le point.
+bool avPlayMissedStart({
+  required Duration target,
+  required Duration position,
+}) =>
+    (target - position).abs() > const Duration(seconds: 15);
+
 /// Dimensions vidéo extraites de l'entrée `VIDEO` de `getTotalTrackInfo()`.
 PlaybackVideoParams parseAvPlayVideoParams(
   List<Map<String, Object?>> rawTracks,

@@ -49,6 +49,25 @@ void main() {
     });
   });
 
+  group('avPlayMissedStart', () {
+    const target = Duration(minutes: 40);
+
+    test('accepte l’image clé qui précède le point de reprise', () {
+      expect(
+          avPlayMissedStart(
+              target: target, position: target - const Duration(seconds: 9)),
+          isFalse);
+      expect(avPlayMissedStart(target: target, position: target), isFalse);
+    });
+
+    test('voit un téléviseur parti du début du film', () {
+      expect(
+          avPlayMissedStart(
+              target: target, position: const Duration(milliseconds: 500)),
+          isTrue);
+    });
+  });
+
   group('parseAvPlayVideoParams', () {
     test('lit la résolution et le rapport d’aspect depuis la piste VIDEO', () {
       final params = parseAvPlayVideoParams([

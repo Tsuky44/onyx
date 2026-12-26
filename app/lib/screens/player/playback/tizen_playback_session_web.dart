@@ -10,6 +10,7 @@ import '../../../services/tizen_host.dart';
 import '../playback_profile.dart';
 import '../web/web_playback.dart';
 import 'playback_session.dart';
+import 'tizen_avplay_bridge_web.dart';
 import 'tizen_avplay_parser.dart';
 import 'webos_playback_session_web.dart';
 
@@ -76,6 +77,14 @@ class TizenPlaybackSession implements PlaybackSession {
   Duration _avPosition = Duration.zero;
   Duration _avDuration = Duration.zero;
   Duration? _pendingStart;
+
+  /// Le point de reprise confié à AVPlay avant la préparation, tant que la
+  /// première position rapportée ne l'a pas confirmé.
+  Duration? _expectedStart;
+
+  /// Distingue la recherche en cours de celles qu'elle remplace : la réponse
+  /// d'une ancienne n'éteint pas l'attente de la nouvelle.
+  int _seekGeneration = 0;
   double _volume = 100;
   BoxFit _fit = BoxFit.contain;
   PlaybackVideoParams _avVideoParams = PlaybackVideoParams.unknown;
@@ -182,7 +191,7 @@ class TizenPlaybackSession implements PlaybackSession {
     _setAvBuffering(true);
     TizenHost.setVideoPlaneTransparent(true);
 
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null) {
       _emitFailure(
         PlaybackFailureKind.unknown,
@@ -197,6 +206,14 @@ class TizenPlaybackSession implements PlaybackSession {
       _applyDisplayRect(av);
       _applyDisplayMethod(_fit);
       _attachAvListeners(av, gen);
+
+      // Avant la préparation : AVPlay remplit alors son tampon au point de
+      // reprise, au lieu de charger le début du film pour le jeter.
+      final early = _pendingStart;
+      if (early != null && _startAt(av, early)) {
+        _pendingStart = null;
+        _expectedStart = early;
+      }
 
       final completer = Completer<void>();
       final onSuccess = () {
@@ -217,7 +234,11 @@ class TizenPlaybackSession implements PlaybackSession {
       final seekStart = _pendingStart;
       _pendingStart = null;
       if (seekStart != null && seekStart > Duration.zero) {
-        _callAvSeek(av, seekStart);
+        // Samsung demande d'attendre la réponse avant toute autre commande :
+        // `play` part juste après.
+        _expectedStart = null;
+        await _callAvSeek(av, seekStart);
+        if (_disposed || gen != _openGeneration) return;
       }
 
       if (play) {
@@ -239,7 +260,7 @@ class TizenPlaybackSession implements PlaybackSession {
       await _fallback?.play();
       return;
     }
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null || !_avPrepared) return;
     try {
       av.callMethod('play'.toJS);
@@ -255,7 +276,7 @@ class TizenPlaybackSession implements PlaybackSession {
       await _fallback?.pause();
       return;
     }
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null || !_avPrepared) return;
     try {
       av.callMethod('pause'.toJS);
@@ -271,15 +292,16 @@ class TizenPlaybackSession implements PlaybackSession {
       await _fallback?.seek(position);
       return;
     }
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null || !_avPrepared) {
       _pendingStart = position;
       return;
     }
+    _expectedStart = null;
     _setAvBuffering(true);
     _avPosition = position;
     _emit(_positions, position);
-    _callAvSeek(av, position);
+    unawaited(_callAvSeek(av, position));
   }
 
   /// Sur un téléviseur Samsung, le volume matériel appartient à la télécommande
@@ -302,7 +324,7 @@ class TizenPlaybackSession implements PlaybackSession {
       await _fallback?.setRate(rate);
       return;
     }
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null || !_avPrepared) return;
     try {
       // AVPlay accepte des vitesses positives (1, 2, 4…) ; 1 est la normale.
@@ -318,7 +340,7 @@ class TizenPlaybackSession implements PlaybackSession {
       await _fallback?.setAudioTrack(track);
       return;
     }
-    final av = _avPlay();
+    final av = avPlayObject();
     final index = int.tryParse(track.id);
     if (av == null || !_avPrepared || index == null) return;
     try {
@@ -473,19 +495,6 @@ class TizenPlaybackSession implements PlaybackSession {
 
   // --- Interne AVPlay ----------------------------------------------------
 
-  JSObject? _avPlay() {
-    try {
-      final webapis = globalContext.getProperty('webapis'.toJS);
-      if (webapis == null || webapis.isUndefinedOrNull) return null;
-      final av = (webapis as JSObject).getProperty('avplay'.toJS);
-      if (av == null || av.isUndefinedOrNull) return null;
-      return av as JSObject;
-    } catch (error) {
-      debugPrint('TizenAVPlay: accès webapis.avplay impossible ($error)');
-      return null;
-    }
-  }
-
   void _applyDisplayRect(JSObject av) {
     try {
       final width = web.window.innerWidth > 0 ? web.window.innerWidth : 1920;
@@ -503,7 +512,7 @@ class TizenPlaybackSession implements PlaybackSession {
   }
 
   void _applyDisplayMethod(BoxFit fit) {
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null || !_avOpen) return;
     try {
       av.callMethod('setDisplayMethod'.toJS, avPlayDisplayMethod(fit).toJS);
@@ -533,7 +542,10 @@ class TizenPlaybackSession implements PlaybackSession {
       () {
         if (_disposed || gen != _openGeneration) return;
         _setAvBuffering(false);
-        if (!_firstFrameSent) {
+        // Seulement lecture lancée : le tampon se remplit aussi pendant la
+        // préparation, sans image. Le cache se levait sur du noir, et une
+        // panne survenue ensuite n'ouvrait plus le repli du démarrage.
+        if (!_firstFrameSent && _avPlaying) {
           _firstFrameSent = true;
           _emit(_firstFrames, null);
         }
@@ -544,6 +556,17 @@ class TizenPlaybackSession implements PlaybackSession {
       (JSNumber ms) {
         if (_disposed || gen != _openGeneration) return;
         final pos = Duration(milliseconds: ms.toDartInt);
+        final expected = _expectedStart;
+        if (expected != null && pos > Duration.zero) {
+          _expectedStart = null;
+          if (avPlayMissedStart(target: expected, position: pos)) {
+            // Ce téléviseur a ignoré le point donné avant la préparation.
+            debugPrint('TizenAVPlay: reprise ignorée, saut à $expected');
+            _setAvBuffering(true);
+            unawaited(_callAvSeek(av, expected));
+            return;
+          }
+        }
         _avPosition = pos;
         _emit(_positions, pos);
         if (!_firstFrameSent && pos > Duration.zero) {
@@ -588,7 +611,7 @@ class TizenPlaybackSession implements PlaybackSession {
     }
 
     try {
-      final rawTracks = _readRawTracks(av);
+      final rawTracks = readAvPlayTracks(av);
       _avAudioTracks = parseAvPlayAudioTracks(rawTracks);
       _avVideoParams = parseAvPlayVideoParams(rawTracks);
       if (_avVideoParams.width != null) {
@@ -611,36 +634,36 @@ class TizenPlaybackSession implements PlaybackSession {
     }
   }
 
-  List<Map<String, Object?>> _readRawTracks(JSObject av) {
-    final result = av.callMethod('getTotalTrackInfo'.toJS);
-    if (result == null || result.isUndefinedOrNull) return const [];
-    final list = result as JSObject;
-    final rawLength = list.getProperty('length'.toJS);
-    final length = rawLength != null && !rawLength.isUndefinedOrNull
-        ? (rawLength as JSNumber).toDartInt
-        : 0;
-    final out = <Map<String, Object?>>[];
-    for (var i = 0; i < length; i++) {
-      final item = list.getProperty(i.toJS);
-      if (item == null || item.isUndefinedOrNull) continue;
-      final obj = item as JSObject;
-      out.add({
-        'type': obj.getProperty('type'.toJS)?.dartify(),
-        'index': obj.getProperty('index'.toJS)?.dartify(),
-        'extra_info': obj.getProperty('extra_info'.toJS)?.dartify(),
-      });
+  /// Donne à AVPlay son point de départ avant `prepareAsync`. Faux s'il le
+  /// refuse : la reprise se fera par une recherche, une fois prêt.
+  bool _startAt(JSObject av, Duration start) {
+    try {
+      av.callMethod('seekTo'.toJS, start.inMilliseconds.toJS);
+      return true;
+    } catch (error) {
+      debugPrint('TizenAVPlay: reprise avant préparation refusée ($error)');
+      return false;
     }
-    return out;
   }
 
-  void _callAvSeek(JSObject av, Duration target) {
+  /// Cherche [target] ; se termine à la réponse d'AVPlay, ou après cinq
+  /// secondes si elle ne vient pas.
+  Future<void> _callAvSeek(JSObject av, Duration target) async {
+    final seek = ++_seekGeneration;
+    final gen = _openGeneration;
+    bool current() =>
+        !_disposed && seek == _seekGeneration && gen == _openGeneration;
+    final answered = Completer<void>();
+    void answer() {
+      if (current()) _setAvBuffering(false);
+      if (!answered.isCompleted) answered.complete();
+    }
+
     try {
-      final onSuccess = () {
-        if (!_disposed) _setAvBuffering(false);
-      }.toJS;
+      final onSuccess = answer.toJS;
       final onError = (JSAny? err) {
         debugPrint('TizenAVPlay: seekTo refusé ($err)');
-        if (!_disposed) _setAvBuffering(false);
+        answer();
       }.toJS;
       av.callMethod(
         'seekTo'.toJS,
@@ -650,8 +673,9 @@ class TizenPlaybackSession implements PlaybackSession {
       );
     } catch (error) {
       debugPrint('TizenAVPlay: seekTo impossible ($error)');
-      _setAvBuffering(false);
+      answer();
     }
+    await answered.future.timeout(const Duration(seconds: 5), onTimeout: () {});
   }
 
   /// Libère systématiquement le décodeur matériel Samsung (`stop` puis `close`).
@@ -661,9 +685,10 @@ class TizenPlaybackSession implements PlaybackSession {
     _avPrepared = false;
     _avSuspended = false;
     _pendingStart = null;
+    _expectedStart = null;
     if (!_avOpen) return;
     _avOpen = false;
-    final av = _avPlay();
+    final av = avPlayObject();
     if (av == null) return;
     try {
       av.callMethod('stop'.toJS);
@@ -685,7 +710,7 @@ class TizenPlaybackSession implements PlaybackSession {
             .forTarget(web.document)
             .listen((_) {
       if (!_usingAvPlay || !_avOpen) return;
-      final av = _avPlay();
+      final av = avPlayObject();
       if (av == null) return;
       if (web.document.hidden) {
         try {
@@ -699,6 +724,10 @@ class TizenPlaybackSession implements PlaybackSession {
         _avSuspended = false;
         try {
           av.callMethod('restore'.toJS);
+          // `restore` rend l'état d'avant la mise en veille : le lire plutôt
+          // que de rester sur « en pause » devant un film qui défile.
+          final state = av.callMethod('getState'.toJS)?.dartify();
+          _setAvPlaying(state == 'PLAYING');
         } catch (error) {
           debugPrint('TizenAVPlay: restore() refusé ($error)');
         }
