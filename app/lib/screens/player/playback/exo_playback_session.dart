@@ -239,8 +239,6 @@ class ExoPlaybackSession implements PlaybackSession {
     return switch (selection) {
       // Couper les deux : une piste interne et un fichier externe peuvent être
       // posés séparément, et n'en retirer qu'un laisserait l'autre à l'écran.
-      // Couper les deux : une piste interne et un fichier externe peuvent être
-      // posés séparément, et n'en retirer qu'un laisserait l'autre à l'écran.
       SubtitleNone() => Future.wait([
           p.selectSubtitleTrack(null),
           p.setExternalSubtitle(null),
@@ -251,9 +249,11 @@ class ExoPlaybackSession implements PlaybackSession {
     };
   }
 
-  /// Fait la queue derrière la création du lecteur natif.
+  /// Fait la queue derrière la création du lecteur natif, et attend sa
+  /// réponse : sans cela, une ouverture refusée passait pour réussie et son
+  /// erreur n'arrivait à personne.
   Future<void> _run(Future<void> Function(OnyxPlayer) action) async {
-    action(await _ready);
+    await action(await _ready);
   }
 
   @override
