@@ -152,15 +152,17 @@ class WebOSPlaybackSession implements PlaybackSession {
     if (play) await this.play();
   }
 
+  /// Demande la lecture sans attendre qu'elle parte, comme les moteurs natifs.
+  ///
+  /// La promesse du navigateur ne se résout qu'à la lecture effective : sur un
+  /// flux bloqué elle restait en suspens, et le démarrage avec elle.
   @override
   Future<void> play() async {
-    try {
-      await _video.play().toDart;
-    } catch (e) {
+    unawaited(_video.play().toDart.then<void>((_) {}, onError: (Object e) {
       // Une lecture interrompue par l'ouverture suivante rejette sa promesse :
       // c'est la suivante qui compte. Une vraie panne arrive par `error`.
       debugPrint('WebOSPlayback: play() refusé ($e)');
-    }
+    }));
   }
 
   @override

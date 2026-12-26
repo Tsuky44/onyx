@@ -12,6 +12,9 @@ extension _PlayerStartup on _PlayerScreenState {
   static const Duration _startupDeadline = Duration(seconds: 25);
 
   Future<void> _init() async {
+    // Dès maintenant, pas après `play` : un ticket qui n'arrive pas ou un flux
+    // qui se bloque à l'ouverture laissait l'attente sans fin.
+    _armStartupWatchdog();
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final sharedApi = authProvider.apiClient;
     _sourceAccountId = sharedApi.accountId;
@@ -294,7 +297,8 @@ extension _PlayerStartup on _PlayerScreenState {
   }
 
   /// Starts the countdown on the first picture. Cancelled the moment it lands;
-  /// re-armed by a retry.
+  /// armed when the screen opens, then again once playback was asked for, so a
+  /// slow opening does not eat the time left to the picture.
   void _armStartupWatchdog() {
     _startupWatchdog?.cancel();
     if (_playerController.hasFirstFrame) return;
