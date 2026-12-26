@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"time"
 
@@ -236,25 +237,27 @@ const (
 	// L'heure de la notification, dans le fuseau du serveur (TZ) : après le
 	// travail, avant que la soirée soit choisie.
 	tonightHour = 19
-	// Un serveur redémarré dans la soirée l'envoie encore jusque-là ; après,
-	// l'idée ne sert plus à rien.
+	// Passé cette heure, l'idée ne sert plus à rien : elle attend un autre soir.
 	tonightLastHour = 22
+	// tonightRest : elle ne s'ajoute pas à une notification qui vient de sonner.
+	tonightRest = 2 * time.Hour
+	// Entre deux idées, de trois à six jours, tirés à chaque fois : chaque soir
+	// lassait, et un jour fixe deviendrait une habitude.
+	tonightMinDays = 3
+	tonightMaxDays = 6
 )
 
-// RunTonight annonce l'idée du soir.
+// RunTonight annonce l'idée du soir, de temps en temps.
 func RunTonight(ctx context.Context) {
 	// Chaque minute plutôt qu'un réveil posé pour 19 h : l'horloge d'une machine
 	// mise en veille, ou qui change d'heure, le ferait sonner à côté.
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
-	done := ""
 	for {
 		now := time.Now()
-		if hour := now.Hour(); hour >= tonightHour && hour < tonightLastHour && done != tonight.Day(now) {
+		if hour := now.Hour(); hour >= tonightHour && hour < tonightLastHour {
 			if err := announceTonight(now); err != nil {
 				log.Printf("RunTonight: %v", err)
-			} else {
-				done = tonight.Day(now)
 			}
 		}
 		select {
@@ -265,8 +268,9 @@ func RunTonight(ctx context.Context) {
 	}
 }
 
-// announceTonight annonce l'idée du soir une seule fois par compte et par soir.
-// Rejouable après une erreur : un compte déjà servi ne l'est pas deux fois.
+// announceTonight annonce l'idée du soir aux comptes dont c'est le tour.
+// Rejouable : un compte servi ne l'est plus avant plusieurs jours, et celui qui
+// n'est pas disponible le sera peut-être à la minute suivante.
 func announceTonight(now time.Time) error {
 	users, err := accountsFor(notify.TonightIdea)
 	if err != nil {
@@ -281,57 +285,74 @@ func announceTonight(now time.Time) error {
 }
 
 func announceTonightTo(userID int, now time.Time) error {
+	turn := fmt.Sprintf("tonight:%d", userID)
+	next, known, err := readState(turn)
+	if err != nil || (known && int64(next) > now.Unix()) {
+		return err
+	}
+	good, err := notices.GoodMoment(userID, notify.TonightIdea, now, tonightRest)
+	if err != nil || !good {
+		return err
+	}
 	limit, err := parental.LimitOf(userID)
 	if err != nil {
 		return err
 	}
 	// Rédigée avant d'être réservée : une erreur ici laisse la minute suivante
 	// recommencer.
-	var picks []notify.TonightPick
+	var title notify.Title
+	name := notify.Text{Spoken: map[string]string{}}
+	because := notify.Text{Spoken: map[string]string{}}
+	mediaID := 0
 	for _, lang := range i18n.Languages() {
 		ideas, err := tonightFor(userID, limit, mediaLanguage{code: lang}, now)
 		if err != nil || len(ideas) == 0 {
 			return err
 		}
-		if picks == nil {
-			picks = make([]notify.TonightPick, len(ideas))
-		}
-		if len(ideas) != len(picks) {
+		// La première de l'accueil : un film, tant que le serveur en a un.
+		idea := ideas[0]
+		if mediaID != 0 && idea.Media.ID != mediaID {
 			// Un titre vu ou retiré entre deux langues : la minute suivante relit tout.
-			return fmt.Errorf("tonight ideas of user %d changed while being written", userID)
+			return fmt.Errorf("tonight idea of user %d changed while being written", userID)
 		}
-		for i, idea := range ideas {
-			writeTonightPick(&picks[i], lang, idea)
+		mediaID = idea.Media.ID
+		title = tonightTitle(idea.Media)
+		name.Spoken[lang] = idea.Media.Title
+		if idea.Because != "" {
+			because.Spoken[lang] = idea.Because
 		}
 	}
-	claimed, err := tonight.ClaimAnnouncement(database.DB, userID, now)
+	claimed, err := claimTurn(turn, now, nextTonightTurn(now))
 	if err != nil || !claimed {
 		return err
 	}
-	notice := notify.Tonight(picks, now)
+	notice := notify.Tonight(title, name, because, now)
 	notice.UserID = userID
 	notices.Post(notice)
 	return nil
 }
 
-// writeTonightPick ajoute à pick les noms de l'idée dans une langue.
-func writeTonightPick(pick *notify.TonightPick, lang string, idea tonightIdea) {
+// nextTonightTurn tire le soir de la prochaine idée.
+func nextTonightTurn(now time.Time) time.Time {
+	days := tonightMinDays + rand.IntN(tonightMaxDays-tonightMinDays+1)
+	return time.Date(now.Year(), now.Month(), now.Day()+days, tonightHour, 0, 0, 0, now.Location())
+}
+
+// claimTurn réserve un tour et fixe le suivant : vrai une seule fois avant next.
+func claimTurn(key string, now, next time.Time) (bool, error) {
+	result, err := database.DB.Exec(`INSERT INTO notification_state (key, value) VALUES (?1, ?2)
+		ON CONFLICT (key) DO UPDATE SET value = ?2 WHERE value <= ?3`, key, next.Unix(), now.Unix())
+	if err != nil {
+		return false, fmt.Errorf("claim %s: %w", key, err)
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}
+
+func tonightTitle(media models.Media) notify.Title {
 	kind := "movie"
-	if idea.Media.Type == models.TypeShow {
+	if media.Type == models.TypeShow {
 		kind = "tv"
 	}
-	pick.Title = notify.Title{
-		MediaType: kind, TMDBID: idea.Media.TMDBID, PosterPath: tmdbPosterPath(idea.Media.PosterURL),
-	}
-	if pick.Name.Spoken == nil {
-		pick.Name.Spoken = map[string]string{}
-	}
-	pick.Name.Spoken[lang] = idea.Media.Title
-	if idea.Because == "" {
-		return
-	}
-	if pick.Because.Spoken == nil {
-		pick.Because.Spoken = map[string]string{}
-	}
-	pick.Because.Spoken[lang] = idea.Because
+	return notify.Title{MediaType: kind, TMDBID: media.TMDBID, PosterPath: tmdbPosterPath(media.PosterURL)}
 }

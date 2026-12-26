@@ -4,9 +4,9 @@
 //
 // L'historique ne sort pas du serveur : ni TMDB, ni assistant ne l'apprennent.
 // Le choix part de tout ce que le compte a vu (history.go) et de ce qu'on sait
-// des titres (taste.go). Les idées sont les mêmes toute
-// la journée, sur tous les appareils du compte et dans la notification du soir,
-// jusqu'à ce qu'il en demande une autre ou voie le titre.
+// des titres (taste.go). Les idées sont les mêmes toute la journée, sur tous les
+// appareils du compte, jusqu'à ce qu'il en demande une autre ou voie le titre. La
+// notification du soir reprend la première.
 package tonight
 
 import (
@@ -164,22 +164,6 @@ func Pass(db *sql.DB, userID, mediaID int, now time.Time) error {
 		return fmt.Errorf("pass tonight idea: %w", err)
 	}
 	return nil
-}
-
-// ClaimAnnouncement réserve l'annonce du soir : vrai une seule fois par compte et
-// par jour, même si le serveur redémarre ou si la personne demande une autre
-// idée ensuite.
-func ClaimAnnouncement(db *sql.DB, userID int, now time.Time) (bool, error) {
-	result, err := db.Exec(`
-		UPDATE tonight_ideas SET announced = 1
-		WHERE user_id = ?1 AND day = ?2 AND passed = 0
-		  AND NOT EXISTS (SELECT 1 FROM tonight_ideas said WHERE said.user_id = ?1 AND said.day = ?2 AND said.announced = 1)`,
-		userID, Day(now))
-	if err != nil {
-		return false, fmt.Errorf("claim tonight announcement: %w", err)
-	}
-	claimed, err := result.RowsAffected()
-	return claimed > 0, err
 }
 
 // current relit les idées déjà choisies, par place. Celle qui ne tient plus (le

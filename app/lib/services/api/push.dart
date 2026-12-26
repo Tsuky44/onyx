@@ -34,6 +34,7 @@ mixin _PushEndpoints {
     required String language,
     required Set<String> kinds,
     bool followsAccount = false,
+    bool isCurrent = true,
   }) =>
       _withAccount(
         accountId,
@@ -45,6 +46,7 @@ mixin _PushEndpoints {
           'kinds': kinds.toList(),
           // Cette app sait ouvrir « Nouveau mot de passe », même déconnectée.
           'password_reset': true,
+          'current_account': isCurrent,
           if (followsAccount) ...{
             'follows_account': true,
             // L'heure de la personne : son silence de nuit se compte chez

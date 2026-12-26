@@ -291,34 +291,6 @@ func TestAChildOnlyGetsFilmsOfTheirAge(t *testing.T) {
 	}
 }
 
-func TestTheEveningIsAnnouncedOnce(t *testing.T) {
-	db := openLibrary(t)
-	addFilm(t, 1, 101)
-	addFilm(t, 2, 102)
-	claim := func(now time.Time) bool {
-		t.Helper()
-		claimed, err := ClaimAnnouncement(db, 1, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return claimed
-	}
-	if claim(evening) {
-		t.Error("rien à annoncer, et pourtant")
-	}
-	idea, _ := ideaOf(t, db, 1, evening)
-	if !claim(evening) || claim(evening) {
-		t.Error("attendu une seule annonce")
-	}
-	if err := Pass(db, 1, idea.MediaID, evening); err != nil {
-		t.Fatal(err)
-	}
-	ideaOf(t, db, 1, evening)
-	if claim(evening) {
-		t.Error("« Autre idée » a relancé la notification")
-	}
-}
-
 // Deux thrillers se valent par leur genre : celui du réalisateur et des sujets
 // que la personne aime passe devant.
 func TestWhoMadeItAndWhatItIsAboutDecideBetweenEqualGenres(t *testing.T) {

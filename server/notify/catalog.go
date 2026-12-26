@@ -101,6 +101,9 @@ type Entry struct {
 	Urgent bool
 	// NeedsCompanion : sans service de demandes réglé, rien ne l'annonce.
 	NeedsCompanion bool
+	// CurrentOnly : un téléphone qui suit plusieurs comptes ne la reçoit que pour
+	// celui qui y est ouvert. Elle parle de l'accueil, et il n'en montre qu'un.
+	CurrentOnly bool
 
 	audience audience
 }
@@ -127,7 +130,7 @@ var catalog = []Entry{
 	{Kind: ListArrival, Category: CategoryLists, Label: i18n.Key("Titre d’une liste arrivé"), Default: true, audience: everyone},
 	{Kind: ListChanged, Category: CategoryLists, Label: i18n.Key("Liste partagée modifiée"), Default: true, audience: everyone},
 	{Kind: WeeklyAdditions, Category: CategoryLists, Label: i18n.Key("Nouveautés de la semaine"), Default: true, audience: everyone},
-	{Kind: TonightIdea, Category: CategoryLists, Label: i18n.Key("Idées pour ce soir"), audience: everyone},
+	{Kind: TonightIdea, Category: CategoryLists, Label: i18n.Key("Une idée pour ce soir"), CurrentOnly: true, audience: everyone},
 
 	{Kind: PartyInvite, Category: CategoryTogether, Label: i18n.Key("Invitation à une séance"), Default: true, audience: everyone},
 	{Kind: ShareOpened, Category: CategoryTogether, Label: i18n.Key("Lien partagé ouvert"), audience: holding(models.PermShareMedia)},

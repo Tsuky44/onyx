@@ -34,7 +34,7 @@ abstract final class PushNotifications {
       ValueNotifier<bool>(true);
 
   /// L'idée du soir. Faux par défaut, à l'inverse des autres : elle n'annonce
-  /// rien qu'on attende, et une notification par jour se demande.
+  /// rien qu'on attende.
   static final ValueNotifier<bool> tonightEnabled = ValueNotifier<bool>(false);
 
   /// Ce qu'au moins un serveur de l'appareil peut annoncer : les réglages ne
@@ -133,12 +133,14 @@ abstract final class PushNotifications {
     final signedOut = {
       for (final account in await SignedOutAccounts.load()) account.id,
     };
+    final current = api.servers.active?.id;
     // Le jeton en fait partie : une nouvelle session du même compte n'est pas
     // abonnée.
     final state = [
       language,
       ...kinds,
       ...signedOut,
+      'ouvert: $current',
       for (final account in api.servers.accounts)
         '${account.id}|${account.url}|${account.displayName}|'
             '${await api.servers.tokenFor(account.id)}',
@@ -148,8 +150,10 @@ abstract final class PushNotifications {
     await _ensureChannels();
     final result = await PushSync(
       accounts: () => api.servers.accounts,
+      current: current,
       offer: (account) => api.pushOfferOf(account.id),
-      save: (account, address, kinds, follows) => api.savePushSubscription(
+      save: (account, address, kinds, follows, {required isCurrent}) =>
+          api.savePushSubscription(
         account.id,
         endpoint: address.url,
         p256dh: address.p256dh,
@@ -157,6 +161,7 @@ abstract final class PushNotifications {
         language: language,
         kinds: kinds,
         followsAccount: follows,
+        isCurrent: isCurrent,
       ),
       delete: (account) => api.deletePushSubscription(account.id),
       signedOut: signedOut,

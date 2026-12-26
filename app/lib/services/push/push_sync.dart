@@ -32,6 +32,7 @@ class PushSync {
     required this.offer,
     required this.save,
     required this.delete,
+    this.current,
     this.signedOut = const {},
     this.bridge = const OnyxPush(),
   });
@@ -44,9 +45,15 @@ class PushSync {
     ServerAccount account,
     PushAddress address,
     Set<String> kinds,
-    bool followsAccount,
-  ) save;
+    bool followsAccount, {
+    required bool isCurrent,
+  }) save;
   final Future<void> Function(ServerAccount account) delete;
+
+  /// Le compte ouvert dans l'app. Les autres serveurs apprennent qu'ils sont à
+  /// l'arrière-plan : sans cela, trois comptes font trois idées pour ce soir, dont
+  /// deux que l'accueil ne montre pas.
+  final String? current;
 
   /// Les comptes déconnectés depuis peu : un administrateur peut encore leur
   /// proposer un nouveau mot de passe, et rien d'autre.
@@ -117,7 +124,13 @@ class PushSync {
       bodyPattern:
           nameServer ? tr('{0} — sur {1}', ['{0}', account.displayName]) : null,
     );
-    await save(account, address, kinds, follows);
+    await save(
+      account,
+      address,
+      kinds,
+      follows,
+      isCurrent: current == null || current == account.id,
+    );
     return offered;
   }
 }

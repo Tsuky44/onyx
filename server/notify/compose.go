@@ -81,41 +81,17 @@ func Week(movies, shows int, names []string, first *string, now time.Time) Notic
 	return n
 }
 
-// TonightPick est une idée du soir. Name est le nom que le titre porte dans
-// chaque langue, Because celui du titre vu qui l'explique, ou un Text vide.
-type TonightPick struct {
-	Title   Title
-	Name    Text
-	Because Text
-}
-
-// Tonight propose de un à trois titres. Une seule idée se lance d'ici ; à
-// plusieurs, le choix se fait sur l'accueil.
-func Tonight(picks []TonightPick, now time.Time) Notice {
-	first := picks[0]
-	n := first.Title.notice(TonightIdea, "tonight:"+day(now), RouteTonight)
-	if len(picks) == 1 {
-		n.Title = Say("Une idée pour ce soir")
-		n.Body = first.Name
-		if first.Because.Raw != "" || len(first.Because.Spoken) > 0 {
-			n.Body = Say("{0}, parce que vous avez regardé {1}", first.Name, first.Because)
-		}
-		n.Actions = []Action{{ActionWatch, Say("Regarder")}, {ActionOpen, Say("Voir l’idée")}}
-		return n
+// Tonight propose un titre. name est le nom qu'il porte dans chaque langue,
+// because celui du titre vu qui l'explique, ou un Text vide. La toucher ouvre
+// sa fiche : l'accueil le montre en premier, mais plus bas que l'écran.
+func Tonight(title Title, name, because Text, now time.Time) Notice {
+	n := title.notice(TonightIdea, "tonight:"+day(now), RouteTitle)
+	n.Title = Say("Une idée pour ce soir")
+	n.Body = name
+	if because.Raw != "" || len(because.Spoken) > 0 {
+		n.Body = Say("{0}, parce que vous avez regardé {1}", name, because)
 	}
-	n.Title = Say("Des idées pour ce soir")
-	n.Body = Say("{0} ou {1}", first.Name, picks[1].Name)
-	if len(picks) > 2 {
-		n.Body = Say("{0}, {1} ou {2}", first.Name, picks[1].Name, picks[2].Name)
-	}
-	for _, pick := range picks {
-		label := Say("Film")
-		if pick.Title.MediaType == "tv" {
-			label = Say("Série")
-		}
-		n.Facts = append(n.Facts, Fact{label, pick.Name})
-	}
-	n.Actions = []Action{{ActionOpen, Say("Voir les idées")}}
+	n.Actions = []Action{{ActionWatch, Say("Regarder")}, {ActionOpen, Say("Voir l’idée")}}
 	return n
 }
 

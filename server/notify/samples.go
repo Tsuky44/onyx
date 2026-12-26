@@ -69,11 +69,7 @@ func Sample(kind Kind, titles SampleTitles, now time.Time) (Notice, bool) {
 	case WeeklyAdditions:
 		n = Week(4, 2, []string{film.Name, show.Name, other.Name}, film.PosterPath, now)
 	case TonightIdea:
-		n = Tonight([]TonightPick{
-			{Title: film, Name: Raw(film.Name)},
-			{Title: show, Name: Raw(show.Name)},
-			{Title: other, Name: Raw(other.Name)},
-		}, now)
+		n = Tonight(film, Raw(film.Name), Raw(other.Name), now)
 	case PartyInvite:
 		n = Invite("Camille", "exemple")
 	case ShareOpened:

@@ -79,6 +79,9 @@ type pushSubscriptionRequest struct {
 	// PasswordReset : l'app sait proposer un nouveau mot de passe, même
 	// déconnectée.
 	PasswordReset bool `json:"password_reset"`
+	// CurrentAccount : le compte ouvert dans l'app. Absent d'une app d'avant, qui
+	// ne le dit pas : il compte alors comme ouvert.
+	CurrentAccount *bool `json:"current_account"`
 }
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
@@ -119,6 +122,7 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 
 		FollowsAccount: body.FollowsAccount,
 		PasswordReset:  body.PasswordReset,
+		Background:     body.CurrentAccount != nil && !*body.CurrentAccount,
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)

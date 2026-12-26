@@ -60,17 +60,22 @@ void main() {
   /// La clé de chaque serveur ; null : il n'envoie rien ; absent : muet.
   late Map<String, String?> servers;
   late Map<String, String> saved;
+  late Set<String> onScreen;
   late List<String> deleted;
 
-  PushSync sync(_FakePush push, {Set<String> signedOut = const {}}) => PushSync(
+  PushSync sync(_FakePush push, {Set<String> signedOut = const {}, String? current}) => PushSync(
         signedOut: signedOut,
+        current: current,
         accounts: () => accounts,
         offer: (account) async {
           if (!servers.containsKey(account.id)) throw StateError('muet');
           final key = servers[account.id];
           return key == null ? null : PushOffer(publicKey: key, kinds: both);
         },
-        save: (account, address, _, follows) async => saved[account.id] = address.url,
+        save: (account, address, _, follows, {required isCurrent}) async {
+          saved[account.id] = address.url;
+          if (isCurrent) onScreen.add(account.id);
+        },
         delete: (account) async => deleted.add(account.id),
         bridge: push,
       );
@@ -79,6 +84,7 @@ void main() {
     accounts = [home, friend];
     servers = {'home': 'cle-maison', 'friend': 'cle-paul'};
     saved = {};
+    onScreen = {};
     deleted = [];
   });
   tearDown(AppLanguage.resetForTest);
@@ -93,6 +99,13 @@ void main() {
     expect(push.patterns['friend'], '{0} — sur Chez Paul');
     expect(result.complete, isTrue);
     expect(result.offered, both);
+  });
+
+  test('chaque serveur sait si son compte est celui que l’app montre',
+      () async {
+    await sync(_FakePush({}), current: 'friend').run(both);
+    expect(saved.keys, {'home', 'friend'});
+    expect(onScreen, {'friend'});
   });
 
   test('avec un seul serveur, la notification ne le nomme pas', () async {

@@ -3,6 +3,7 @@
 - **Statut :** accepté, demandé par l'utilisateur le 2026-12-25, révisé le même jour après un premier
   essai chez lui (la première version, v1.3.14, proposait un seul film). Vérifié par les tests du
   serveur et de l'app ; la notification n'a pas été essayée sur un téléphone.
+  Point 9 remplacé le 2026-12-26 : elle est partie chaque soir, en trois exemplaires.
 - **Date :** 2026-12-25
 - **Portée :** `server/tonight/`, `server/handlers/tonight.go`, `server/indexer/title_traits.go`,
   `server/notify/`, `server/background.go`, migrations 49 et 51 ; dans l'app,
@@ -43,8 +44,15 @@ films, des séries d'après les séries, deux ou trois idées, et un choix fond�
    ne revient pas avant trente jours, sauf s'il ne reste rien d'autre.
 8. **Ni vu, ni commencé, ni hors de l'âge.** La limite d'un profil enfant s'applique au choix et à chaque
    relecture.
-9. **Une notification par soir**, à partir de 19 h dans le fuseau du serveur (`TZ`), avec les trois titres.
-   Elle suit les réglages du compte (ADR 2026-12-25-fytroz-notifications-par-groupes).
+9. **Une notification de temps en temps, avec un seul titre** : le premier de l'accueil, un film tant que le
+   serveur en a un. La toucher ouvre sa fiche. Elle suit les réglages du compte (ADR
+   2026-12-25-fytroz-notifications-par-groupes).
+   - **De trois à six jours entre deux**, tirés à chaque fois, entre 19 h et 22 h dans le fuseau du serveur (`TZ`).
+   - **Jamais dans les deux heures qui suivent une autre notification**, ni pendant le silence ou un film : elle
+     attend la fin de la soirée, ou un autre soir.
+   - **Seulement pour le compte ouvert dans l'app** (`current_account`). Un téléphone s'abonne pour chacun de ses
+     comptes, et chacun a ses idées : trois comptes en envoyaient trois à la même heure, dont deux que
+     l'accueil ne montrait pas. Une app d'avant ne le dit pas, et reçoit encore celle de chaque compte.
 
 ## Options écartées
 

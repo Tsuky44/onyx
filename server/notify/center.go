@@ -75,7 +75,11 @@ func (c *Center) post(n Notice) error {
 	if err != nil {
 		return err
 	}
+	told := false
 	for _, device := range devices {
+		if entry.CurrentOnly && device.Background {
+			continue
+		}
 		if !device.FollowsAccount {
 			// Une app d'avant : elle ne connaît que trois sortes, qu'elle a
 			// choisies elle-même.
@@ -83,14 +87,49 @@ func (c *Center) post(n Notice) error {
 				message := n.Message(device.Language, settings.Personal.Zone())
 				message.Kind = kind
 				c.Send(device, message)
+				told = true
 			}
 			continue
 		}
 		if wanted && !later && !device.Paused {
 			c.Send(device, c.message(n, device.Language, settings))
+			told = told || !n.Quiet
 		}
 	}
-	return nil
+	if !told {
+		return nil
+	}
+	return c.noteTold(n.UserID, now)
+}
+
+// GoodMoment dit si une annonce que personne n'attend peut partir maintenant :
+// le compte la reçoit, rien ne le fait taire, et son téléphone n'a pas sonné
+// depuis rest. Sinon, à celui qui la propose de repasser plus tard.
+func (c *Center) GoodMoment(userID int, kind Kind, now time.Time, rest time.Duration) (bool, error) {
+	entry, ok := Find(kind)
+	if !ok {
+		return false, fmt.Errorf("notify: unknown kind %q", kind)
+	}
+	settings, err := c.SettingsOf(userID)
+	if err != nil {
+		return false, err
+	}
+	wanted := settings.Receives(entry)
+	if !wanted {
+		// Une app d'avant l'a peut-être demandée elle-même.
+		devices, err := push.DevicesOf(c.DB(), userID)
+		if err != nil {
+			return false, err
+		}
+		wanted = slices.ContainsFunc(devices, func(device push.Subscription) bool {
+			return !device.FollowsAccount && device.Wants(legacyKind(kind))
+		})
+	}
+	if !wanted || settings.Personal.quietAt(now) || (settings.Personal.NotDuringFilm && c.Watching(userID)) {
+		return false, nil
+	}
+	last, err := c.lastTold(userID)
+	return err == nil && now.Sub(last) >= rest, err
 }
 
 // message : sans regroupement, chaque étape est une notification à part.
@@ -165,15 +204,22 @@ func (c *Center) ReleaseHeld() error {
 		if err != nil {
 			return err
 		}
+		told := false
 		for _, device := range devices {
 			if !device.FollowsAccount || device.Paused {
 				continue
 			}
+			told = true
 			if len(waiting) == 1 {
 				c.Send(device, c.message(waiting[0].Notice, device.Language, settings))
 				continue
 			}
 			c.Send(device, phoneMessage(summary(waiting), device.Language, settings))
+		}
+		if told {
+			if err := c.noteTold(userID, c.Now()); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

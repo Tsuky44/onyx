@@ -246,9 +246,12 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   * `PUT /api/me/push` — `{ "endpoint", "p256dh", "auth", "language": "fr"|"en", "kinds": [...] }` →
     `204`. `400` quand l'adresse n'est ni celle de `fcm.googleapis.com` ni celle de `push.tsuky.ovh`.
     `password_reset: true` : l'app sait proposer un nouveau mot de passe, même déconnectée.
+    `current_account: false` : le téléphone suit ce compte mais en montre un autre ; il ne reçoit pas son idée
+    du soir.
   * `DELETE /api/me/push` → `204`.
   * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur,
-    `tonight_idea` une fois par jour à partir de 19 h, dans le fuseau du serveur (`TZ`). Le message
+    `tonight_idea` tous les trois à six jours, entre 19 h et 22 h dans le fuseau du serveur (`TZ`) : la première
+    idée de l'accueil, jamais dans les deux heures qui suivent une autre notification. Le message
     chiffré est décrit par `contract/push_message.json`.
   * **Configuration :** `PUSH_NOTIFICATIONS` (`on` par défaut). `off` retire la capacité, et les routes
     `GET` et `PUT` répondent `501`.

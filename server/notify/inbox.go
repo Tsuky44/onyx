@@ -75,6 +75,27 @@ func (s Store) put(n Notice, d delivery, now time.Time) error {
 	return nil
 }
 
+// noteTold retient que le téléphone du compte vient de sonner.
+func (s Store) noteTold(userID int, now time.Time) error {
+	if _, err := s.DB().Exec(`INSERT INTO notification_state (key, value) VALUES (?1, ?2)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, toldKey(userID), now.Unix()); err != nil {
+		return fmt.Errorf("notify: note last push: %w", err)
+	}
+	return nil
+}
+
+// lastTold rend quand il a sonné pour la dernière fois, ou une date lointaine.
+func (s Store) lastTold(userID int) (time.Time, error) {
+	var at int64
+	err := s.DB().QueryRow(`SELECT value FROM notification_state WHERE key = ?`, toldKey(userID)).Scan(&at)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, fmt.Errorf("notify: read last push: %w", err)
+	}
+	return time.Unix(at, 0), nil
+}
+
+func toldKey(userID int) string { return fmt.Sprintf("told:%d", userID) }
+
 // Last rend le dernier Notice de ce fil, et quand il a été écrit.
 func (s Store) Last(userID int, thread string) (Notice, time.Time, bool, error) {
 	row, err := scanInbox(s.DB().QueryRow(`SELECT `+inboxColumns+` FROM notification_inbox

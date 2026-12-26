@@ -26,7 +26,7 @@ const (
 	// KindRequestUpdate : une demande du compte est acceptée, refusée ou
 	// disponible.
 	KindRequestUpdate Kind = "request_update"
-	// KindTonightIdea : un film à regarder ce soir, une fois par jour.
+	// KindTonightIdea : un film à regarder ce soir, de temps en temps.
 	KindTonightIdea Kind = "tonight_idea"
 	// KindPasswordReset : un administrateur propose au compte de choisir un
 	// nouveau mot de passe. Personne ne s'y abonne : elle répond à une demande.
@@ -79,6 +79,8 @@ type Subscription struct {
 	Paused bool
 	// PasswordReset : l'app sait ouvrir [KindPasswordReset], même déconnectée.
 	PasswordReset bool
+	// Background : le téléphone suit ce compte, mais en montre un autre.
+	Background bool
 }
 
 // Wants dit si l'appareil accepte cette sorte de notification.
@@ -134,10 +136,10 @@ func Save(db *sql.DB, s Subscription) error {
 		return fmt.Errorf("push: signed in again: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO push_subscriptions
-			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset, background)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.Session, s.UserID, s.Device.Endpoint, s.Device.P256DH, s.Device.Auth, s.Language,
-		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset); err != nil {
+		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset, s.Background); err != nil {
 		return fmt.Errorf("push: insert: %w", err)
 	}
 	return tx.Commit()
@@ -161,7 +163,7 @@ func forget(db *sql.DB, endpoint string) error {
 	return err
 }
 
-const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused`
+const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, background`
 
 func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error) {
 	rows, err := db.Query(`SELECT `+subscriptionColumns+` FROM push_subscriptions `+where+` ORDER BY user_id, session_token`, args...)
@@ -174,7 +176,7 @@ func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error
 		var s Subscription
 		var names string
 		if err := rows.Scan(&s.Session, &s.UserID, &s.Device.Endpoint, &s.Device.P256DH, &s.Device.Auth,
-			&s.Language, &names, &s.FollowsAccount, &s.Paused); err != nil {
+			&s.Language, &names, &s.FollowsAccount, &s.Paused, &s.Background); err != nil {
 			return nil, fmt.Errorf("push: scan subscription: %w", err)
 		}
 		s.Kinds = KnownKinds(strings.Split(names, ","))

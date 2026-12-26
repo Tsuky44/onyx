@@ -10,6 +10,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/notify"
 	"project-player/server/parental"
 	"project-player/server/push"
 )
@@ -117,32 +118,122 @@ func TestTonightNextNeedsTheFilmShown(t *testing.T) {
 	}
 }
 
-func TestTheEveningNotificationGoesOnceToThePhonesThatAskedForIt(t *testing.T) {
+// L'heure des essais : un soir, sans notification récente.
+func tonightAt(day int) time.Time {
+	return time.Date(2026, 12, day, 19, 30, 0, 0, time.Local)
+}
+
+// announceAt passe à cette heure-là, que la cloche lit aussi.
+func announceAt(t *testing.T, now time.Time) {
+	t.Helper()
+	before := notices.Now
+	notices.Now = func() time.Time { return now }
+	defer func() { notices.Now = before }()
+	if err := announceTonight(now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheEveningNotificationIsTheFirstIdeaOfTheHomePage(t *testing.T) {
 	seedTonight(t)
-	now := time.Now()
+	now := tonightAt(1)
 	sent := captureNotices(t)
 	subscribePhone(t, "new_request")
-	if err := announceTonight(now.AddDate(0, 0, -1)); err != nil || len(sent.messages) != 0 {
-		t.Fatalf("sans l'avoir demandée : %v, %v", sent.messages, err)
+	announceAt(t, now)
+	if len(sent.messages) != 0 {
+		t.Fatalf("sans l'avoir demandée : %v", sent.messages)
 	}
+	// Demandée ensuite, elle n'attend pas le tour qu'elle n'a pas pris.
 	subscribePhone(t, "tonight_idea")
-	for range 2 {
-		if err := announceTonight(now); err != nil {
-			t.Fatal(err)
-		}
-	}
+	announceAt(t, now)
 	if len(sent.messages) != 1 {
 		t.Fatalf("%d notifications", len(sent.messages))
 	}
-	ideas, err := tonightFor(1, parental.Limit{}, mediaLanguage{code: "en"}, now)
-	if err != nil || len(ideas) != 2 {
-		t.Fatalf("%v, %v", ideas, err)
+	home, err := tonightFor(1, parental.Limit{}, mediaLanguage{code: "en"}, now)
+	if err != nil || len(home) != 2 {
+		t.Fatalf("%v, %v", home, err)
 	}
-	// Le téléphone est en anglais ; les titres sont ceux de l'accueil.
+	// Le téléphone est en anglais.
 	message := sent.messages[0]
-	if message.Kind != push.KindTonightIdea || message.Title != "Ideas for tonight" ||
-		message.Body != ideas[0].Media.Title+" or "+ideas[1].Media.Title ||
-		message.TMDBID != ideas[0].Media.TMDBID || message.PosterPath == nil {
+	if message.Kind != push.KindTonightIdea || message.Title != "An idea for tonight" ||
+		message.Body != home[0].Media.Title+", because you watched Les Marées noires" ||
+		message.TMDBID != home[0].Media.TMDBID || message.MediaType != "movie" ||
+		message.Route != notify.RouteTitle || message.PosterPath == nil {
 		t.Errorf("message = %+v", message)
+	}
+}
+
+func TestTheEveningNotificationOnlyComesNowAndThen(t *testing.T) {
+	seedTonight(t)
+	sent := captureNotices(t)
+	subscribePhone(t, "tonight_idea")
+	last, count := 0, 0
+	for day := 1; day <= 28; day++ {
+		// Chaque minute de la soirée, comme RunTonight.
+		for minute := range 3 {
+			announceAt(t, tonightAt(day).Add(time.Duration(minute)*time.Minute))
+		}
+		if len(sent.messages) == count {
+			continue
+		}
+		if len(sent.messages) != count+1 {
+			t.Fatalf("%d notifications le même soir", len(sent.messages)-count)
+		}
+		count++
+		if gap := day - last; last != 0 && (gap < tonightMinDays || gap > tonightMaxDays) {
+			t.Errorf("%d jours entre deux idées", gap)
+		}
+		last = day
+	}
+	if count < 4 {
+		t.Errorf("%d idées en quatre semaines", count)
+	}
+}
+
+// Une notification vient de sonner : l'idée laisse passer deux heures.
+func TestTheEveningNotificationWaitsAfterAnother(t *testing.T) {
+	seedTonight(t)
+	sent := captureNotices(t)
+	subscribePhone(t, "tonight_idea")
+	now := tonightAt(1)
+	before := notices.Now
+	notices.Now = func() time.Time { return now }
+	t.Cleanup(func() { notices.Now = before })
+	if _, err := database.DB.Exec(`UPDATE push_subscriptions SET follows_account = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.DB.Exec(`UPDATE notification_groups SET kinds = '{"tonight_idea":true}'`); err != nil {
+		t.Fatal(err)
+	}
+	other := notify.Rights()
+	other.UserID = 1
+	notices.Post(other)
+	if len(sent.messages) != 1 {
+		t.Fatalf("%d notifications", len(sent.messages))
+	}
+	announceAt(t, now.Add(tonightRest-time.Minute))
+	if len(sent.messages) != 1 {
+		t.Fatal("l'idée s'est ajoutée à la notification qui venait de sonner")
+	}
+	announceAt(t, now.Add(tonightRest))
+	if len(sent.messages) != 2 {
+		t.Error("l'idée n'est jamais partie")
+	}
+}
+
+// Un téléphone qui suit trois comptes n'annonce que l'idée de celui qu'il montre.
+func TestTheEveningNotificationIsForTheAccountOnScreen(t *testing.T) {
+	for _, current := range []bool{true, false} {
+		seedTonight(t)
+		sent := captureNotices(t)
+		device := phone("tonight_idea")
+		device.CurrentAccount = &current
+		if recorder := pushCall(t, savePush, http.MethodPut, device); recorder.Code != http.StatusNoContent {
+			t.Fatalf("HTTP %d", recorder.Code)
+		}
+		announceAt(t, tonightAt(1))
+		if got := len(sent.messages) == 1; got != current {
+			t.Errorf("compte ouvert %v : %d notifications", current, len(sent.messages))
+		}
 	}
 }

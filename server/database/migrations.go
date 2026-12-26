@@ -1392,6 +1392,20 @@ var migrations = []migration{
 			`ALTER TABLE push_subscriptions ADD COLUMN password_reset INTEGER NOT NULL DEFAULT 0;`,
 		},
 	},
+	{
+		id:   55,
+		name: "tonight idea now and then",
+		// background : le téléphone montre un autre compte. L'idée du soir ne part
+		// plus chaque soir : notification_state garde quand la prochaine le peut.
+		// Qui vient d'en recevoir une n'en a pas une autre dès la mise à jour.
+		// tonight_ideas.announced n'est plus lu.
+		stmts: []string{
+			`ALTER TABLE push_subscriptions ADD COLUMN background INTEGER NOT NULL DEFAULT 0;`,
+			`INSERT OR IGNORE INTO notification_state (key, value)
+				SELECT 'tonight:' || user_id, CAST(strftime('%s', MAX(day), '+4 days') AS INTEGER)
+				FROM tonight_ideas WHERE announced = 1 GROUP BY user_id;`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur
