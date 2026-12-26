@@ -75,10 +75,10 @@ func availableKinds(keep func(notify.Entry) bool) []notify.Entry {
 	})
 }
 
-func describeKinds(entries []notify.Entry, settings notify.Settings, lang string, now time.Time) []noticeKind {
+func describeKinds(entries []notify.Entry, settings notify.Settings, titles notify.SampleTitles, lang string, now time.Time) []noticeKind {
 	out := make([]noticeKind, 0, len(entries))
 	for _, entry := range entries {
-		sample, _ := notify.Sample(entry.Kind, now)
+		sample, _ := notify.Sample(entry.Kind, titles, now)
 		view := sample.ViewIn(lang, settings.Personal.Zone())
 		view.At = now.UTC()
 		out = append(out, noticeKind{
@@ -121,7 +121,7 @@ func loadNoticeSettings(r *http.Request, userID int) (noticeSettings, error) {
 	return noticeSettings{
 		Group:    noticeGroupRef{ID: settings.Group.ID, Name: settings.Group.Name},
 		Personal: settings.Personal, Devices: devices,
-		Kinds: describeKinds(availableKinds(func(e notify.Entry) bool { return e.Concerns(user) }), settings, i18n.FromRequest(r), time.Now()),
+		Kinds: describeKinds(availableKinds(func(e notify.Entry) bool { return e.Concerns(user) }), settings, sampleTitles(userID), i18n.FromRequest(r), time.Now()),
 		Push:  config.PushEnabled(),
 	}, nil
 }
@@ -210,7 +210,7 @@ func SendNoticeSample(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
 		return
 	}
-	sample, ok := notify.Sample(body.Kind, time.Now())
+	sample, ok := notify.Sample(body.Kind, sampleTitles(userID), time.Now())
 	if !ok {
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
 		return
@@ -318,11 +318,11 @@ type noticeGroups struct {
 }
 
 // ListNoticeGroups : GET /api/notification-groups.
-func ListNoticeGroups(w http.ResponseWriter, r *http.Request, _ httprouter.Params, _ int) {
-	writeNoticeGroups(w, r)
+func ListNoticeGroups(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
+	writeNoticeGroups(w, r, userID)
 }
 
-func writeNoticeGroups(w http.ResponseWriter, r *http.Request) {
+func writeNoticeGroups(w http.ResponseWriter, r *http.Request, userID int) {
 	users, err := allAccounts()
 	var groups []notify.Group
 	if err == nil {
@@ -344,12 +344,12 @@ func writeNoticeGroups(w http.ResponseWriter, r *http.Request) {
 	all := availableKinds(func(notify.Entry) bool { return true })
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(noticeGroups{Groups: groups, People: people,
-		Kinds: describeKinds(all, notify.Settings{}, i18n.FromRequest(r), time.Now())})
+		Kinds: describeKinds(all, notify.Settings{}, sampleTitles(userID), i18n.FromRequest(r), time.Now())})
 }
 
 // SaveNoticeGroup crée (POST /api/notification-groups) ou modifie
 // (PUT /api/notification-groups/:id) un groupe, et rend l'écran à jour.
-func SaveNoticeGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Params, _ int) {
+func SaveNoticeGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	var body notify.Group
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxNoticeBody)).Decode(&body); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
@@ -368,12 +368,12 @@ func SaveNoticeGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Param
 		writeNoticeGroupError(w, "SaveNoticeGroup", err)
 		return
 	}
-	writeNoticeGroups(w, r)
+	writeNoticeGroups(w, r, userID)
 }
 
 // DeleteNoticeGroup : DELETE /api/notification-groups/:id. Ses membres reviennent
 // au groupe par défaut.
-func DeleteNoticeGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Params, _ int) {
+func DeleteNoticeGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
 	id, err := strconv.Atoi(ps.ByName("id"))
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
@@ -383,7 +383,7 @@ func DeleteNoticeGroup(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 		writeNoticeGroupError(w, "DeleteNoticeGroup", err)
 		return
 	}
-	writeNoticeGroups(w, r)
+	writeNoticeGroups(w, r, userID)
 }
 
 func writeNoticeGroupError(w http.ResponseWriter, where string, err error) {

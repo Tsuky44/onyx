@@ -10,7 +10,7 @@ import (
 func TestEverySortHasAnExampleInEveryLanguage(t *testing.T) {
 	now := time.Date(2026, 12, 25, 20, 41, 0, 0, time.UTC)
 	for _, entry := range Catalog() {
-		sample, ok := Sample(entry.Kind, now)
+		sample, ok := Sample(entry.Kind, InventedTitles(), now)
 		if !ok || sample.Kind != entry.Kind {
 			t.Fatalf("%s : exemple de sorte %q", entry.Kind, sample.Kind)
 		}

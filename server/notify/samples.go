@@ -1,20 +1,35 @@
 package notify
 
-import "time"
+import (
+	"strings"
+	"time"
+)
+
+// SampleTitles sont les titres dont parlent les exemples.
+type SampleTitles struct{ Film, OtherFilm, Show Title }
+
+// InventedTitles servent à une bibliothèque encore vide. Ils n'ont pas d'affiche.
+func InventedTitles() SampleTitles {
+	return SampleTitles{
+		Film:      Title{Name: "Les Marées noires", MediaType: "movie"},
+		OtherFilm: Title{Name: "Le Dernier Phare", MediaType: "movie"},
+		Show:      Title{Name: "Station Borée", MediaType: "tv"},
+	}
+}
 
 // Sample est un exemple de cette sorte, pour l'aperçu des réglages et « M'envoyer
-// cet exemple ». Les titres sont inventés. Rend faux pour une sorte inconnue.
-func Sample(kind Kind, now time.Time) (Notice, bool) {
+// cet exemple ». Rend faux pour une sorte inconnue.
+func Sample(kind Kind, titles SampleTitles, now time.Time) (Notice, bool) {
 	if _, ok := Find(kind); !ok {
 		return Notice{}, false
 	}
 	ago := func(minutes int) *time.Time { at := now.Add(-time.Duration(minutes) * time.Minute); return &at }
 	in := func(minutes int) *time.Time { at := now.Add(time.Duration(minutes) * time.Minute); return &at }
-	film := Title{Name: "Les Marées noires", MediaType: "movie"}
-	show := Title{Name: "Station Borée", MediaType: "tv", Seasons: []int{2}}
+	film, other, show := titles.Film, titles.OtherFilm, titles.Show
+	show.Seasons = []int{2}
 	before := []Step{{At: ago(126)}, {At: ago(121)}, {At: ago(48)}, {At: ago(4)}}
 	const gigabyte = 1 << 30
-	detail := RequestDetail{Release: "Les.Marees.noires.2160p"}
+	detail := RequestDetail{Release: strings.ReplaceAll(film.Name, " ", ".") + ".2160p"}
 	var n Notice
 	switch kind {
 	case RequestSent:
@@ -52,12 +67,12 @@ func Sample(kind Kind, now time.Time) (Notice, bool) {
 	case ListChanged:
 		n = Additions("Camille", 0, "Soirées d’hiver", []string{film.Name}, &film)
 	case WeeklyAdditions:
-		n = Week(4, 2, []string{film.Name, show.Name, "Le Dernier Phare"}, nil, now)
+		n = Week(4, 2, []string{film.Name, show.Name, other.Name}, film.PosterPath, now)
 	case TonightIdea:
 		n = Tonight([]TonightPick{
 			{Title: film, Name: Raw(film.Name)},
 			{Title: show, Name: Raw(show.Name)},
-			{Title: Title{MediaType: "movie", Name: "Le Dernier Phare"}, Name: Raw("Le Dernier Phare")},
+			{Title: other, Name: Raw(other.Name)},
 		}, now)
 	case PartyInvite:
 		n = Invite("Camille", "exemple")
@@ -79,11 +94,11 @@ func Sample(kind Kind, now time.Time) (Notice, bool) {
 	case ChildTimeUp:
 		n = ChildDone(0, "Sacha", now)
 	case ChildWeek:
-		n = ChildReport(0, "Sacha", 5*time.Hour+40*time.Minute, []string{show.Name, "Le Dernier Phare"}, now)
+		n = ChildReport(0, "Sacha", 5*time.Hour+40*time.Minute, []string{show.Name, other.Name}, now)
 	case NewRequest:
 		n = ForAdmin("Camille", film, 0, nil, true)
 	case RequestsWaiting:
-		n = Forgotten(3, []string{film.Name, show.Name, "Le Dernier Phare"}, now)
+		n = Forgotten(3, []string{film.Name, show.Name, other.Name}, now)
 	case AccessRequest:
 		n = Access("Camille", "iPhone", "")
 	case DiskLow:

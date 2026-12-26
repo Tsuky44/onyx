@@ -9,7 +9,15 @@ import UserNotificationsUI
 ///
 /// Tout vient de la notification, que `NotificationService` a ouverte et
 /// complétée : rien n'est demandé au réseau.
+///
+/// Le projet lie `UserNotificationsUI` à la main (`OTHER_LDFLAGS`). Ce fichier
+/// n'en appelle aucun symbole, l'éditeur de liens retire donc le lien que pose
+/// `import`, et iOS arrête l'extension avant sa première ligne : la carte reste
+/// noire (vu le 2026-12-26).
 final class NoticeContentController: UIViewController, UNNotificationContentExtension {
+  private var host: UIHostingController<NoticeCard>?
+  private var hostHeight: NSLayoutConstraint?
+
   func didReceive(_ notification: UNNotification) {
     let content = notification.request.content
     let opened = OpenedNotice.read(content.userInfo)
@@ -36,21 +44,42 @@ final class NoticeContentController: UIViewController, UNNotificationContentExte
       $0.removeFromParent()
     }
     let host = UIHostingController(rootView: card)
-    host.sizingOptions = .preferredContentSize
     host.view.backgroundColor = .clear
     addChild(host)
     host.view.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(host.view)
+    // Accrochée en haut, à sa propre hauteur : si iOS donne moins de place
+    // qu'il n'en faut, c'est le bas qui est coupé, jamais le titre.
+    view.clipsToBounds = true
+    let height = host.view.heightAnchor.constraint(equalToConstant: 0)
     NSLayoutConstraint.activate([
       host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       host.view.topAnchor.constraint(equalTo: view.topAnchor),
-      host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      height,
     ])
     host.didMove(toParent: self)
-    let width = view.bounds.width > 0 ? view.bounds.width : 360
-    preferredContentSize = host.sizeThatFits(
-      in: CGSize(width: width, height: .greatestFiniteMagnitude))
+    self.host = host
+    hostHeight = height
+    fit()
+  }
+
+  /// iOS ne donne la vraie largeur qu'à la mise en page.
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    fit()
+  }
+
+  /// Demande la hauteur que prend la carte à la largeur du moment.
+  private func fit() {
+    guard let host, let hostHeight, view.bounds.width > 0 else { return }
+    let width = view.bounds.width
+    let height = host.sizeThatFits(
+      in: CGSize(width: width, height: .greatestFiniteMagnitude)
+    ).height.rounded(.up)
+    if hostHeight.constant != height { hostHeight.constant = height }
+    let size = CGSize(width: width, height: height)
+    if preferredContentSize != size { preferredContentSize = size }
   }
 
   /// La pièce jointe appartient à iOS : elle ne se lit qu'entre ces deux appels.

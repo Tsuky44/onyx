@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 /// L'affiche des titres inventés des exemples (`notify/samples.go`) : la mer
-/// des « Marées noires », la montagne de « Station Borée ». Dessinées, parce
-/// qu'aucun vrai film n'a à illustrer un réglage.
+/// des « Marées noires », la montagne de « Station Borée ». Ils ne servent qu'à
+/// une bibliothèque vide : sinon l'exemple parle d'un vrai titre du serveur.
 class SamplePoster extends StatelessWidget {
   const SamplePoster({super.key, required this.series});
 

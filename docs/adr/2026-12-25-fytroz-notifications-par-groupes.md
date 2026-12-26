@@ -62,5 +62,10 @@ régler pour eux.
 - Deux extensions de plus dans l'archive iPhone, signées comme `NotificationService` et sans droit
   particulier. `app/test/push_wiring_test.dart` vérifie qu'elles sont dans le projet Xcode, embarquées et
   signées.
+- `NoticeContent` lie `UserNotificationsUI` par `OTHER_LDFLAGS`. Son `import` ne suffit pas : l'éditeur de
+  liens retire un framework dont aucun symbole n'est appelé, iOS arrête alors l'extension au lancement et
+  l'appui long ne montre qu'un cadre noir (version 1.3.16). La release le vérifie sur l'app construite.
+- L'essai d'une notification parle du dernier film ou de la dernière série du serveur, avec sa vraie
+  affiche. Les titres inventés ne restent que pour une bibliothèque vide.
 - Sans source pour les dire, trois idées des maquettes ne sont pas là : version française arrivée,
   meilleure qualité disponible, copie hors ligne terminée.

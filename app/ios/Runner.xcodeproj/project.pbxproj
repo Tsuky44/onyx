@@ -1069,6 +1069,13 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					UserNotificationsUI,
+					"-framework",
+					UserNotifications,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.NoticeContent;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1093,6 +1100,13 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					UserNotificationsUI,
+					"-framework",
+					UserNotifications,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.NoticeContent;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1116,6 +1130,13 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					UserNotificationsUI,
+					"-framework",
+					UserNotifications,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.NoticeContent;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

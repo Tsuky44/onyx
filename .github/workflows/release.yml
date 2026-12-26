@@ -540,6 +540,19 @@ jobs:
             --build-name="${{ needs.prepare.outputs.version }}" \
             --build-number="${{ github.run_number }}"
 
+      # Sans ce framework, iOS arrete la carte de l'appui long avant sa
+      # premiere ligne et n'affiche qu'un cadre noir. Rien d'autre ne le dit :
+      # le build passe et la notification arrive (vu le 2026-12-26).
+      - name: Verifier la carte de l'appui long
+        run: |
+          set -euo pipefail
+          LINKED="$(otool -L app/build/ios/iphoneos/Runner.app/PlugIns/NoticeContent.appex/NoticeContent)"
+          echo "$LINKED"
+          if [[ "$LINKED" != *UserNotificationsUI.framework* ]]; then
+            echo "::error::NoticeContent n'est pas lie a UserNotificationsUI : l'appui long resterait noir."
+            exit 1
+          fi
+
       # Un .ipa n'est qu'un zip contenant `Payload/Runner.app`.
       - name: Packager l'IPA
         env:

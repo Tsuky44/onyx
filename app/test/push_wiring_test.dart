@@ -152,6 +152,22 @@ void _iphone() {
         category);
   });
 
+  test('l’extension de l’appui long garde son lien vers UserNotificationsUI', () {
+    // Swift ne le garde pas seul : sans lui, iOS arrête l'extension au
+    // lancement et l'appui long ne montre qu'un cadre noir.
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    final settings = RegExp(r'buildSettings = \{(.*?)\n\t\t\t\};', dotAll: true)
+        .allMatches(project)
+        .map((m) => m.group(1)!)
+        .where((s) => s.contains('INFOPLIST_FILE = NoticeContent/Info.plist;'));
+    expect(settings, hasLength(3));
+    for (final configuration in settings) {
+      expect(configuration,
+          matches(RegExp(r'"-framework",\s*UserNotificationsUI,')));
+    }
+  });
+
   test('l’activité en direct lit l’état que le relais laisse passer', () {
     final activity = File('$shared/OnyxLiveActivity.swift').readAsStringSync();
     final relay = File('../relay/src/apns.ts').readAsStringSync();
