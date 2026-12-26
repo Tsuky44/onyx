@@ -517,6 +517,7 @@ internal class PlayerInstance(
     }
 
     fun setExternalSubtitle(vtt: String?, language: String?, title: String?) {
+        if (!subtitleChangeReopens(hadExternal = externalSubtitle != null, vtt = vtt)) return
         subtitleFile?.delete()
         subtitleFile = null
 
@@ -540,6 +541,16 @@ internal class PlayerInstance(
             .setLabel(title)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
             .build()
+        // « Pas de sous-titres » coupe tout le type texte (voir
+        // [selectSubtitleTrack]), et l'app l'envoie avant chaque choix : sans
+        // le rallumer, le fichier externe serait chargé et jamais affiché.
+        player?.let {
+            it.trackSelectionParameters = it.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .build()
+        }
         reloadKeepingPosition()
     }
 
