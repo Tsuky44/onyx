@@ -704,9 +704,12 @@ class MpvPlaybackSession implements PlaybackSession {
   /// Un seul échange de décodeur par lecture.
   bool _softwareDecodeHandled = false;
 
-  /// Le réseau de ce moteur n'a pas de connexion à préparer à part.
+  /// Lance le relais local pendant le ticket : son isolate ne démarrait qu'au
+  /// premier flux HTTPS, devant la première image (voir [StreamProxy]).
   @override
-  Future<void> warmConnection(String origin) async {}
+  Future<void> warmConnection(String origin) async {
+    await StreamProxy.routeFor(origin);
+  }
 
   @override
   Future<void> onPictureLive() async {
