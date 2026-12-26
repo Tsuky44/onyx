@@ -111,6 +111,10 @@ class ServerCapabilities {
   /// réglages de notifications sont gardés par le serveur.
   static const notificationCenter = 'notification_center';
 
+  /// Un groupe de notifications dit, sorte par sorte, ce que ses comptes
+  /// reçoivent. Sans elle, il n'a qu'un niveau (serveur 1.3.15).
+  static const notificationKinds = 'notification_kinds';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

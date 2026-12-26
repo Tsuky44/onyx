@@ -3,24 +3,19 @@
     {
       "id": 1,
       "name": "name-value",
-      "level": 2,
-      "overrides": {
-        "request_progress": {
-          "phone": true,
-          "desktop": false,
-          "bell": true
-        }
+      "kinds": {
+        "request_found": false,
+        "request_progress": true
       },
-      "can_adjust": true,
       "is_default": true,
       "members": [
-        3
+        2
       ]
     }
   ],
   "people": [
     {
-      "id": 4,
+      "id": 3,
       "username": "username-value"
     }
   ],
@@ -28,14 +23,9 @@
     {
       "kind": "request_progress",
       "category": "requests",
-      "level": 1,
       "label": "label-value",
       "urgent": true,
-      "channels": {
-        "phone": true,
-        "desktop": true,
-        "bell": true
-      },
+      "on": true,
       "sample": {
         "id": 1,
         "kind": "request_progress",

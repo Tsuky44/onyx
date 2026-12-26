@@ -3,30 +3,36 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:onyx/models/models.dart';
 import 'package:onyx/models/notification_settings.dart';
-import 'package:onyx/models/user.dart';
+import 'package:onyx/providers/auth_provider.dart';
+import 'package:onyx/screens/settings/notifications/notice_group_parts.dart';
+import 'package:onyx/screens/settings/notifications/notice_group_phone.dart';
+import 'package:onyx/screens/settings/notifications/notice_mock.dart';
 import 'package:onyx/screens/settings/notifications/notice_settings_model.dart';
+import 'package:onyx/screens/settings/pages/my_notifications_page.dart';
 import 'package:onyx/screens/settings/pages/notification_groups_page.dart';
-import 'package:onyx/screens/settings/pages/notifications_page.dart';
+import 'package:onyx/screens/settings/settings_categories.dart';
+import 'package:onyx/screens/settings/settings_sections.dart';
 import 'package:onyx/screens/settings/widgets/settings_ui.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/services/notices/notices.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// La page « Notifications » et celle des groupes (ADR
-/// 2026-12-25-fytroz-notifications-par-groupes).
+/// Les groupes de notifications et ce que chaque compte règle pour lui (ADR
+/// 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes).
 Map<String, dynamic> _json(String name) =>
     jsonDecode(File('../contract/$name.json').readAsStringSync())
         as Map<String, dynamic>;
 
-Map<String, dynamic> _kind(String kind, String category, int level,
-        String title) =>
+Map<String, dynamic> _kind(
+        String kind, String category, bool on, String title) =>
     {
       'kind': kind,
       'category': category,
-      'level': level,
       'label': title,
-      'channels': {'phone': level <= 2, 'desktop': level <= 2, 'bell': true},
+      'on': on,
       'sample': {
         'kind': kind,
         'title': '$title !',
@@ -39,34 +45,27 @@ Map<String, dynamic> _kind(String kind, String category, int level,
     };
 
 final _kinds = [
-  _kind('request_ready', 'requests', 1, 'Film prêt'),
-  _kind('request_found', 'requests', 3, 'Version trouvée'),
-  _kind('new_episode', 'series', 2, 'Nouvel épisode'),
+  _kind('request_ready', 'requests', true, 'Film prêt'),
+  _kind('request_found', 'requests', false, 'Version trouvée'),
+  _kind('new_episode', 'series', true, 'Nouvel épisode'),
 ];
 
 class _Api extends ApiClient {
   bool supports = true;
-  bool canAdjust = true;
   final saved = <PersonalNotices>[];
   final savedGroups = <NoticeGroup>[];
+  final created = <NoticeGroup>[];
   PersonalNotices personal = const PersonalNotices();
 
   @override
   String get baseUrl => 'http://maison.local';
 
   @override
-  Future<bool> supportsNotificationCenter() async => supports;
+  Future<bool> supportsNotificationKinds() async => supports;
 
   NotificationSettings _settings() => NotificationSettings.fromJson({
         ..._json('notification_settings'),
-        'group': {
-          'id': 2,
-          'name': 'Enfants',
-          'level': 2,
-          'can_adjust': canAdjust,
-        },
-        'custom': personal.level != null || personal.overrides.isNotEmpty,
-        'level': personal.level?.value ?? 2,
+        'group': {'id': 2, 'name': 'Enfants', 'can_adjust': false},
         'personal': personal.toJson(),
         'devices': <Object?>[],
         'kinds': _kinds,
@@ -86,13 +85,26 @@ class _Api extends ApiClient {
   NoticeGroups groups = NoticeGroups(
     groups: const [
       NoticeGroup(
-          id: 1,
-          name: '',
-          level: NoticeLevel.balanced,
-          isDefault: true,
-          members: [10, 11]),
+        id: 1,
+        name: '',
+        kinds: {
+          'request_ready': true,
+          'request_found': false,
+          'new_episode': true,
+        },
+        isDefault: true,
+        members: [10, 11],
+      ),
       NoticeGroup(
-          id: 2, name: 'Famille', level: NoticeLevel.all, members: [12]),
+        id: 2,
+        name: 'Famille',
+        kinds: {
+          'request_ready': true,
+          'request_found': false,
+          'new_episode': false,
+        },
+        members: [12],
+      ),
     ],
     people: const [
       AccountRef(id: 10, username: 'camille'),
@@ -102,46 +114,85 @@ class _Api extends ApiClient {
     kinds: NoticeKind.listFromJson(_kinds),
   );
 
+  NoticeGroups _answer(List<NoticeGroup> list) => groups = NoticeGroups(
+      people: groups.people, kinds: groups.kinds, groups: list);
+
   @override
   Future<NoticeGroups> getNoticeGroups() async => groups;
 
   @override
   Future<NoticeGroups> saveNoticeGroup(NoticeGroup group) async {
     savedGroups.add(group);
-    return groups = NoticeGroups(
-      people: groups.people,
-      kinds: groups.kinds,
-      groups: [
-        for (final other in groups.groups)
-          if (other.id == group.id)
-            group
-          else
-            other.copyWith(members: [
-              for (final id in other.members)
-                if (!group.members.contains(id)) id,
-            ]),
-      ],
-    );
+    return _answer([
+      for (final other in groups.groups)
+        if (other.id == group.id)
+          group
+        else
+          other.copyWith(members: [
+            for (final id in other.members)
+              if (!group.members.contains(id)) id,
+          ]),
+    ]);
   }
+
+  @override
+  Future<NoticeGroups> createNoticeGroup(NoticeGroup group) async {
+    created.add(group);
+    return _answer([
+      ...groups.groups,
+      NoticeGroup(id: 3, name: group.name, kinds: group.kinds),
+    ]);
+  }
+
+  @override
+  Future<NoticeGroups> deleteNoticeGroup(int id) async => _answer([
+        for (final group in groups.groups)
+          if (group.id != id) group,
+      ]);
 }
 
-void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+class _Auth extends AuthProvider {
+  _Auth(super.api, this._permissions);
 
-  Future<_Api> pump(WidgetTester tester, Widget page,
-      {double width = 1300, _Api? api}) async {
+  final Permissions _permissions;
+
+  @override
+  Permissions get permissions => _permissions;
+}
+
+Finder _check(String label) => find.byWidgetPredicate(
+    (widget) => widget is NoticeCheck && widget.label == label);
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    NoticeCenter.instance = NoticeCenter();
+  });
+
+  Future<_Api> pump(
+    WidgetTester tester,
+    Widget page, {
+    double width = 1300,
+    _Api? api,
+    Permissions permissions = const Permissions(),
+    void Function(String section)? openSection,
+  }) async {
     final fake = api ?? _Api();
     tester.view
       ..physicalSize = Size(width, 1600)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(Provider<ApiClient>.value(
-      value: fake,
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: fake),
+        ChangeNotifierProvider<AuthProvider>.value(
+            value: _Auth(fake, permissions)),
+      ],
       child: MaterialApp(
         home: Scaffold(
           body: SettingsLayout(
             isWide: width >= 900,
-            openSection: (_) {},
+            openSection: openSection ?? (_) {},
             child: page,
           ),
         ),
@@ -151,116 +202,211 @@ void main() {
     return fake;
   }
 
-  testWidgets('un niveau s’applique tout de suite, et se revient au groupe',
-      (tester) async {
-    final api = await pump(tester, const NotificationsPage());
-    expect(find.text('Votre groupe : Enfants'), findsOneWidget);
-    expect(find.text('Revenir au groupe'), findsNothing);
-    expect(find.text('1 sur 2'), findsOneWidget);
+  const page = NotificationGroupsPage();
 
-    await tester.tap(find.text('Essentiel'));
-    await tester.pump();
-    expect(find.text('Vous avez changé des réglages pour vous seul'),
-        findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(api.saved.single.level, NoticeLevel.essential);
-    expect(find.text('0 sur 1'), findsOneWidget);
-
-    await tester.tap(find.text('Revenir au groupe'));
-    await tester.pumpAndSettle();
-    expect(api.saved.last.level, isNull);
-    expect(api.saved.last.overrides, isEmpty);
-    expect(find.text('Vous utilisez les réglages du groupe'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+  test('Notifications est dans l’administration, pour qui gère les comptes',
+      () {
+    Iterable<SettingsCategory> of(Permissions permissions) =>
+        settingsCategoriesFor(permissions)
+            .where((c) => c.opens(SettingsSections.notifications));
+    expect(of(const Permissions(manageUsers: true)).single.admin, isTrue);
+    expect(of(const Permissions()), isEmpty);
+    // L'ancien onglet d'Utilisateurs ouvre la même page.
+    expect(
+        settingsCategoriesFor(const Permissions(manageUsers: true))
+            .singleWhere(
+                (c) => c.opens(SettingsSections.notificationGroups))
+            .id,
+        SettingsSections.notifications);
   });
 
-  testWidgets('un bouton ne change que son appareil, et l’aperçu le dit',
+  testWidgets('cocher une notification la met dans le groupe affiché',
       (tester) async {
-    final api = await pump(tester, const NotificationsPage());
+    final api = await pump(tester, page);
+    expect(find.text('2 comptes, 2 notifications, groupe par défaut'),
+        findsOneWidget);
     // Le film prêt se montre d'abord, avec son parcours et ses heures.
     expect(find.text('Film prêt !'), findsOneWidget);
     expect(find.text('20:41'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Film prêt, Téléphone'));
+    await tester.tap(_check('Version trouvée'));
     await tester.pumpAndSettle();
-    final channels = api.saved.single.overrides['request_ready']!;
-    expect(channels.phone, isFalse);
-    expect(channels.desktop, isTrue);
-    expect(channels.bell, isTrue);
-    expect(find.text('Avec ces réglages, elle n’arrive pas ici.'),
+    expect(api.savedGroups.single.id, 1);
+    expect(api.savedGroups.single.kinds['request_found'], isTrue);
+    expect(find.text('2 comptes, 3 notifications, groupe par défaut'),
         findsOneWidget);
+    // Elle est aussi celle de l'aperçu.
+    expect(find.text('Version trouvée !'), findsOneWidget);
 
-    await tester.tap(find.text('Ordinateur'));
+    await tester.tap(find.text('Tout décocher'));
     await tester.pumpAndSettle();
-    expect(
-        find.text('Avec ces réglages, elle n’arrive pas ici.'), findsNothing);
+    expect(api.savedGroups.last.kinds, {
+      'request_ready': false,
+      'request_found': false,
+      'new_episode': true,
+    });
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('un groupe fermé ne laisse rien changer', (tester) async {
-    final api = await pump(tester, const NotificationsPage(),
-        api: _Api()..canAdjust = false);
-    expect(
-        find.text('Votre administrateur a choisi ces réglages pour vous'),
-        findsOneWidget);
-    await tester.tap(find.text('Tout'));
-    await tester.tap(find.bySemanticsLabel('Film prêt, Cloche'));
+  testWidgets('montrer une notification ne la coche pas', (tester) async {
+    final api = await pump(tester, page);
+    await tester.tap(find.text('Version trouvée'));
     await tester.pumpAndSettle();
-    expect(api.saved, isEmpty);
-  });
-
-  testWidgets('sur un téléphone, une famille puis une sorte ont leur page',
-      (tester) async {
-    final api = await pump(tester, const NotificationsPage(), width: 390);
-    expect(tester.takeException(), isNull);
-    // Trois niveaux de même largeur, et la phrase de celui qui est choisi.
-    expect(find.text(NoticeLevel.balanced.hint), findsOneWidget);
-    expect(find.text(NoticeLevel.all.hint), findsNothing);
-    await tester.ensureVisible(find.text('Mes demandes'));
-    await tester.tap(find.text('Mes demandes'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Film prêt'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ce que vous recevrez'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(SettingsSwitchTile, 'Cloche'));
-    await tester.pumpAndSettle();
-    expect(api.saved.single.overrides['request_ready']!.bell, isFalse);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('un serveur plus ancien le dit au lieu de rester vide',
-      (tester) async {
-    await pump(tester, const NotificationsPage(),
-        api: _Api()..supports = false);
-    expect(find.textContaining('Votre serveur est trop ancien'),
-        findsOneWidget);
+    expect(find.text('Version trouvée !'), findsOneWidget);
+    expect(api.savedGroups, isEmpty);
   });
 
   testWidgets('mettre quelqu’un dans un groupe le sort de l’autre',
       (tester) async {
-    final api = await pump(tester, const NotificationGroupsPage());
-    expect(find.text('Tout le monde'), findsWidgets);
-    expect(find.text('2 personnes, Équilibré'), findsOneWidget);
-
+    final api = await pump(tester, page);
     await tester.tap(find.text('Famille'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ajouter'));
+    await tester.tap(find.text('Comptes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('camille'));
+    expect(find.text('Dans Tout le monde'), findsNWidgets(2));
+
+    await tester.tap(find.bySemanticsLabel('Ajouter, camille'));
     await tester.pumpAndSettle();
     expect(api.savedGroups.single.id, 2);
     expect(api.savedGroups.single.members, [12, 10]);
-    expect(find.text('1 personne, Équilibré'), findsOneWidget);
-    expect(find.text('2 personnes, Tout'), findsOneWidget);
+    expect(find.text('2 comptes, 1 notification'), findsOneWidget);
 
     // Sortir quelqu'un le rend au groupe par défaut, sans quitter l'écran.
-    await tester.tap(find.byTooltip('Retirer noa du groupe'));
+    await tester.tap(find.bySemanticsLabel('Retirer, noa'));
     await tester.pumpAndSettle();
     expect(api.savedGroups.last.id, 1);
     expect(api.savedGroups.last.members, [11, 12]);
-    expect(find.widgetWithText(TextField, 'Famille'), findsOneWidget);
+    expect(find.text('1 compte, 1 notification'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('un groupe neuf est vide et se nomme tout de suite',
+      (tester) async {
+    final api = await pump(tester, page);
+    await tester.tap(find.byTooltip('Nouveau groupe'));
+    await tester.pumpAndSettle();
+    expect(api.created.single.kinds.values, everyElement(isFalse));
+    expect(api.created.single.members, isEmpty);
+
+    await tester.enterText(find.byType(TextField), 'Parents');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(api.savedGroups.single.name, 'Parents');
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Aucun compte, 0 notifications'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dupliquer garde les notifications, pas les comptes',
+      (tester) async {
+    final api = await pump(tester, page);
+    await tester.tap(find.byTooltip('Plus d’actions'));
+    await tester.pumpAndSettle();
+    // Le groupe par défaut ne se supprime pas : les comptes sans groupe y vont.
+    expect(find.text('Supprimer'), findsNothing);
+    await tester.tap(find.text('Dupliquer'));
+    await tester.pumpAndSettle();
+    expect(api.created.single.name, 'Tout le monde (copie)');
+    expect(api.created.single.kinds, api.groups.groups.first.kinds);
+    expect(api.created.single.members, isEmpty);
+  });
+
+  testWidgets('« Tester » montre la carte de l’app sur un ordinateur',
+      (tester) async {
+    await pump(tester, page);
+    await tester.tap(find.text('Tester'));
+    await tester.pump();
+    expect(NoticeCenter.instance.flight?.notice.message, 'Film prêt !');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('à toutes les largeurs, rien ne déborde', (tester) async {
+    for (final width in [320.0, 390.0, 640.0, 900.0, 1100.0, 1700.0]) {
+      await pump(tester, page, width: width);
+      expect(tester.takeException(), isNull, reason: '$width');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('sur un téléphone, le bouton flottant essaie la notification',
+      (tester) async {
+    final api = await pump(tester, page, width: 390);
+    expect(find.text('Par défaut'), findsOneWidget);
+    await tester.tap(find.text('Famille'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NoticeGroupScreen), findsOneWidget);
+    expect(find.text('1 sur 3'), findsOneWidget);
+    // Aucune notification posée dans la page.
+    expect(find.byType(NoticeMock), findsNothing);
+
+    await tester.tap(find.text('Version trouvée'));
+    await tester.pumpAndSettle();
+    expect(api.savedGroups, isEmpty);
+    await tester.tap(find.bySemanticsLabel('Tester « Version trouvée »'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version trouvée !'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(NoticeMock)).dy, lessThan(40));
+
+    await tester.tap(find.byType(NoticeMock));
+    await tester.pumpAndSettle();
+    expect(find.text('20:41'), findsOneWidget);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NoticeMock), findsNothing);
+
+    await tester.tap(find.text('Tout'));
+    await tester.pumpAndSettle();
+    expect(api.savedGroups.single.kinds.values, everyElement(isTrue));
+    expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('sur un téléphone, supprimer un groupe revient à la liste',
+      (tester) async {
+    final api = await pump(tester, page, width: 390);
+    await tester.tap(find.text('Famille'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Plus d’actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supprimer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supprimer').last);
+    await tester.pumpAndSettle();
+    expect(api.groups.groups.map((group) => group.id), [1]);
+    expect(find.byType(NoticeGroupScreen), findsNothing);
+    expect(find.text('Tout le monde'), findsOneWidget);
+  });
+
+  testWidgets('chacun règle le moment, son groupe choisit les notifications',
+      (tester) async {
+    final api = await pump(tester, const MyNotificationsPage(), width: 390);
+    expect(find.textContaining('Votre groupe : Enfants'), findsOneWidget);
+    expect(find.text('Film prêt'), findsOneWidget);
+    expect(find.text('Version trouvée'), findsNothing);
+    expect(find.text('Régler les groupes'), findsNothing);
+
+    await tester.tap(find.text('Pas pendant un film'));
+    await tester.pumpAndSettle();
+    expect(api.saved.single.notDuringFilm,
+        isNot(const PersonalNotices().notDuringFilm));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('qui gère les comptes va de ses notifications aux groupes',
+      (tester) async {
+    final opened = <String>[];
+    await pump(tester, const MyNotificationsPage(inSettings: true),
+        permissions: const Permissions(manageUsers: true),
+        openSection: opened.add);
+    await tester.tap(find.text('Régler les groupes'));
+    expect(opened, [SettingsSections.notifications]);
+  });
+
+  testWidgets('un serveur plus ancien le dit au lieu de rester vide',
+      (tester) async {
+    for (final page in const [page, MyNotificationsPage()]) {
+      await pump(tester, page, api: _Api()..supports = false);
+      expect(find.textContaining('Votre serveur est trop ancien'),
+          findsOneWidget);
+    }
   });
 
   test('deux groupes changés d’affilée partent tous les deux', () async {

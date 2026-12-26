@@ -141,16 +141,8 @@ class ServerBellFeed extends ChangeNotifier {
           before.kind != notice.kind ||
           before.at.isBefore(notice.at);
       if (!notice.alert || notice.read || notice.quiet || !changed) continue;
-      final main = notice.actions.firstOrNull;
-      NoticeCenter.instance.show(Notice(
-        message: notice.title,
-        detail: notice.body,
-        tone: noticeKindLook(notice.kind).tone,
-        imageUrl: notice.posterUrl,
-        actionLabel: main?.label,
-        onAction:
-            main == null ? null : () => onOpen?.call(notice, action: main.id),
-      ));
+      NoticeCenter.instance.show(noticeOf(notice,
+          onAction: (action) => onOpen?.call(notice, action: action)));
     }
   }
 
@@ -184,4 +176,18 @@ class ServerBellFeed extends ChangeNotifier {
     pause();
     super.dispose();
   }
+}
+
+/// La carte que l'app ouverte montre pour [notice] : la même pour une vraie et
+/// pour l'essai des réglages.
+Notice noticeOf(ServerNotice notice, {void Function(String action)? onAction}) {
+  final main = notice.actions.firstOrNull;
+  return Notice(
+    message: notice.title,
+    detail: notice.body,
+    tone: noticeKindLook(notice.kind).tone,
+    imageUrl: notice.posterUrl,
+    actionLabel: main?.label,
+    onAction: main == null ? null : () => onAction?.call(main.id),
+  );
 }

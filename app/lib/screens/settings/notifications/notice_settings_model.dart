@@ -5,30 +5,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/notification_settings.dart';
+import '../../../models/user.dart' show AccountRef;
 import '../../../services/api_client.dart';
 import '../../../services/notices/notices.dart';
 import '../widgets/settings_ui.dart' show settingsErrorText;
-
-/// Ce qu'une page de notifications montre et change : les réglages d'un
-/// compte, ou ceux d'un groupe. Les deux pages partagent leurs widgets.
-abstract interface class NoticeKindsModel implements Listenable {
-  List<NoticeKind> get kinds;
-  NoticeLevel get level;
-
-  /// Un exemple s'envoie à cet appareil.
-  bool get canSendSample;
-
-  /// Faux quand le groupe ne laisse pas la personne changer.
-  bool get canEdit;
-  NoticeChannels channelsOf(NoticeKind kind);
-  void setLevel(NoticeLevel level);
-  void setChannels(NoticeKind kind, NoticeChannels channels);
-
-  /// Le titre des familles, et la phrase sous le nom de l'exemple.
-  String get kindsTitle;
-  String get previewCaption;
-  Future<void> sendSample(NoticeKind kind);
-}
 
 /// Enregistre un réglage qu'on change plusieurs fois de suite : un envoi à la
 /// fois, et toujours la dernière valeur de chaque chose réglée ([keyOf]). Deux
@@ -73,9 +53,8 @@ class LatestSave<T> {
   }
 }
 
-/// Les réglages du compte.
-class AccountNoticeSettings extends ChangeNotifier
-    implements NoticeKindsModel {
+/// Les réglages du compte : ses appareils et le bon moment.
+class AccountNoticeSettings extends ChangeNotifier {
   AccountNoticeSettings(this._api);
 
   final ApiClient _api;
@@ -89,7 +68,7 @@ class AccountNoticeSettings extends ChangeNotifier
   NotificationSettings? get settings => _settings;
   Object? get error => _error;
 
-  /// Faux : le serveur est d'avant la cloche partagée.
+  /// Faux : le serveur est d'avant ces groupes.
   bool get supported => _supported;
 
   late final LatestSave<PersonalNotices> _saves = LatestSave(
@@ -104,7 +83,7 @@ class AccountNoticeSettings extends ChangeNotifier
 
   Future<void> load() async {
     try {
-      _supported = await _api.supportsNotificationCenter();
+      _supported = await _api.supportsNotificationKinds();
       if (_supported) {
         _show(await _api.getNotificationSettings());
         return;
@@ -133,25 +112,12 @@ class AccountNoticeSettings extends ChangeNotifier
     if (!_disposed) notifyListeners();
   }
 
-  void change(PersonalNotices personal, {bool? custom}) {
+  void change(PersonalNotices personal) {
     final settings = _settings;
     if (settings == null) return;
-    _settings = settings.copyWith(
-      personal: personal,
-      level: personal.level ?? settings.groupLevel,
-      custom: custom ?? settings.custom,
-    );
+    _settings = settings.copyWith(personal: personal);
     _notify();
     _saves.push(personal);
-  }
-
-  /// Reprend tout ce que dit le groupe. Le moment et les appareils restent :
-  /// ils ne viennent pas de lui.
-  void backToGroup() {
-    final settings = _settings;
-    if (settings == null) return;
-    change(settings.personal.copyWith(level: () => null, overrides: const {}),
-        custom: false);
   }
 
   Future<void> setDevice(NoticeDevice device, bool enabled) async {
@@ -168,51 +134,6 @@ class AccountNoticeSettings extends ChangeNotifier
       _failed(error);
     }
   }
-
-  @override
-  List<NoticeKind> get kinds => _settings?.kinds ?? const [];
-  @override
-  NoticeLevel get level => _settings?.level ?? NoticeLevel.balanced;
-  @override
-  bool get canEdit => _settings?.canAdjust ?? false;
-  @override
-  bool get canSendSample =>
-      _settings?.devices.any((device) => device.current && device.enabled) ??
-      false;
-  @override
-  String get kindsTitle => tr('Ce qui vous prévient');
-  @override
-  String get previewCaption => tr('Ce que vous recevrez');
-
-  @override
-  NoticeChannels channelsOf(NoticeKind kind) =>
-      _settings?.channelsOf(kind) ?? kind.channels;
-
-  @override
-  void setLevel(NoticeLevel level) {
-    final settings = _settings;
-    if (settings == null) return;
-    // Choisir « Essentiel » veut dire l'essentiel : les exceptions prises à
-    // un autre niveau s'en vont.
-    change(
-        settings.personal.copyWith(level: () => level, overrides: const {}),
-        custom: true);
-  }
-
-  @override
-  void setChannels(NoticeKind kind, NoticeChannels channels) {
-    final settings = _settings;
-    if (settings == null) return;
-    change(
-      settings.personal.copyWith(
-          overrides: {...settings.personal.overrides, kind.kind: channels}),
-      custom: true,
-    );
-  }
-
-  @override
-  Future<void> sendSample(NoticeKind kind) =>
-      sendNoticeSample(_api, kind.kind);
 
   @override
   void dispose() {
@@ -234,7 +155,7 @@ Future<void> sendNoticeSample(ApiClient api, String kind) async {
 }
 
 /// Les groupes du serveur, et celui qu'on règle.
-class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
+class GroupNoticeSettings extends ChangeNotifier {
   GroupNoticeSettings(this._api);
 
   final ApiClient _api;
@@ -244,6 +165,7 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
   Object? _error;
   bool _supported = true;
   bool _busy = false;
+  bool _naming = false;
   bool _disposed = false;
 
   NoticeGroups? get data => _data;
@@ -252,6 +174,9 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
 
   /// Une création ou une suppression est en route.
   bool get busy => _busy;
+
+  /// On écrit le nom du groupe affiché : un groupe tout neuf commence par là.
+  bool get naming => _naming;
 
   NoticeGroup? get group {
     final groups = _data?.groups ?? const <NoticeGroup>[];
@@ -268,7 +193,7 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
 
   Future<void> load() async {
     try {
-      _supported = await _api.supportsNotificationCenter();
+      _supported = await _api.supportsNotificationKinds();
       if (_supported) {
         _show(await _api.getNoticeGroups());
         return;
@@ -299,8 +224,54 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
 
   void select(NoticeGroup group) {
     _selected = group.id;
+    _naming = false;
     _notify();
   }
+
+  void startNaming() {
+    _naming = true;
+    _notify();
+  }
+
+  /// Ferme le champ du nom. Vide ou inchangé, rien ne part : le groupe de
+  /// départ se dit dans la langue de chacun tant que personne ne l'a renommé.
+  void rename(NoticeGroup group, String text) {
+    _naming = false;
+    final name = text.trim();
+    if (name.isEmpty || name == noticeGroupName(group.name)) {
+      _notify();
+      return;
+    }
+    change(group.copyWith(name: name));
+  }
+
+  List<NoticeKind> get kinds => _data?.kinds ?? const [];
+
+  /// Combien de sortes sont dans [group].
+  int countOf(NoticeGroup group) => kinds.where(group.has).length;
+
+  /// Met [kinds] dans [group], ou les en sort.
+  void choose(NoticeGroup group, Iterable<NoticeKind> kinds, bool on) =>
+      change(group.copyWith(kinds: {
+        ...group.kinds,
+        for (final kind in kinds) kind.kind: on,
+      }));
+
+  /// Met [person] dans [group].
+  void add(NoticeGroup group, AccountRef person) =>
+      change(group.copyWith(members: [...group.members, person.id]));
+
+  /// Sort [person] du groupe affiché. Personne ne reste sans groupe : on
+  /// retourne dans celui par défaut.
+  void remove(AccountRef person) {
+    final home = _data?.groups.where((group) => group.isDefault).firstOrNull;
+    if (home != null) _move(person.id, home);
+  }
+
+  /// Le groupe de [person].
+  NoticeGroup? groupOf(AccountRef person) => _data?.groups
+      .where((group) => group.members.contains(person.id))
+      .firstOrNull;
 
   /// Change le groupe affiché. Une personne n'est que dans un groupe, et un
   /// seul est celui par défaut : les autres groupes suivent à l'écran comme au
@@ -331,20 +302,32 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
   }
 
   /// Met quelqu'un dans [target] sans quitter le groupe qu'on règle.
-  void move(int person, NoticeGroup target) {
+  void _move(int person, NoticeGroup target) {
     final shown = _selected ?? group?.id;
     change(target.copyWith(members: [...target.members, person]));
     _selected = shown;
     _notify();
   }
 
-  Future<void> create(String name) async {
+  /// Crée un groupe et l'affiche, prêt à être nommé : vide, ou avec les mêmes
+  /// notifications que [from].
+  Future<void> create({NoticeGroup? from}) async {
     final known = {for (final group in _data?.groups ?? const []) group.id};
+    var name = from == null
+        ? tr('Nouveau groupe')
+        : tr('{0} (copie)', [noticeGroupName(from.name)]);
+    if (name.length > noticeGroupNameLimit) {
+      name = name.substring(0, noticeGroupNameLimit);
+    }
     await _structural(
-      () => _api.createNoticeGroup(
-          NoticeGroup(id: 0, name: name, level: NoticeLevel.balanced)),
+      () => _api.createNoticeGroup(NoticeGroup(
+        id: 0,
+        name: name,
+        kinds: from?.kinds ?? {for (final kind in kinds) kind.kind: false},
+      )),
       select: (groups) =>
           groups.where((group) => !known.contains(group.id)).firstOrNull,
+      naming: true,
     );
   }
 
@@ -357,6 +340,7 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
   Future<void> _structural(
     Future<NoticeGroups> Function() call, {
     required NoticeGroup? Function(List<NoticeGroup> groups) select,
+    bool naming = false,
   }) async {
     if (_busy) return;
     _busy = true;
@@ -365,6 +349,7 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
       final data = await call();
       _selected = select(data.groups)?.id ?? _selected;
       _data = data;
+      _naming = naming;
     } on DioException catch (error) {
       _failed(error);
     } finally {
@@ -372,47 +357,6 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
       _notify();
     }
   }
-
-  @override
-  List<NoticeKind> get kinds => _data?.kinds ?? const [];
-  @override
-  NoticeLevel get level => group?.level ?? NoticeLevel.balanced;
-  @override
-  bool get canEdit => true;
-  @override
-  bool get canSendSample => false;
-  @override
-  String get kindsTitle => tr('Ce que reçoit le groupe');
-  @override
-  String get previewCaption => tr('Ce que recevra le groupe');
-
-  @override
-  NoticeChannels channelsOf(NoticeKind kind) {
-    final group = this.group;
-    return group == null
-        ? kind.channels
-        : channelsFor(kind, group.level, group.overrides);
-  }
-
-  @override
-  void setLevel(NoticeLevel level) {
-    final group = this.group;
-    if (group != null) {
-      change(group.copyWith(level: level, overrides: const {}));
-    }
-  }
-
-  @override
-  void setChannels(NoticeKind kind, NoticeChannels channels) {
-    final group = this.group;
-    if (group == null) return;
-    change(group.copyWith(
-        overrides: {...group.overrides, kind.kind: channels}));
-  }
-
-  @override
-  Future<void> sendSample(NoticeKind kind) =>
-      sendNoticeSample(_api, kind.kind);
 
   @override
   void dispose() {
@@ -425,18 +369,5 @@ class GroupNoticeSettings extends ChangeNotifier implements NoticeKindsModel {
 /// dans sa langue.
 String noticeGroupName(String name) => name.isEmpty ? tr('Tout le monde') : name;
 
-extension NoticeLevelText on NoticeLevel {
-  String get label => switch (this) {
-        NoticeLevel.essential => tr('Essentiel'),
-        NoticeLevel.balanced => tr('Équilibré'),
-        NoticeLevel.all => tr('Tout'),
-      };
-
-  String get hint => switch (this) {
-        NoticeLevel.essential =>
-          tr('Seulement ce qui vous attend ou vous bloque'),
-        NoticeLevel.balanced =>
-          tr('Les bonnes nouvelles en plus, sans les étapes'),
-        NoticeLevel.all => tr('Chaque étape, chaque série, chaque jour'),
-      };
-}
+/// La longueur que le serveur accepte.
+const int noticeGroupNameLimit = 40;

@@ -56,15 +56,18 @@ void main() {
     final settings =
         NotificationSettings.fromJson(_contract('notification_settings'));
     expect(settings.groupName, 'name-value');
-    expect(settings.canAdjust, isTrue);
     expect(settings.devices.single.follows, isTrue);
     expect(settings.kinds.single.sample.body, 'body-value');
+    expect(settings.kinds.single.on, isTrue);
     expect(settings.personal.toJson().keys,
         unorderedEquals((_contract('notification_settings')['personal'] as Map).keys));
 
     final groups = NoticeGroups.fromJson(_contract('notification_groups'));
     expect(groups.groups.single.members, isNotEmpty);
     expect(groups.groups.single.isDefault, isTrue);
+    expect(groups.groups.single.kinds.values, contains(true));
+    expect(groups.groups.single.toJson().keys,
+        everyElement(isIn((_contract('notification_groups')['groups'] as List).single.keys)));
     expect(groups.people.single.username, 'username-value');
   });
 

@@ -8,10 +8,12 @@
 abstract final class SettingsSections {
   static const account = 'account';
 
-  /// Ce qui prévient ce compte, et où.
+  /// Les groupes de l'administration. Ce qu'un compte règle pour lui s'ouvre
+  /// depuis « Mon compte » (`openMyNotifications`).
   static const notifications = 'notifications';
 
-  /// Les groupes de l'administration.
+  /// L'ancienne adresse des groupes, quand ils étaient un onglet
+  /// d'« Utilisateurs ».
   static const notificationGroups = 'notification-groups';
   static const playback = 'playback';
   static const downloads = 'downloads';

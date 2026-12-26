@@ -2230,17 +2230,12 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} j': '{0} d',
   '{0} mois': '{0} mo',
   '{0} ans': '{0} y',
-  'Profil, appareils, synchro Emby, liens de partage':
-      'Profile, devices, Emby sync, share links',
-  'Profil, appareils, synchro Emby': 'Profile, devices, Emby sync',
   'Profil': 'Profile',
   'Langue audio, intros, décodage, qualité':
       'Audio language, intros, decoding, quality',
   'Téléchargements et stockage': 'Downloads and storage',
   'Serveur actif, adresse, vos autres serveurs':
       'Active server, address, your other servers',
-  'Comptes, groupes, invitations, appareils':
-      'Accounts, groups, invitations, devices',
   'Services, sécurité, journaux, message à tous, serveurs liés':
       'Services, security, logs, message to everyone, linked servers',
   'Services': 'Services',
@@ -4145,23 +4140,60 @@ const Map<String, String> kEnglish = <String, String>{
       'A parent adds movies and shows to this profile, even above its age, from the “More” menu of a title page. No other right is needed.',
 
   // — Notifications : page, groupes et cloche partagée
+  '1 compte': '1 account',
+  '1 notification': '1 notification',
+  'Ajouter un compte': 'Add an account',
+  'Aucun compte': 'No accounts',
+  'Autres comptes': 'Other accounts',
+  'Ce que vous recevez': 'What you receive',
+  'Comptes, invitations, appareils': 'Accounts, invitations, devices',
+  'Dans ce groupe': 'In this group',
+  'Dupliquer': 'Duplicate',
+  'Déplier': 'Expand',
+  'En faire le groupe par défaut': 'Make it the default group',
+  'Groupes, notifications de chacun, comptes':
+      'Groups, what each receives, accounts',
+  'La recevoir pour de vrai': 'Receive it for real',
+  'Mes notifications': 'My notifications',
+  'Où et quand vous les recevez. Ces réglages suivent votre compte sur tous vos appareils.':
+      'Where and when you receive them. These settings follow your account on all your devices.',
+  'Pour en sortir un compte, ajoutez-le à un autre groupe.':
+      'To take an account out, add it to another group.',
+  'Profil, notifications, appareils': 'Profile, notifications, devices',
+  'Profil, notifications, appareils, liens de partage':
+      'Profile, notifications, devices, share links',
+  'Rien': 'None',
+  'Régler les groupes': 'Manage groups',
+  'Ses comptes rejoignent le groupe par défaut et reçoivent ses notifications.':
+      'Its accounts join the default group and receive its notifications.',
+  'Seulement pour les comptes qui ont le droit concerné':
+      'Only for accounts with the matching right',
+  'Seulement pour les parents d’un profil enfant':
+      'Only for parents of a child profile',
+  'Tester « {0} »': 'Test “{0}”',
+  'Touchez-la pour voir l’appui long': 'Tap it to see the long press',
+  'Un groupe dit ce que reçoivent ses comptes. Chaque compte est dans un seul groupe.':
+      'A group decides what its accounts receive. Each account is in a single group.',
+  'Vos appareils, le silence la nuit': 'Your devices, quiet hours at night',
+  'Votre groupe : {0}. Un administrateur choisit ses notifications.':
+      'Your group: {0}. An administrator chooses its notifications.',
+  'Votre groupe ne reçoit aucune notification.':
+      'Your group doesn’t receive any notifications.',
+  'groupe par défaut': 'default group',
+  '{0} (copie)': '{0} (copy)',
+  '{0} comptes': '{0} accounts',
+  '{0} notifications': '{0} notifications',
+  '{0}, par défaut': '{0}, default',
+  '{0}, tout': '{0}, all',
   'Cette demande n’attend plus de décision.':
       'This request is no longer waiting for a decision.',
-  'Ce qui vous prévient, où et quand': 'What alerts you, where and when',
   'Langue, affichage, aide': 'Language, display, help',
   'Groupes': 'Groups',
-  'Ce qui vous prévient': 'What alerts you',
   'Au bon moment': 'At the right time',
   'Silence': 'Quiet hours',
   'Vos appareils': 'Your devices',
   'Groupes de notifications': 'Notification groups',
   'Votre groupe : {0}': 'Your group: {0}',
-  'Votre administrateur a choisi ces réglages pour vous':
-      'Your administrator chose these settings for you',
-  'Vous avez changé des réglages pour vous seul':
-      'You changed some settings just for you',
-  'Vous utilisez les réglages du groupe': 'You’re using the group’s settings',
-  'Revenir au groupe': 'Back to the group',
   'Un ordinateur, un navigateur ou un téléviseur les montre dans l’app ouverte et dans la cloche.':
       'A computer, a browser or a TV shows them in the open app and in the bell.',
   'Votre serveur n’envoie pas de notifications aux téléphones.':
@@ -4188,71 +4220,31 @@ const Map<String, String> kEnglish = <String, String>{
   'Une demande garde une seule notification, qui évolue':
       'A request keeps a single notification that updates',
   'Personne': 'Nobody',
-  '1 personne': '1 person',
   '{0} personnes': '{0} people',
   'Par défaut': 'Default',
   'Nom du groupe': 'Group name',
-  'Membres': 'Members',
   'Personne dans ce groupe pour l’instant.': 'Nobody in this group yet.',
   'Dans {0}': 'In {0}',
-  'Mettre ici': 'Move here',
   'Retirer {0} du groupe': 'Remove {0} from the group',
-  'Ses membres rejoignent le groupe par défaut et prennent ses réglages.':
-      'Its members join the default group and take on its settings.',
-  'Règles du groupe': 'Group rules',
   'Groupe par défaut': 'Default group',
   'Les nouveaux comptes y entrent tout seuls':
       'New accounts join it automatically',
   'Choisir': 'Choose',
-  'Chacun peut ajuster': 'Everyone can adjust',
-  'Le groupe donne le départ, la personne garde la main':
-      'The group sets the start, each person stays in control',
-  'Supprimer ce groupe': 'Delete this group',
-  'Téléphone, ordinateur, cloche': 'Phone, computer, bell',
   'Téléphone': 'Phone',
   'Ordinateur': 'Computer',
   'Cloche': 'Bell',
   'Onyx, maintenant': 'Onyx, now',
-  'Avec ces réglages, elle n’est pas gardée dans la cloche.':
-      'With these settings, it isn’t kept in the bell.',
-  'Avec ces réglages, elle n’arrive pas ici.':
-      'With these settings, it doesn’t arrive here.',
-  'Sur iPhone, un appui long ouvre cette carte.':
-      'On iPhone, a long press opens this card.',
-  'Sur Android, la flèche ou un glissement vers le bas ouvre le détail.':
-      'On Android, the arrow or a swipe down opens the details.',
-  'Dans l’app ouverte, sur ordinateur et sur le web. Elle rejoint ensuite la cloche.':
-      'In the open app, on a computer and on the web. It then goes to the bell.',
-  'La même cloche sur tous vos appareils : lue ici, lue partout.':
-      'The same bell on all your devices: read here, read everywhere.',
   'Replier': 'Collapse',
-  'Simuler l’appui long': 'Simulate the long press',
-  'M’envoyer cet exemple': 'Send me this example',
   'Le réglage n’a pas été enregistré.': 'The setting wasn’t saved.',
-  'Ce que vous recevrez': 'What you’ll receive',
   'Exemple envoyé à cet appareil.': 'Example sent to this device.',
   'L’exemple n’est pas parti.': 'The example wasn’t sent.',
-  'Ce que reçoit le groupe': 'What the group receives',
-  'Ce que recevra le groupe': 'What the group will receive',
-  'Essentiel': 'Essential',
-  'Équilibré': 'Balanced',
-  'Seulement ce qui vous attend ou vous bloque':
-      'Only what needs you or holds you up',
-  'Les bonnes nouvelles en plus, sans les étapes':
-      'Good news too, without the steps',
-  'Chaque étape, chaque série, chaque jour':
-      'Every step, every show, every day',
   'Votre serveur est trop ancien pour ces réglages. Ils apparaîtront après sa mise à jour.':
       'Your server is too old for these settings. They will appear once it’s updated.',
   'Impossible de lire les réglages de notifications.':
       'Couldn’t read the notification settings.',
   'L’affichage et la langue de cet appareil. Rien ici ne suit votre compte.':
       'This device’s display and language. Nothing here follows your account.',
-  'Choisissez ce qui vous prévient, et où. Ces réglages suivent votre compte sur tous vos appareils.':
-      'Choose what alerts you, and where. These settings follow your account on all your devices.',
   'Nouveau groupe': 'New group',
-  'Réglez une fois pour plusieurs personnes. Chaque compte appartient à un seul groupe.':
-      'Set it once for several people. Each account belongs to a single group.',
   'De l’envoi jusqu’au bouton Regarder': 'From sending to the Watch button',
   'Les épisodes qui viennent d’arriver': 'Episodes that just arrived',
   'Films et listes': 'Movies and lists',

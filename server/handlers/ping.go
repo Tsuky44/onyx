@@ -166,6 +166,10 @@ const (
 	// cloche du serveur et les groupes de notifications (ADR
 	// 2026-12-25-fytroz-notifications-par-groupes).
 	CapabilityNotificationCenter = "notification_center"
+	// Un groupe de notifications est la liste de ce que ses comptes reçoivent,
+	// sorte par sorte (ADR
+	// 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes).
+	CapabilityNotificationKinds = "notification_kinds"
 	// GET /api/tonight et POST /api/tonight/next existent : un film proposé
 	// chaque soir (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
 	CapabilityTonight = "tonight"
@@ -230,6 +234,7 @@ func pingPayload() pingResponse {
 			CapabilityChildPage,
 			CapabilityTonight,
 			CapabilityNotificationCenter,
+			CapabilityNotificationKinds,
 		},
 	}
 	if config.PushEnabled() {

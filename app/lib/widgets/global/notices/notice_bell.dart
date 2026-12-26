@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -6,8 +7,7 @@ import '../../../l10n/tr.dart';
 import '../../../models/my_request.dart';
 import '../../../models/server_notice.dart';
 import '../../../navigation/notice_opener.dart';
-import '../../../navigation/settings_navigation.dart';
-import '../../../screens/settings/settings_sections.dart';
+import '../../../screens/settings/pages/my_notifications_page.dart';
 import '../../../services/notices/notices.dart';
 import '../../../services/notices/server_bell_feed.dart';
 import '../../../theme/app_colors.dart';
@@ -128,9 +128,7 @@ class _NoticeBellState extends State<NoticeBell>
           feed.onOpen?.call(notice, action: action);
         }
       case NoticePanelSettings():
-        if (mounted) {
-          openSettings(context, section: SettingsSections.notifications);
-        }
+        if (mounted) unawaited(openMyNotifications(context));
       case null:
         break;
     }

@@ -55,20 +55,15 @@ func TestALongNoticeStillFitsThePhone(t *testing.T) {
 	}
 }
 
-func TestThePersonOnlyDepartsFromAGroupThatAllowsIt(t *testing.T) {
+func TestAKindTheGroupNeverHeardOfFollowsTheCatalog(t *testing.T) {
+	ready, _ := Find(RequestReady)
 	idea, _ := Find(TonightIdea)
-	all := All
-	settings := Settings{Group: Group{Level: Essential, CanAdjust: true}, Personal: Personal{Level: &all}}
-	if !settings.Channels(idea).Phone || !settings.Custom() {
-		t.Error("le niveau choisi n'est pas suivi")
+	if empty := (Settings{}); !empty.Receives(ready) || empty.Receives(idea) {
+		t.Error("le point de départ du catalogue n'est pas suivi")
 	}
-	settings.Group.CanAdjust = false
-	if settings.Channels(idea).Phone || settings.Custom() {
-		t.Error("un groupe fermé laisse passer un réglage personnel")
-	}
-	settings = Settings{Group: Group{Level: Essential, CanAdjust: true, Overrides: Overrides{TonightIdea: {Phone: true}}}}
-	if !settings.Channels(idea).Phone {
-		t.Error("l'exception du groupe est perdue")
+	chosen := Settings{Group: Group{Kinds: Choices{RequestReady: false, TonightIdea: true}}}
+	if chosen.Receives(ready) || !chosen.Receives(idea) {
+		t.Error("le choix du groupe est perdu")
 	}
 }
 

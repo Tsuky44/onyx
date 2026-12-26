@@ -1327,6 +1327,34 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   52,
+		name: "notification groups choose kinds",
+		// Un groupe dit, sorte par sorte, ce que ses comptes reçoivent (ADR
+		// 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes). Le niveau et
+		// les exceptions de la 1.3.15 deviennent ces réponses : une sorte était
+		// reçue si elle arrivait sur le téléphone ou l'ordinateur. level, overrides
+		// et can_adjust ne sont plus lus, ici ni dans notification_settings.
+		stmts: []string{
+			`ALTER TABLE notification_groups ADD COLUMN kinds TEXT NOT NULL DEFAULT '{}';`,
+			`WITH catalog(kind, level) AS (VALUES
+					('request_sent', 3), ('request_approved', 2), ('request_declined', 1), ('request_waiting', 3),
+					('request_not_found', 3), ('request_found', 3), ('request_progress', 2), ('request_stalled', 2),
+					('request_failed', 1), ('request_importing', 3), ('request_partial', 2), ('request_ready', 1),
+					('new_episode', 1), ('list_arrival', 1), ('list_changed', 2), ('weekly_additions', 2),
+					('tonight_idea', 3), ('party_invite', 1), ('share_opened', 3), ('retro_ready', 2),
+					('new_login', 1), ('password_changed', 1), ('recovery_codes', 2), ('rights_changed', 2),
+					('server_message', 1), ('child_time_up', 2), ('child_week', 3), ('new_request', 1),
+					('requests_waiting', 2), ('access_request', 1), ('disk_low', 1), ('service_down', 1),
+					('service_up', 2), ('login_attempts', 1), ('files_to_check', 2), ('day_summary', 3)
+				)
+				UPDATE notification_groups SET kinds = (
+					SELECT json_group_object(kind, json(CASE WHEN COALESCE(
+						json_extract(overrides, '$.' || kind || '.phone') OR json_extract(overrides, '$.' || kind || '.desktop'),
+						catalog.level <= notification_groups.level) THEN 'true' ELSE 'false' END))
+					FROM catalog);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

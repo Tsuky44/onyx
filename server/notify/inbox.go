@@ -43,9 +43,18 @@ func scanInbox(row interface{ Scan(...any) error }) (inboxRow, error) {
 	return r, nil
 }
 
-// put écrit la ligne du fil, à la place de la précédente. Une mise à jour
-// silencieuse garde l'état lu et l'annonce en attente.
-func (s Store) put(n Notice, shown, alert, held bool, now time.Time) error {
+// delivery dit comment une ligne s'écrit dans la cloche.
+type delivery struct {
+	// silent garde ce que la ligne avait : visible ou non, lue ou non, en attente
+	// ou non.
+	silent bool
+	shown  bool
+	alert  bool
+	held   bool
+}
+
+// put écrit la ligne du fil, à la place de la précédente.
+func (s Store) put(n Notice, d delivery, now time.Time) error {
 	raw, err := json.Marshal(n)
 	if err != nil {
 		return fmt.Errorf("notify: encode notice: %w", err)
@@ -60,7 +69,7 @@ func (s Store) put(n Notice, shown, alert, held bool, now time.Time) error {
 			held = CASE WHEN ?9 THEN held ELSE excluded.held END,
 			read = CASE WHEN ?9 THEN read ELSE 0 END,
 			updated_at = excluded.updated_at`,
-		n.UserID, n.Thread, n.Kind, string(raw), shown, alert, held, now.Unix(), n.Quiet); err != nil {
+		n.UserID, n.Thread, n.Kind, string(raw), d.shown, d.alert, d.held, now.Unix(), d.silent); err != nil {
 		return fmt.Errorf("notify: write inbox: %w", err)
 	}
 	return nil

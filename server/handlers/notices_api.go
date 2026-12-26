@@ -22,18 +22,17 @@ import (
 
 // Les routes des notifications : la page de réglages, la cloche et les groupes.
 
-// maxNoticeBody : une exception par sorte et les membres d'un groupe.
+// maxNoticeBody : une réponse par sorte et les membres d'un groupe.
 const maxNoticeBody = 64 << 10
 
 // noticeKind est une sorte, telle que la page de réglages la montre.
 type noticeKind struct {
 	Kind     notify.Kind     `json:"kind"`
 	Category notify.Category `json:"category"`
-	Level    notify.Level    `json:"level"`
 	Label    string          `json:"label"`
 	Urgent   bool            `json:"urgent"`
-	// Channels : où elle arrive aujourd'hui.
-	Channels notify.Channels `json:"channels"`
+	// On : elle est dans le groupe du compte.
+	On bool `json:"on"`
 	// Sample est l'exemple de l'aperçu, rédigé comme la vraie.
 	Sample notify.View `json:"sample"`
 }
@@ -50,18 +49,16 @@ type noticeDevice struct {
 }
 
 type noticeGroupRef struct {
-	ID        int          `json:"id"`
-	Name      string       `json:"name"`
-	Level     notify.Level `json:"level"`
-	CanAdjust bool         `json:"can_adjust"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	// CanAdjust est toujours faux. L'app 1.3.15 le lit : sans lui, elle
+	// proposerait à chacun des réglages que le serveur ne garde plus.
+	CanAdjust bool `json:"can_adjust"`
 }
 
 // noticeSettings est la page « Notifications » d'un compte.
 type noticeSettings struct {
-	Group noticeGroupRef `json:"group"`
-	// Custom : la personne s'est écartée de son groupe.
-	Custom   bool            `json:"custom"`
-	Level    notify.Level    `json:"level"`
+	Group    noticeGroupRef  `json:"group"`
 	Personal notify.Personal `json:"personal"`
 	Devices  []noticeDevice  `json:"devices"`
 	Kinds    []noticeKind    `json:"kinds"`
@@ -85,8 +82,8 @@ func describeKinds(entries []notify.Entry, settings notify.Settings, lang string
 		view := sample.ViewIn(lang, settings.Personal.Zone())
 		view.At = now.UTC()
 		out = append(out, noticeKind{
-			Kind: entry.Kind, Category: entry.Category, Level: entry.Level, Label: i18n.T(lang, entry.Label),
-			Urgent: entry.Urgent, Channels: settings.Channels(entry), Sample: view,
+			Kind: entry.Kind, Category: entry.Category, Label: i18n.T(lang, entry.Label),
+			Urgent: entry.Urgent, On: settings.Receives(entry), Sample: view,
 		})
 	}
 	return out
@@ -122,9 +119,8 @@ func loadNoticeSettings(r *http.Request, userID int) (noticeSettings, error) {
 		return noticeSettings{}, err
 	}
 	return noticeSettings{
-		Group: noticeGroupRef{ID: settings.Group.ID, Name: settings.Group.Name, Level: settings.Group.Level,
-			CanAdjust: settings.Group.CanAdjust},
-		Custom: settings.Custom(), Level: settings.Level(), Personal: settings.Personal, Devices: devices,
+		Group:    noticeGroupRef{ID: settings.Group.ID, Name: settings.Group.Name},
+		Personal: settings.Personal, Devices: devices,
 		Kinds: describeKinds(availableKinds(func(e notify.Entry) bool { return e.Concerns(user) }), settings, i18n.FromRequest(r), time.Now()),
 		Push:  config.PushEnabled(),
 	}, nil
@@ -317,7 +313,7 @@ func SaveLiveActivity(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 type noticeGroups struct {
 	Groups []notify.Group      `json:"groups"`
 	People []models.AccountRef `json:"people"`
-	// Kinds : toutes les sortes, Channels étant celles du niveau 2.
+	// Kinds : toutes les sortes, On étant ce que dit un groupe qui n'a rien choisi.
 	Kinds []noticeKind `json:"kinds"`
 }
 
@@ -348,7 +344,7 @@ func writeNoticeGroups(w http.ResponseWriter, r *http.Request) {
 	all := availableKinds(func(notify.Entry) bool { return true })
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(noticeGroups{Groups: groups, People: people,
-		Kinds: describeKinds(all, notify.Settings{Group: notify.Group{Level: notify.Balanced}}, i18n.FromRequest(r), time.Now())})
+		Kinds: describeKinds(all, notify.Settings{}, i18n.FromRequest(r), time.Now())})
 }
 
 // SaveNoticeGroup crée (POST /api/notification-groups) ou modifie

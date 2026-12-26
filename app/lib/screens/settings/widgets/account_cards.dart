@@ -7,8 +7,10 @@ import '../../../models/media_share.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
-import '../pages/shares_page.dart';
+import '../../../theme/app_icons.dart';
 import '../pages/emby_sync_page.dart';
+import '../pages/my_notifications_page.dart';
+import '../pages/shares_page.dart';
 import 'media_thumb.dart';
 import 'settings_ui.dart';
 import 'user_rights.dart';
@@ -24,6 +26,24 @@ Future<void> _openEmby(BuildContext context) => pushSettingsSubpage(context,
 
 Future<void> _openShares(BuildContext context) => pushSettingsSubpage(context,
     title: tr('Liens de partage'), builder: (_) => const SharesPage());
+
+/// L'entrée de « Mes notifications ». Les groupes, eux, sont dans
+/// l'administration.
+class AccountNoticesCard extends StatelessWidget {
+  const AccountNoticesCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+        children: [
+          SettingsTile(
+            icon: AppIcons.bell,
+            title: tr('Mes notifications'),
+            subtitle: tr('Vos appareils, le silence la nuit'),
+            onTap: () => openMyNotifications(context),
+          ),
+        ],
+      );
+}
 
 /// Ce que le compte a le droit de faire sur ce serveur, lu dans ses
 /// permissions : un membre sait à qui demander, sans fouiller l'administration.

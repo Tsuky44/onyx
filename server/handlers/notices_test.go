@@ -76,30 +76,43 @@ func seedMedia(t *testing.T, sql string, args ...any) {
 	}
 }
 
-func TestThePersonLeavesTheirGroupAndComesBackToIt(t *testing.T) {
+// receiveEverything met toutes les sortes dans le groupe par défaut.
+func receiveEverything(t *testing.T) {
+	t.Helper()
+	groups, err := notices.Groups([]int{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := groups[slices.IndexFunc(groups, func(g notify.Group) bool { return g.IsDefault })]
+	for kind := range group.Kinds {
+		group.Kinds[kind] = true
+	}
+	if _, err := notices.SaveGroup(group); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestThePageShowsWhatTheGroupReceives(t *testing.T) {
 	seedPushUser(t, false, true)
 	page := readAnswer[noticeSettings](t, noticeCall(t, as(1, GetNoticeSettings), http.MethodGet, "", nil))
-	if page.Custom || page.Level != notify.Balanced || len(page.Kinds) == 0 {
+	if len(page.Kinds) == 0 {
 		t.Fatalf("au départ : %+v", page)
 	}
 	for _, kind := range page.Kinds {
 		if kind.Category == notify.CategoryAdmin || kind.Category == notify.CategoryRequests {
 			t.Errorf("%s proposée à un compte qui ne la recevra jamais", kind.Kind)
 		}
+		if entry, _ := notify.Find(kind.Kind); kind.On != entry.Default {
+			t.Errorf("%s : %v", kind.Kind, kind.On)
+		}
 		if kind.Sample.Title == "" {
 			t.Errorf("%s : sans exemple", kind.Kind)
 		}
 	}
-	level := notify.Essential
-	page.Personal.Level = &level
+	page.Personal.QuietOn = true
 	page = readAnswer[noticeSettings](t, noticeCall(t, as(1, SaveNoticeSettings), http.MethodPut, "", page.Personal))
-	if !page.Custom || page.Level != notify.Essential {
-		t.Errorf("après le choix : %+v", page)
-	}
-	page.Personal.Level = nil
-	page = readAnswer[noticeSettings](t, noticeCall(t, as(1, SaveNoticeSettings), http.MethodPut, "", page.Personal))
-	if page.Custom || page.Level != notify.Balanced {
-		t.Errorf("revenue au groupe : %+v", page)
+	if !page.Personal.QuietOn {
+		t.Error("le silence n'est pas gardé")
 	}
 }
 
@@ -128,32 +141,34 @@ func TestAPausedPhoneStaysSilentButKeepsItsPlace(t *testing.T) {
 	}
 }
 
-func TestWhatAPhoneHadTurnedOffStaysOffAfterTheUpdate(t *testing.T) {
+func TestAGroupIsTheListOfWhatItsAccountsReceive(t *testing.T) {
 	seedPushUser(t, true, true)
-	subscribePhone(t, "request_update")
+	sent := captureNotices(t)
 	subscribeNewApp(t)
-	settings, err := notices.SettingsOf(1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for kind, want := range map[notify.Kind]bool{notify.NewRequest: false, notify.RequestReady: true, notify.TonightIdea: false} {
-		entry, _ := notify.Find(kind)
-		if got := settings.Channels(entry).Phone; got != want {
-			t.Errorf("%s : %v, attendu %v", kind, got, want)
-		}
-	}
-}
-
-func TestAGroupGivesItsLevelToItsMembers(t *testing.T) {
-	seedPushUser(t, true, true)
 	page := readAnswer[noticeGroups](t, noticeCall(t, as(1, SaveNoticeGroup), http.MethodPost, "",
-		notify.Group{Name: "Discrets", Level: notify.Essential, CanAdjust: false, Members: []int{1}}))
+		notify.Group{Name: "Discrets", Kinds: notify.Choices{notify.PasswordChanged: false, notify.RightsChanged: true}, Members: []int{1}}))
 	if len(page.Groups) != 2 || len(page.People) != 1 {
 		t.Fatalf("groupes : %+v", page)
 	}
-	settings, err := notices.SettingsOf(1)
-	if err != nil || settings.Group.Name != "Discrets" || settings.Level() != notify.Essential {
-		t.Errorf("réglages : %+v, %v", settings, err)
+	post := func(notice notify.Notice) {
+		notice.UserID = 1
+		notices.Post(notice)
+	}
+	// Hors du groupe, elle n'arrive nulle part : ni téléphone, ni cloche.
+	post(notify.Password(false, time.Now()))
+	if len(sent.messages) != 0 || len(bellKinds(t, 1)) != 0 {
+		t.Errorf("%d envois, cloche %v", len(sent.messages), bellKinds(t, 1))
+	}
+	post(notify.Rights())
+	if len(sent.messages) != 1 || len(bellKinds(t, 1)) != 1 {
+		t.Errorf("%d envois, cloche %v", len(sent.messages), bellKinds(t, 1))
+	}
+	// Une sorte dont l'app ne dit rien garde sa réponse.
+	group := page.Groups[1]
+	group.Kinds = notify.Choices{notify.RightsChanged: false}
+	page = readAnswer[noticeGroups](t, noticeCall(t, as(1, SaveNoticeGroup), http.MethodPut, fmt.Sprint(group.ID), group))
+	if kinds := page.Groups[1].Kinds; kinds[notify.PasswordChanged] || kinds[notify.RightsChanged] || !kinds[notify.NewLogin] {
+		t.Errorf("après l'enregistrement : %v", kinds)
 	}
 	for _, group := range page.Groups {
 		recorder := noticeCall(t, as(1, DeleteNoticeGroup), http.MethodDelete, fmt.Sprint(group.ID), nil)
@@ -161,8 +176,31 @@ func TestAGroupGivesItsLevelToItsMembers(t *testing.T) {
 			t.Errorf("suppression de « %s » : HTTP %d, attendu %d", group.Name, recorder.Code, want)
 		}
 	}
-	if settings, _ = notices.SettingsOf(1); !settings.Group.IsDefault {
-		t.Errorf("sans groupe : %+v", settings.Group)
+	if settings, err := notices.SettingsOf(1); err != nil || !settings.Group.IsDefault {
+		t.Errorf("sans groupe : %+v, %v", settings.Group, err)
+	}
+}
+
+// La ligne de la cloche suit la demande même par une étape que le groupe ne
+// reçoit pas, sans la redire ; elle ne naît pas d'une telle étape.
+func TestAStepOutsideTheGroupMovesTheLineWithoutAWord(t *testing.T) {
+	seedPushUser(t, true, true)
+	sent := captureNotices(t)
+	subscribeNewApp(t)
+	film := notify.Title{Name: "Film", MediaType: "movie", TMDBID: 1}
+	step := func(kind notify.Kind) {
+		notice := notify.Request(kind, film, notify.RequestDetail{}, nil, time.Now())
+		notice.UserID = 1
+		notices.Post(notice)
+	}
+	step(notify.RequestSent)
+	if len(sent.messages) != 0 || len(bellKinds(t, 1)) != 0 {
+		t.Fatalf("envoyée : %d envois, cloche %v", len(sent.messages), bellKinds(t, 1))
+	}
+	step(notify.RequestApproved)
+	step(notify.RequestFound)
+	if got := bellKinds(t, 1); len(sent.messages) != 1 || len(got) != 1 || got[0] != notify.RequestFound {
+		t.Errorf("%d envois, cloche %v", len(sent.messages), got)
 	}
 }
 
@@ -170,7 +208,7 @@ func TestAGroupGivesItsLevelToItsMembers(t *testing.T) {
 // suivi.
 func TestARequestIsOneNoticeThatMovesForward(t *testing.T) {
 	seedPushUser(t, false, true)
-	seedMedia(t, `INSERT INTO notification_settings (user_id, level) VALUES (1, 3)`)
+	receiveEverything(t)
 	now := time.Now()
 	lot, transfer := "", "[]"
 	v1Stub(t, map[string]http.HandlerFunc{
@@ -332,6 +370,7 @@ func TestAWeeklyRendezvousHappensOnceOnItsDay(t *testing.T) {
 
 func TestTheScheduledNoticesReadARealDatabase(t *testing.T) {
 	seedPushUser(t, true, true)
+	receiveEverything(t)
 	now := time.Now()
 	seedMedia(t, `INSERT INTO medias (type, title, tmdb_id, file_path, created_at) VALUES ('movie', 'Fight Club', 550, '/f/1.mkv', ?)`, historyStamp(now.Add(-time.Minute)))
 	seedMedia(t, `INSERT INTO medias (type, title, file_path, created_at) VALUES ('movie', 'rip-2', '/f/2.mkv', ?)`, historyStamp(now.Add(-time.Minute)))

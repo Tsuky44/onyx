@@ -214,15 +214,14 @@ func TestAPIContract(t *testing.T) {
 	noticeSample.At = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	describedKind := filled[noticeKind]()
 	describedKind.Kind, describedKind.Category, describedKind.Sample = notify.RequestProgress, notify.CategoryRequests, noticeSample
-	chosenLevel, minutes := notify.All, 60
-	overrides := notify.Overrides{notify.RequestProgress: {Phone: true, Bell: true}}
+	minutes := 60
 	noticePage := filled[noticeSettings]()
 	noticePage.Kinds = []noticeKind{describedKind}
-	noticePage.Personal = notify.Personal{Level: &chosenLevel, Overrides: overrides, QuietOn: true,
+	noticePage.Personal = notify.Personal{QuietOn: true,
 		QuietFrom: "23:00", QuietTo: "08:00", NotDuringFilm: true, GroupByTitle: true, UTCOffset: &minutes}
 	groupsPage := filled[noticeGroups]()
 	groupsPage.Kinds = []noticeKind{describedKind}
-	groupsPage.Groups[0].Overrides, groupsPage.Groups[0].Level = overrides, notify.Balanced
+	groupsPage.Groups[0].Kinds = notify.Choices{notify.RequestProgress: true, notify.RequestFound: false}
 	bell := notify.Bell{Revision: 7, Items: []notify.View{noticeSample}}
 	pushKey := filled[pushKeyResponse]()
 	pushKey.Kinds = []push.Kind{push.KindTonightIdea, push.KindNewRequest, push.KindRequestUpdate}

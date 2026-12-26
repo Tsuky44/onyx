@@ -186,23 +186,21 @@ List<_Setting> _settings(Permissions p) {
     _s(SettingsSections.account, tr('Session'), tr('Supprimer mon compte'),
         'delete effacer'),
 
-    // — Notifications
+    // — Notifications : ce qu'on règle pour soi, puis les groupes
     _s(
-        SettingsSections.notifications,
-        tr('Notifications'),
-        tr('Ce qui vous prévient'),
+        SettingsSections.account,
+        tr('Mes notifications'),
+        tr('Mes notifications'),
         'notifications alertes episodes series demandes idee soir cloche '
-            'push alerts bell'),
-    _s(SettingsSections.notifications, tr('Au bon moment'), tr('Silence'),
+            'telephone recevoir push alerts bell phone'),
+    _s(SettingsSections.account, tr('Mes notifications'), tr('Silence'),
         'nuit deranger heures notifications quiet hours night'),
-    _s(SettingsSections.notifications, tr('Notifications'),
-        tr('Vos appareils'), 'telephone notifications push recevoir phone'),
     if (p.manageUsers)
       _s(
-          SettingsSections.notificationGroups,
-          tr('Groupes'),
+          SettingsSections.notifications,
+          tr('Notifications'),
           tr('Groupes de notifications'),
-          'notifications utilisateurs membres defaut groups members'),
+          'notifications utilisateurs membres comptes defaut groups members'),
 
     // — Mes enfants, écartés plus haut quand le compte n'est pas un parent
     _s(SettingsSections.children, tr('Temps d’écran'), tr('Temps d’écran'),

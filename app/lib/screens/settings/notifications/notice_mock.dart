@@ -22,33 +22,43 @@ class NoticeMock extends StatelessWidget {
     required this.screen,
     required this.notice,
     required this.expanded,
+    this.framed = true,
   });
 
   final NoticeScreen screen;
   final ServerNotice notice;
   final bool expanded;
 
+  /// Faux : sans le fond d'écran, posée telle quelle sur ce qu'il y a dessous.
+  final bool framed;
+
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: ExcludeFocus(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF26343B),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: switch (screen) {
-              NoticeScreen.iphone ||
-              NoticeScreen.android when expanded =>
-                _OpenCard(notice, android: screen == NoticeScreen.android),
-              NoticeScreen.iphone => _IphoneBanner(notice),
-              NoticeScreen.android => _AndroidRow(notice),
-              NoticeScreen.desktop => _DesktopFlight(notice),
-              NoticeScreen.bell => _BellRow(notice),
-            },
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final mock = switch (screen) {
+      NoticeScreen.iphone ||
+      NoticeScreen.android when expanded =>
+        _OpenCard(notice, android: screen == NoticeScreen.android),
+      NoticeScreen.iphone => _IphoneBanner(notice),
+      NoticeScreen.android => _AndroidRow(notice),
+      NoticeScreen.desktop => _DesktopFlight(notice),
+      NoticeScreen.bell => _BellRow(notice),
+    };
+    return IgnorePointer(
+      child: ExcludeFocus(
+        child: !framed
+            ? mock
+            : Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF26343B),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: mock,
+              ),
+      ),
+    );
+  }
 }
 
 /// L'affiche de l'exemple : celle du serveur s'il en donne une, sinon une

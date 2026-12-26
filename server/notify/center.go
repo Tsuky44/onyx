@@ -29,7 +29,7 @@ type Center struct {
 	waiters map[int]chan struct{}
 }
 
-// Post annonce un Notice à son compte, selon ses réglages. Une erreur est
+// Post annonce un Notice à son compte, si son groupe le reçoit. Une erreur est
 // journalisée : ce qui vient d'arriver ne doit pas échouer parce qu'on n'a pas
 // pu le raconter.
 func (c *Center) Post(n Notice) {
@@ -55,10 +55,16 @@ func (c *Center) post(n Notice) error {
 		return err
 	}
 	now := c.Now()
-	channels := settings.Channels(entry)
+	wanted := settings.Receives(entry)
 	later := !entry.Urgent && (settings.Personal.quietAt(now) || (settings.Personal.NotDuringFilm && c.Watching(n.UserID)))
-	held := channels.Phone && later && !n.Quiet
-	if err := c.put(n, channels.Bell, channels.Desktop && !later && !n.Quiet && !n.ShownInApp, held, now); err != nil {
+	if err := c.put(n, delivery{
+		// Une étape que le groupe ne reçoit pas fait avancer la ligne déjà dans
+		// la cloche, sans la redire ni en ouvrir une.
+		silent: n.Quiet || !wanted,
+		shown:  wanted,
+		alert:  wanted && !later && !n.Quiet && !n.ShownInApp,
+		held:   wanted && later && !n.Quiet,
+	}, now); err != nil {
 		return err
 	}
 	c.wake(n.UserID)
@@ -80,7 +86,7 @@ func (c *Center) post(n Notice) error {
 			}
 			continue
 		}
-		if channels.Phone && !later && !device.Paused {
+		if wanted && !later && !device.Paused {
 			c.Send(device, c.message(n, device.Language, settings.Personal))
 		}
 	}
@@ -140,7 +146,11 @@ func (c *Center) ReleaseHeld() error {
 			return fmt.Errorf("notify: release held of user %d: %w", userID, err)
 		}
 		// Lue entre-temps dans la cloche, elle n'est plus une nouvelle.
-		waiting = slices.DeleteFunc(waiting, func(row inboxRow) bool { return row.Read })
+		// Passée à une étape que le groupe ne reçoit pas, non plus.
+		waiting = slices.DeleteFunc(waiting, func(row inboxRow) bool {
+			entry, ok := Find(row.Notice.Kind)
+			return row.Read || !ok || !settings.Receives(entry)
+		})
 		if len(waiting) == 0 || !c.PushEnabled() {
 			continue
 		}

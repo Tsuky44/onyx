@@ -75,19 +75,6 @@ const (
 	CategoryAdmin    Category = "admin"
 )
 
-// Level est la quantité voulue : une sorte arrive sur le téléphone et
-// l'ordinateur dès que le niveau du compte atteint le sien.
-type Level int
-
-const (
-	Essential Level = 1
-	Balanced  Level = 2
-	All       Level = 3
-)
-
-// Valid dit si le niveau existe.
-func (l Level) Valid() bool { return l >= Essential && l <= All }
-
 // audience dit à qui une sorte peut arriver.
 type audience func(models.User) bool
 
@@ -106,9 +93,10 @@ func holding(p models.Permission) audience {
 type Entry struct {
 	Kind     Kind
 	Category Category
-	Level    Level
 	// Label nomme la sorte dans les réglages, en français (i18n.Key).
 	Label string
+	// Default : elle est dans un groupe qui n'a encore rien dit d'elle.
+	Default bool
 	// Urgent passe pendant le silence et pendant un film : la sécurité du compte.
 	Urgent bool
 	// NeedsCompanion : sans service de demandes réglé, rien ne l'annonce.
@@ -121,48 +109,48 @@ type Entry struct {
 func (e Entry) Concerns(u models.User) bool { return e.audience(u) }
 
 var catalog = []Entry{
-	{Kind: RequestSent, Category: CategoryRequests, Level: All, Label: i18n.Key("Demande envoyée"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestApproved, Category: CategoryRequests, Level: Balanced, Label: i18n.Key("Demande acceptée"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestDeclined, Category: CategoryRequests, Level: Essential, Label: i18n.Key("Demande refusée"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestWaiting, Category: CategoryRequests, Level: All, Label: i18n.Key("Titre pas encore sorti"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestNotFound, Category: CategoryRequests, Level: All, Label: i18n.Key("Aucune version trouvée"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestFound, Category: CategoryRequests, Level: All, Label: i18n.Key("Version trouvée"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestProgress, Category: CategoryRequests, Level: Balanced, Label: i18n.Key("Téléchargement en direct"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestStalled, Category: CategoryRequests, Level: Balanced, Label: i18n.Key("Téléchargement bloqué"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestFailed, Category: CategoryRequests, Level: Essential, Label: i18n.Key("Échec d’une demande"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestImporting, Category: CategoryRequests, Level: All, Label: i18n.Key("Rangement dans la bibliothèque"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestPartial, Category: CategoryRequests, Level: Balanced, Label: i18n.Key("Série en partie disponible"), NeedsCompanion: true, audience: requesters},
-	{Kind: RequestReady, Category: CategoryRequests, Level: Essential, Label: i18n.Key("Demande disponible"), NeedsCompanion: true, audience: requesters},
+	{Kind: RequestSent, Category: CategoryRequests, Label: i18n.Key("Demande envoyée"), NeedsCompanion: true, audience: requesters},
+	{Kind: RequestApproved, Category: CategoryRequests, Label: i18n.Key("Demande acceptée"), Default: true, NeedsCompanion: true, audience: requesters},
+	{Kind: RequestDeclined, Category: CategoryRequests, Label: i18n.Key("Demande refusée"), Default: true, NeedsCompanion: true, audience: requesters},
+	{Kind: RequestWaiting, Category: CategoryRequests, Label: i18n.Key("Titre pas encore sorti"), NeedsCompanion: true, audience: requesters},
+	{Kind: RequestNotFound, Category: CategoryRequests, Label: i18n.Key("Aucune version trouvée"), NeedsCompanion: true, audience: requesters},
+	{Kind: RequestFound, Category: CategoryRequests, Label: i18n.Key("Version trouvée"), NeedsCompanion: true, audience: requesters},
+	{Kind: RequestProgress, Category: CategoryRequests, Label: i18n.Key("Téléchargement en direct"), Default: true, NeedsCompanion: true, audience: requesters},
+	{Kind: RequestStalled, Category: CategoryRequests, Label: i18n.Key("Téléchargement bloqué"), Default: true, NeedsCompanion: true, audience: requesters},
+	{Kind: RequestFailed, Category: CategoryRequests, Label: i18n.Key("Échec d’une demande"), Default: true, NeedsCompanion: true, audience: requesters},
+	{Kind: RequestImporting, Category: CategoryRequests, Label: i18n.Key("Rangement dans la bibliothèque"), NeedsCompanion: true, audience: requesters},
+	{Kind: RequestPartial, Category: CategoryRequests, Label: i18n.Key("Série en partie disponible"), Default: true, NeedsCompanion: true, audience: requesters},
+	{Kind: RequestReady, Category: CategoryRequests, Label: i18n.Key("Demande disponible"), Default: true, NeedsCompanion: true, audience: requesters},
 
-	{Kind: NewEpisode, Category: CategorySeries, Level: Essential, Label: i18n.Key("Nouveaux épisodes"), audience: everyone},
+	{Kind: NewEpisode, Category: CategorySeries, Label: i18n.Key("Nouveaux épisodes"), Default: true, audience: everyone},
 
-	{Kind: ListArrival, Category: CategoryLists, Level: Essential, Label: i18n.Key("Titre d’une liste arrivé"), audience: everyone},
-	{Kind: ListChanged, Category: CategoryLists, Level: Balanced, Label: i18n.Key("Liste partagée modifiée"), audience: everyone},
-	{Kind: WeeklyAdditions, Category: CategoryLists, Level: Balanced, Label: i18n.Key("Nouveautés de la semaine"), audience: everyone},
-	{Kind: TonightIdea, Category: CategoryLists, Level: All, Label: i18n.Key("Idées pour ce soir"), audience: everyone},
+	{Kind: ListArrival, Category: CategoryLists, Label: i18n.Key("Titre d’une liste arrivé"), Default: true, audience: everyone},
+	{Kind: ListChanged, Category: CategoryLists, Label: i18n.Key("Liste partagée modifiée"), Default: true, audience: everyone},
+	{Kind: WeeklyAdditions, Category: CategoryLists, Label: i18n.Key("Nouveautés de la semaine"), Default: true, audience: everyone},
+	{Kind: TonightIdea, Category: CategoryLists, Label: i18n.Key("Idées pour ce soir"), audience: everyone},
 
-	{Kind: PartyInvite, Category: CategoryTogether, Level: Essential, Label: i18n.Key("Invitation à une séance"), audience: everyone},
-	{Kind: ShareOpened, Category: CategoryTogether, Level: All, Label: i18n.Key("Lien partagé ouvert"), audience: holding(models.PermShareMedia)},
-	{Kind: RetroReady, Category: CategoryTogether, Level: Balanced, Label: i18n.Key("Rétro de l’année"), audience: everyone},
+	{Kind: PartyInvite, Category: CategoryTogether, Label: i18n.Key("Invitation à une séance"), Default: true, audience: everyone},
+	{Kind: ShareOpened, Category: CategoryTogether, Label: i18n.Key("Lien partagé ouvert"), audience: holding(models.PermShareMedia)},
+	{Kind: RetroReady, Category: CategoryTogether, Label: i18n.Key("Rétro de l’année"), Default: true, audience: everyone},
 
-	{Kind: NewLogin, Category: CategoryAccount, Level: Essential, Label: i18n.Key("Nouvelle connexion"), Urgent: true, audience: grownUp},
-	{Kind: PasswordChanged, Category: CategoryAccount, Level: Essential, Label: i18n.Key("Mot de passe modifié"), Urgent: true, audience: grownUp},
-	{Kind: RecoveryCodes, Category: CategoryAccount, Level: Balanced, Label: i18n.Key("Codes de secours"), audience: grownUp},
-	{Kind: RightsChanged, Category: CategoryAccount, Level: Balanced, Label: i18n.Key("Droits modifiés"), audience: grownUp},
-	{Kind: ServerMessage, Category: CategoryAccount, Level: Essential, Label: i18n.Key("Message du serveur"), audience: everyone},
+	{Kind: NewLogin, Category: CategoryAccount, Label: i18n.Key("Nouvelle connexion"), Default: true, Urgent: true, audience: grownUp},
+	{Kind: PasswordChanged, Category: CategoryAccount, Label: i18n.Key("Mot de passe modifié"), Default: true, Urgent: true, audience: grownUp},
+	{Kind: RecoveryCodes, Category: CategoryAccount, Label: i18n.Key("Codes de secours"), Default: true, audience: grownUp},
+	{Kind: RightsChanged, Category: CategoryAccount, Label: i18n.Key("Droits modifiés"), Default: true, audience: grownUp},
+	{Kind: ServerMessage, Category: CategoryAccount, Label: i18n.Key("Message du serveur"), Default: true, audience: everyone},
 
-	{Kind: ChildTimeUp, Category: CategoryFamily, Level: Balanced, Label: i18n.Key("Temps d’écran terminé"), audience: guardians},
-	{Kind: ChildWeek, Category: CategoryFamily, Level: All, Label: i18n.Key("Bilan de la semaine"), audience: guardians},
+	{Kind: ChildTimeUp, Category: CategoryFamily, Label: i18n.Key("Temps d’écran terminé"), Default: true, audience: guardians},
+	{Kind: ChildWeek, Category: CategoryFamily, Label: i18n.Key("Bilan de la semaine"), audience: guardians},
 
-	{Kind: NewRequest, Category: CategoryAdmin, Level: Essential, Label: i18n.Key("Nouvelle demande"), NeedsCompanion: true, audience: holding(models.PermManageSettings)},
-	{Kind: RequestsWaiting, Category: CategoryAdmin, Level: Balanced, Label: i18n.Key("Demandes oubliées"), NeedsCompanion: true, audience: holding(models.PermManageSettings)},
-	{Kind: AccessRequest, Category: CategoryAdmin, Level: Essential, Label: i18n.Key("Demande d’accès"), audience: holding(models.PermManageUsers)},
-	{Kind: DiskLow, Category: CategoryAdmin, Level: Essential, Label: i18n.Key("Disque presque plein"), audience: holding(models.PermManageSettings)},
-	{Kind: ServiceDown, Category: CategoryAdmin, Level: Essential, Label: i18n.Key("Service en panne"), NeedsCompanion: true, audience: holding(models.PermManageSettings)},
-	{Kind: ServiceUp, Category: CategoryAdmin, Level: Balanced, Label: i18n.Key("Service rétabli"), NeedsCompanion: true, audience: holding(models.PermManageSettings)},
-	{Kind: LoginAttempts, Category: CategoryAdmin, Level: Essential, Label: i18n.Key("Tentatives de connexion"), Urgent: true, audience: holding(models.PermManageUsers)},
-	{Kind: FilesToCheck, Category: CategoryAdmin, Level: Balanced, Label: i18n.Key("Fichiers à vérifier"), audience: holding(models.PermManageLibrary)},
-	{Kind: DaySummary, Category: CategoryAdmin, Level: All, Label: i18n.Key("Résumé du jour"), audience: holding(models.PermManageSettings)},
+	{Kind: NewRequest, Category: CategoryAdmin, Label: i18n.Key("Nouvelle demande"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
+	{Kind: RequestsWaiting, Category: CategoryAdmin, Label: i18n.Key("Demandes oubliées"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
+	{Kind: AccessRequest, Category: CategoryAdmin, Label: i18n.Key("Demande d’accès"), Default: true, audience: holding(models.PermManageUsers)},
+	{Kind: DiskLow, Category: CategoryAdmin, Label: i18n.Key("Disque presque plein"), Default: true, audience: holding(models.PermManageSettings)},
+	{Kind: ServiceDown, Category: CategoryAdmin, Label: i18n.Key("Service en panne"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
+	{Kind: ServiceUp, Category: CategoryAdmin, Label: i18n.Key("Service rétabli"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
+	{Kind: LoginAttempts, Category: CategoryAdmin, Label: i18n.Key("Tentatives de connexion"), Default: true, Urgent: true, audience: holding(models.PermManageUsers)},
+	{Kind: FilesToCheck, Category: CategoryAdmin, Label: i18n.Key("Fichiers à vérifier"), Default: true, audience: holding(models.PermManageLibrary)},
+	{Kind: DaySummary, Category: CategoryAdmin, Label: i18n.Key("Résumé du jour"), audience: holding(models.PermManageSettings)},
 }
 
 // Catalog rend toutes les sortes, dans l'ordre des réglages.

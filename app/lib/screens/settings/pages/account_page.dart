@@ -254,6 +254,7 @@ class _AccountPageState extends State<AccountPage> {
           flex: const [5, 4, 4],
           columns: [
             [
+              const AccountNoticesCard(),
               devicesGroup,
               if (shares) const AccountSharesCard(),
             ],

@@ -4,75 +4,10 @@ import '../../../l10n/tr.dart';
 import '../../../services/new_episodes/new_episode_alerts.dart';
 import '../../../services/notifications/onyx_notifications.dart';
 import '../../../services/push/push_notifications.dart';
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
-import '../../../theme/app_type.dart';
-import '../../../tv/nav/tv_focusable.dart';
 import '../widgets/settings_pick_dialog.dart';
 import '../widgets/settings_ui.dart';
 import 'notice_settings_model.dart';
-
-/// Le groupe du compte, et de quoi y revenir quand on s'en est écarté.
-class NoticeGroupCard extends StatelessWidget {
-  const NoticeGroupCard({super.key, required this.model});
-
-  final AccountNoticeSettings model;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = model.settings!;
-    return SettingsCard(
-      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-      child: Row(
-        children: [
-          const Icon(AppIcons.people,
-              size: 20, color: AppColors.textSecondary),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Votre groupe : {0}',
-                      [noticeGroupName(settings.groupName)]),
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: AppType.body,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  !settings.canAdjust
-                      ? tr('Votre administrateur a choisi ces réglages pour '
-                          'vous')
-                      : settings.custom
-                          ? tr('Vous avez changé des réglages pour vous seul')
-                          : tr('Vous utilisez les réglages du groupe'),
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: AppType.subhead,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (settings.canAdjust && settings.custom) ...[
-            const SizedBox(width: 12),
-            TvFocusable(
-              focusScale: 1,
-              onSelect: model.backToGroup,
-              child: FilledButton.tonal(
-                onPressed: model.backToGroup,
-                child: Text(tr('Revenir au groupe')),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
 
 /// Les téléphones du compte. Un ordinateur ou un navigateur n'y est pas : il
 /// reçoit par l'app ouverte, sans abonnement.

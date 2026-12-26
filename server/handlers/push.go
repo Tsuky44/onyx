@@ -12,7 +12,6 @@ import (
 	"project-player/server/database"
 	"project-player/server/httpx"
 	"project-player/server/i18n"
-	"project-player/server/notify"
 	"project-player/server/push"
 	"project-player/server/safego"
 	"project-player/server/webpush"
@@ -125,7 +124,7 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		return
 	}
 	if body.FollowsAccount {
-		if err := adoptPhoneChoices(subscription, body.UTCOffset); err != nil {
+		if err := adoptPhoneClock(userID, body.UTCOffset); err != nil {
 			log.Printf("SavePushSubscription: %v", err)
 			writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 			return
@@ -156,42 +155,23 @@ func DeletePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// adoptPhoneChoices reprend dans les réglages du compte ce que la personne
-// avait choisi sur ce téléphone, la première fois que son app les suit : une
-// notification qu'elle avait coupée ne doit pas revenir avec la mise à jour.
-func adoptPhoneChoices(s push.Subscription, utcOffset *int) error {
-	settings, err := notices.SettingsOf(s.UserID)
-	if err != nil {
-		return err
-	}
-	personal, changed := settings.Personal, false
-	if utcOffset != nil && (personal.UTCOffset == nil || *personal.UTCOffset != *utcOffset) {
-		personal.UTCOffset, changed = utcOffset, true
-	}
-	before, known, err := push.Of(database.DB, s.Session)
-	if err != nil {
-		return err
-	}
-	if known && !before.FollowsAccount {
-		for legacy, kinds := range map[push.Kind][]notify.Kind{
-			push.KindRequestUpdate: {notify.RequestApproved, notify.RequestDeclined, notify.RequestReady},
-			push.KindTonightIdea:   {notify.TonightIdea},
-			push.KindNewRequest:    {notify.NewRequest},
-		} {
-			for _, kind := range kinds {
-				entry, _ := notify.Find(kind)
-				channels := settings.Channels(entry)
-				if _, chosen := personal.Overrides[kind]; !chosen && channels.Phone != before.Wants(legacy) {
-					channels.Phone = before.Wants(legacy)
-					personal.Overrides[kind], changed = channels, true
-				}
-			}
-		}
-	}
-	if !changed {
+// adoptPhoneClock retient l'heure du téléphone : le silence se règle dans le
+// fuseau de la personne. Ses anciens interrupteurs, eux, ne sont pas repris : le
+// groupe décide des sortes.
+func adoptPhoneClock(userID int, utcOffset *int) error {
+	if utcOffset == nil {
 		return nil
 	}
-	return notices.SavePersonal(s.UserID, personal)
+	settings, err := notices.SettingsOf(userID)
+	if err != nil {
+		return err
+	}
+	personal := settings.Personal
+	if personal.UTCOffset != nil && *personal.UTCOffset == *utcOffset {
+		return nil
+	}
+	personal.UTCOffset = utcOffset
+	return notices.SavePersonal(userID, personal)
 }
 
 func refusePushWhenOff(w http.ResponseWriter) bool {

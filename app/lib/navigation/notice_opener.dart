@@ -17,6 +17,7 @@ import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/request_detail_launch.dart';
 import '../screens/requests/widgets/request_moderation_dialogs.dart';
 import '../screens/retro/retro_screen.dart';
+import '../screens/settings/pages/my_notifications_page.dart';
 import '../screens/settings/settings_sections.dart';
 import '../services/api_client.dart';
 import '../services/notices/notices.dart';
@@ -179,7 +180,7 @@ class NoticeOpener {
       case 'activity':
         openSettings(context, section: SettingsSections.dashboard);
       case 'settings':
-        openSettings(context, section: SettingsSections.notifications);
+        await openMyNotifications(context);
       default:
         // L'accueil, l'idée du soir qui y est, et ce qu'un serveur plus récent
         // nommerait autrement.

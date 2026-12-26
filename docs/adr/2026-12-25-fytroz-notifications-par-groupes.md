@@ -8,6 +8,8 @@
 - **Complète :** [2026-12-24-tsuky-notifications-web-push-et-relais-iphone](2026-12-24-tsuky-notifications-web-push-et-relais-iphone.md)
 - **Contredit en partie :** 2026-12-08-fytroz-notifications-ancrees-et-cloche. La cloche n'est plus
   celle de l'appareil : elle suit le compte. Le design et le geste, eux, ne changent pas.
+- **Contredit en partie par :** [2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes](2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes.md)
+  (point 2 : plus de niveaux ni d'écarts personnels).
 
 ## Contexte
 

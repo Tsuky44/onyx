@@ -2,20 +2,9 @@
   "group": {
     "id": 1,
     "name": "name-value",
-    "level": 2,
     "can_adjust": true
   },
-  "custom": true,
-  "level": 3,
   "personal": {
-    "level": 3,
-    "overrides": {
-      "request_progress": {
-        "phone": true,
-        "desktop": false,
-        "bell": true
-      }
-    },
     "quiet_on": true,
     "quiet_from": "23:00",
     "quiet_to": "08:00",
@@ -25,7 +14,7 @@
   },
   "devices": [
     {
-      "id": 6,
+      "id": 3,
       "name": "name-value",
       "client": "client-value",
       "enabled": true,
@@ -37,14 +26,9 @@
     {
       "kind": "request_progress",
       "category": "requests",
-      "level": 1,
       "label": "label-value",
       "urgent": true,
-      "channels": {
-        "phone": true,
-        "desktop": true,
-        "bell": true
-      },
+      "on": true,
       "sample": {
         "id": 1,
         "kind": "request_progress",

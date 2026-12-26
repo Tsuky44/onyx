@@ -3,20 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/notification_settings.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
 import '../../../tv/nav/tv_focusable.dart';
 import '../../../utils/app_platform.dart';
 import '../widgets/settings_segmented.dart';
+import 'notice_group_parts.dart';
 import 'notice_mock.dart';
-import 'notice_settings_model.dart';
+import 'notice_trial.dart';
 
-/// L'aperçu d'une sorte : ce que la personne recevra, appareil par appareil,
-/// avec les réglages du moment.
+/// L'aperçu d'une sorte, appareil par appareil, avec l'exemple du serveur.
 class NoticePreview extends StatefulWidget {
-  const NoticePreview({super.key, required this.model, required this.kind});
+  const NoticePreview({super.key, required this.kind});
 
-  final NoticeKindsModel model;
   final NoticeKind kind;
 
   @override
@@ -32,62 +32,20 @@ class _NoticePreviewState extends State<NoticePreview> {
   bool get _onPhone =>
       _screen == NoticeScreen.iphone || _screen == NoticeScreen.android;
 
-  bool get _arrives {
-    final channels = widget.model.channelsOf(widget.kind);
-    return switch (_screen) {
-      NoticeScreen.iphone || NoticeScreen.android => channels.phone,
-      NoticeScreen.desktop => channels.desktop,
-      NoticeScreen.bell => channels.bell,
-    };
-  }
-
-  String get _explanation {
-    if (!_arrives) {
-      return switch (_screen) {
-        NoticeScreen.bell =>
-          tr('Avec ces réglages, elle n’est pas gardée dans la cloche.'),
-        _ => tr('Avec ces réglages, elle n’arrive pas ici.'),
-      };
-    }
-    return switch (_screen) {
-      NoticeScreen.iphone =>
-        tr('Sur iPhone, un appui long ouvre cette carte.'),
-      NoticeScreen.android =>
-        tr('Sur Android, la flèche ou un glissement vers le bas ouvre le '
-            'détail.'),
-      NoticeScreen.desktop =>
-        tr('Dans l’app ouverte, sur ordinateur et sur le web. Elle rejoint '
-            'ensuite la cloche.'),
-      NoticeScreen.bell =>
-        tr('La même cloche sur tous vos appareils : lue ici, lue partout.'),
-    };
-  }
+  void _toggle() => setState(() => _expanded = !_expanded);
+  void _test() => testNotice(context, widget.kind);
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
+  Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(tr('Aperçu'), style: noticeHint),
           Text(
             widget.kind.label,
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: AppType.headline,
               fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            widget.model.previewCaption,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: AppType.subhead,
             ),
           ),
           const SizedBox(height: 14),
@@ -108,57 +66,54 @@ class _NoticePreviewState extends State<NoticePreview> {
             ),
           ),
           const SizedBox(height: 14),
-          AnimatedOpacity(
-            duration: AppMotion.fade(context),
-            opacity: _arrives ? 1 : 0.35,
-            child: AnimatedSize(
-              duration: AppMotion.move(context, AppMotion.emphasis),
-              curve: AppMotion.curve,
-              alignment: Alignment.topCenter,
-              child: NoticeMock(
-                screen: _screen,
-                notice: widget.kind.sample,
-                expanded: _expanded,
-              ),
+          AnimatedSize(
+            duration: AppMotion.move(context, AppMotion.emphasis),
+            curve: AppMotion.curve,
+            alignment: Alignment.topCenter,
+            child: NoticeMock(
+              screen: _screen,
+              notice: widget.kind.sample,
+              expanded: _expanded,
             ),
           ),
           const SizedBox(height: 14),
-          if (_onPhone) ...[
-            TvFocusable(
-              focusScale: 1,
-              onSelect: _toggle,
-              child: FilledButton(
-                onPressed: _toggle,
-                child: Text(
-                    _expanded ? tr('Replier') : tr('Simuler l’appui long')),
+          Row(
+            children: [
+              // Un appui long n'existe que sur un téléphone.
+              if (_onPhone) ...[
+                Expanded(
+                  child: TvFocusable(
+                    focusScale: 1,
+                    onSelect: _toggle,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _toggle,
+                        style: noticeSoftButton,
+                        child:
+                            Text(_expanded ? tr('Replier') : tr('Déplier')),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: TvFocusable(
+                  focusScale: 1,
+                  onSelect: _test,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _test,
+                      icon: const Icon(AppIcons.bell, size: 18),
+                      label: Text(tr('Tester')),
+                    ),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (widget.model.canSendSample) ...[
-            TvFocusable(
-              focusScale: 1,
-              onSelect: _send,
-              child: OutlinedButton(
-                onPressed: _send,
-                child: Text(tr('M’envoyer cet exemple')),
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          Text(
-            _explanation,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: AppType.subhead,
-              height: 1.45,
-            ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-
-  void _toggle() => setState(() => _expanded = !_expanded);
-  void _send() => widget.model.sendSample(widget.kind);
+      );
 }

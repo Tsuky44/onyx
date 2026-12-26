@@ -11,6 +11,9 @@ mixin _NotificationCenterEndpoints {
   Future<bool> supportsNotificationCenter() =>
       _serverSupports(ServerCapabilities.notificationCenter);
 
+  Future<bool> supportsNotificationKinds() =>
+      _serverSupports(ServerCapabilities.notificationKinds);
+
   /// La cloche du compte. Avec [after], attend jusqu'à 25 secondes qu'elle
   /// change.
   Future<ServerBell> getServerBell({int? after, CancelToken? cancelToken}) async {

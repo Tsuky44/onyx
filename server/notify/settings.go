@@ -9,48 +9,58 @@ import (
 	"time"
 )
 
-// Channels dit où une sorte arrive.
-type Channels struct {
-	Phone   bool `json:"phone"`
-	Desktop bool `json:"desktop"`
-	Bell    bool `json:"bell"`
-}
-
-// Overrides sont les sortes réglées une à une, à l'écart du niveau.
-type Overrides map[Kind]Channels
+// Choices dit, sorte par sorte, ce qui est dans un groupe. Une sorte absente (le
+// serveur l'a apprise depuis) suit [Entry.Default].
+type Choices map[Kind]bool
 
 // known retire les sortes que ce serveur ne connaît pas.
-func (o Overrides) known() Overrides {
-	out := Overrides{}
-	for kind, channels := range o {
+func (c Choices) known() Choices {
+	out := Choices{}
+	for kind, on := range c {
 		if _, ok := Find(kind); ok {
-			out[kind] = channels
+			out[kind] = on
 		}
 	}
 	return out
 }
 
-// Group est un groupe de notifications : les réglages de départ de ses membres.
+// has dit si la sorte est choisie.
+func (c Choices) has(entry Entry) bool {
+	if on, chosen := c[entry.Kind]; chosen {
+		return on
+	}
+	return entry.Default
+}
+
+// complete donne une réponse pour chaque sorte du catalogue.
+func (c Choices) complete() Choices {
+	out := Choices{}
+	for _, entry := range catalog {
+		out[entry.Kind] = c.has(entry)
+	}
+	return out
+}
+
+// Group est un groupe de notifications : ses comptes reçoivent les sortes qui
+// sont dedans, partout, et aucune autre (ADR
+// 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes).
 type Group struct {
 	ID int `json:"id"`
 	// Name est vide pour le groupe créé avec le serveur, que l'app nomme dans
 	// sa langue tant que personne ne l'a renommé.
-	Name      string    `json:"name"`
-	Level     Level     `json:"level"`
-	Overrides Overrides `json:"overrides"`
-	// CanAdjust : le groupe donne le départ, la personne garde la main.
-	CanAdjust bool `json:"can_adjust"`
+	Name string `json:"name"`
+	// Kinds est complet en lecture. En écriture, une sorte absente ne change
+	// pas : l'app ne montre pas celles que ce serveur ne peut pas annoncer.
+	Kinds Choices `json:"kinds"`
 	// IsDefault : les nouveaux comptes y entrent.
 	IsDefault bool  `json:"is_default"`
 	Members   []int `json:"members"`
 }
 
-// Personal est ce que la personne a réglé pour elle-même.
+// Personal est ce que la personne règle pour elle-même : le moment, jamais les
+// sortes, que son groupe décide.
 type Personal struct {
-	// Level est nil tant qu'elle suit celui du groupe.
-	Level     *Level    `json:"level"`
-	Overrides Overrides `json:"overrides"`
-	QuietOn   bool      `json:"quiet_on"`
+	QuietOn bool `json:"quiet_on"`
 	// QuietFrom et QuietTo : « 23:00 », dans le fuseau de la personne.
 	QuietFrom string `json:"quiet_from"`
 	QuietTo   string `json:"quiet_to"`
@@ -64,16 +74,13 @@ type Personal struct {
 }
 
 func newPersonal() Personal {
-	return Personal{Overrides: Overrides{}, QuietFrom: "23:00", QuietTo: "08:00", NotDuringFilm: true, GroupByTitle: true}
+	return Personal{QuietFrom: "23:00", QuietTo: "08:00", NotDuringFilm: true, GroupByTitle: true}
 }
 
 // ErrInvalid : des réglages que l'app n'aurait pas dû envoyer.
 var ErrInvalid = errors.New("notify: invalid settings")
 
 func (p Personal) validate() error {
-	if p.Level != nil && !p.Level.Valid() {
-		return ErrInvalid
-	}
 	if p.UTCOffset != nil && (*p.UTCOffset < -14*60 || *p.UTCOffset > 14*60) {
 		return ErrInvalid
 	}
@@ -123,38 +130,9 @@ type Settings struct {
 	Personal Personal
 }
 
-// Level est la quantité retenue.
-func (s Settings) Level() Level {
-	if s.Group.CanAdjust && s.Personal.Level != nil {
-		return *s.Personal.Level
-	}
-	return s.Group.Level
-}
-
-// Custom dit si la personne s'est écartée de son groupe.
-func (s Settings) Custom() bool {
-	return s.Group.CanAdjust && (s.Personal.Level != nil || len(s.Personal.Overrides) > 0)
-}
-
-// Channels dit où cette sorte arrive : le niveau, puis les exceptions du
-// groupe, puis celles de la personne. Un niveau choisi par la personne remplace
-// tout le groupe, exceptions comprises.
-func (s Settings) Channels(entry Entry) Channels {
-	on := entry.Level <= s.Level()
-	out := Channels{Phone: on, Desktop: on, Bell: true}
-	own := s.Group.CanAdjust
-	if !own || s.Personal.Level == nil {
-		if channels, ok := s.Group.Overrides[entry.Kind]; ok {
-			out = channels
-		}
-	}
-	if own {
-		if channels, ok := s.Personal.Overrides[entry.Kind]; ok {
-			out = channels
-		}
-	}
-	return out
-}
+// Receives dit si cette sorte arrive au compte : elle est dans son groupe, ou elle
+// n'y est pas.
+func (s Settings) Receives(entry Entry) bool { return s.Group.Kinds.has(entry) }
 
 // Store lit et écrit les réglages, les groupes et la cloche.
 type Store struct {
@@ -167,23 +145,23 @@ var ErrNotFound = errors.New("notify: not found")
 // ErrDefaultGroup : le groupe par défaut ne se supprime pas.
 var ErrDefaultGroup = errors.New("notify: default group")
 
-const groupColumns = `g.id, g.name, g.level, g.overrides, g.can_adjust, g.is_default`
+const groupColumns = `g.id, g.name, g.kinds, g.is_default`
 
 func scanGroup(row interface{ Scan(...any) error }) (Group, error) {
 	var g Group
 	var raw string
-	if err := row.Scan(&g.ID, &g.Name, &g.Level, &raw, &g.CanAdjust, &g.IsDefault); err != nil {
+	if err := row.Scan(&g.ID, &g.Name, &raw, &g.IsDefault); err != nil {
 		return Group{}, err
 	}
-	overrides, err := decodeOverrides(raw)
-	g.Overrides, g.Members = overrides, []int{}
+	choices, err := decodeChoices(raw)
+	g.Kinds, g.Members = choices.complete(), []int{}
 	return g, err
 }
 
-func decodeOverrides(raw string) (Overrides, error) {
-	out := Overrides{}
+func decodeChoices(raw string) (Choices, error) {
+	out := Choices{}
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		return nil, fmt.Errorf("notify: decode overrides: %w", err)
+		return nil, fmt.Errorf("notify: decode group kinds: %w", err)
 	}
 	return out.known(), nil
 }
@@ -199,11 +177,10 @@ func (s Store) SettingsOf(userID int) (Settings, error) {
 		return out, fmt.Errorf("notify: group of user %d: %w", userID, err)
 	}
 	out.Group = group
-	var level, offset sql.NullInt64
-	var raw string
+	var offset sql.NullInt64
 	p := &out.Personal
-	err = s.DB().QueryRow(`SELECT level, overrides, quiet_on, quiet_from, quiet_to, not_during_film, group_by_title, utc_offset
-		FROM notification_settings WHERE user_id = ?`, userID).Scan(&level, &raw, &p.QuietOn, &p.QuietFrom, &p.QuietTo,
+	err = s.DB().QueryRow(`SELECT quiet_on, quiet_from, quiet_to, not_during_film, group_by_title, utc_offset
+		FROM notification_settings WHERE user_id = ?`, userID).Scan(&p.QuietOn, &p.QuietFrom, &p.QuietTo,
 		&p.NotDuringFilm, &p.GroupByTitle, &offset)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, nil
@@ -211,16 +188,11 @@ func (s Store) SettingsOf(userID int) (Settings, error) {
 	if err != nil {
 		return out, fmt.Errorf("notify: settings of user %d: %w", userID, err)
 	}
-	if level.Valid {
-		chosen := Level(level.Int64)
-		p.Level = &chosen
-	}
 	if offset.Valid {
 		minutes := int(offset.Int64)
 		p.UTCOffset = &minutes
 	}
-	p.Overrides, err = decodeOverrides(raw)
-	return out, err
+	return out, nil
 }
 
 // SavePersonal enregistre les réglages d'un compte.
@@ -228,18 +200,14 @@ func (s Store) SavePersonal(userID int, p Personal) error {
 	if err := p.validate(); err != nil {
 		return err
 	}
-	raw, err := json.Marshal(p.Overrides.known())
-	if err != nil {
-		return fmt.Errorf("notify: encode overrides: %w", err)
-	}
 	if _, err := s.DB().Exec(`INSERT INTO notification_settings
-			(user_id, level, overrides, quiet_on, quiet_from, quiet_to, not_during_film, group_by_title, utc_offset)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (user_id) DO UPDATE SET level = excluded.level, overrides = excluded.overrides,
+			(user_id, quiet_on, quiet_from, quiet_to, not_during_film, group_by_title, utc_offset)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (user_id) DO UPDATE SET
 			quiet_on = excluded.quiet_on, quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to,
 			not_during_film = excluded.not_during_film, group_by_title = excluded.group_by_title,
 			utc_offset = excluded.utc_offset`,
-		userID, p.Level, string(raw), p.QuietOn, p.QuietFrom, p.QuietTo, p.NotDuringFilm, p.GroupByTitle, p.UTCOffset); err != nil {
+		userID, p.QuietOn, p.QuietFrom, p.QuietTo, p.NotDuringFilm, p.GroupByTitle, p.UTCOffset); err != nil {
 		return fmt.Errorf("notify: save settings of user %d: %w", userID, err)
 	}
 	return nil
@@ -307,12 +275,12 @@ const maxGroupName = 40
 // le numéro du groupe.
 func (s Store) SaveGroup(g Group) (int, error) {
 	g.Name = strings.TrimSpace(g.Name)
-	if !g.Level.Valid() || len([]rune(g.Name)) > maxGroupName {
+	if len([]rune(g.Name)) > maxGroupName {
 		return 0, ErrInvalid
 	}
-	raw, err := json.Marshal(g.Overrides.known())
+	raw, err := json.Marshal(g.Kinds.known())
 	if err != nil {
-		return 0, fmt.Errorf("notify: encode overrides: %w", err)
+		return 0, fmt.Errorf("notify: encode group kinds: %w", err)
 	}
 	tx, err := s.DB().Begin()
 	if err != nil {
@@ -329,8 +297,8 @@ func (s Store) SaveGroup(g Group) (int, error) {
 		return 0, ErrInvalid
 	}
 	if g.ID == 0 {
-		result, err := tx.Exec(`INSERT INTO notification_groups (name, level, overrides, can_adjust, is_default)
-			VALUES (?, ?, ?, ?, 0)`, g.Name, g.Level, string(raw), g.CanAdjust)
+		result, err := tx.Exec(`INSERT INTO notification_groups (name, kinds, is_default) VALUES (?, ?, 0)`,
+			g.Name, string(raw))
 		if err != nil {
 			return 0, fmt.Errorf("notify: create group: %w", err)
 		}
@@ -340,8 +308,8 @@ func (s Store) SaveGroup(g Group) (int, error) {
 		}
 		g.ID = int(id)
 	} else {
-		result, err := tx.Exec(`UPDATE notification_groups SET name = ?, level = ?, overrides = ?, can_adjust = ? WHERE id = ?`,
-			g.Name, g.Level, string(raw), g.CanAdjust, g.ID)
+		result, err := tx.Exec(`UPDATE notification_groups SET name = ?, kinds = json_patch(kinds, ?) WHERE id = ?`,
+			g.Name, string(raw), g.ID)
 		if err != nil {
 			return 0, fmt.Errorf("notify: update group %d: %w", g.ID, err)
 		}

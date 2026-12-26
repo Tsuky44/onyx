@@ -12,7 +12,6 @@ import 'pages/device_page.dart';
 import 'pages/library_page.dart';
 import 'pages/my_stats_page.dart';
 import 'pages/notification_groups_page.dart';
-import 'pages/notifications_page.dart';
 import 'pages/playback_page.dart';
 import 'pages/server_page.dart';
 import 'pages/servers_page.dart';
@@ -106,30 +105,14 @@ List<SettingsCategory> settingsCategoriesFor(
       label: tr('Mon compte'),
       icon: Icons.person_rounded,
       hint: shares
-          ? tr('Profil, appareils, synchro Emby, liens de partage')
-          : tr('Profil, appareils, synchro Emby'),
+          ? tr('Profil, notifications, appareils, liens de partage')
+          : tr('Profil, notifications, appareils'),
       admin: false,
       sections: [
         SettingsSection(
           id: SettingsSections.account,
           label: tr('Mon compte'),
           builder: (_) => const AccountPage(),
-        ),
-      ],
-    ),
-    // Ce qui prévient le compte, où qu'il soit ouvert : réglé une fois pour
-    // tous ses appareils (ADR 2026-12-25-fytroz-notifications-par-groupes).
-    SettingsCategory(
-      id: SettingsSections.notifications,
-      label: tr('Notifications'),
-      icon: Icons.notifications_rounded,
-      hint: tr('Ce qui vous prévient, où et quand'),
-      admin: false,
-      sections: [
-        SettingsSection(
-          id: SettingsSections.notifications,
-          label: tr('Notifications'),
-          builder: (_) => const NotificationsPage(),
         ),
       ],
     ),
@@ -257,7 +240,7 @@ List<SettingsCategory> settingsCategoriesFor(
       id: SettingsSections.users,
       label: tr('Utilisateurs'),
       icon: Icons.group_rounded,
-      hint: tr('Comptes, groupes, invitations, appareils'),
+      hint: tr('Comptes, invitations, appareils'),
       admin: true,
       layout: SettingsSectionsLayout.tabbed,
       sections: [
@@ -267,19 +250,32 @@ List<SettingsCategory> settingsCategoriesFor(
             label: tr('Comptes'),
             builder: (_) => const UsersPage(),
           ),
-        // Un groupe est fait de comptes : un onglet d'ici plutôt qu'une
-        // onzième entrée (ADR-0071).
-        if (p.manageUsers)
-          SettingsSection(
-            id: SettingsSections.notificationGroups,
-            label: tr('Groupes'),
-            builder: (_) => const NotificationGroupsPage(),
-          ),
         if (p.manageUsers)
           SettingsSection(
             id: SettingsSections.devices,
             label: tr('Appareils'),
             builder: (_) => const AdminDevicesPage(),
+          ),
+      ],
+    ),
+    // Qui reçoit quoi, groupe par groupe (ADR
+    // 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes).
+    SettingsCategory(
+      id: SettingsSections.notifications,
+      label: tr('Notifications'),
+      icon: Icons.notifications_rounded,
+      hint: tr('Groupes, notifications de chacun, comptes'),
+      admin: true,
+      anchors: {
+        if (p.manageUsers)
+          SettingsSections.notificationGroups: tr('Groupes de notifications'),
+      },
+      sections: [
+        if (p.manageUsers)
+          SettingsSection(
+            id: SettingsSections.notifications,
+            label: tr('Notifications'),
+            builder: (_) => const NotificationGroupsPage(),
           ),
       ],
     ),

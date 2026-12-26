@@ -251,15 +251,17 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     chiffré est décrit par `contract/push_message.json`.
   * **Configuration :** `PUSH_NOTIFICATIONS` (`on` par défaut). `off` retire la capacité, et les routes
     `GET` et `PUT` répondent `501`.
-* Notifications du compte (`RequireAuth`, capacité `notification_center`, ADR
-  2026-12-25-fytroz-notifications-par-groupes). Les formes sont dans `contract/notification_*.json`.
+* Notifications du compte (`RequireAuth`, capacités `notification_center` et `notification_kinds`, ADR
+  2026-12-25-fytroz-notifications-par-groupes et
+  2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes). Les formes sont dans `contract/notification_*.json`.
   * `GET /api/me/notifications[?after=<revision>]` — la cloche du compte, sur 14 jours. Avec `after`, attend
     jusqu'à 25 secondes qu'elle change. `POST /api/me/notifications/read` — `{ "ids": [...] }`, vide pour tout.
-  * `GET`/`PUT /api/me/notifications/settings` — le groupe du compte, ce qu'il a changé pour lui, ses
-    appareils et chaque sorte avec son exemple. `PUT …/devices/:id` coupe un appareil, `POST …/sample` envoie
+  * `GET`/`PUT /api/me/notifications/settings` — le groupe du compte, son silence et ses autres
+    moments, ses appareils, et chaque sorte avec son exemple et `on` si son groupe la reçoit. `PUT …/devices/:id` coupe un appareil, `POST …/sample` envoie
     un essai.
   * `GET`/`POST /api/notification-groups`, `PUT`/`DELETE /api/notification-groups/:id` (`manage_users`) — les
-    groupes et leurs membres.
+    groupes, leurs membres et `kinds`, la réponse de chaque sorte (`{"request_ready": true, …}`). Une sorte
+    absente d'un `PUT` garde sa réponse.
   * `PUT /api/me/push/live` — l'adresse d'une activité en direct de l'iPhone.
 * `GET /api/tonight` (`RequireAuth`, capacité `tonight`, ADR 2026-12-25-fytroz-une-idee-pour-ce-soir) — les
   idées du soir du compte, trois au plus, films et séries :
