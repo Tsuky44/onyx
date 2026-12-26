@@ -85,19 +85,33 @@ extension _PlayerRemote on _PlayerScreenState {
     _showControlsTransient();
   }
 
+  RemoteSeek _createRemoteSeek() => RemoteSeek(onCommit: (target) {
+        if (!mounted || _isDisposing) return;
+        _seekTo(target);
+        _safeSetState(() {});
+      });
+
+  KeySeek _createKeySeek() => KeySeek(onSeek: (target) {
+        if (!mounted || _isDisposing || _isLeaving) return;
+        unawaited(_seekTo(target));
+      })
+        ..addListener(_rebuild);
+
   /// One step of a remote seek: left or right, pressed or held.
   void _remoteSeekStep(int direction) {
     // A swipe on the Apple TV touchpad already moves the scrubber with the
     // finger ([_handleTouchpadMove]); the arrow the engine derives from that
     // same swipe would count it twice.
     if (!TvTouchpad.isSwiping) {
+      final from = _displayedPosition.inSeconds;
       _remoteSeek.step(
         direction,
-        fromSeconds: _playerController.position.inSeconds,
+        fromSeconds: from,
         durationSeconds: _playerController.duration.inSeconds,
       );
+      _keySeek.moved(from: from, to: _remoteSeek.target ?? from);
     }
-    _showControlsTransient();
+    _showControlsTransient(timelineOnly: true);
   }
 
   /// Le doigt glisse sur le trackpad de l'Apple TV : là où gauche et droite
@@ -112,23 +126,28 @@ extension _PlayerRemote on _PlayerScreenState {
         !_remoteBrowsingControls || _progressFocusNode.hasPrimaryFocus;
     if (!seeks) return false;
     _remoteEntry = _RemoteEntry.scrubber;
+    final from = _displayedPosition.inSeconds;
+    // Le doigt ne compte pas des appuis : il n'a que la vignette.
+    _keySeek.clear();
     _remoteSeek.scrub(
       move.dx,
       speed: move.speed,
-      fromSeconds: _playerController.position.inSeconds,
+      fromSeconds: from,
       durationSeconds: _playerController.duration.inSeconds,
     );
-    _showControlsTransient();
+    _showControlsTransient(timelineOnly: true);
     return true;
   }
 
   /// The position the chrome shows: a remote seek's target while one is
-  /// pending, the player's own otherwise.
+  /// pending, then the arrow keys' until the engine has reached it, the
+  /// player's own otherwise.
   Duration get _displayedPosition {
     final target = _remoteSeek.target;
-    return target != null
-        ? Duration(seconds: target)
-        : _playerController.position;
+    if (target != null) return Duration(seconds: target);
+    final position = _playerController.position;
+    final shown = _keySeek.resolve(position.inSeconds);
+    return shown == position.inSeconds ? position : Duration(seconds: shown);
   }
 
   /// The invariant that makes the remote legible: on a television, chrome on
@@ -215,6 +234,7 @@ extension _PlayerRemote on _PlayerScreenState {
       chromeVisible: _showControls,
       skipIntroShown: _episodeNav?.showSkipIntro ?? false,
       pauseInfoShown: pauseInfoShown,
+      timelineOnly: _keySeek.timelineOnly,
     );
     switch (action) {
       case PlayerKeyIgnored():
@@ -233,7 +253,7 @@ extension _PlayerRemote on _PlayerScreenState {
         _remoteEntry = _RemoteEntry.scrubber;
         _remoteSeekStep(direction);
       case PlayerKeySeek(:final seconds):
-        _seekRelative(seconds);
+        _seekByKey(seconds);
       case PlayerKeyVolume(:final delta):
         _adjustVolume(delta);
       case PlayerKeyBack():
@@ -319,9 +339,9 @@ extension _PlayerRemote on _PlayerScreenState {
       case PlayerShortcut.playPause:
         _togglePlayPause();
       case PlayerShortcut.seekBack:
-        _seekRelative(-10);
+        _seekByKey(-10);
       case PlayerShortcut.seekForward:
-        _seekRelative(10);
+        _seekByKey(10);
       case PlayerShortcut.toggleFullscreen:
         if (AppPlatform.isDesktop || AppPlatform.isWeb) {
           unawaited(_toggleFullscreen());

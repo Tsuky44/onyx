@@ -48,7 +48,7 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
       children: [
         LayoutId(
           id: _OnyxChromeLayout.top,
-          child: _fadeWithChrome(_buildHandheldTop(m)),
+          child: _fadeWithDetails(_buildHandheldTop(m)),
         ),
         if (hasBrightness)
           LayoutId(
@@ -107,7 +107,7 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
           // cette zone, et des boutons devinés derrière un flou ne sont ni
           // lisibles ni touchables.
           child: PlayerChromeFade(
-            visible: visible && openMenu == null,
+            visible: visible && !timelineOnly && openMenu == null,
             child: _buildHandheldTransport(m),
           ),
         ),
@@ -262,8 +262,12 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
   Widget _buildHandheldBottom(OnyxChromeMetrics m, double width) {
     // Transparent aux touchers, comme le titre des autres arrangements : un
     // toucher sur le titre range le chrome comme partout ailleurs sur l'image.
-    final title = IgnorePointer(child: _buildIdentityLine(m));
-    final actions = _buildEssentialActions(m, tabsButton: true);
+    final title = _detailsAroundTimeline(
+      IgnorePointer(child: _buildIdentityLine(m)),
+    );
+    final actions = _detailsAroundTimeline(
+      _buildEssentialActions(m, tabsButton: true),
+    );
     return OnyxScrim(
       gradient: OnyxChromeTheme.bottomScrim,
       child: Padding(
@@ -327,6 +331,7 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
                 onSeek: onSeekFraction,
                 onScrubbingChanged: onScrubbingChanged,
                 previews: previews,
+                seekDelta: seekDelta,
                 marker: true,
                 rowHeight: m.hitSize,
               ),

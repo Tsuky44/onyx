@@ -69,6 +69,11 @@ class OnyxProgressBar extends StatefulWidget {
   /// the remote has no pointer to follow.
   final bool previewAtProgress;
 
+  /// Le cumul des appuis aux flèches, en secondes : la bulle se pose sur la
+  /// position et le dit (« +30 s »), sans pointeur ni focus. Nul hors d'une
+  /// suite d'appuis.
+  final int? seekDelta;
+
   const OnyxProgressBar({
     super.key,
     required this.progress,
@@ -85,6 +90,7 @@ class OnyxProgressBar extends StatefulWidget {
     this.focusNode,
     this.previews,
     this.previewAtProgress = false,
+    this.seekDelta,
     this.marker = false,
     this.rowHeight,
   });
@@ -350,9 +356,15 @@ class _OnyxProgressBarState extends State<OnyxProgressBar> {
 
   /// Where the still or bubble points: the mouse or finger, or on a
   /// television the pending seek.
-  double? get _previewFraction =>
-      _pointerFraction ??
-      (_focused && widget.previewAtProgress ? _shownFraction : null);
+  ///
+  /// Une suite d'appuis aux flèches l'emporte sur une souris laissée sur la
+  /// barre, pas sur un glissé.
+  double? get _previewFraction => _shownDelta != null
+      ? _shownFraction
+      : _pointerFraction ??
+          (_focused && widget.previewAtProgress ? _shownFraction : null);
+
+  int? get _shownDelta => _dragFraction == null ? widget.seekDelta : null;
 
   Widget _buildPointerLabel(double width, double rowHeight) {
     final previews = widget.previews;
@@ -441,14 +453,37 @@ class _OnyxProgressBarState extends State<OnyxProgressBar> {
   }
 
   Widget _timeLabel(int seconds) {
-    return Text(
-      formatPlaybackTime(seconds),
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: widget.metrics.timeSize,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
+    final style = TextStyle(
+      color: Colors.white,
+      fontSize: widget.metrics.timeSize,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final delta = _shownDelta;
+    if (delta == null) return Text(formatPlaybackTime(seconds), style: style);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _formatDelta(delta),
+          style: style.copyWith(
+            fontSize: widget.metrics.timeSize + 2,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          formatPlaybackTime(seconds),
+          style: style.copyWith(color: OnyxChromeTheme.time),
+        ),
+      ],
+    );
+  }
+
+  /// « +30 s », puis « +01:30 » passé la minute.
+  static String _formatDelta(int delta) {
+    final seconds = delta.abs();
+    final amount =
+        seconds < 60 ? tr('{0} s', [seconds]) : formatPlaybackTime(seconds);
+    return '${delta < 0 ? '−' : '+'}$amount';
   }
 
   Widget _buildTimeBubble(double width, double rowHeight) {

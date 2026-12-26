@@ -14,10 +14,15 @@ class PlayerChromeFade extends StatelessWidget {
   final bool visible;
   final Widget child;
 
+  /// Disparaît d'un coup : le chrome arrive réduit à sa barre, et le reste ne
+  /// doit pas se deviner le temps d'un fondu.
+  final bool hidesAtOnce;
+
   const PlayerChromeFade({
     super.key,
     required this.visible,
     required this.child,
+    this.hidesAtOnce = false,
   });
 
   @override
@@ -28,7 +33,8 @@ class PlayerChromeFade extends StatelessWidget {
         ignoring: !visible,
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
-          duration: AppMotion.fade(context),
+          duration:
+              hidesAtOnce && !visible ? Duration.zero : AppMotion.fade(context),
           curve: AppMotion.curve,
           child: child,
         ),

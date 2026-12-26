@@ -41,6 +41,7 @@ import '../../tv/tv_touchpad.dart';
 import '../../utils/poster_url.dart';
 import 'hooks/use_episodes_panel.dart';
 import 'hooks/use_gesture_hints.dart';
+import 'hooks/use_key_seek.dart';
 import 'hooks/use_landscape_side.dart';
 import 'hooks/use_playback_handoff.dart';
 import 'hooks/use_player_controller.dart';
@@ -177,7 +178,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// L'image et le son qui s'éteignent avant que l'intro ne se passe.
   late final IntroSkipFade _introFade;
 
-  /// L'écran natif d'Apple TV, ou null là où l'interface Onyx reste seule.
   final GestureHints _hints = GestureHints();
   late final WindowFocusWatch _windowFocus =
       WindowFocusWatch(onRegained: _handlePlayerFocusChanged);
@@ -317,11 +317,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Where a run of remote seeks is heading, before it is committed — see
   /// [RemoteSeek].
-  late final RemoteSeek _remoteSeek = RemoteSeek(onCommit: (target) {
-    if (!mounted || _isDisposing) return;
-    _seekTo(target);
-    _safeSetState(() {});
-  });
+  late final RemoteSeek _remoteSeek = _createRemoteSeek();
+
+  /// La suite d'appuis aux flèches, et la barre seule. Voir [KeySeek].
+  late final KeySeek _keySeek = _createKeySeek();
 
   /// Les menus ouverts par-dessus le lecteur. Voir [PlayerPopupHost].
   late final PlayerPopupHost _popups = PlayerPopupHost(
@@ -547,6 +546,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _stats.dispose();
     _episodesPanel.dispose();
     _remoteSeek.dispose();
+    _keySeek.dispose();
     if (!_progressFlushed && _apiClient != null) {
       unawaited(_syncProgressOnExit());
     }

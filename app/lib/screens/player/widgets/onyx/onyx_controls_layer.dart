@@ -41,6 +41,14 @@ part 'onyx_pointer_chrome.dart';
 class OnyxControlsLayer extends StatelessWidget {
   final bool visible;
 
+  /// Une flèche a déplacé la lecture : du chrome, seuls la barre et ses temps
+  /// sont à l'image. Chacun garde sa place, rien ne saute quand le reste vient.
+  final bool timelineOnly;
+
+  /// Le cumul des appuis aux flèches, dans la bulle de la barre. Voir
+  /// [OnyxProgressBar.seekDelta].
+  final int? seekDelta;
+
   /// Anchors subtitle positioning to the scrubber, as the other layers do.
   final GlobalKey? timelineAnchorKey;
 
@@ -268,6 +276,8 @@ class OnyxControlsLayer extends StatelessWidget {
   const OnyxControlsLayer({
     super.key,
     required this.visible,
+    this.timelineOnly = false,
+    this.seekDelta,
     required this.isPlaying,
     this.isLoading = false,
     required this.position,
@@ -382,6 +392,18 @@ class OnyxControlsLayer extends StatelessWidget {
   Widget _fadeWithChrome(Widget child) =>
       PlayerChromeFade(visible: visible, child: child);
 
+  /// Ce que la barre seule ([timelineOnly]) laisse hors de l'image, hors de la
+  /// rangée du bas.
+  Widget _fadeWithDetails(Widget child) =>
+      PlayerChromeFade(visible: visible && !timelineOnly, child: child);
+
+  /// La même chose dans la rangée du bas, qui a déjà son fondu.
+  Widget _detailsAroundTimeline(Widget child) => PlayerChromeFade(
+        visible: !timelineOnly,
+        hidesAtOnce: true,
+        child: child,
+      );
+
   /// La barre de luminosité, dans la bande que les deux barres lui laissent.
   ///
   /// A full-width row holding one right-aligned control, rather than a box
@@ -396,7 +418,7 @@ class OnyxControlsLayer extends StatelessWidget {
     final row = Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        _fadeWithChrome(
+        _fadeWithDetails(
           OnyxBrightnessSlider(
             value: brightness!,
             onChanged: onBrightnessChanged!,

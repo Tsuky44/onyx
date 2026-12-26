@@ -93,6 +93,20 @@ extension _PlayerFlow on _PlayerScreenState {
     _showControlsTransient();
   }
 
+  /// Une flèche du clavier (ou J et L) : la barre seule, et dans sa bulle le
+  /// cumul des appuis. Chaque pas part de la cible du précédent
+  /// ([KeySeek.resolve]) ; des appuis rapprochés ne font qu'une recherche
+  /// ([KeySeek.go]).
+  void _seekByKey(int seconds) {
+    final maxSeconds = _playerController.duration.inSeconds;
+    final from = _keySeek.resolve(_playerController.position.inSeconds);
+    var target = from + seconds;
+    if (target < 0) target = 0;
+    if (maxSeconds > 0 && target > maxSeconds) target = maxSeconds;
+    _keySeek.go(from: from, to: target);
+    _showControlsTransient(timelineOnly: true);
+  }
+
   /// Seek from a progress-bar fraction.
   ///
   /// It used to call player.seek() directly with `fraction * duration`, which is
@@ -119,6 +133,9 @@ extension _PlayerFlow on _PlayerScreenState {
   Future<void> _seekTo(int absoluteSeconds, {bool introSkip = false}) async {
     if (!introSkip) _introFade.interrupt();
     final target = absoluteSeconds < 0 ? 0 : absoluteSeconds;
+    // Une recherche venue d'ailleurs met fin à la suite d'appuis : sa cible
+    // n'est plus celle de la lecture.
+    if (target != _keySeek.target) _keySeek.clear();
     // Annoncé avant d'attendre : une reconstruction de session HLS peut
     // prendre plusieurs secondes, les autres n'ont pas à les attendre.
     final party = _party.party;
@@ -181,8 +198,8 @@ extension _PlayerFlow on _PlayerScreenState {
   ScreenTimeWatch _createScreenTime() => ScreenTimeWatch(
         read: () => _apiClient!.getMyScreenTime(),
         isLeaving: () => _isLeaving || _isDisposing || !mounted,
-        onEndingSoon: (minutes) => _party.showNotice(trPlural(
-            minutes, 'Encore {0} minute', 'Encore {0} minutes')),
+        onEndingSoon: (minutes) => _party.showNotice(
+            trPlural(minutes, 'Encore {0} minute', 'Encore {0} minutes')),
         onOver: (time) => unawaited(_stopForScreenTime(time)),
       );
 

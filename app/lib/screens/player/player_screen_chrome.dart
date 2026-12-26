@@ -134,7 +134,11 @@ extension _PlayerChrome on _PlayerScreenState {
   }
 
   void _toggleControls() {
-    _update(() => _showControls = !_showControls);
+    _update(() {
+      // La barre seule appelle le reste du chrome avant de se ranger.
+      _showControls = !_showControls || _keySeek.timelineOnly;
+      _keySeek.timelineOnly = false;
+    });
     if (_showControls) {
       _refreshPositionUi(force: true);
       _scheduleSubtitlePaddingSync();
@@ -228,7 +232,9 @@ extension _PlayerChrome on _PlayerScreenState {
 
   void _hideControlsWithDelay() {
     _controlsTimer?.cancel();
-    _controlsTimer = Timer(const Duration(seconds: 4), () {
+    // La barre seule ne répond qu'à une flèche : elle part plus tôt.
+    final delay = Duration(seconds: _keySeek.timelineOnly ? 2 : 4);
+    _controlsTimer = Timer(delay, () {
       if (_isDisposing) return;
       if (!mounted) return;
       if (!chromeMayAutoHide(
@@ -261,6 +267,7 @@ extension _PlayerChrome on _PlayerScreenState {
     if (holding) {
       _controlsTimer?.cancel();
       _introFade.interrupt();
+      _keySeek.timelineOnly = false;
       _safeSetState(() => _showControls = true);
     } else {
       _hideControlsWithDelay();
@@ -283,7 +290,7 @@ extension _PlayerChrome on _PlayerScreenState {
   /// dixièmes ne se voit pas, et c'est tout ce que coûte ce filtre.
   void _handlePointerHover() {
     _noteUserActivity(pointer: true);
-    if (_showControls) {
+    if (_showControls && !_keySeek.timelineOnly) {
       final now = DateTime.now();
       final last = _lastHoverRearm;
       if (last != null &&
@@ -307,7 +314,13 @@ extension _PlayerChrome on _PlayerScreenState {
   /// l'épisode suivant, elle se range autrement : voir [_videoThumbnail].
   double get _videoScale => _endCardVisible ? 0.34 : 1.0;
 
-  void _showControlsTransient({bool byUser = true, bool pointer = false}) {
+  /// [timelineOnly] : une flèche a déplacé la lecture, la barre suffit. Un
+  /// chrome déjà entier le reste : rien ne disparaît sous une flèche.
+  void _showControlsTransient({
+    bool byUser = true,
+    bool pointer = false,
+    bool timelineOnly = false,
+  }) {
     // Nearly everything that raises the chrome does so because someone asked
     // for it — a seek, the volume, the remote entering the control bar. A
     // countdown started for an empty room has no business surviving that.
@@ -320,6 +333,8 @@ extension _PlayerChrome on _PlayerScreenState {
     // The end card owns the screen: waking the HUD on every mouse move would
     // stack a progress bar and a play button over it.
     if (_pageOverImage || _stillWatchingAsked) return;
+    _keySeek.timelineOnly =
+        timelineOnly && (!_showControls || _keySeek.timelineOnly);
     _update(() => _showControls = true);
     _refreshPositionUi(force: true);
     _scheduleSubtitlePaddingSync();
@@ -357,7 +372,7 @@ extension _PlayerChrome on _PlayerScreenState {
   /// Hide the cursor while controls are hidden during playback.
   /// Never on an end card, which has buttons to aim at.
   bool get _shouldHideCursor =>
-      !_showControls &&
+      (!_showControls || _keySeek.timelineOnly) &&
       !_pageOverImage &&
       _playerController.wantsPlay &&
       // Never during start-up. `wantsPlay` is true as soon as play() is issued,
@@ -610,6 +625,8 @@ extension _PlayerChrome on _PlayerScreenState {
     final nav = _episodeNav;
     return OnyxControlsLayer(
       visible: _controlsVisible,
+      timelineOnly: _keySeek.timelineOnly,
+      seekDelta: _keySeek.delta,
       timelineAnchorKey: _timelineAnchorKey,
       isPlaying: _playerController.wantsPlay,
       isLoading: _awaitingPicture,
@@ -676,9 +693,8 @@ extension _PlayerChrome on _PlayerScreenState {
           ? _toggleDesktopPictureInPicture
           : null,
       onLockScreen: _handheld ? _lockScreen : null,
-      onSendToDevice: !isTv && _canSendToDevice
-          ? () => unawaited(_sendToDevice())
-          : null,
+      onSendToDevice:
+          !isTv && _canSendToDevice ? () => unawaited(_sendToDevice()) : null,
       onCast: !isTv && _canCast ? () => unawaited(_castToTv()) : null,
       onSkipNext: nav?.nextEpisode != null ? _goToNextEpisode : null,
       onSkipPrevious:

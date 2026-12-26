@@ -92,7 +92,8 @@ const double _volumeStep = 5.0;
 /// [browsingControls] : la télécommande parcourt les boutons du chrome au lieu
 /// de piloter la lecture. [chromeVisible] et [skipIntroShown] décident de ce
 /// que fait OK sur un téléviseur. [pauseInfoShown] : l'écran « Vous
-/// regardez » d'un film en pause est à l'image.
+/// regardez » d'un film en pause est à l'image. [timelineOnly] : le chrome se
+/// réduit à la barre, levée par une flèche.
 PlayerKeyAction routePlayerKey(
   KeyEvent event, {
   required bool isTv,
@@ -100,6 +101,7 @@ PlayerKeyAction routePlayerKey(
   required bool chromeVisible,
   required bool skipIntroShown,
   bool pauseInfoShown = false,
+  bool timelineOnly = false,
 }) {
   final key = event.logicalKey;
 
@@ -150,6 +152,17 @@ PlayerKeyAction routePlayerKey(
       key == LogicalKeyboardKey.arrowRight ||
       key == LogicalKeyboardKey.arrowUp ||
       key == LogicalKeyboardKey.arrowDown;
+
+  // La barre est seule à l'image : haut et bas font venir le reste du chrome,
+  // au lieu de mener la télécommande à des boutons que personne ne voit.
+  if (browsingControls &&
+      timelineOnly &&
+      (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.arrowDown)) {
+    return event is KeyRepeatEvent
+        ? const PlayerKeyConsumed()
+        : const PlayerKeyEnterControlBar();
+  }
 
   if (!browsingControls && isArrow) {
     // Left and right seek at once — the press is not spent

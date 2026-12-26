@@ -112,6 +112,7 @@ extension _PlayerOverlays on _PlayerScreenState {
   /// téléviseur, c'est la télécommande qui l'ouvre en arrivant sur l'onglet).
   void _showTab(OnyxTab tab) {
     _popups.dismissTop();
+    _keySeek.timelineOnly = false;
     _update(() => _showControls = true);
     _tabs.show(tab);
   }
@@ -234,7 +235,9 @@ extension _PlayerOverlays on _PlayerScreenState {
   /// ne bouge.
   double _partyToastTop(bool isTv) {
     const rest = 20.0;
-    if (!_controlsVisible || _handheld) return macOSWindowControlsTopInset + rest;
+    if (!_controlsVisible || _keySeek.timelineOnly || _handheld) {
+      return macOSWindowControlsTopInset + rest;
+    }
     final screen = MediaQuery.sizeOf(context);
     final unit = PlayerTvScale.factorFor(screen.width, isTv: isTv);
     final m = OnyxChromeTheme.metricsFor(

@@ -37,7 +37,7 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
           top: 0,
           left: 0,
           right: 0,
-          child: _fadeWithChrome(_buildPointerTop(m, size.width)),
+          child: _fadeWithDetails(_buildPointerTop(m, size.width)),
         ),
         Positioned(
           left: 0,
@@ -99,7 +99,7 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
           // L'heure au milieu, si la fenêtre en a la place ([OnyxTopRow]).
           child: OnyxTopRow(
             metrics: m,
-            clockTicking: visible,
+            clockTicking: visible && !timelineOnly,
             // Retour, son écart, puis le logo.
             leadMin: m.hitSize + 8 + OnyxTopRow.logoMin(m),
             lead: Row(
@@ -183,19 +183,21 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      // Transparent aux clics, comme le logo.
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: IgnorePointer(child: _buildIdentityLine(m)),
+                  _detailsAroundTimeline(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        // Transparent aux clics, comme le logo.
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: IgnorePointer(child: _buildIdentityLine(m)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      _buildEssentialActions(m, tabsButton: !carriesTabs),
-                    ],
+                        const SizedBox(width: 16),
+                        _buildEssentialActions(m, tabsButton: !carriesTabs),
+                      ],
+                    ),
                   ),
                   KeyedSubtree(
                     key: timelineAnchorKey,
@@ -208,6 +210,7 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
                       onSeek: onSeekFraction,
                       onScrubbingChanged: onScrubbingChanged,
                       previews: previews,
+                      seekDelta: seekDelta,
                       marker: true,
                     ),
                   ),
@@ -218,13 +221,15 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
             // Le volet va d'un bord à l'autre de la fenêtre : il pose lui-même
             // ses marges.
             if (carriesTabs)
-              OnyxTvTabs(
-                metrics: m,
-                visible: visible,
-                tabs: tabs,
-                open: openTab,
-                pointer: true,
-                onChanged: (tab) => onTabChanged?.call(tab),
+              _detailsAroundTimeline(
+                OnyxTvTabs(
+                  metrics: m,
+                  visible: visible,
+                  tabs: tabs,
+                  open: openTab,
+                  pointer: true,
+                  onChanged: (tab) => onTabChanged?.call(tab),
+                ),
               )
             else
               SizedBox(height: m.bottomInset),

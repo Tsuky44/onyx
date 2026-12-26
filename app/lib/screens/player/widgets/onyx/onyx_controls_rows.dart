@@ -30,7 +30,7 @@ extension _OnyxControlsRows on OnyxControlsLayer {
             top: 0,
             left: 0,
             right: 0,
-            child: _fadeWithChrome(_buildTvTop(m)),
+            child: _fadeWithDetails(_buildTvTop(m)),
           ),
           Positioned(
             left: 0,
@@ -72,7 +72,7 @@ extension _OnyxControlsRows on OnyxControlsLayer {
         padding: EdgeInsets.fromLTRB(m.gutter, m.topInset, m.gutter, 64),
         child: OnyxTopRow(
           metrics: m,
-          clockTicking: visible,
+          clockTicking: visible && !timelineOnly,
           leadMin: OnyxTopRow.logoMin(m),
           lead: Align(
             alignment: Alignment.centerLeft,
@@ -129,13 +129,15 @@ extension _OnyxControlsRows on OnyxControlsLayer {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: _buildIdentityLine(m)),
-                      const SizedBox(width: 24),
-                      TvRegion.controls(child: _buildEssentialActions(m)),
-                    ],
+                  _detailsAroundTimeline(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(child: _buildIdentityLine(m)),
+                        const SizedBox(width: 24),
+                        TvRegion.controls(child: _buildEssentialActions(m)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TvRegion.controls(
@@ -157,6 +159,7 @@ extension _OnyxControlsRows on OnyxControlsLayer {
                         focusNode: progressFocusNode,
                         previews: previews,
                         previewAtProgress: remoteSeekPending,
+                        seekDelta: seekDelta,
                         marker: true,
                       ),
                     ),
@@ -170,12 +173,14 @@ extension _OnyxControlsRows on OnyxControlsLayer {
             if (tabs.isEmpty)
               SizedBox(height: m.bottomInset)
             else
-              OnyxTvTabs(
-                metrics: m,
-                visible: visible,
-                tabs: tabs,
-                open: openTab,
-                onChanged: (tab) => onTabChanged?.call(tab),
+              _detailsAroundTimeline(
+                OnyxTvTabs(
+                  metrics: m,
+                  visible: visible,
+                  tabs: tabs,
+                  open: openTab,
+                  onChanged: (tab) => onTabChanged?.call(tab),
+                ),
               ),
           ],
         ),
@@ -223,7 +228,8 @@ extension _OnyxControlsRows on OnyxControlsLayer {
   /// l'épisode précédent et les sous-titres : « Épisodes » pour une série,
   /// « Infos » pour un film, et la feuille qu'il ouvre porte tous les autres
   /// (ADR-0139).
-  Widget _buildEssentialActions(OnyxChromeMetrics m, {bool tabsButton = false}) {
+  Widget _buildEssentialActions(OnyxChromeMetrics m,
+      {bool tabsButton = false}) {
     Widget plain(
       String id,
       IconData icon,
