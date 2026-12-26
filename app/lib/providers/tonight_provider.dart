@@ -29,6 +29,11 @@ class TonightProvider extends ChangeNotifier {
   /// désactiver un qui a le focus le ferait perdre à la télécommande.
   bool get busy => _busy;
 
+  /// Le temps qu'une recherche dure au moins. Le serveur répond souvent en
+  /// quelques centièmes : le titre changeait sans qu'on voie que son geste
+  /// avait compté.
+  static const Duration _shownFor = Duration(milliseconds: 600);
+
   /// Relit les idées. Un échec garde celles qu'on avait : une coupure réseau ne
   /// doit pas faire sauter l'accueil.
   Future<void> load() async {
@@ -67,8 +72,11 @@ class TonightProvider extends ChangeNotifier {
     final request = ++_request;
     _busy = true;
     notifyListeners();
+    final shown = Stopwatch()..start();
     try {
       final fresh = await ask();
+      final left = _shownFor - shown.elapsed;
+      if (left > Duration.zero) await Future<void>.delayed(left);
       if (_disposed || request != _request) return true;
       _ideas = fresh;
       return fresh.length >= before;

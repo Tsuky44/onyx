@@ -180,6 +180,64 @@ void main() {
     });
   }
 
+  testWidgets('la carte dit qu’elle cherche, et un second appui ne compte pas',
+      (tester) async {
+    final server = _Server([..._evening(), _idea(5, 'Cap Nord')]);
+    await pump(tester, TonightProvider(server), 1300);
+    await tester.tap(find.text('Autre idée').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Recherche d’un autre film…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    // Le même bouton, puis celui de la carte d'à côté.
+    await tester.tap(find.text('Autre idée').first);
+    await tester.tap(find.text('Déjà vu').at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Station Sud'), findsOneWidget);
+    expect(find.text('Borée'), findsOneWidget);
+    expect(server.seenShows, isEmpty);
+    expect(server.waiting.single.media.id, 5);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('« Déjà vu » dit que c’est noté', (tester) async {
+    await pump(tester, TonightProvider(_Server(_evening())), 375);
+    await tester.tap(find.text('Déjà vu').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('C’est noté'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('Station Sud'), findsOneWidget);
+  });
+
+  testWidgets('un serveur muet rend la carte comme elle était', (tester) async {
+    final server = _Server(_evening());
+    await pump(tester, TonightProvider(server), 1300);
+    server.down = true;
+    await tester.tap(find.text('Autre idée').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Le Dernier Phare'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('la télécommande garde sa place quand le titre change',
+      (tester) async {
+    await pump(tester, TonightProvider(_Server(_evening())), 1300, tv: true);
+    final button = find.ancestor(
+        of: find.text('Autre idée').first,
+        matching: find.bySubtype<OutlinedButton>());
+    Focus.of(tester.element(find.text('Autre idée').first)).requestFocus();
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Station Sud'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, focused);
+  });
+
   testWidgets('une idée seule ne s’étire pas sur tout l’écran', (tester) async {
     await pump(tester, TonightProvider(_Server([_idea(1, 'Phare')])), 1900);
     expect(find.text('Une idée pour ce soir'), findsOneWidget);
