@@ -116,16 +116,12 @@ void main() {
   });
 
   test('la notification dit qui, quoi et quelles saisons', () {
-    final alert = NewRequestAlert(
-        accountId: 'home', serverName: 'Maison', entry: got(40));
+    final alert = NewRequestAlert(accountId: 'home', entry: got(40));
     expect(alert.title, 'Nouvelle demande de lea');
-    expect(alert.body(nameServer: false), 'Game of Thrones · Saisons 1, 2');
-    expect(alert.body(nameServer: true),
-        'Game of Thrones · Saisons 1, 2 — sur Maison');
+    expect(alert.body, 'Game of Thrones · Saisons 1, 2');
 
     final movie = NewRequestAlert(
       accountId: 'home',
-      serverName: 'Maison',
       entry: RequestFeedEntry.fromJson({
         'id': 38,
         'mediaType': 'movie',
@@ -135,7 +131,7 @@ void main() {
         'requester': 'hugo',
       }),
     );
-    expect(movie.body(nameServer: false), 'Matrix · Film');
+    expect(movie.body, 'Matrix · Film');
     expect(movie.notificationId, isNot(alert.notificationId));
   });
 

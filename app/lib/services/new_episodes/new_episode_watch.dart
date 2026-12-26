@@ -64,14 +64,10 @@ class NewEpisodeAlert {
     return hash & 0x7fffffff;
   }
 
-  /// Le texte sous le titre de la série. Le serveur n'est nommé que s'il y en
-  /// a plusieurs ([nameServer]) : avec un seul, il n'apprend rien.
-  String body({required bool nameServer}) {
-    final what = season != null && episode != null
-        ? tr('Nouvel épisode · S{0} · Épisode {1}', [season, episode])
-        : tr('Nouvel épisode disponible');
-    return nameServer ? tr('{0} — sur {1}', [what, serverName]) : what;
-  }
+  /// Le texte sous le titre de la série.
+  String get body => season != null && episode != null
+      ? tr('Nouvel épisode · S{0} · Épisode {1}', [season, episode])
+      : tr('Nouvel épisode disponible');
 
   String toPayload() => jsonEncode({
         'account': accountId,

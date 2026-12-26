@@ -283,6 +283,29 @@ class NoticeDefaultTile extends StatelessWidget {
   }
 }
 
+/// Dire, ou non, de quel serveur vient chaque notification. Rien sur un serveur
+/// qui ne garderait pas le choix.
+class NoticeServerNameTile extends StatelessWidget {
+  const NoticeServerNameTile(
+      {super.key, required this.model, required this.group});
+
+  final GroupNoticeSettings model;
+  final NoticeGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = group.nameServer;
+    if (on == null) return const SizedBox.shrink();
+    return SettingsSwitchTile(
+      title: tr('Afficher le nom du serveur'),
+      subtitle: tr('À la fin du texte, sur un téléphone connecté à plusieurs '
+          'serveurs'),
+      value: on,
+      onChanged: (value) => model.change(group.copyWith(nameServer: value)),
+    );
+  }
+}
+
 /// Demande confirmation, puis supprime le groupe. Rend vrai s'il est supprimé.
 Future<bool> deleteNoticeGroup(
     BuildContext context, GroupNoticeSettings model, NoticeGroup group) async {

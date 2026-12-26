@@ -66,6 +66,9 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     case "setKinds":
       try store().setKinds(kinds)
       return nil
+    case "signOut":
+      try store().signOut(text("account"))
+      return nil
     case "unsubscribe":
       try store().remove(text("account"))
       return nil

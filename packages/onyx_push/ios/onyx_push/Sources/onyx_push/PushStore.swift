@@ -9,7 +9,8 @@ struct PushAccount: Codable, Equatable {
   let vapid: String
   let keys: PushKeys
   var kinds: Set<String>
-  /// « {0} — sur Chez Paul », ou nil quand l'appareil n'a qu'un serveur.
+  /// « {0} — sur Chez Paul », ou nil quand l'appareil n'a qu'un serveur. Ne sert
+  /// qu'aux messages qui le demandent (`PushNotice.nameServer`).
   var bodyPattern: String?
 
   /// La sorte qui les vaut toutes : le serveur du compte tient les réglages.
@@ -18,6 +19,9 @@ struct PushAccount: Codable, Equatable {
   func shows(_ kind: String) -> Bool {
     kinds.contains(Self.everyKind) || kinds.contains(kind)
   }
+
+  /// Déconnecté de l'appareil : seul un nouveau mot de passe le concerne encore.
+  var signedOut: Bool { kinds == [PushNotice.passwordReset] }
 }
 
 /// Où ranger les abonnements. Le trousseau sur l'appareil, la mémoire dans les
@@ -78,10 +82,23 @@ final class PushStore {
   func setKinds(_ kinds: Set<String>) throws {
     try Self.lock.withLock {
       for var account in try readAccounts()
-      where account.kinds != kinds && !account.kinds.contains(PushAccount.everyKind) {
+      where account.kinds != kinds && !account.signedOut
+        && !account.kinds.contains(PushAccount.everyKind)
+      {
         account.kinds = kinds
         try write(account)
       }
+    }
+  }
+
+  /// Garde les clés d'un compte déconnecté, pour qu'un administrateur puisse lui
+  /// proposer un nouveau mot de passe. Il ne montre plus rien d'autre.
+  func signOut(_ id: String) throws {
+    try Self.lock.withLock {
+      guard var account = try readAccounts().first(where: { $0.id == id }), !account.signedOut
+      else { return }
+      account.kinds = [PushNotice.passwordReset]
+      try write(account)
     }
   }
 

@@ -108,6 +108,22 @@ test("un message du serveur arrive à Apple, toujours fermé", async () => {
   assert.equal(new TextDecoder().decode(fromBase64(payload.m)!), "fermé");
 });
 
+test("une étape remplace la précédente sur place, sauf nom illisible", async () => {
+  const relay = newRelay();
+  const endpoint = await endpointOf(relay);
+  const code = "aZ09_-".padEnd(32, "x");
+  const cases: [Record<string, string>, string | null][] = [
+    [{ topic: code }, code],
+    [{}, null],
+    [{ topic: `${code}x` }, null],
+    [{ topic: "request:movie:603" }, null],
+  ];
+  for (const [headers, expected] of cases) {
+    assert.equal((await push(relay, endpoint, { headers })).status, 201);
+    assert.equal(sent.at(-1)!.headers.get("apns-collapse-id"), expected);
+  }
+});
+
 test("le jeton Apple est signé par la clé du projet, et partagé 45 minutes", async () => {
   const relay = newRelay();
   const endpoint = await endpointOf(relay);

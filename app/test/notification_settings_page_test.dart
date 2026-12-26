@@ -248,6 +248,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('le nom du serveur est éteint au départ et se choisit par groupe',
+      (tester) async {
+    for (final width in [1300.0, 390.0]) {
+      final api = _Api();
+      NoticeGroup withName(NoticeGroup group) =>
+          group.copyWith(nameServer: false);
+      api._answer([for (final group in api.groups.groups) withName(group)]);
+      await pump(tester, page, width: width, api: api);
+      await tester.tap(find.text('Famille'));
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(
+          SettingsSwitchTile, 'Afficher le nom du serveur');
+      expect(tester.widget<SettingsSwitchTile>(tile).value, isFalse);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(api.savedGroups.single.id, 2);
+      expect(api.savedGroups.single.toJson()['name_server'], isTrue);
+      expect(tester.widget<SettingsSwitchTile>(tile).value, isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('un serveur qui ne garde pas ce choix ne le propose pas',
+      (tester) async {
+    await pump(tester, page);
+    expect(find.text('Afficher le nom du serveur'), findsNothing);
+    expect(const NoticeGroup(id: 1, name: '').toJson(),
+        isNot(contains('name_server')));
+  });
+
   testWidgets('montrer une notification ne la coche pas', (tester) async {
     final api = await pump(tester, page);
     await tester.tap(find.text('Version trouvée'));

@@ -5,11 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Build
-import android.util.Log
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -39,26 +35,45 @@ class PushNotifier(private val context: Context) {
     }
 
     /**
-     * Le texte part tout de suite ; l'affiche complète la même notification si
-     * elle arrive. L'attendre retarderait l'annonce, et la perdrait si Android
-     * rendort l'app entre-temps.
+     * L'affiche d'une étape précédente est déjà là : tout part d'un coup. Sinon
+     * le texte part tout de suite, et l'affiche complète la même notification
+     * quand elle arrive : l'attendre retarderait l'annonce, et la perdrait si
+     * Android rendort l'app entre-temps.
      */
     fun show(account: Account, notice: Notice) {
         val id = notificationId(account.id, notice)
-        val body = account.bodyPattern?.replace("{0}", notice.body) ?: notice.body
+        val body = shownBody(notice, account.bodyPattern)
+        val channel = channel(notice, id)
         val turn = turns.incrementAndGet()
         latest[id] = turn
-        manager.notify(id, build(account.id, id, notice, body, null))
-        val url = posterUrl(notice.posterPath, "w780") ?: return
+        val posters = PosterCache(context)
+        val url = posterUrl(notice.posterPath, "w780")
+        val saved = url?.let(posters::saved)
+        manager.notify(id, build(account.id, id, notice, body, channel, saved, again = false))
+        if (url == null || saved != null) return
         thread(name = "onyx-push-poster") {
-            val poster = loadPoster(url) ?: return@thread
+            val poster = posters.load(url) ?: return@thread
             // L'étape d'après est arrivée pendant le chargement : la nôtre la
             // ferait reculer.
             if (latest[id] != turn) return@thread
             // Balayée entre-temps : la reposer la ferait revenir.
-            if (manager.activeNotifications.none { it.id == id }) return@thread
-            manager.notify(id, build(account.id, id, notice, body, poster))
+            if (shown(id) == null) return@thread
+            manager.notify(id, build(account.id, id, notice, body, channel, poster, again = true))
         }
+    }
+
+    private fun shown(id: Int): Notification? =
+        manager.activeNotifications.firstOrNull { it.id == id }?.notification
+
+    /**
+     * Un pourcentage qui avance reste sur le canal de la notification affichée :
+     * changer de canal la ferait quitter sa place pour les silencieuses.
+     */
+    private fun channel(notice: Notice, id: Int): String {
+        if (notice.quiet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            shown(id)?.channelId?.let { return it }
+        }
+        return channel(notice)
     }
 
     private fun channel(notice: Notice): String = when {
@@ -76,8 +91,10 @@ class PushNotifier(private val context: Context) {
         }
     }
 
-    private fun build(account: String, id: Int, notice: Notice, body: String, poster: Bitmap?): Notification {
-        val channel = channel(notice)
+    /** [again] : la même étape, que son affiche vient compléter. */
+    private fun build(
+        account: String, id: Int, notice: Notice, body: String, channel: String, poster: Bitmap?, again: Boolean,
+    ): Notification {
         val icon = context.resources.getIdentifier(SMALL_ICON, "drawable", context.packageName)
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -90,18 +107,18 @@ class PushNotifier(private val context: Context) {
             .setContentTitle(notice.title)
             .setContentText(body)
             .setAutoCancel(true)
+            .setShowWhen(true)
             // Le même identifiant revient avec l'affiche, ou quand l'app relève la
             // même demande : une seule sonnerie.
-            .setOnlyAlertOnce(notice.kind == KIND_NEW_REQUEST || notice.quiet || poster != null)
+            .setOnlyAlertOnce(notice.kind == KIND_NEW_REQUEST || notice.quiet || again)
         if (poster != null) builder.setLargeIcon(poster)
         notice.progress?.let { builder.setProgress(100, it, false) }
         val expanded = expandedText(notice, body)
-        // Un texte de plusieurs lignes (le motif d'un refus) passe avant l'image.
-        if (poster == null || body.contains('\n')) {
+        if (poster == null || !fitsUnderPicture(notice, body)) {
             builder.setStyle(Notification.BigTextStyle().bigText(expanded))
         } else {
             val style = Notification.BigPictureStyle().bigPicture(NoticeCard(context).draw(notice, poster))
-                .bigLargeIcon(null as Bitmap?).setBigContentTitle(notice.title).setSummaryText(body)
+                .bigLargeIcon(null as Bitmap?).setBigContentTitle(notice.title).setSummaryText(body.replace("\n", " · "))
             // Ce que l'image écrit, un lecteur d'écran doit pouvoir le dire.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) style.setContentDescription(expanded)
             builder.setStyle(style)
@@ -116,36 +133,7 @@ class PushNotifier(private val context: Context) {
         return builder.build()
     }
 
-    private fun loadPoster(url: String): Bitmap? = try {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 4_000
-        connection.readTimeout = 6_000
-        try {
-            val bytes = connection.inputStream.use { it.readNBytesCompat(MAX_POSTER + 1) }
-            if (bytes.size > MAX_POSTER) null else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } finally {
-            connection.disconnect()
-        }
-    } catch (error: Exception) {
-        // La notification est déjà là, sans affiche.
-        Log.d(TAG, "affiche non chargée (${error.javaClass.simpleName})")
-        null
-    }
-
-    private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(16 shl 10)
-        while (out.size() < limit) {
-            val read = read(buffer, 0, minOf(buffer.size, limit - out.size()))
-            if (read < 0) break
-            out.write(buffer, 0, read)
-        }
-        return out.toByteArray()
-    }
-
     companion object {
-        private const val TAG = "OnyxPush"
-        private const val MAX_POSTER = 2 shl 20
         const val CHANNEL_NEW_REQUESTS = "new_requests"
         const val CHANNEL_MY_REQUESTS = "my_requests"
         const val CHANNEL_TONIGHT = "tonight_idea"

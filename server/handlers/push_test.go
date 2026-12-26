@@ -15,6 +15,7 @@ import (
 	"project-player/server/config"
 	"project-player/server/database"
 	"project-player/server/mediahub"
+	"project-player/server/notify"
 	"project-player/server/push"
 	"project-player/server/webpush"
 )
@@ -279,6 +280,22 @@ func TestTheRequesterLearnsTheOutcomeInOneMessage(t *testing.T) {
 				t.Errorf("%q, attendu %q", got, c.want)
 			}
 		})
+	}
+}
+
+// L'évènement « disponible » n'a pas toujours l'affiche ; les étapes d'avant, si.
+func TestTheLastStepKeepsThePosterOfTheOthers(t *testing.T) {
+	seedPushUser(t, false, true)
+	receiveEverything(t)
+	subscribeNewApp(t)
+	poster := "/got.jpg"
+	before := notify.Request(notify.RequestProgress, notify.Title{Name: "Game of Thrones", MediaType: "tv", TMDBID: 1399,
+		PosterPath: &poster, Seasons: []int{1}}, notify.RequestDetail{Progress: 98}, nil, time.Now())
+	before.UserID, before.RequestIDs = 1, []int{41}
+	notices.Post(before)
+	got := updatesAfter(t, statusChange("lea", "processing", "available", 1, ""))
+	if len(got) != 1 || got[0].PosterPath == nil || *got[0].PosterPath != poster {
+		t.Errorf("annoncé : %+v", got)
 	}
 }
 

@@ -124,11 +124,10 @@ func (n *newRequestWatch) check(ctx context.Context, now time.Time) {
 		if after == nil {
 			continue
 		}
-		requestPosters.CompleteFeed(feed.Requests)
 		for _, entry := range feed.Requests {
 			notice := notify.ForAdmin(entry.Requester, notify.Title{
 				Name: entry.Title, MediaType: entry.MediaType, TMDBID: entry.TMDBID,
-				PosterPath: entry.PosterPath, Seasons: entry.Seasons,
+				PosterPath: requestPosters.Wait(entry.MediaType, entry.TMDBID, entry.PosterPath), Seasons: entry.Seasons,
 			}, entry.ID, entry.RequestIDs, entry.Pending)
 			notice.UserID = admin.ID
 			notices.Post(notice)
@@ -277,8 +276,7 @@ var outcomeKinds = map[requestOutcome]notify.Kind{
 // tell écrit la suite de la notification de cette demande.
 func (u requestUpdate) tell(userID int, now time.Time) error {
 	kind, request := outcomeKinds[u.outcome], u.request
-	title := notify.Title{Name: request.Title, MediaType: request.MediaType, TMDBID: request.TMDBID,
-		PosterPath: request.PosterPath, Seasons: u.seasons}
+	title := notify.Title{Name: request.Title, MediaType: request.MediaType, TMDBID: request.TMDBID, Seasons: u.seasons}
 	last, _, open, err := notices.Last(userID, title.Thread())
 	if err != nil {
 		return err
@@ -288,6 +286,9 @@ func (u requestUpdate) tell(userID int, now time.Time) error {
 		// Le relevé (request_track.go) l'a vu le premier.
 		return nil
 	}
+	// L'évènement de MediaHub peut venir sans affiche : « disponible » perdrait
+	// celle que les étapes d'avant montraient.
+	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, request.PosterPath, last.PosterPath)
 	var before []notify.Step
 	// Une demande close puis refaite recommence son parcours.
 	if open && (same || !notify.Ended(last.Kind)) {

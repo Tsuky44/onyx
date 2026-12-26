@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../models/password_reset.dart';
 import '../../../navigation/notice_opener.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/notices/notices.dart';
 import '../../../services/notices/server_bell_feed.dart';
+import '../../../utils/launch_address.dart';
 import 'notice_layer.dart';
 
 /// Branche les messages sur l'app, une fois au démarrage (ADR
@@ -27,6 +30,13 @@ NoticeOpener installNotices({
       opener.open(NoticeTarget.of(notice, action: action));
     })
     ..follow(auth);
+  // L'app web ouverte par le lien d'un mot de passe à refaire.
+  final page = Uri.base;
+  if (kIsWeb && PasswordResetLink.tokenIn(page) != null) {
+    final link = PasswordResetLink.tryParse('$page');
+    if (link != null) opener.openPasswordReset(link);
+    forgetLaunchQuery();
+  }
   return opener;
 }
 

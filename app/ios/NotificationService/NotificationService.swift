@@ -45,7 +45,7 @@ final class NotificationService: UNNotificationServiceExtension {
         content.attachments = [attachment]
       }
       await PushCategory.register()
-      await Self.retire(replacedBy: opened)
+      await Self.retire(replacedBy: opened, keeping: request.identifier)
       finish()
     }
   }
@@ -79,10 +79,15 @@ final class NotificationService: UNNotificationServiceExtension {
 
   /// Une demande n'a qu'une notification : la nouvelle étape prend la place de
   /// la précédente au lieu de s'y ajouter.
-  private static func retire(replacedBy opened: OpenedNotice) async {
+  ///
+  /// iOS met lui-même à jour celle qui porte le même identifiant
+  /// (`apns-collapse-id`, relay/src/apns.ts) : la retirer la ferait disparaître
+  /// puis revenir. Restent celles d'un serveur ou d'un relais d'avant, sans nom.
+  private static func retire(replacedBy opened: OpenedNotice, keeping current: String) async {
     let center = UNUserNotificationCenter.current()
     let old = await center.deliveredNotifications().filter {
-      OpenedNotice.read($0.request.content.userInfo).map(opened.replaces) ?? false
+      $0.request.identifier != current
+        && OpenedNotice.read($0.request.content.userInfo).map(opened.replaces) ?? false
     }
     center.removeDeliveredNotifications(withIdentifiers: old.map(\.request.identifier))
   }
@@ -93,20 +98,17 @@ final class NotificationService: UNNotificationServiceExtension {
   }
 
   private static func attachment(from url: URL) async -> UNNotificationAttachment? {
-    let configuration = URLSessionConfiguration.ephemeral
-    // L'annonce attend l'affiche : passé ce délai, elle vaut mieux sans.
-    configuration.timeoutIntervalForResource = 5
+    guard let poster = await PushPoster.load(url) else { return nil }
     do {
-      let (file, response) = try await URLSession(configuration: configuration).download(from: url)
-      guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-      // iOS reconnaît l'image à son extension, que le téléchargement n'a pas.
-      let named = file.deletingLastPathComponent()
+      // iOS déplace le fichier chez lui, et reconnaît l'image à son extension :
+      // une copie à part, à chaque message.
+      let file = FileManager.default.temporaryDirectory
         .appendingPathComponent(UUID().uuidString)
         .appendingPathExtension(url.pathExtension.isEmpty ? "jpg" : url.pathExtension)
-      try FileManager.default.moveItem(at: file, to: named)
-      return try UNNotificationAttachment(identifier: "poster", url: named)
+      try poster.write(to: file)
+      return try UNNotificationAttachment(identifier: "poster", url: file)
     } catch {
-      // L'annonce part sans affiche.
+      // L'annonce part sans affiche ; la carte ira la chercher.
       return nil
     }
   }

@@ -14,12 +14,10 @@ import '../../models/server_account.dart';
 class NewRequestAlert {
   const NewRequestAlert({
     required this.accountId,
-    required this.serverName,
     required this.entry,
   });
 
   final String accountId;
-  final String serverName;
   final RequestFeedEntry entry;
 
   /// Stable d'un passage à l'autre : la même demande annoncée deux fois se
@@ -35,17 +33,15 @@ class NewRequestAlert {
 
   String get title => tr('Nouvelle demande de {0}', [entry.requester]);
 
-  /// Le titre, puis « Film » ou les saisons demandées. Le serveur n'est nommé
-  /// que s'il y en a plusieurs ([nameServer]).
-  String body({required bool nameServer}) {
+  /// Le titre, puis « Film » ou les saisons demandées.
+  String get body {
     final seasons = entry.seasons;
     final what = entry.mediaType == RequestMediaType.movie || seasons.isEmpty
         ? tr('Film')
         : seasons.length == 1
             ? tr('Saison {0}', ['${seasons.first}'])
             : tr('Saisons {0}', [seasons.join(', ')]);
-    final text = '${entry.title} · $what';
-    return nameServer ? tr('{0} — sur {1}', [text, serverName]) : text;
+    return '${entry.title} · $what';
   }
 }
 
@@ -149,7 +145,6 @@ class RequestAlertWatch {
             .where((entry) => !known.contains(entry.id))
             .map((entry) => NewRequestAlert(
                   accountId: account.id,
-                  serverName: account.displayName,
                   entry: entry,
                 )));
       }

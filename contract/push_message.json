@@ -31,5 +31,6 @@
     }
   ],
   "progress": 4,
-  "quiet": true
+  "quiet": true,
+  "name_server": true
 }

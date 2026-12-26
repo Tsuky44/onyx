@@ -25,6 +25,11 @@ class _FakePush extends OnyxPush {
   @override
   Future<void> setKinds(Set<String> kinds) async => this.kinds = kinds;
 
+  final Set<String> signedOut = {};
+
+  @override
+  Future<void> signOut(String account) async => signedOut.add(account);
+
   @override
   Future<void> unsubscribe(String account) async => subscribed.remove(account);
 
@@ -57,7 +62,8 @@ void main() {
   late Map<String, String> saved;
   late List<String> deleted;
 
-  PushSync sync(_FakePush push) => PushSync(
+  PushSync sync(_FakePush push, {Set<String> signedOut = const {}}) => PushSync(
+        signedOut: signedOut,
         accounts: () => accounts,
         offer: (account) async {
           if (!servers.containsKey(account.id)) throw StateError('muet');
@@ -101,6 +107,18 @@ void main() {
     final push = _FakePush({'home', 'friend'});
     await sync(push).run(both);
     expect(push.subscribed, {'home'});
+  });
+
+  // Ses clés sont tout ce qui permettra de lire « Nouveau mot de passe ».
+  test('un compte déconnecté garde ses clés, sans rien recevoir d’autre',
+      () async {
+    accounts = [home];
+    final push = _FakePush({'home', 'friend', 'ancien'});
+    await sync(push, signedOut: {'friend'}).run(both);
+
+    expect(push.signedOut, {'friend'});
+    expect(push.subscribed, {'home', 'friend'});
+    expect(push.keys.keys, ['home'], reason: 'il n’a plus de session');
   });
 
   test('un serveur sans notifications laisse la place au relevé', () async {
@@ -168,7 +186,6 @@ void main() {
     // La même valeur est vérifiée par NoticeTest.kt.
     final alert = NewRequestAlert(
       accountId: 'maison_1',
-      serverName: '',
       entry: RequestFeedEntry(
         id: 42,
         mediaType: RequestMediaType.tv,

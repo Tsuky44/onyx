@@ -653,10 +653,13 @@ class AuthProvider extends ChangeNotifier {
       await apiClient.cacheProfile(user);
     }
     notifyListeners();
-    // Par l'identifiant et pas par l'adresse : ce serveur peut déjà tenir le
-    // compte de quelqu'un d'autre sur cet appareil.
-    return apiClient.servers
-        .accountById(ServerAccount.idFor(serverUrl, user.username))!;
+    // Par la personne et pas par la seule adresse : ce serveur peut déjà tenir
+    // le compte de quelqu'un d'autre ici. Son numéro d'abord : un compte
+    // renommé garde l'identifiant de son ancien nom.
+    return apiClient.servers.accounts.firstWhere(
+        (a) => a.userId == user.id && ServerAccount.sameAddress(a.url, serverUrl),
+        orElse: () => apiClient.servers
+            .accountById(ServerAccount.idFor(serverUrl, user.username))!);
   }
 
   /// Range au carnet une session ouverte par un code (ADR-0041).

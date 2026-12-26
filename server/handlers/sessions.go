@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/push"
 	"project-player/server/safego"
 )
 
@@ -202,6 +203,18 @@ func StartSessionReaper() {
 }
 
 func purgeExpiredSessions() {
+	// Qui n'a pas ouvert l'app depuis trois mois est justement qui a pu oublier
+	// son mot de passe.
+	if err := push.RememberSignedOut(database.DB, time.Now(),
+		`COALESCE(s.last_seen_at, s.created_at) <= datetime('now', ?)`, sqliteAge(sessionIdleTTL)); err != nil {
+		log.Printf("Session reaper: %v", err)
+	}
+	if err := push.ForgetOldSignedOut(database.DB, time.Now()); err != nil {
+		log.Printf("Session reaper: %v", err)
+	}
+	if _, err := database.DB.Exec(`DELETE FROM password_resets WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
+		log.Printf("Session reaper: %v", err)
+	}
 	res, err := database.DB.Exec(
 		`DELETE FROM sessions WHERE COALESCE(last_seen_at, created_at) <= datetime('now', ?)`,
 		sqliteAge(sessionIdleTTL),

@@ -76,6 +76,9 @@ type pushSubscriptionRequest struct {
 	FollowsAccount bool `json:"follows_account"`
 	// UTCOffset, en minutes : l'heure de la personne, pour son silence de nuit.
 	UTCOffset *int `json:"utc_offset"`
+	// PasswordReset : l'app sait proposer un nouveau mot de passe, même
+	// déconnectée.
+	PasswordReset bool `json:"password_reset"`
 }
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
@@ -115,6 +118,7 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		Device:   webpush.Subscription{Endpoint: body.Endpoint, P256DH: body.P256DH, Auth: body.Auth},
 
 		FollowsAccount: body.FollowsAccount,
+		PasswordReset:  body.PasswordReset,
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)

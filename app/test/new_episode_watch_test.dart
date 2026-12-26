@@ -175,13 +175,10 @@ void main() {
         reason: 'revenu au carnet, le compte repart d’un état des lieux');
   });
 
-  test('le texte nomme le serveur seulement quand il y en a plusieurs', () {
+  test('le texte dit l’épisode, sans le nom du serveur', () {
     final alert =
         NewEpisodeAlert.fromItem(friend, episode(showId: 7, number: 5))!;
-
-    expect(alert.body(nameServer: false), 'Nouvel épisode · S1 · Épisode 5');
-    expect(alert.body(nameServer: true),
-        'Nouvel épisode · S1 · Épisode 5 — sur Chez Paul');
+    expect(alert.body, 'Nouvel épisode · S1 · Épisode 5');
   });
 
   test('la notification porte de quoi rouvrir la série sur son serveur', () {

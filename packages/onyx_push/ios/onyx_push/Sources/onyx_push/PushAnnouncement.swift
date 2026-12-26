@@ -20,21 +20,23 @@ struct PushAnnouncement: Equatable {
     fields[subscriptionField] is String && fields[messageField] is String
   }
 
-  /// Nil quand rien ici n'ouvre ce message : compte retiré de l'appareil
-  /// pendant que son serveur était injoignable.
+  /// Nil quand rien ici n'ouvre ce message, ou ne doit le montrer : compte
+  /// retiré ou déconnecté pendant que son serveur était injoignable.
   static func read(_ fields: [AnyHashable: Any], store: PushStore) throws -> PushAnnouncement? {
     guard let subscription = fields[subscriptionField] as? String,
       let sealed = (fields[messageField] as? String).flatMap({ Data(base64Encoded: $0) }),
       let account = try store.account(subscription: subscription)
     else { return nil }
     let notice = try JSONDecoder().decode(PushNotice.self, from: account.keys.open(sealed))
+    // iOS montrerait quand même, sans bruit, ce que ce compte ne regarde plus.
+    if account.signedOut && !account.shows(notice.kind) { return nil }
     if notice.kind == PushNotice.newRequest {
       // Annoncée quoi qu'il arrive : un oubli ne fait que la redire.
       try? store.rememberAnnounced(account: account.id, request: notice.id)
     }
     return PushAnnouncement(
       title: notice.title,
-      body: account.bodyPattern?.replacingOccurrences(of: "{0}", with: notice.body) ?? notice.body,
+      body: notice.shownBody(pattern: account.bodyPattern),
       posterURL: notice.posterURL,
       quiet: notice.quiet || !account.shows(notice.kind),
       opened: OpenedNotice(account: account.id, notice: notice))

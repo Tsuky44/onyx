@@ -145,14 +145,11 @@ abstract final class OnyxNotifications {
   }
 
   /// Affiche [alert]. Sans la permission, le système l'écarte en silence.
-  static Future<void> showEpisode(
-    NewEpisodeAlert alert, {
-    required bool nameServer,
-  }) {
+  static Future<void> showEpisode(NewEpisodeAlert alert) {
     return _show(
       id: alert.notificationId,
       title: alert.showTitle,
-      body: alert.body(nameServer: nameServer),
+      body: alert.body,
       payload: alert.toPayload(),
       android: AndroidNotificationDetails(
         _episodesChannelId,
@@ -169,12 +166,9 @@ abstract final class OnyxNotifications {
 
   /// Affiche [alert], une demande faite par un autre compte, avec l'affiche
   /// du média quand elle arrive à temps.
-  static Future<void> showRequest(
-    NewRequestAlert alert, {
-    required bool nameServer,
-  }) async {
+  static Future<void> showRequest(NewRequestAlert alert) async {
     final title = alert.title;
-    final body = alert.body(nameServer: nameServer);
+    final body = alert.body;
     final poster = await NotificationPoster.load(alert.entry.posterUrl);
     final picture =
         poster == null ? null : ByteArrayAndroidBitmap(poster.bytes);

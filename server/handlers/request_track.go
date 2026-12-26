@@ -143,7 +143,6 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 	if err != nil {
 		return false, fmt.Errorf("requests of user %d: %w", userID, err)
 	}
-	requestPosters.Complete(lots)
 	downloading := false
 	for _, lot := range lots {
 		title := titleOfLot(lot)
@@ -153,6 +152,7 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 		}
 		renewed := open && notify.Ended(last.Kind) && !overlaps(last.RequestIDs, lot.RequestIDs)
 		if (!open || renewed) && lot.InFlight() && justRequested(lot, now) {
+			title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath)
 			last = notify.Request(notify.RequestSent, title, notify.RequestDetail{}, nil, now)
 			last.UserID, last.RequestIDs = userID, lot.RequestIDs
 			notices.Post(last)
@@ -202,7 +202,9 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	case notify.RequestWaiting, notify.RequestNotFound:
 		detail = waitingDetail(lot, now)
 	}
-	n := notify.Request(kind, titleOfLot(lot), detail, last.Steps, now)
+	title := titleOfLot(lot)
+	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath, last.PosterPath)
+	n := notify.Request(kind, title, detail, last.Steps, now)
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
 	if state, ok := liveState(n, detail.ETA); ok && config.PushEnabled() {
 		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state); err != nil {

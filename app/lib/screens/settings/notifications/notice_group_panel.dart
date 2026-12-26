@@ -292,6 +292,9 @@ class _Kinds extends StatelessWidget {
             shown: shown,
             onShow: onShow,
           ),
+        if (group.nameServer != null)
+          SettingsGroup(
+              children: [NoticeServerNameTile(model: model, group: group)]),
       ],
     );
   }

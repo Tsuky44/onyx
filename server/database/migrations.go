@@ -1355,6 +1355,43 @@ var migrations = []migration{
 					FROM catalog);`,
 		},
 	},
+	{
+		id:   53,
+		name: "notification groups name the server",
+		stmts: []string{
+			`ALTER TABLE notification_groups ADD COLUMN name_server INTEGER NOT NULL DEFAULT 0;`,
+		},
+	},
+	{
+		id:   54,
+		name: "password resets",
+		// Voir l'ADR 2026-12-26-fytroz-un-administrateur-relance-un-mot-de-passe.
+		// Un compte n'a qu'une autorisation à la fois ; seule son empreinte est
+		// gardée, et elle s'efface en servant. expires_at est en secondes Unix.
+		// push_signed_out : les téléphones déconnectés que l'on sait encore
+		// joindre, pour ce seul message. password_reset : l'app sait le montrer.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS password_resets (
+				user_id INTEGER PRIMARY KEY,
+				token_hash TEXT NOT NULL UNIQUE,
+				expires_at INTEGER NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE TABLE IF NOT EXISTS push_signed_out (
+				p256dh TEXT PRIMARY KEY,
+				user_id INTEGER NOT NULL,
+				endpoint TEXT NOT NULL,
+				auth TEXT NOT NULL,
+				language TEXT NOT NULL,
+				device_name TEXT NOT NULL,
+				client TEXT NOT NULL,
+				signed_out_at INTEGER NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_push_signed_out_user ON push_signed_out(user_id);`,
+			`ALTER TABLE push_subscriptions ADD COLUMN password_reset INTEGER NOT NULL DEFAULT 0;`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

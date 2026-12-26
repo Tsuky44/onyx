@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../widgets/global/onyx_dialog.dart';
+import 'widgets/admin/password_reset_dialog.dart';
 import 'widgets/admin_prompts.dart';
 import 'widgets/child_mode_dialog.dart';
 import 'widgets/guardians_dialog.dart';
@@ -81,7 +82,28 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Sur un serveur récent, la personne choisit elle-même son mot de passe ;
+  /// sur un ancien, ou au choix, l'administrateur le tape.
   Future<void> resetPassword(User user) async {
+    final api = context.read<ApiClient>();
+    try {
+      if (await api.supportsPasswordReset()) {
+        if (!mounted) return;
+        final choice =
+            await showPasswordResetDialog(context, api: api, user: user);
+        if (choice == PasswordResetChoice.linkCopied) {
+          userAdminToast(tr('Lien copié.'));
+        }
+        if (choice != PasswordResetChoice.typeIt) return;
+      }
+    } catch (e) {
+      userAdminToast(adminErrorText(e), error: true);
+      return;
+    }
+    if (mounted) await _typePassword(user);
+  }
+
+  Future<void> _typePassword(User user) async {
     final password = await promptNewPassword(
       context,
       title: tr('Réinitialiser le mot de passe de {0}', [user.username]),

@@ -24,6 +24,8 @@ const PUSH_PATH = "/v1/push/";
 const MAX_MESSAGE = 3072;
 const MAX_SUBSCRIPTION_BODY = 2048;
 const MAX_TTL = 28 * 24 * 60 * 60;
+/** Le `Topic` du Web Push (RFC 8030, 5.4) : ce que le message remplace. */
+const TOPIC = /^[A-Za-z0-9_-]{1,32}$/;
 
 export class Relay {
   readonly #options: RelayOptions;
@@ -83,6 +85,7 @@ export class Relay {
   async #deliver(request: Request, device: Device, payload: string, now: number): Promise<Response> {
     const ttl = Math.min(Math.max(Number.parseInt(request.headers.get("ttl") ?? "0", 10) || 0, 0), MAX_TTL);
     const urgency = request.headers.get("urgency") ?? "normal";
+    const topic = request.headers.get("topic") ?? "";
     let answer: Response;
     try {
       answer = await this.#options.fetch(
@@ -92,6 +95,7 @@ export class Relay {
           // 0 : Apple essaie une fois et ne garde rien, comme un TTL de 0.
           expires: ttl === 0 ? 0 : now + ttl,
           urgent: urgency === "high" || urgency === "normal",
+          replaces: !device.live && TOPIC.test(topic) ? topic : null,
         }),
       );
     } catch (error) {

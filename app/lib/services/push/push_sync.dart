@@ -32,6 +32,7 @@ class PushSync {
     required this.offer,
     required this.save,
     required this.delete,
+    this.signedOut = const {},
     this.bridge = const OnyxPush(),
   });
 
@@ -46,13 +47,21 @@ class PushSync {
     bool followsAccount,
   ) save;
   final Future<void> Function(ServerAccount account) delete;
+
+  /// Les comptes déconnectés depuis peu : un administrateur peut encore leur
+  /// proposer un nouveau mot de passe, et rien d'autre.
+  final Set<String> signedOut;
   final OnyxPush bridge;
 
   Future<PushSyncResult> run(Set<String> kinds) async {
     final current = accounts();
     final subscribed = await bridge.accounts();
     for (final id in subscribed.difference({for (final a in current) a.id})) {
-      await bridge.unsubscribe(id);
+      if (signedOut.contains(id)) {
+        await bridge.signOut(id);
+      } else {
+        await bridge.unsubscribe(id);
+      }
     }
     // Ce qu'on vient de couper se tait tout de suite, même si son serveur est
     // hors de portée et continue d'envoyer.

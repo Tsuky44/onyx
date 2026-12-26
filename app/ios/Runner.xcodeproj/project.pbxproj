@@ -27,11 +27,13 @@
 		AAF200000000000000000018 /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000008 /* PushKeychain.swift */; };
 		AAF200000000000000000019 /* PushAnnouncement.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000009 /* PushAnnouncement.swift */; };
 		AAF20000000000000000001A /* PushCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF20000000000000000000A /* PushCategory.swift */; };
+		AAF20000000000000000001B /* PushPoster.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF20000000000000000000B /* PushPoster.swift */; };
 		AAF200000000000000000024 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000023 /* Localizable.strings */; };
 		AAF300000000000000000011 /* NoticeContent.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000001 /* NoticeContent.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AAF300000000000000000013 /* NoticeContentController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000003 /* NoticeContentController.swift */; };
 		AAF300000000000000000014 /* NoticeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000004 /* NoticeCard.swift */; };
 		AAF300000000000000000015 /* PushNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000005 /* PushNotice.swift */; };
+		AAF300000000000000000016 /* PushPoster.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000006 /* PushPoster.swift */; };
 		AAF400000000000000000011 /* OnyxLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000001 /* OnyxLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AAF400000000000000000013 /* OnyxLiveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000003 /* OnyxLiveWidget.swift */; };
 		AAF400000000000000000014 /* OnyxLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000004 /* OnyxLiveActivity.swift */; };
@@ -132,6 +134,7 @@
 		AAF200000000000000000008 /* PushKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushKeychain.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushKeychain.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000009 /* PushAnnouncement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushAnnouncement.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushAnnouncement.swift; sourceTree = SOURCE_ROOT; };
 		AAF20000000000000000000A /* PushCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushCategory.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushCategory.swift; sourceTree = SOURCE_ROOT; };
+		AAF20000000000000000000B /* PushPoster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushPoster.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushPoster.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000020 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		AAF200000000000000000021 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		AAF200000000000000000022 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -140,6 +143,7 @@
 		AAF300000000000000000003 /* NoticeContentController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoticeContentController.swift; sourceTree = "<group>"; };
 		AAF300000000000000000004 /* NoticeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoticeCard.swift; sourceTree = "<group>"; };
 		AAF300000000000000000005 /* PushNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushNotice.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushNotice.swift; sourceTree = SOURCE_ROOT; };
+		AAF300000000000000000006 /* PushPoster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushPoster.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushPoster.swift; sourceTree = SOURCE_ROOT; };
 		AAF400000000000000000001 /* OnyxLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OnyxLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AAF400000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AAF400000000000000000003 /* OnyxLiveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnyxLiveWidget.swift; sourceTree = "<group>"; };
@@ -287,6 +291,7 @@
 				AAF200000000000000000008 /* PushKeychain.swift */,
 				AAF200000000000000000009 /* PushAnnouncement.swift */,
 				AAF20000000000000000000A /* PushCategory.swift */,
+				AAF20000000000000000000B /* PushPoster.swift */,
 				AAF200000000000000000003 /* Info.plist */,
 				AAF200000000000000000002 /* NotificationService.entitlements */,
 			);
@@ -299,6 +304,7 @@
 				AAF300000000000000000003 /* NoticeContentController.swift */,
 				AAF300000000000000000004 /* NoticeCard.swift */,
 				AAF300000000000000000005 /* PushNotice.swift */,
+				AAF300000000000000000006 /* PushPoster.swift */,
 				AAF300000000000000000002 /* Info.plist */,
 			);
 			path = NoticeContent;
@@ -616,6 +622,7 @@
 				AAF200000000000000000018 /* PushKeychain.swift in Sources */,
 				AAF200000000000000000019 /* PushAnnouncement.swift in Sources */,
 				AAF20000000000000000001A /* PushCategory.swift in Sources */,
+				AAF20000000000000000001B /* PushPoster.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -626,6 +633,7 @@
 				AAF300000000000000000013 /* NoticeContentController.swift in Sources */,
 				AAF300000000000000000014 /* NoticeCard.swift in Sources */,
 				AAF300000000000000000015 /* PushNotice.swift in Sources */,
+				AAF300000000000000000016 /* PushPoster.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

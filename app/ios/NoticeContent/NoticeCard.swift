@@ -7,6 +7,8 @@ struct NoticeCard: View {
   let message: String
   let age: String
   let poster: UIImage?
+  /// L'affiche se charge : sa place est gardée, le texte ne sautera pas.
+  let posterIsComing: Bool
   let steps: [PushNotice.Step]
   let facts: [PushNotice.Fact]
   let progress: Int?
@@ -15,11 +17,11 @@ struct NoticeCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if let poster {
+      if poster != nil || posterIsComing {
         Color.clear
           .frame(height: 230)
           .overlay(alignment: .top) {
-            Image(uiImage: poster).resizable().scaledToFill()
+            if let poster { Image(uiImage: poster).resizable().scaledToFill() }
           }
           .clipped()
           .overlay {

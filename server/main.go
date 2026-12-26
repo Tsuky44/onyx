@@ -126,6 +126,10 @@ func main() {
 	// Supprimer son propre compte : la session suffit pour demander, le mot de
 	// passe est revérifié dans le handler, et le propriétaire est refusé.
 	router.POST("/api/auth/account/delete", handlers.RequireAuth(handlers.DeleteOwnAccount))
+	// Mot de passe oublié : publiques, la personne ne peut plus se connecter.
+	// Elles n'acceptent qu'un jeton de trente minutes ouvert par un administrateur.
+	router.POST("/api/auth/password-reset/check", handlers.RateLimited(handlers.LoginLimiter, handlers.CheckPasswordReset))
+	router.POST("/api/auth/password-reset", handlers.RateLimited(handlers.LoginLimiter, handlers.CompletePasswordReset))
 	// Validation en deux étapes (ADR-0041). otp/login est publique comme
 	// login : elle n'accepte qu'un jeton d'étape qu'un mot de passe correct a
 	// obtenu, et elle ne révèle rien d'autre que « code juste ou non ».
@@ -160,6 +164,8 @@ func main() {
 	router.GET("/api/users", handlers.RequirePermission(models.PermManageUsers, handlers.ListUsers))
 	router.PUT("/api/users/:id/permissions", handlers.RequirePermission(models.PermManageUsers, handlers.UpdateUserPermissions))
 	router.POST("/api/users/:id/password", handlers.RequirePermission(models.PermManageUsers, handlers.ResetUserPassword))
+	router.GET("/api/users/:id/password-reset", handlers.RequirePermission(models.PermManageUsers, handlers.GetPasswordResetPhones))
+	router.POST("/api/users/:id/password-reset", handlers.RequirePermission(models.PermManageUsers, handlers.CreatePasswordReset))
 	router.DELETE("/api/users/:id/otp", handlers.RequirePermission(models.PermManageUsers, handlers.ResetUserOTP))
 	router.DELETE("/api/users/:id", handlers.RequirePermission(models.PermManageUsers, handlers.DeleteUser))
 	// Faire d'un compte un profil enfant, ou lui rendre ses droits (ADR

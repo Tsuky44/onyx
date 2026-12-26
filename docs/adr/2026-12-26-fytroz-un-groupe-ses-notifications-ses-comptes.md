@@ -3,7 +3,7 @@
 - **Statut :** accepté
 - **Date :** 2026-12-26
 - **Portée :** `server/notify/{settings,catalog,center,inbox}.go`, `server/handlers/{notices_api,push}.go`,
-  migration 52, `app/lib/screens/settings/notifications`, `app/lib/screens/settings/pages/{notification_groups,my_notifications}_page.dart`
+  migrations 52 et 53, `app/lib/screens/settings/notifications`, `app/lib/screens/settings/pages/{notification_groups,my_notifications}_page.dart`
 - **Contredit en partie :** [2026-12-25-fytroz-notifications-par-groupes](2026-12-25-fytroz-notifications-par-groupes.md),
   point 2. Il n'y a plus de niveau, d'exception par appareil ni d'écart personnel. Le reste tient.
 
@@ -31,6 +31,10 @@ superposaient : on ne pouvait pas dire, en regardant un groupe, ce que ses compt
    comptes : un compte n'est que dans un groupe.
 7. **Sur un téléphone, l'aperçu est un essai.** Un bouton flotte en bas de l'écran ; il fait tomber la
    notification choisie en haut, où elle arrive vraiment.
+8. **Le nom du serveur est un choix du groupe, éteint au départ.** « — sur player.exemple.fr » suivait
+   chaque notification dès que le téléphone connaissait deux serveurs. Le serveur le demande maintenant
+   dans le message (`name_server`) ; le téléphone, seul à savoir s'il suit plusieurs serveurs et comment on
+   les a nommés, l'ajoute. Le choix vaut dès la notification suivante, sans rouvrir l'app.
 
 ## Écarté
 
@@ -41,6 +45,9 @@ superposaient : on ne pouvait pas dire, en regardant un groupe, ce que ses compt
 
 ## Conséquences
 
+- La migration 53 ajoute `notification_groups.name_server`. Absent d'un `PUT`, il ne change pas. L'app ne
+  montre l'interrupteur que si le serveur rend ce champ. Les relevés de secours de l'app, pour un serveur
+  sans ces réglages, ne nomment plus le serveur.
 - La migration 52 convertit les groupes de la 1.3.15 : une sorte est dans le groupe si elle arrivait sur
   son téléphone ou son ordinateur. Les écarts personnels ne sont pas repris. `level`, `overrides` et
   `can_adjust` restent en base sans être lus.

@@ -132,6 +132,33 @@ func (p *Posters) CompleteFeed(entries []FeedEntry) {
 	}
 }
 
+// Wait rend la première affiche utilisable parmi celles qu'on a déjà, ou va la
+// lire chez TMDB et l'attend. Pour une notification : elle ne s'affiche qu'une
+// fois, sans lecture suivante pour la compléter.
+func (p *Posters) Wait(mediaType string, tmdbID int, known ...*string) *string {
+	for _, raw := range known {
+		if poster := usablePoster(raw); poster != nil {
+			return poster
+		}
+	}
+	if p == nil || tmdbID <= 0 || (mediaType != "movie" && mediaType != "tv") {
+		return nil
+	}
+	title := posterTitle{mediaType, tmdbID}
+	facts, ok := p.found.Get(title.key())
+	if !ok {
+		if _, absent := p.absent.Get(title.key()); absent {
+			return nil
+		}
+		p.fill(title)
+		facts, _ = p.found.Get(title.key())
+	}
+	if facts.Poster == "" {
+		return nil
+	}
+	return &facts.Poster
+}
+
 // of rend ce qu'on sait déjà du titre et, quand needed le demande, met en
 // file ce qu'on n'en sait pas encore.
 func (p *Posters) of(needed bool, mediaType string, tmdbID int) TitleFacts {

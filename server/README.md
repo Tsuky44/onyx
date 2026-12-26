@@ -245,6 +245,7 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     (`request_update` : MediaHub seulement).
   * `PUT /api/me/push` — `{ "endpoint", "p256dh", "auth", "language": "fr"|"en", "kinds": [...] }` →
     `204`. `400` quand l'adresse n'est ni celle de `fcm.googleapis.com` ni celle de `push.tsuky.ovh`.
+    `password_reset: true` : l'app sait proposer un nouveau mot de passe, même déconnectée.
   * `DELETE /api/me/push` → `204`.
   * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur,
     `tonight_idea` une fois par jour à partir de 19 h, dans le fuseau du serveur (`TZ`). Le message
@@ -261,7 +262,8 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     un essai.
   * `GET`/`POST /api/notification-groups`, `PUT`/`DELETE /api/notification-groups/:id` (`manage_users`) — les
     groupes, leurs membres et `kinds`, la réponse de chaque sorte (`{"request_ready": true, …}`). Une sorte
-    absente d'un `PUT` garde sa réponse.
+    absente d'un `PUT` garde sa réponse. `name_server` (faux au départ) ajoute le nom du serveur aux
+    notifications d'un téléphone qui en suit plusieurs.
   * `PUT /api/me/push/live` — l'adresse d'une activité en direct de l'iPhone.
 * `GET /api/tonight` (`RequireAuth`, capacité `tonight`, ADR 2026-12-25-fytroz-une-idee-pour-ce-soir) — les
   idées du soir du compte, trois au plus, films et séries :
@@ -511,6 +513,16 @@ Décisions détaillées : `docs/adr/0001-user-permissions-and-invitations.md`.
 * `GET /api/users` — liste des comptes et de leurs droits (`manage_users`).
 * `PUT /api/users/:id/permissions` — corps `{ "permissions": {…}, "invite_grants": {…} }`.
 * `POST /api/users/:id/password` — réinitialisation ; ferme toutes les sessions du compte visé.
+* `GET /api/users/:id/password-reset` (capacité `password_reset`, ADR
+  2026-12-26-fytroz-un-administrateur-relance-un-mot-de-passe) — `{ "phones": [{ "id", "name", "client",
+  "signed_out_at" }] }` : les téléphones joignables, dont ceux déconnectés d'eux-mêmes depuis moins de 90 jours.
+* `POST /api/users/:id/password-reset` — `{ "phones": ["id", …] }` ; ouvre une autorisation de 30 minutes à la
+  place de la précédente, l'envoie à ces téléphones et rend `{ "token", "expires_in", "sent" }`. Le lien est
+  `<adresse>/?reset=<token>`.
+* `POST /api/auth/password-reset/check` — sans session, `{ "token" }` → `{ "username", "expires_in" }`, `410` quand
+  l'autorisation a expiré ou servi.
+* `POST /api/auth/password-reset` — sans session, `{ "token", "new_password" }`. Usage unique ; ferme les sessions du
+  compte et n'en ouvre pas : l'app se connecte ensuite normalement, code à deux étapes compris.
 * `DELETE /api/users/:id/otp` — retire la validation en deux étapes d'un compte qui a perdu son
   téléphone. Celle du propriétaire, seul le propriétaire la retire.
 * `DELETE /api/users/:id` — suppression dure, en cascade. Ni le propriétaire, ni soi-même.
