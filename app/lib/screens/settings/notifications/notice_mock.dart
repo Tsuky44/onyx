@@ -64,9 +64,12 @@ class NoticeMock extends StatelessWidget {
 /// L'affiche de l'exemple : celle du serveur s'il en donne une, sinon une
 /// affiche dessinée pour ses titres inventés. Null quand la sorte ne parle
 /// d'aucun titre.
-Widget? _posterOf(ServerNotice notice, {double? width}) {
+Widget? _posterOf(ServerNotice notice,
+    {double? width, Alignment alignment = Alignment.center}) {
   final url = notice.posterUrl;
-  if (url != null) return AppNetworkImage(url: url, decodeWidth: width);
+  if (url != null) {
+    return AppNetworkImage(url: url, decodeWidth: width, alignment: alignment);
+  }
   if (notice.mediaType.isEmpty) return null;
   return SamplePoster(series: notice.mediaType == 'tv');
 }
@@ -235,7 +238,10 @@ class _OpenCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final poster = _posterOf(notice, width: 330);
+    // Le haut de l'affiche, comme sur le téléphone : au centre, les visages
+    // sont coupés.
+    final poster =
+        _posterOf(notice, width: 330, alignment: Alignment.topCenter);
     final progress = notice.progress;
     final text = Padding(
       padding: EdgeInsets.fromLTRB(16, poster == null ? 6 : 0, 16, 16),

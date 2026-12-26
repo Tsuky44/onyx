@@ -29,6 +29,7 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     attached = true
     shared.channel = channel
     registrar.addApplicationDelegate(shared)
+    Task { await PushCategory.register() }
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

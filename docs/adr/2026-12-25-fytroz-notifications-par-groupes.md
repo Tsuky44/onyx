@@ -65,6 +65,9 @@ régler pour eux.
 - `NoticeContent` lie `UserNotificationsUI` par `OTHER_LDFLAGS`. Son `import` ne suffit pas : l'éditeur de
   liens retire un framework dont aucun symbole n'est appelé, iOS arrête alors l'extension au lancement et
   l'appui long ne montre qu'un cadre noir (version 1.3.16). La release le vérifie sur l'app construite.
+- La catégorie `onyx_notice` est déclarée au lancement de l'app, puis revérifiée par l'extension avant
+  chaque message (`PushCategory`). Déclarée par la seule extension, elle arrivait parfois trop tard et iOS
+  montrait sa vue à lui, texte et affiche entière (version 1.3.18).
 - L'essai d'une notification parle du dernier film ou de la dernière série du serveur, avec sa vraie
   affiche. Les titres inventés ne restent que pour une bibliothèque vide.
 - Sans source pour les dire, trois idées des maquettes ne sont pas là : version française arrivée,

@@ -5,6 +5,7 @@ import SwiftUI
 struct NoticeCard: View {
   let title: String
   let message: String
+  let age: String
   let poster: UIImage?
   let steps: [PushNotice.Step]
   let facts: [PushNotice.Fact]
@@ -24,11 +25,16 @@ struct NoticeCard: View {
           .overlay {
             LinearGradient(
               stops: [
-                .init(color: Self.background.opacity(0), location: 0.4),
+                .init(color: .black.opacity(0.7), location: 0),
+                .init(color: .black.opacity(0), location: 0.28),
+                .init(color: Self.background.opacity(0), location: 0.6),
                 .init(color: Self.background, location: 1),
               ], startPoint: .top, endPoint: .bottom)
           }
           .accessibilityHidden(true)
+          .overlay(alignment: .top) { header }
+      } else {
+        header
       }
       VStack(alignment: .leading, spacing: 14) {
         VStack(alignment: .leading, spacing: 4) {
@@ -39,12 +45,28 @@ struct NoticeCard: View {
         if let progress { ProgressRow(percent: progress) }
         if !facts.isEmpty { factRows }
       }
-      .padding(16)
-      .padding(.top, poster == nil ? 4 : -28)
+      .padding([.horizontal, .bottom], 16)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(Self.background)
     .environment(\.colorScheme, .dark)
+  }
+
+  /// iOS cache le sien avec le texte d'origine : la carte dit de qui elle vient.
+  private var header: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "play.circle")
+        .font(.system(size: 13, weight: .medium))
+        .frame(width: 22, height: 22)
+        .background(.black, in: RoundedRectangle(cornerRadius: 5))
+        .accessibilityHidden(true)
+      Text(verbatim: "Onyx").fontWeight(.semibold)
+      Spacer(minLength: 8)
+      Text(age)
+    }
+    .font(.subheadline)
+    .foregroundStyle(.white)
+    .padding(14)
   }
 
   private var factRows: some View {

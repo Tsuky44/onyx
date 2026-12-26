@@ -44,7 +44,7 @@ final class NotificationService: UNNotificationServiceExtension {
       if let poster = announcement.posterURL, let attachment = await Self.attachment(from: poster) {
         content.attachments = [attachment]
       }
-      await Self.registerCategory()
+      await PushCategory.register()
       await Self.retire(replacedBy: opened)
       finish()
     }
@@ -85,20 +85,6 @@ final class NotificationService: UNNotificationServiceExtension {
       OpenedNotice.read($0.request.content.userInfo).map(opened.replaces) ?? false
     }
     center.removeDeliveredNotifications(withIdentifiers: old.map(\.request.identifier))
-  }
-
-  /// iOS ne montre la carte de l'appui long que pour une catégorie déclarée.
-  /// `flutter_local_notifications` pose les siennes au lancement de l'app, et
-  /// effacerait la nôtre si l'app la déclarait avant lui.
-  private static func registerCategory() async {
-    let center = UNUserNotificationCenter.current()
-    let known = await center.notificationCategories()
-    guard !known.contains(where: { $0.identifier == OpenedNotice.category }) else { return }
-    center.setNotificationCategories(
-      known.union([
-        UNNotificationCategory(
-          identifier: OpenedNotice.category, actions: [], intentIdentifiers: [])
-      ]))
   }
 
   private func hush(_ content: UNMutableNotificationContent) {

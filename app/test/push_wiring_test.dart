@@ -152,6 +152,18 @@ void _iphone() {
         category);
   });
 
+  test('la catégorie de l’appui long est déclarée dès le lancement', () {
+    // Déclarée par la seule extension, elle arrivait parfois après la
+    // notification, qu'iOS montrait alors sans notre carte.
+    for (final file in [
+      '$shared/OnyxPushPlugin.swift',
+      'ios/NotificationService/NotificationService.swift',
+    ]) {
+      expect(File(file).readAsStringSync(),
+          contains('await PushCategory.register()'));
+    }
+  });
+
   test('l’extension de l’appui long garde son lien vers UserNotificationsUI', () {
     // Swift ne le garde pas seul : sans lui, iOS arrête l'extension au
     // lancement et l'appui long ne montre qu'un cadre noir.
@@ -221,6 +233,7 @@ void _iphone() {
       'PushNotice',
       'PushAnnouncement',
       'PushKeychain',
+      'PushCategory',
       'NotificationService',
       'NoticeContentController',
       'NoticeCard',

@@ -26,6 +26,7 @@
 		AAF200000000000000000017 /* PushNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000007 /* PushNotice.swift */; };
 		AAF200000000000000000018 /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000008 /* PushKeychain.swift */; };
 		AAF200000000000000000019 /* PushAnnouncement.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000009 /* PushAnnouncement.swift */; };
+		AAF20000000000000000001A /* PushCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF20000000000000000000A /* PushCategory.swift */; };
 		AAF200000000000000000024 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000023 /* Localizable.strings */; };
 		AAF300000000000000000011 /* NoticeContent.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000001 /* NoticeContent.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AAF300000000000000000013 /* NoticeContentController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000003 /* NoticeContentController.swift */; };
@@ -130,6 +131,7 @@
 		AAF200000000000000000007 /* PushNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushNotice.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushNotice.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000008 /* PushKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushKeychain.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushKeychain.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000009 /* PushAnnouncement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushAnnouncement.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushAnnouncement.swift; sourceTree = SOURCE_ROOT; };
+		AAF20000000000000000000A /* PushCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushCategory.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushCategory.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000020 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		AAF200000000000000000021 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		AAF200000000000000000022 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -284,6 +286,7 @@
 				AAF200000000000000000007 /* PushNotice.swift */,
 				AAF200000000000000000008 /* PushKeychain.swift */,
 				AAF200000000000000000009 /* PushAnnouncement.swift */,
+				AAF20000000000000000000A /* PushCategory.swift */,
 				AAF200000000000000000003 /* Info.plist */,
 				AAF200000000000000000002 /* NotificationService.entitlements */,
 			);
@@ -612,6 +615,7 @@
 				AAF200000000000000000017 /* PushNotice.swift in Sources */,
 				AAF200000000000000000018 /* PushKeychain.swift in Sources */,
 				AAF200000000000000000019 /* PushAnnouncement.swift in Sources */,
+				AAF20000000000000000001A /* PushCategory.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

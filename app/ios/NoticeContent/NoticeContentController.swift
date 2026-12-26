@@ -25,6 +25,7 @@ final class NoticeContentController: UIViewController, UNNotificationContentExte
       NoticeCard(
         title: content.title,
         message: content.body,
+        age: Self.age(of: notification.date),
         poster: Self.poster(of: content),
         steps: opened?.notice.steps ?? [],
         facts: opened?.notice.facts ?? [],
@@ -80,6 +81,17 @@ final class NoticeContentController: UIViewController, UNNotificationContentExte
     if hostHeight.constant != height { hostHeight.constant = height }
     let size = CGSize(width: width, height: height)
     if preferredContentSize != size { preferredContentSize = size }
+  }
+
+  /// « maintenant », « il y a 5 minutes », dans la langue du téléphone :
+  /// l'extension n'a pas de textes traduits, et sa langue serait l'anglais.
+  private static func age(of date: Date) -> String {
+    let formatter = RelativeDateTimeFormatter()
+    formatter.dateTimeStyle = .named
+    formatter.locale = Locale(identifier: Locale.preferredLanguages.first ?? "fr")
+    // Une horloge en avance ferait dire « dans 2 secondes ».
+    let seconds = min(0, date.timeIntervalSinceNow)
+    return formatter.localizedString(fromTimeInterval: seconds > -60 ? 0 : seconds)
   }
 
   /// La pièce jointe appartient à iOS : elle ne se lit qu'entre ces deux appels.
