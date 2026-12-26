@@ -98,6 +98,13 @@ func applyMediaHubEvent(event mediahub.Event) error {
 		switch event.Event {
 		case mediahub.EventCreated:
 			newRequestPush.nudge()
+			users, err := accountsNamed(data.Request.Requester)
+			if err != nil {
+				log.Printf("MediaHubEvents: %v", err)
+			}
+			for _, userID := range users {
+				requestTrack.adopt(userID)
+			}
 		case mediahub.EventStatusChanged:
 			requestUpdatePush.observe(data)
 		}

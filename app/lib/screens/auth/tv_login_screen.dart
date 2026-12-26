@@ -10,6 +10,7 @@ import '../../services/tv_link.dart';
 import '../../services/tv_link_host.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_mode.dart';
+import '../../utils/on_screen.dart';
 import '../../widgets/global/onyx_mark.dart';
 import '../../widgets/global/onyx_wordmark.dart';
 import '../settings/add_server_screen.dart';
@@ -69,11 +70,22 @@ class _TvLoginScreenState extends State<TvLoginScreen> {
   @override
   void initState() {
     super.initState();
+    AppForeground.visible.addListener(_renewAfterSleep);
     WidgetsBinding.instance.addPostFrameCallback((_) => _startLink());
+  }
+
+  /// Un code neuf au retour de veille. tvOS peut reprendre le port d'écoute
+  /// d'une app suspendue (économiseur d'écran, bouton TV) : l'ancien QR restait
+  /// affiché, mais plus personne ne répondait derrière.
+  void _renewAfterSleep() {
+    if (!mounted || !AppForeground.isVisible) return;
+    if (_phase == _LinkPhase.linked) return;
+    unawaited(_startLink());
   }
 
   @override
   void dispose() {
+    AppForeground.visible.removeListener(_renewAfterSleep);
     unawaited(_session?.stop());
     super.dispose();
   }

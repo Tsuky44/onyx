@@ -43,7 +43,6 @@ class FollowShowButton extends StatelessWidget {
           nowFollowed
               ? tr('Ajoutée au calendrier')
               : tr('Retirée du calendrier'),
-          anchor: context,
         );
       },
     );

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"project-player/server/webpush"
 )
@@ -25,9 +26,21 @@ const (
 	// KindRequestUpdate : une demande du compte est acceptée, refusée ou
 	// disponible.
 	KindRequestUpdate Kind = "request_update"
+	// KindTonightIdea : un film à regarder ce soir, une fois par jour.
+	KindTonightIdea Kind = "tonight_idea"
 )
 
-var kinds = []Kind{KindNewRequest, KindRequestUpdate}
+var kinds = []Kind{KindNewRequest, KindRequestUpdate, KindTonightIdea}
+
+// life est le temps pendant lequel le service de push garde un message pour un
+// téléphone éteint. Au-delà, ce n'est plus une nouvelle : une idée pour ce soir
+// lue le lendemain matin serait absurde.
+func (k Kind) life() time.Duration {
+	if k == KindTonightIdea {
+		return 4 * time.Hour
+	}
+	return 24 * time.Hour
+}
 
 // ErrForeignHost : l'adresse n'est pas celle d'un service de push connu.
 var ErrForeignHost = errors.New("push: endpoint host not allowed")
@@ -49,6 +62,11 @@ type Subscription struct {
 	Language string
 	Kinds    []Kind
 	Device   webpush.Subscription
+	// FollowsAccount : l'appareil reçoit ce que les réglages du compte disent.
+	// Faux pour une app d'avant, qui choisit ses sortes (Kinds).
+	FollowsAccount bool
+	// Paused : la personne a coupé cet appareil dans « Vos appareils ».
+	Paused bool
 }
 
 // Wants dit si l'appareil accepte cette sorte de notification.
@@ -89,14 +107,20 @@ func Save(db *sql.DB, s Subscription) error {
 		return fmt.Errorf("push: save: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet une fois validé
+	// L'app rejoue son abonnement à chaque lancement : un appareil coupé le reste.
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(paused), 0) FROM push_subscriptions WHERE session_token = ?`,
+		s.Session).Scan(&s.Paused); err != nil {
+		return fmt.Errorf("push: read paused: %w", err)
+	}
 	if _, err := tx.Exec(`DELETE FROM push_subscriptions WHERE endpoint = ? OR session_token = ?`,
 		s.Device.Endpoint, s.Session); err != nil {
 		return fmt.Errorf("push: replace: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO push_subscriptions
-			(session_token, user_id, endpoint, p256dh, auth, language, kinds) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.Session, s.UserID, s.Device.Endpoint, s.Device.P256DH, s.Device.Auth, s.Language,
-		strings.Join(names, ",")); err != nil {
+		strings.Join(names, ","), s.FollowsAccount, s.Paused); err != nil {
 		return fmt.Errorf("push: insert: %w", err)
 	}
 	return tx.Commit()
@@ -117,12 +141,12 @@ func forget(db *sql.DB, endpoint string) error {
 	return err
 }
 
-// Subscribers rend les appareils qui acceptent cette sorte de notification.
-func Subscribers(db *sql.DB, kind Kind) ([]Subscription, error) {
-	rows, err := db.Query(`SELECT session_token, user_id, endpoint, p256dh, auth, language, kinds
-		FROM push_subscriptions ORDER BY user_id, session_token`)
+const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused`
+
+func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error) {
+	rows, err := db.Query(`SELECT `+subscriptionColumns+` FROM push_subscriptions `+where+` ORDER BY user_id, session_token`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("push: subscribers: %w", err)
+		return nil, fmt.Errorf("push: subscriptions: %w", err)
 	}
 	defer rows.Close()
 	var out []Subscription
@@ -130,13 +154,37 @@ func Subscribers(db *sql.DB, kind Kind) ([]Subscription, error) {
 		var s Subscription
 		var names string
 		if err := rows.Scan(&s.Session, &s.UserID, &s.Device.Endpoint, &s.Device.P256DH, &s.Device.Auth,
-			&s.Language, &names); err != nil {
-			return nil, fmt.Errorf("push: scan subscriber: %w", err)
+			&s.Language, &names, &s.FollowsAccount, &s.Paused); err != nil {
+			return nil, fmt.Errorf("push: scan subscription: %w", err)
 		}
 		s.Kinds = KnownKinds(strings.Split(names, ","))
-		if s.Wants(kind) {
-			out = append(out, s)
-		}
+		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+// DevicesOf rend les téléphones abonnés d'un compte.
+func DevicesOf(db *sql.DB, userID int) ([]Subscription, error) {
+	return subscriptions(db, `WHERE user_id = ?`, userID)
+}
+
+// Of rend l'abonnement d'une session.
+func Of(db *sql.DB, session string) (Subscription, bool, error) {
+	found, err := subscriptions(db, `WHERE session_token = ?`, session)
+	if err != nil || len(found) == 0 {
+		return Subscription{}, false, err
+	}
+	return found[0], true, nil
+}
+
+// SetPaused coupe ou rétablit un téléphone du compte. Rend faux quand il n'y en
+// a pas sous cette session.
+func SetPaused(db *sql.DB, userID int, session string, paused bool) (bool, error) {
+	result, err := db.Exec(`UPDATE push_subscriptions SET paused = ? WHERE user_id = ? AND session_token = ?`,
+		paused, userID, session)
+	if err != nil {
+		return false, fmt.Errorf("push: pause: %w", err)
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
 }

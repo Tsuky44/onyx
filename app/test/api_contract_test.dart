@@ -14,8 +14,11 @@ import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
+import 'package:onyx/models/tonight_idea.dart';
 import 'package:onyx/models/push_offer.dart';
 import 'package:onyx/models/request_feed.dart';
+import 'package:onyx/models/notification_settings.dart';
+import 'package:onyx/models/server_notice.dart';
 import 'package:onyx/models/request_release.dart';
 import 'package:onyx/models/server_activity.dart';
 import 'package:onyx/services/api_types.dart';
@@ -38,6 +41,36 @@ Map<String, dynamic> _contract(String name) {
 }
 
 void main() {
+  test('la cloche, les réglages et les groupes de notifications', () {
+    final bell = ServerBell.fromJson(_contract('notification_bell'));
+    final notice = bell.items.single;
+    expect(bell.revision, greaterThan(0));
+    expect(notice.title, 'title-value');
+    expect(notice.mediaTitle, 'media_title-value');
+    expect(notice.thread, 'thread-value');
+    expect(notice.steps.single.at, 'at-value');
+    expect(notice.facts.single.value, 'value-value');
+    expect(notice.actions.single.label, 'label-value');
+    expect(notice.progress, greaterThan(0));
+
+    final settings =
+        NotificationSettings.fromJson(_contract('notification_settings'));
+    expect(settings.groupName, 'name-value');
+    expect(settings.devices.single.follows, isTrue);
+    expect(settings.kinds.single.sample.body, 'body-value');
+    expect(settings.kinds.single.on, isTrue);
+    expect(settings.personal.toJson().keys,
+        unorderedEquals((_contract('notification_settings')['personal'] as Map).keys));
+
+    final groups = NoticeGroups.fromJson(_contract('notification_groups'));
+    expect(groups.groups.single.members, isNotEmpty);
+    expect(groups.groups.single.isDefault, isTrue);
+    expect(groups.groups.single.kinds.values, contains(true));
+    expect(groups.groups.single.toJson().keys,
+        everyElement(isIn((_contract('notification_groups')['groups'] as List).single.keys)));
+    expect(groups.people.single.username, 'username-value');
+  });
+
   test('accueil : chaque rangée et les champs d\'une fiche', () {
     final home = HomeResponse.fromJson(_contract('home'));
 
@@ -566,7 +599,12 @@ void main() {
 
     final push = PushOffer.tryParse(_contract('push_key'))!;
     expect(push.publicKey, isNotEmpty);
-    expect(push.kinds, {PushOffer.newRequest, PushOffer.requestUpdate});
+    expect(push.followsAccount, isTrue);
+    expect(push.kinds, {
+      PushOffer.newRequest,
+      PushOffer.requestUpdate,
+      PushOffer.tonightIdea,
+    });
 
     final access = RequestAccess.fromJson(_contract('requests_access'));
     expect(access.service, 'mediahub');
@@ -912,6 +950,23 @@ void main() {
       expect((time.rules.toJson()['days'] as List).single.keys,
           {'minutes', 'bedtime'});
     }
+  });
+
+  test('une idée pour ce soir, et le soir sans idée', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.tonight),
+        isTrue);
+    final idea = TonightIdea.listFromResponse(_contract('tonight')).single;
+    expect(idea.media.id, greaterThan(0));
+    expect(idea.media.type, MediaType.movie);
+    expect(idea.media.versions, isNotEmpty);
+    expect(idea.genreIds, [53]);
+    expect(idea.because, isNotEmpty);
+    expect(TonightIdea.listFromResponse(_contract('tonight_none')), isEmpty);
+    // Un serveur d'avant n'a que « idea ».
+    final old = _contract('tonight')..remove('ideas');
+    expect(TonightIdea.listFromResponse(old).single.because, 'because-value');
   });
 
   test('le Rétro : l’état de l’accueil et le Rétro complet', () {

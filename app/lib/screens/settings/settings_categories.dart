@@ -11,6 +11,7 @@ import 'pages/dashboard_page.dart';
 import 'pages/device_page.dart';
 import 'pages/library_page.dart';
 import 'pages/my_stats_page.dart';
+import 'pages/notification_groups_page.dart';
 import 'pages/playback_page.dart';
 import 'pages/server_page.dart';
 import 'pages/servers_page.dart';
@@ -104,8 +105,8 @@ List<SettingsCategory> settingsCategoriesFor(
       label: tr('Mon compte'),
       icon: Icons.person_rounded,
       hint: shares
-          ? tr('Profil, appareils, synchro Emby, liens de partage')
-          : tr('Profil, appareils, synchro Emby'),
+          ? tr('Profil, notifications, appareils, liens de partage')
+          : tr('Profil, notifications, appareils'),
       admin: false,
       sections: [
         SettingsSection(
@@ -174,7 +175,7 @@ List<SettingsCategory> settingsCategoriesFor(
       label: tr('Cet appareil'),
       icon: Icons.tune_rounded,
       hint: AppPlatform.isWeb
-          ? tr('Langue, affichage, notifications, aide')
+          ? tr('Langue, affichage, aide')
           : AppPlatform.isTvOS
               ? tr('Langue, affichage, cache des images, aide')
               : tr('Affichage, téléchargements, stockage, aide'),
@@ -239,7 +240,7 @@ List<SettingsCategory> settingsCategoriesFor(
       id: SettingsSections.users,
       label: tr('Utilisateurs'),
       icon: Icons.group_rounded,
-      hint: tr('Comptes, demandes d’accès, invitations, appareils'),
+      hint: tr('Comptes, invitations, appareils'),
       admin: true,
       layout: SettingsSectionsLayout.tabbed,
       sections: [
@@ -254,6 +255,27 @@ List<SettingsCategory> settingsCategoriesFor(
             id: SettingsSections.devices,
             label: tr('Appareils'),
             builder: (_) => const AdminDevicesPage(),
+          ),
+      ],
+    ),
+    // Qui reçoit quoi, groupe par groupe (ADR
+    // 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes).
+    SettingsCategory(
+      id: SettingsSections.notifications,
+      label: tr('Notifications'),
+      icon: Icons.notifications_rounded,
+      hint: tr('Groupes, notifications de chacun, comptes'),
+      admin: true,
+      anchors: {
+        if (p.manageUsers)
+          SettingsSections.notificationGroups: tr('Groupes de notifications'),
+      },
+      sections: [
+        if (p.manageUsers)
+          SettingsSection(
+            id: SettingsSections.notifications,
+            label: tr('Notifications'),
+            builder: (_) => const NotificationGroupsPage(),
           ),
       ],
     ),

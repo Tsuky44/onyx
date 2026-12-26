@@ -1207,6 +1207,154 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);`,
 		},
 	},
+	{
+		id:   49,
+		name: "tonight ideas",
+		// Voir l'ADR 2026-12-25-fytroz-une-idee-pour-ce-soir. Les films proposés à
+		// un compte, un jour donné. passed : il en a demandé une autre.
+		// announced : la notification du soir est partie. L'index unique
+		// garantit une seule idée en cours par jour.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS tonight_ideas (
+				user_id INTEGER NOT NULL,
+				day TEXT NOT NULL,
+				media_id INTEGER NOT NULL,
+				because_id INTEGER,
+				passed INTEGER NOT NULL DEFAULT 0,
+				announced INTEGER NOT NULL DEFAULT 0,
+				PRIMARY KEY (user_id, day, media_id),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (media_id) REFERENCES medias(id) ON DELETE CASCADE,
+				FOREIGN KEY (because_id) REFERENCES medias(id) ON DELETE SET NULL
+			);`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_tonight_ideas_open ON tonight_ideas(user_id, day) WHERE passed = 0;`,
+			`CREATE INDEX IF NOT EXISTS idx_tonight_ideas_media ON tonight_ideas(media_id);`,
+			`CREATE INDEX IF NOT EXISTS idx_tonight_ideas_because ON tonight_ideas(because_id);`,
+		},
+	},
+	{
+		id:   50,
+		name: "notification groups and inbox",
+		// Voir l'ADR 2026-12-25-fytroz-notifications-par-groupes. Un compte sans
+		// ligne dans notification_members est dans le groupe par défaut.
+		// push_subscriptions.follows_account : 0 pour une app d'avant, qui choisit
+		// ses sortes elle-même. notification_inbox.rev croît à chaque écriture :
+		// c'est le curseur de la cloche.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS notification_groups (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL DEFAULT '',
+				level INTEGER NOT NULL DEFAULT 2,
+				overrides TEXT NOT NULL DEFAULT '{}',
+				can_adjust INTEGER NOT NULL DEFAULT 1,
+				is_default INTEGER NOT NULL DEFAULT 0
+			);`,
+			`INSERT INTO notification_groups (is_default) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM notification_groups);`,
+			`CREATE TABLE IF NOT EXISTS notification_members (
+				user_id INTEGER PRIMARY KEY,
+				group_id INTEGER NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+				FOREIGN KEY (group_id) REFERENCES notification_groups(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_notification_members_group ON notification_members(group_id);`,
+			`CREATE TABLE IF NOT EXISTS notification_settings (
+				user_id INTEGER PRIMARY KEY,
+				level INTEGER,
+				overrides TEXT NOT NULL DEFAULT '{}',
+				quiet_on INTEGER NOT NULL DEFAULT 0,
+				quiet_from TEXT NOT NULL DEFAULT '23:00',
+				quiet_to TEXT NOT NULL DEFAULT '08:00',
+				not_during_film INTEGER NOT NULL DEFAULT 1,
+				group_by_title INTEGER NOT NULL DEFAULT 1,
+				utc_offset INTEGER,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE TABLE IF NOT EXISTS notification_inbox (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id INTEGER NOT NULL,
+				thread TEXT NOT NULL,
+				kind TEXT NOT NULL,
+				notice TEXT NOT NULL,
+				rev INTEGER NOT NULL,
+				shown INTEGER NOT NULL DEFAULT 1,
+				alert INTEGER NOT NULL DEFAULT 0,
+				held INTEGER NOT NULL DEFAULT 0,
+				read INTEGER NOT NULL DEFAULT 0,
+				updated_at INTEGER NOT NULL,
+				UNIQUE (user_id, thread),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_notification_inbox_rev ON notification_inbox(rev);`,
+			`CREATE INDEX IF NOT EXISTS idx_notification_inbox_held ON notification_inbox(user_id) WHERE held = 1;`,
+			`CREATE TABLE IF NOT EXISTS notification_state (
+				key TEXT PRIMARY KEY,
+				value INTEGER NOT NULL
+			);`,
+			`ALTER TABLE push_subscriptions ADD COLUMN follows_account INTEGER NOT NULL DEFAULT 0;`,
+			`ALTER TABLE push_subscriptions ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;`,
+			`CREATE TABLE IF NOT EXISTS push_live_activities (
+				endpoint TEXT PRIMARY KEY,
+				session_token TEXT NOT NULL,
+				user_id INTEGER NOT NULL,
+				thread TEXT NOT NULL,
+				created_at INTEGER NOT NULL,
+				FOREIGN KEY (session_token) REFERENCES sessions(token) ON DELETE CASCADE,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_push_live_activities_session ON push_live_activities(session_token);`,
+			`CREATE INDEX IF NOT EXISTS idx_push_live_activities_user ON push_live_activities(user_id, thread);`,
+		},
+	},
+	{
+		id:   51,
+		name: "tonight ideas by taste",
+		// Trois idées par soir au lieu d'une : slot est la place de chacune à
+		// l'écran, et l'index n'en laisse plus qu'une en cours par place.
+		// title_traits : ce que TMDB dit d'un titre au-delà de ses genres (équipe,
+		// rôles, sujets, note), par identité TMDB comme title_ages.
+		stmts: []string{
+			`ALTER TABLE tonight_ideas ADD COLUMN slot INTEGER NOT NULL DEFAULT 0;`,
+			`DROP INDEX IF EXISTS idx_tonight_ideas_open;`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS idx_tonight_ideas_slot ON tonight_ideas(user_id, day, slot) WHERE passed = 0;`,
+			`CREATE TABLE IF NOT EXISTS title_traits (
+				media_type TEXT NOT NULL CHECK(media_type IN ('movie', 'show')),
+				tmdb_id INTEGER NOT NULL,
+				traits TEXT NOT NULL DEFAULT '{}',
+				rating REAL NOT NULL DEFAULT 0,
+				votes INTEGER NOT NULL DEFAULT 0,
+				checked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (media_type, tmdb_id)
+			);`,
+		},
+	},
+	{
+		id:   52,
+		name: "notification groups choose kinds",
+		// Un groupe dit, sorte par sorte, ce que ses comptes reçoivent (ADR
+		// 2026-12-26-fytroz-un-groupe-ses-notifications-ses-comptes). Le niveau et
+		// les exceptions de la 1.3.15 deviennent ces réponses : une sorte était
+		// reçue si elle arrivait sur le téléphone ou l'ordinateur. level, overrides
+		// et can_adjust ne sont plus lus, ici ni dans notification_settings.
+		stmts: []string{
+			`ALTER TABLE notification_groups ADD COLUMN kinds TEXT NOT NULL DEFAULT '{}';`,
+			`WITH catalog(kind, level) AS (VALUES
+					('request_sent', 3), ('request_approved', 2), ('request_declined', 1), ('request_waiting', 3),
+					('request_not_found', 3), ('request_found', 3), ('request_progress', 2), ('request_stalled', 2),
+					('request_failed', 1), ('request_importing', 3), ('request_partial', 2), ('request_ready', 1),
+					('new_episode', 1), ('list_arrival', 1), ('list_changed', 2), ('weekly_additions', 2),
+					('tonight_idea', 3), ('party_invite', 1), ('share_opened', 3), ('retro_ready', 2),
+					('new_login', 1), ('password_changed', 1), ('recovery_codes', 2), ('rights_changed', 2),
+					('server_message', 1), ('child_time_up', 2), ('child_week', 3), ('new_request', 1),
+					('requests_waiting', 2), ('access_request', 1), ('disk_low', 1), ('service_down', 1),
+					('service_up', 2), ('login_attempts', 1), ('files_to_check', 2), ('day_summary', 3)
+				)
+				UPDATE notification_groups SET kinds = (
+					SELECT json_group_object(kind, json(CASE WHEN COALESCE(
+						json_extract(overrides, '$.' || kind || '.phone') OR json_extract(overrides, '$.' || kind || '.desktop'),
+						catalog.level <= notification_groups.level) THEN 'true' ELSE 'false' END))
+					FROM catalog);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

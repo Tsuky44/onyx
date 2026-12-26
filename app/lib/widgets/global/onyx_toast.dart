@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/notices/notices.dart';
 
 // Les deux anciens noms des messages brefs, gardés pour le code écrit en
-// parallèle sur d'autres branches. Ils passent par [Notices.confirm] : une
-// bulle née du geste (ADR 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+// parallèle sur d'autres branches. Ils passent par [Notices.confirm] (ADR
+// 2026-12-08-fytroz-notifications-ancrees-et-cloche).
 // Le nouveau code appelle [Notices] directement.
 
 /// Voir [Notices.confirm].
@@ -18,7 +18,6 @@ void showOnyxToast(
 }) {
   Notices.confirm(
     message,
-    anchor: context,
     error: error,
     actionLabel: actionLabel,
     onAction: onAction,

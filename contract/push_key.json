@@ -1,7 +1,9 @@
 {
   "public_key": "public_key-value",
   "kinds": [
+    "tonight_idea",
     "new_request",
     "request_update"
-  ]
+  ],
+  "follows_account": true
 }

@@ -18,6 +18,35 @@ class PushAddress {
   final String auth;
 }
 
+/// Une notification que la personne vient de toucher, ou l'un de ses boutons.
+class PushTap {
+  const PushTap({
+    required this.account,
+    required this.route,
+    required this.action,
+    required this.title,
+    required this.thread,
+    required this.mediaType,
+    required this.tmdbId,
+    required this.posterPath,
+  });
+
+  final String account;
+
+  /// L'écran à ouvrir, tel que le serveur le nomme.
+  final String route;
+
+  /// Le bouton touché (`watch`, `approve`…) ; vide : la notification même.
+  final String action;
+
+  /// Le nom du film ou de la série, ou à défaut le titre de la notification.
+  final String title;
+  final String thread;
+  final String mediaType;
+  final int tmdbId;
+  final String? posterPath;
+}
+
 /// Android et iPhone. Les messages reçus sont déchiffrés et affichés sans le
 /// Dart, app ouverte ou fermée : par le module natif sur Android, par
 /// l'extension `NotificationService` sur iPhone.
@@ -29,21 +58,27 @@ class OnyxPush {
 
   static const MethodChannel _channel = MethodChannel('onyx/push');
 
+  /// La sorte qui les vaut toutes : le serveur du compte tient les réglages, et
+  /// n'envoie que ce que la personne veut.
+  static const String everyKind = '*';
+
   /// Faux sans les services Google (Android), ou quand les notifications de
   /// l'app ne sont pas permises.
   Future<bool> isAvailable() async =>
       await _channel.invokeMethod<bool>('isAvailable') ?? false;
 
   /// Crée un canal de notifications, ou le renomme s'il existe. Sans effet sur
-  /// iPhone, qui n'en a pas.
+  /// iPhone, qui n'en a pas. [silent] : ses notifications ne sonnent jamais.
   Future<void> ensureChannel({
     required String id,
     required String name,
     required String description,
+    bool silent = false,
   }) => _channel.invokeMethod<void>('ensureChannel', {
     'id': id,
     'name': name,
     'description': description,
+    'silent': silent,
   });
 
   /// Abonne [account] pour la clé publique [vapid] de son serveur, et rend
@@ -74,7 +109,8 @@ class OnyxPush {
     );
   }
 
-  /// Change ce que les comptes déjà abonnés affichent, sans leur serveur.
+  /// Change ce que les comptes déjà abonnés affichent, sans leur serveur. Un
+  /// compte abonné à [everyKind] garde tout.
   Future<void> setKinds(Set<String> kinds) =>
       _channel.invokeMethod<void>('setKinds', {'kinds': kinds.toList()});
 
@@ -84,6 +120,68 @@ class OnyxPush {
   /// Les comptes abonnés sur cet appareil.
   Future<Set<String>> accounts() async =>
       (await _channel.invokeListMethod<String>('accounts') ?? const []).toSet();
+
+  /// Appelle [onTap] quand une notification vient d'être touchée, app ouverte.
+  /// [takeTap] dit laquelle.
+  void listen(void Function() onTap) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'tapped') onTap();
+    });
+  }
+
+  /// La dernière notification touchée, rendue une seule fois : celle qui a
+  /// lancé l'app, ou celle qu'annonce [listen].
+  Future<PushTap?> takeTap() async {
+    final raw = await _channel.invokeMapMethod<String, Object?>('takeTap');
+    if (raw == null) return null;
+    String text(String key) => raw[key] as String? ?? '';
+    return PushTap(
+      account: text('account'),
+      route: text('route'),
+      action: text('action'),
+      title: text('title'),
+      thread: text('thread'),
+      mediaType: text('media_type'),
+      tmdbId: raw['tmdb_id'] as int? ?? 0,
+      posterPath: raw['poster_path'] as String?,
+    );
+  }
+
+  /// Suit un téléchargement sur l'écran verrouillé et dans la Dynamic Island
+  /// d'un iPhone, app à l'écran. Rend l'adresse à confier au serveur, qui le
+  /// fera avancer ; null quand il l'a déjà, ou quand l'iPhone n'en veut pas.
+  ///
+  /// [steps] : le nom de chaque étape et l'heure de celles qui sont passées.
+  /// [words] : ce qu'il faut écrire pour chaque [step], plus `arrival` et
+  /// `stale`. Le titre et l'affiche ne quittent pas le téléphone.
+  Future<String?> startLive({
+    required String account,
+    required String thread,
+    required String title,
+    required String? poster,
+    required List<(String, String?)> steps,
+    required Map<String, String> words,
+    required int progress,
+    required String step,
+  }) => _channel.invokeMethod<String>('startLive', {
+    'account': account,
+    'thread': thread,
+    'title': title,
+    'poster': poster,
+    'steps': [
+      for (final (label, at) in steps) {'label': label, 'at': at},
+    ],
+    'words': words,
+    'progress': progress,
+    'step': step,
+  });
+
+  /// Retire de l'écran verrouillé ce que [account] ne télécharge plus.
+  Future<void> keepLive(String account, Set<String> threads) =>
+      _channel.invokeMethod<void>('keepLive', {
+        'account': account,
+        'threads': threads.toList(),
+      });
 
   /// Les demandes de [account] déjà annoncées par un message.
   Future<Set<int>> announced(String account) async =>

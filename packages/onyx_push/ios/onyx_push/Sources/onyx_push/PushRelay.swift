@@ -20,7 +20,12 @@ struct PushRelay {
     self.address = address
   }
 
-  func endpoint(token: Data, account: PushAccount) async throws -> String {
+  /// Le relais ne sait pas encore suivre une activité en direct : il ferait
+  /// sonner le téléphone à chaque pourcent.
+  struct NoLiveActivities: Error {}
+
+  /// [live] : [token] est celui d'une activité en direct, pas celui de l'app.
+  func endpoint(token: Data, account: PushAccount, live: Bool = false) async throws -> String {
     #if DEBUG
       let sandbox = true
     #else
@@ -35,14 +40,18 @@ struct PushRelay {
       "server_key": account.vapid,
       "subscription": account.subscription,
       "sandbox": sandbox,
+      "live": live,
     ])
     let (body, response) = try await URLSession.shared.data(for: request)
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
     guard status == 201 else { throw Refused(status: status) }
-    return try JSONDecoder().decode(Answer.self, from: body).endpoint
+    let answer = try JSONDecoder().decode(Answer.self, from: body)
+    if live && answer.live != true { throw NoLiveActivities() }
+    return answer.endpoint
   }
 
   private struct Answer: Decodable {
     let endpoint: String
+    let live: Bool?
   }
 }

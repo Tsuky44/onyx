@@ -43,9 +43,15 @@ func device(session string, user int, endpoint string, kinds ...Kind) Subscripti
 		Device: webpush.Subscription{Endpoint: endpoint, P256DH: deviceKey, Auth: deviceAuth}}
 }
 
+// wanting rend les appareils qui acceptent cette sorte.
+func wanting(db *sql.DB, kind Kind) ([]Subscription, error) {
+	all, err := subscriptions(db, "")
+	return slices.DeleteFunc(all, func(s Subscription) bool { return !s.Wants(kind) }), err
+}
+
 func sessionsOf(t *testing.T, db *sql.DB, kind Kind) []string {
 	t.Helper()
-	subs, err := Subscribers(db, kind)
+	subs, err := wanting(db, kind)
 	if err != nil {
 		t.Fatal(err)
 	}

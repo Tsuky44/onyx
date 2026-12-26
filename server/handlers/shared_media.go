@@ -165,6 +165,7 @@ func OpenSharedMedia(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 		return
 	}
 
+	noticeShareOpened(share)
 	token, ticket, err := PlaybackTickets.IssueShare(share.ID, mediaID)
 	if err != nil {
 		log.Printf("OpenSharedMedia: ticket for share %d: %v", share.ID, err)

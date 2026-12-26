@@ -61,6 +61,7 @@ func AddWatchListMember(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		writeWatchListError(w, "AddWatchListMember", err)
 		return
 	}
+	noticeListShared(userID, listID, memberID)
 	writeWatchListJSON(w, http.StatusOK, membersOrEmpty(members))
 }
 

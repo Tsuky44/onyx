@@ -134,7 +134,7 @@ type titleIdentity struct {
 
 func titlesWithoutAge(ctx context.Context, limit int) ([]titleIdentity, error) {
 	stale := time.Now().UTC().Add(-ageRecheck).Format(time.DateTime)
-	rows, err := database.DB.QueryContext(ctx, `
+	todo, err := listTitles(ctx, `
 		SELECT DISTINCT m.type, m.tmdb_id
 		FROM medias m
 		LEFT JOIN title_ages a ON a.media_type = m.type AND a.tmdb_id = m.tmdb_id
@@ -144,17 +144,23 @@ func titlesWithoutAge(ctx context.Context, limit int) ([]titleIdentity, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list titles without age: %w", err)
 	}
+	return todo, nil
+}
+
+// listTitles lit des couples (type, numéro TMDB).
+func listTitles(ctx context.Context, query string, args ...any) ([]titleIdentity, error) {
+	rows, err := database.DB.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var todo []titleIdentity
 	for rows.Next() {
 		var title titleIdentity
 		if err := rows.Scan(&title.mediaType, &title.tmdbID); err != nil {
-			return nil, fmt.Errorf("scan title without age: %w", err)
+			return nil, fmt.Errorf("scan title: %w", err)
 		}
 		todo = append(todo, title)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list titles without age: %w", err)
-	}
-	return todo, nil
+	return todo, rows.Err()
 }

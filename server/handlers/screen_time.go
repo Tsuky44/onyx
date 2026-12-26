@@ -56,6 +56,11 @@ func stopChildrenOutOfTime() {
 		return
 	}
 	for _, id := range over {
+		// Avant la coupure : seul un enfant arrêté en pleine lecture est une
+		// nouvelle, pas celui dont l'heure passe pendant qu'il dort.
+		if watchingNow(id) {
+			noticeChildDone(id, time.Now())
+		}
 		PlaybackTickets.RevokePlayback(id)
 	}
 }

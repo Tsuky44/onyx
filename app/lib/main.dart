@@ -40,6 +40,7 @@ import 'providers/media_requests_provider.dart';
 import 'providers/watch_lists_provider.dart';
 import 'providers/search_provider.dart';
 import 'providers/setup_provider.dart';
+import 'providers/tonight_provider.dart';
 import 'providers/retro_provider.dart';
 import 'navigation/new_episode_opener.dart';
 import 'navigation/search_route_observer.dart';
@@ -336,7 +337,10 @@ void main() async {
   // lectures y partent.
   final remoteSession = RemoteSession.install(authProvider);
   installTvPlayback(remoteSession);
-  installNotices(remoteMessages: remoteSession.messages);
+  final noticeOpener = installNotices(
+      remoteMessages: remoteSession.messages,
+      auth: authProvider,
+      navigatorKey: rootNavigatorKey);
 
   // Les réglages de lecture suivent le compte (ADR-0043) : dès qu'on sait qui
   // est connecté, et sur quel serveur, l'appareil s'aligne sur lui. La clé ne
@@ -410,6 +414,7 @@ void main() async {
   final setupProvider = SetupProvider(apiClient);
   final retroProvider = RetroProvider(apiClient);
   final calendarProvider = CalendarProvider(apiClient);
+  final tonightProvider = TonightProvider(apiClient);
   authProvider.onServerChanged = () {
     MediaDetailsCache.clear();
     MediaTracksCache.clear();
@@ -420,6 +425,7 @@ void main() async {
     setupProvider.reset();
     retroProvider.reset();
     calendarProvider.reset();
+    tonightProvider.reset();
     unawaited(downloads.onServerChanged());
     // Les plans de réserve sont indexés par identifiant de série, et un
     // identifiant ne veut rien dire sur un autre serveur : on repart de zéro.
@@ -438,6 +444,7 @@ void main() async {
     mediaRequestsProvider.reset();
     watchListsProvider.reset();
     calendarProvider.reset();
+    tonightProvider.reset();
   });
 
   // Le retour du serveur est le seul moment qui compte pour les deux : la
@@ -476,7 +483,7 @@ void main() async {
   if (NewEpisodeAlerts.supported) {
     OnyxNotifications.onOpen = newEpisodeOpener.open;
     unawaited(NewEpisodeAlerts.start());
-    unawaited(PushNotifications.start(apiClient));
+    unawaited(PushNotifications.start(apiClient, opener: noticeOpener));
     void lookForNewEpisodes() {
       if (!authProvider.isAuthenticated) return;
       // Dans cet ordre : sans la permission, l'appareil ne s'abonne pas.
@@ -509,6 +516,7 @@ void main() async {
         ChangeNotifierProvider<SetupProvider>.value(value: setupProvider),
         ChangeNotifierProvider<RetroProvider>.value(value: retroProvider),
         ChangeNotifierProvider<CalendarProvider>.value(value: calendarProvider),
+        ChangeNotifierProvider<TonightProvider>.value(value: tonightProvider),
         ChangeNotifierProvider(create: (_) => SearchProvider()),
       ],
       // Changer de langue reconstruit l'app entière : les textes sont lus par

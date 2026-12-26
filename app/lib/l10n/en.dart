@@ -1359,6 +1359,18 @@ const Map<String, String> kEnglish = <String, String>{
   'Refuser le lien': 'Decline the link',
   'Refuser {0} ?': 'Decline {0}?',
   'Regarder': 'Watch',
+  'Une idée pour ce soir': 'An idea for tonight',
+  'Idées pour ce soir': 'Ideas for tonight',
+  'Des idées pour ce soir': 'Ideas for tonight',
+  'Parce que vous avez regardé {0}': 'Because you watched {0}',
+  'Autre idée': 'Another idea',
+  'Déjà vu': 'Already seen',
+  'Plus d’autre idée ce soir': 'No more ideas tonight',
+  'Le serveur n’a pas répondu': 'The server didn’t respond',
+  'Un film de votre serveur à regarder ce soir.':
+      'A movie on your server to watch tonight.',
+  'Un film de votre serveur que vous n’avez pas vu, choisi d’après ce que vous regardez. Une notification par jour, vers 19 h.':
+      'A movie on your server you haven’t seen, picked from what you watch. One notification a day, around 7 PM.',
   'Regarder ensemble': 'Watch together',
   'Rejoindre': 'Join',
   'Rejoindre une séance': 'Join a session',
@@ -2218,17 +2230,12 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} j': '{0} d',
   '{0} mois': '{0} mo',
   '{0} ans': '{0} y',
-  'Profil, appareils, synchro Emby, liens de partage':
-      'Profile, devices, Emby sync, share links',
-  'Profil, appareils, synchro Emby': 'Profile, devices, Emby sync',
   'Profil': 'Profile',
   'Langue audio, intros, décodage, qualité':
       'Audio language, intros, decoding, quality',
   'Téléchargements et stockage': 'Downloads and storage',
   'Serveur actif, adresse, vos autres serveurs':
       'Active server, address, your other servers',
-  'Comptes, demandes d’accès, invitations, appareils':
-      'Accounts, access requests, invitations, devices',
   'Services, sécurité, journaux, message à tous, serveurs liés':
       'Services, security, logs, message to everyone, linked servers',
   'Services': 'Services',
@@ -4131,4 +4138,146 @@ const Map<String, String> kEnglish = <String, String>{
   'L’ajout n’a pas abouti. Réessayez.': 'Couldn’t add it. Try again.',
   'Un parent ajoute des films et des séries à ce profil, même au-dessus de son âge, depuis le menu « Plus » d’une fiche. Il n’a besoin d’aucun autre droit.':
       'A parent adds movies and shows to this profile, even above its age, from the “More” menu of a title page. No other right is needed.',
+
+  // — Notifications : page, groupes et cloche partagée
+  '1 compte': '1 account',
+  '1 notification': '1 notification',
+  'Ajouter un compte': 'Add an account',
+  'Aucun compte': 'No accounts',
+  'Autres comptes': 'Other accounts',
+  'Ce que vous recevez': 'What you receive',
+  'Comptes, invitations, appareils': 'Accounts, invitations, devices',
+  'Dans ce groupe': 'In this group',
+  'Dupliquer': 'Duplicate',
+  'Déplier': 'Expand',
+  'En faire le groupe par défaut': 'Make it the default group',
+  'Groupes, notifications de chacun, comptes':
+      'Groups, what each receives, accounts',
+  'La recevoir pour de vrai': 'Receive it for real',
+  'Mes notifications': 'My notifications',
+  'Où et quand vous les recevez. Ces réglages suivent votre compte sur tous vos appareils.':
+      'Where and when you receive them. These settings follow your account on all your devices.',
+  'Pour en sortir un compte, ajoutez-le à un autre groupe.':
+      'To take an account out, add it to another group.',
+  'Profil, notifications, appareils': 'Profile, notifications, devices',
+  'Profil, notifications, appareils, liens de partage':
+      'Profile, notifications, devices, share links',
+  'Rien': 'None',
+  'Régler les groupes': 'Manage groups',
+  'Ses comptes rejoignent le groupe par défaut et reçoivent ses notifications.':
+      'Its accounts join the default group and receive its notifications.',
+  'Seulement pour les comptes qui ont le droit concerné':
+      'Only for accounts with the matching right',
+  'Seulement pour les parents d’un profil enfant':
+      'Only for parents of a child profile',
+  'Tester « {0} »': 'Test “{0}”',
+  'Touchez-la pour voir l’appui long': 'Tap it to see the long press',
+  'Un groupe dit ce que reçoivent ses comptes. Chaque compte est dans un seul groupe.':
+      'A group decides what its accounts receive. Each account is in a single group.',
+  'Vos appareils, le silence la nuit': 'Your devices, quiet hours at night',
+  'Votre groupe : {0}. Un administrateur choisit ses notifications.':
+      'Your group: {0}. An administrator chooses its notifications.',
+  'Votre groupe ne reçoit aucune notification.':
+      'Your group doesn’t receive any notifications.',
+  'groupe par défaut': 'default group',
+  '{0} (copie)': '{0} (copy)',
+  '{0} comptes': '{0} accounts',
+  '{0} notifications': '{0} notifications',
+  '{0}, par défaut': '{0}, default',
+  '{0}, tout': '{0}, all',
+  'Cette demande n’attend plus de décision.':
+      'This request is no longer waiting for a decision.',
+  'Langue, affichage, aide': 'Language, display, help',
+  'Groupes': 'Groups',
+  'Au bon moment': 'At the right time',
+  'Silence': 'Quiet hours',
+  'Vos appareils': 'Your devices',
+  'Groupes de notifications': 'Notification groups',
+  'Votre groupe : {0}': 'Your group: {0}',
+  'Un ordinateur, un navigateur ou un téléviseur les montre dans l’app ouverte et dans la cloche.':
+      'A computer, a browser or a TV shows them in the open app and in the bell.',
+  'Votre serveur n’envoie pas de notifications aux téléphones.':
+      'Your server doesn’t send notifications to phones.',
+  'Ouvrez Onyx sur votre téléphone pour l’ajouter ici.':
+      'Open Onyx on your phone to add it here.',
+  'App à mettre à jour pour suivre ces réglages':
+      'Update the app to follow these settings',
+  'Cet appareil, reçoit tout de suite': 'This device, receives right away',
+  'Reçoit tout de suite': 'Receives right away',
+  'Recevoir sur cet appareil': 'Receive on this device',
+  'Il ne reçoit encore rien de ce serveur.':
+      'It doesn’t receive anything from this server yet.',
+  'Début du silence': 'Quiet hours start',
+  'Fin du silence': 'Quiet hours end',
+  'Silence de {0} à {1}': 'Quiet from {0} to {1}',
+  'Tout attend dans la cloche, sauf la sécurité':
+      'Everything waits in the bell, except security',
+  'Début': 'Start',
+  'Pas pendant un film': 'Not during a movie',
+  'Un seul résumé quand la lecture se termine':
+      'A single summary when playback ends',
+  'Regrouper par titre': 'Group by title',
+  'Une demande garde une seule notification, qui évolue':
+      'A request keeps a single notification that updates',
+  'Personne': 'Nobody',
+  '{0} personnes': '{0} people',
+  'Par défaut': 'Default',
+  'Nom du groupe': 'Group name',
+  'Personne dans ce groupe pour l’instant.': 'Nobody in this group yet.',
+  'Dans {0}': 'In {0}',
+  'Retirer {0} du groupe': 'Remove {0} from the group',
+  'Groupe par défaut': 'Default group',
+  'Les nouveaux comptes y entrent tout seuls':
+      'New accounts join it automatically',
+  'Choisir': 'Choose',
+  'Téléphone': 'Phone',
+  'Ordinateur': 'Computer',
+  'Cloche': 'Bell',
+  'Onyx, maintenant': 'Onyx, now',
+  'Replier': 'Collapse',
+  'Le réglage n’a pas été enregistré.': 'The setting wasn’t saved.',
+  'Exemple envoyé à cet appareil.': 'Example sent to this device.',
+  'L’exemple n’est pas parti.': 'The example wasn’t sent.',
+  'Votre serveur est trop ancien pour ces réglages. Ils apparaîtront après sa mise à jour.':
+      'Your server is too old for these settings. They will appear once it’s updated.',
+  'Impossible de lire les réglages de notifications.':
+      'Couldn’t read the notification settings.',
+  'L’affichage et la langue de cet appareil. Rien ici ne suit votre compte.':
+      'This device’s display and language. Nothing here follows your account.',
+  'Nouveau groupe': 'New group',
+  'De l’envoi jusqu’au bouton Regarder': 'From sending to the Watch button',
+  'Les épisodes qui viennent d’arriver': 'Episodes that just arrived',
+  'Films et listes': 'Movies and lists',
+  'Vos listes, les nouveautés, l’idée du soir':
+      'Your lists, what’s new, tonight’s idea',
+  'À plusieurs': 'Together',
+  'Séances, liens partagés, Rétro': 'Watch parties, shared links, Recap',
+  'Compte et sécurité': 'Account and security',
+  'Connexions, codes, messages du serveur': 'Sign-ins, codes, server messages',
+  'Famille': 'Family',
+  'Le temps d’écran des enfants': 'Children’s screen time',
+  'Demandes à traiter, santé du serveur': 'Requests to review, server health',
+  'Les demandes à traiter et la santé de votre serveur.':
+      'Requests to review and your server’s health.',
+  'Vos listes, les nouveautés et l’idée du soir.':
+      'Your lists, what’s new and tonight’s idea.',
+  'Les séances, les liens partagés et le Rétro.':
+      'Watch parties, shared links and the Recap.',
+  'Les connexions à votre compte et les messages du serveur.':
+      'Sign-ins to your account and server messages.',
+  'Le temps d’écran des enfants.': 'Children’s screen time.',
+  'Avancement d’une demande': 'Request progress',
+  'Le téléchargement qui avance, sans sonner.':
+      'The download moving along, without a sound.',
+  'Le reste': 'The rest',
+  'Tout marquer comme lu': 'Mark all as read',
+  'Tout lire': 'Read all',
+  'Régler les notifications': 'Notification settings',
+  'Non lu': 'Unread',
+  'Motif du refus': 'Reason for declining',
+  'Refuser avec ce motif': 'Decline with this reason',
+  'Rangement dans la bibliothèque': 'Adding to the library',
+  'Le téléchargement a échoué': 'The download failed',
+  'Prêt vers': 'Ready around',
+  'En attente de nouvelles du serveur': 'Waiting for news from the server',
 };

@@ -362,6 +362,7 @@ func ApproveDevicePairing(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		return
 	}
 
+	noticeOtherDevice(userID, token, r)
 	w.Write([]byte(`{"status": "success"}`))
 }
 

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
-import '../../services/new_episodes/new_episode_alerts.dart';
 import '../../tv/tv_mode.dart';
 import '../../tv/tv_navigation_sound.dart';
 import '../../utils/app_platform.dart';
@@ -187,6 +186,22 @@ List<_Setting> _settings(Permissions p) {
     _s(SettingsSections.account, tr('Session'), tr('Supprimer mon compte'),
         'delete effacer'),
 
+    // — Notifications : ce qu'on règle pour soi, puis les groupes
+    _s(
+        SettingsSections.account,
+        tr('Mes notifications'),
+        tr('Mes notifications'),
+        'notifications alertes episodes series demandes idee soir cloche '
+            'telephone recevoir push alerts bell phone'),
+    _s(SettingsSections.account, tr('Mes notifications'), tr('Silence'),
+        'nuit deranger heures notifications quiet hours night'),
+    if (p.manageUsers)
+      _s(
+          SettingsSections.notifications,
+          tr('Notifications'),
+          tr('Groupes de notifications'),
+          'notifications utilisateurs membres comptes defaut groups members'),
+
     // — Mes enfants, écartés plus haut quand le compte n'est pas un parent
     _s(SettingsSections.children, tr('Temps d’écran'), tr('Temps d’écran'),
         'limite duree jour semaine controle parental screen time parent kid'),
@@ -209,13 +224,6 @@ List<_Setting> _settings(Permissions p) {
         tr('Affichage et langue'),
         tr('Langue de l’interface'),
         'language francais english langue traduction'),
-    if (NewEpisodeAlerts.supported) ...[
-      _s(SettingsSections.device, tr('Notifications'), tr('Nouveaux épisodes'),
-          'notifications alertes episodes series'),
-      if (p.manageSettings)
-        _s(SettingsSections.device, tr('Notifications'),
-            tr('Nouvelles demandes'), 'notifications alertes requests'),
-    ],
     _s(SettingsSections.device, tr('Aide'), tr('Revoir la présentation'),
         'tour tutoriel onboarding visite guide'),
     if (HoverPreviewPreference.supported && !isTv)

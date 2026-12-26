@@ -96,7 +96,7 @@ final class NowPlayingCard {
         // carte, le moteur garde la main.
         return false
       }
-      if kind != .pause, !StatusMapping.isPlaying(engine.playbackPhase) {
+      if kind != .pause, !StatusMapping.isPlaying(StatusMapping.phase(of: engine)) {
         // iOS a pu désactiver la session audio pendant la pause : un AVPlayer
         // relancé sur une session inactive ne joue rien. Le moteur fait de même
         // pour une commande qu'il traite lui-même.

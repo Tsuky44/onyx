@@ -1,0 +1,276 @@
+package notify
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"slices"
+	"sync"
+	"time"
+
+	"project-player/server/i18n"
+	"project-player/server/models"
+	"project-player/server/push"
+)
+
+// Center remet les notifications : à la cloche, puis aux appareils.
+type Center struct {
+	Store
+	User func(userID int) (models.User, error)
+	// Send met un message en file pour un téléphone.
+	Send func(push.Subscription, push.Message)
+	// Watching dit si le compte regarde un film en ce moment.
+	Watching func(userID int) bool
+	// PushEnabled : l'administrateur peut couper les envois ; la cloche reste.
+	PushEnabled func() bool
+	Now         func() time.Time
+
+	mu      sync.Mutex
+	waiters map[int]chan struct{}
+}
+
+// Post annonce un Notice à son compte, si son groupe le reçoit. Une erreur est
+// journalisée : ce qui vient d'arriver ne doit pas échouer parce qu'on n'a pas
+// pu le raconter.
+func (c *Center) Post(n Notice) {
+	if err := c.post(n); err != nil {
+		log.Printf("notify: %s non annoncée au compte %d: %v", n.Kind, n.UserID, err)
+	}
+}
+
+func (c *Center) post(n Notice) error {
+	entry, ok := Find(n.Kind)
+	if !ok || n.Thread == "" {
+		return fmt.Errorf("notify: bad notice %q", n.Kind)
+	}
+	user, err := c.User(n.UserID)
+	if err != nil {
+		return err
+	}
+	if !entry.Concerns(user) {
+		return nil
+	}
+	settings, err := c.SettingsOf(n.UserID)
+	if err != nil {
+		return err
+	}
+	now := c.Now()
+	wanted := settings.Receives(entry)
+	later := !entry.Urgent && (settings.Personal.quietAt(now) || (settings.Personal.NotDuringFilm && c.Watching(n.UserID)))
+	if err := c.put(n, delivery{
+		// Une étape que le groupe ne reçoit pas fait avancer la ligne déjà dans
+		// la cloche, sans la redire ni en ouvrir une.
+		silent: n.Quiet || !wanted,
+		shown:  wanted,
+		alert:  wanted && !later && !n.Quiet && !n.ShownInApp,
+		held:   wanted && later && !n.Quiet,
+	}, now); err != nil {
+		return err
+	}
+	c.wake(n.UserID)
+	if !c.PushEnabled() {
+		return nil
+	}
+	devices, err := push.DevicesOf(c.DB(), n.UserID)
+	if err != nil {
+		return err
+	}
+	for _, device := range devices {
+		if !device.FollowsAccount {
+			// Une app d'avant : elle ne connaît que trois sortes, qu'elle a
+			// choisies elle-même.
+			if kind := legacyKind(n.Kind); kind != "" && !n.Quiet && device.Wants(kind) {
+				message := n.Message(device.Language, settings.Personal.Zone())
+				message.Kind = kind
+				c.Send(device, message)
+			}
+			continue
+		}
+		if wanted && !later && !device.Paused {
+			c.Send(device, c.message(n, device.Language, settings.Personal))
+		}
+	}
+	return nil
+}
+
+// message : sans regroupement, chaque étape est une notification à part.
+func (c *Center) message(n Notice, lang string, p Personal) push.Message {
+	message := n.Message(lang, p.Zone())
+	if !p.GroupByTitle {
+		message.Thread = n.Thread + "|" + string(n.Kind)
+	}
+	return message
+}
+
+// legacyKind est le nom qu'une app d'avant donne à cette sorte.
+func legacyKind(kind Kind) push.Kind {
+	switch kind {
+	case NewRequest:
+		return push.KindNewRequest
+	case RequestApproved, RequestDeclined, RequestReady:
+		return push.KindRequestUpdate
+	case TonightIdea:
+		return push.KindTonightIdea
+	}
+	return ""
+}
+
+// SendTo envoie un Notice à un seul téléphone, sans passer par les réglages :
+// « M'envoyer cet exemple ».
+func (c *Center) SendTo(device push.Subscription, n Notice, p Personal) {
+	c.Send(device, n.Message(device.Language, p.Zone()))
+}
+
+// ReleaseHeld envoie ce qui attendait la fin du silence ou du film : tel quel
+// quand il n'y a qu'une chose, en résumé au-delà.
+func (c *Center) ReleaseHeld() error {
+	rows, err := c.rows(`held = 1 ORDER BY user_id, updated_at DESC`)
+	if err != nil {
+		return err
+	}
+	byUser := map[int][]inboxRow{}
+	for _, row := range rows {
+		byUser[row.Notice.UserID] = append(byUser[row.Notice.UserID], row)
+	}
+	for userID, waiting := range byUser {
+		settings, err := c.SettingsOf(userID)
+		if err != nil {
+			return err
+		}
+		if settings.Personal.quietAt(c.Now()) || (settings.Personal.NotDuringFilm && c.Watching(userID)) {
+			continue
+		}
+		// Oubliées avant l'envoi : mieux vaut en perdre une que réveiller deux
+		// fois quelqu'un.
+		if _, err := c.DB().Exec(`UPDATE notification_inbox SET held = 0 WHERE user_id = ? AND held = 1`, userID); err != nil {
+			return fmt.Errorf("notify: release held of user %d: %w", userID, err)
+		}
+		// Lue entre-temps dans la cloche, elle n'est plus une nouvelle.
+		// Passée à une étape que le groupe ne reçoit pas, non plus.
+		waiting = slices.DeleteFunc(waiting, func(row inboxRow) bool {
+			entry, ok := Find(row.Notice.Kind)
+			return row.Read || !ok || !settings.Receives(entry)
+		})
+		if len(waiting) == 0 || !c.PushEnabled() {
+			continue
+		}
+		devices, err := push.DevicesOf(c.DB(), userID)
+		if err != nil {
+			return err
+		}
+		for _, device := range devices {
+			if !device.FollowsAccount || device.Paused {
+				continue
+			}
+			if len(waiting) == 1 {
+				c.Send(device, c.message(waiting[0].Notice, device.Language, settings.Personal))
+				continue
+			}
+			c.Send(device, summary(waiting).Message(device.Language, settings.Personal.Zone()))
+		}
+	}
+	return nil
+}
+
+// summaryLines : ce qu'une notification dépliée montre sans défiler.
+const summaryLines = 4
+
+func summary(rows []inboxRow) Notice {
+	lines := make([]Text, 0, summaryLines+1)
+	for i, row := range rows {
+		if i == summaryLines {
+			lines = append(lines, Say(i18n.Key("et {0} de plus"), len(rows)-summaryLines))
+			break
+		}
+		// La première ligne du corps : le motif d'un refus n'a pas sa place dans
+		// un résumé.
+		lines = append(lines, row.Notice.Title)
+	}
+	return Notice{
+		// La sorte la plus récente donne le canal et l'icône.
+		Kind: rows[0].Notice.Kind, Thread: "summary", Route: RouteHome,
+		Title: Say(i18n.Key("Pendant ce temps : {0} notifications"), len(rows)),
+		Body:  Join("\n", lines...),
+	}
+}
+
+// Run libère ce qui attend et vide la cloche des vieilles lignes, jusqu'à
+// l'arrêt du serveur.
+func (c *Center) Run(ctx context.Context) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	pruned := time.Time{}
+	for {
+		if err := c.ReleaseHeld(); err != nil {
+			log.Printf("notify: %v", err)
+		}
+		if now := c.Now(); now.Sub(pruned) > 6*time.Hour {
+			if err := c.prune(now); err != nil {
+				log.Printf("notify: %v", err)
+			} else {
+				pruned = now
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// MarkRead marque lues des lignes de la cloche, sur tous les appareils.
+func (c *Center) MarkRead(userID int, ids []int) error {
+	if err := c.markRead(userID, ids); err != nil {
+		return err
+	}
+	c.wake(userID)
+	return nil
+}
+
+func (c *Center) wake(userID int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if waiter, ok := c.waiters[userID]; ok {
+		close(waiter)
+		delete(c.waiters, userID)
+	}
+}
+
+func (c *Center) waiter(userID int) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.waiters == nil {
+		c.waiters = map[int]chan struct{}{}
+	}
+	waiter, ok := c.waiters[userID]
+	if !ok {
+		waiter = make(chan struct{})
+		c.waiters[userID] = waiter
+	}
+	return waiter
+}
+
+// WaitBell attend que la cloche dépasse after, au plus timeout, puis la rend.
+func (c *Center) WaitBell(ctx context.Context, userID int, after int64, timeout time.Duration, lang string, zone *time.Location) (Bell, error) {
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	for {
+		// Pris avant de lire : une ligne écrite entre les deux réveille quand même.
+		changed := c.waiter(userID)
+		revision, err := c.revision(userID)
+		if err != nil {
+			return Bell{}, err
+		}
+		if revision != after {
+			return c.BellOf(userID, lang, zone)
+		}
+		select {
+		case <-changed:
+		case <-deadline.C:
+			return c.BellOf(userID, lang, zone)
+		case <-ctx.Done():
+			return Bell{}, ctx.Err()
+		}
+	}
+}

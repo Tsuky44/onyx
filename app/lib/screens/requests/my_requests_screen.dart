@@ -39,7 +39,12 @@ class MyRequestsScreen extends StatefulWidget {
     this.query = '',
     this.onChanged,
     this.sent = 0,
+    this.everyone = false,
   });
+
+  /// S'ouvre sur les demandes de tous les comptes : une notification
+  /// d'administration y mène.
+  final bool everyone;
 
   final bool embedded;
 
@@ -105,7 +110,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   /// silencieuse, où les cartes resteraient à clignoter toutes les 5 secondes.
   Object _entrance = Object();
   RequestAccess _access = RequestAccess.basic;
-  _Scope _scope = _Scope.mine;
+  late _Scope _scope = widget.everyone ? _Scope.all : _Scope.mine;
   RequestBucket _bucket = RequestBucket.all;
   bool _showAllDone = false;
 

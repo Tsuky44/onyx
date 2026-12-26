@@ -1,7 +1,7 @@
 part of '../api_client.dart';
 
-/// Découverte côté utilisateur des serveurs pairs mutuellement acceptés par
-/// les administrateurs (`GET /api/peers/suggested`).
+/// Les serveurs pairs : leur découverte côté utilisateur
+/// (`GET /api/peers/suggested`) et leur gestion côté administrateur.
 mixin _PeersEndpoints {
   Dio get _dio;
 
@@ -27,5 +27,28 @@ mixin _PeersEndpoints {
       // l'ajout manuel d'un serveur.
       return const [];
     }
+  }
+
+  // Côté administrateur : les serveurs liés au serveur actif.
+
+  Future<List<PeerServer>> getPeerServers() async {
+    final response = await _dio.get('/api/peers');
+    return (response.data as List)
+        .map((e) => PeerServer.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<PeerServer> approvePeerServer(int id) async {
+    final response = await _dio.post('/api/peers/$id/approve');
+    return PeerServer.fromJson(Map<String, dynamic>.from(response.data as Map));
+  }
+
+  Future<PeerServer> updatePeerServerUrl(int id, String url) async {
+    final response = await _dio.put('/api/peers/$id', data: {'url': url});
+    return PeerServer.fromJson(Map<String, dynamic>.from(response.data as Map));
+  }
+
+  Future<void> removePeerServer(int id) async {
+    await _dio.delete('/api/peers/$id');
   }
 }

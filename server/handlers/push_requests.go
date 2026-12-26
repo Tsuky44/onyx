@@ -2,20 +2,18 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"project-player/server/config"
-	"project-player/server/database"
-	"project-player/server/i18n"
 	"project-player/server/mediahub"
-	"project-player/server/models"
-	"project-player/server/push"
+	"project-player/server/notify"
 	"project-player/server/ttlcache"
 )
 
@@ -38,14 +36,19 @@ const (
 	maxPushNote = 200
 )
 
-// newRequestWatch relève le flux des demandes pour les administrateurs abonnés.
+// serviceDownAfter laisse passer un redémarrage du compagnon.
+const serviceDownAfter = 5 * time.Minute
+
+// newRequestWatch relève le flux des demandes pour les administrateurs.
 type newRequestWatch struct {
 	nudged chan struct{}
 
 	// Lus et écrits par la seule boucle de run.
 	companion string
 	cursors   map[int]int
-	failing   bool
+	// failingSince est zéro tant que le compagnon répond.
+	failingSince time.Time
+	downSaid     bool
 }
 
 var newRequestPush = newRequestWatch{nudged: make(chan struct{}, 1), cursors: map[int]int{}}
@@ -62,7 +65,7 @@ func (n *newRequestWatch) run(ctx context.Context) {
 	ticker := time.NewTicker(requestFeedInterval)
 	defer ticker.Stop()
 	for {
-		n.check(ctx, pushSender.Send)
+		n.check(ctx, time.Now())
 		select {
 		case <-ctx.Done():
 			return
@@ -77,95 +80,85 @@ func (n *newRequestWatch) run(ctx context.Context) {
 	}
 }
 
-// check relève le flux de chaque administrateur abonné. Le premier relevé
-// d'un compte pose son curseur sans rien annoncer : ce qui a été demandé
-// serveur éteint, l'app le trouve par son propre relevé.
-func (n *newRequestWatch) check(ctx context.Context, send func(push.Subscription, push.Message)) {
+// check relève le flux de chaque administrateur. Le premier relevé d'un compte
+// pose son curseur sans rien annoncer : ce qui a été demandé serveur éteint,
+// l'app le trouve par son propre relevé.
+func (n *newRequestWatch) check(ctx context.Context, now time.Time) {
 	hub := mediaHubClient(mediaHubHTTPClient)
 	// Un autre compagnon a une autre numérotation.
 	if companion := string(hub.Service) + " " + hub.BaseURL; companion != n.companion {
 		n.companion, n.cursors = companion, map[int]int{}
+		n.failingSince, n.downSaid = time.Time{}, false
 	}
 	if !hub.Configured() {
 		return
 	}
-	subscribers, err := push.Subscribers(database.DB, push.KindNewRequest)
+	admins, err := accountsFor(notify.NewRequest)
 	if err != nil {
 		log.Printf("push: %v", err)
 		return
 	}
-	devices := map[int][]push.Subscription{}
-	for _, s := range subscribers {
-		devices[s.UserID] = append(devices[s.UserID], s)
+	known := map[int]bool{}
+	for _, admin := range admins {
+		known[admin.ID] = true
 	}
 	for userID := range n.cursors {
-		if len(devices[userID]) == 0 {
+		if !known[userID] {
 			delete(n.cursors, userID)
 		}
 	}
-	for userID, targets := range devices {
-		user, err := LoadUser(userID)
-		if err != nil || !user.Permissions.Has(models.PermManageSettings) {
-			delete(n.cursors, userID)
-			continue
-		}
+	for _, admin := range admins {
 		var after *int
-		if cursor, ok := n.cursors[userID]; ok {
+		if cursor, ok := n.cursors[admin.ID]; ok {
 			after = &cursor
 		}
-		feed, err := hub.Feed(ctx, mediahub.Account{ID: userID, Username: user.Username}, after)
+		feed, err := hub.Feed(ctx, mediahub.Account{ID: admin.ID, Username: admin.Username}, after)
 		if err != nil {
-			// Une panne dure : une ligne à son début, pas une par minute.
-			if !n.failing && ctx.Err() == nil {
-				log.Printf("push: flux des demandes illisible: %v", err)
+			if ctx.Err() == nil {
+				n.failed(err, now)
 			}
-			n.failing = true
 			continue
 		}
-		n.failing = false
-		n.cursors[userID] = feed.Cursor
+		n.recovered(now)
+		n.cursors[admin.ID] = feed.Cursor
 		if after == nil {
 			continue
 		}
 		requestPosters.CompleteFeed(feed.Requests)
 		for _, entry := range feed.Requests {
-			for _, target := range targets {
-				send(target, newRequestMessage(target.Language, entry))
-			}
+			notice := notify.ForAdmin(entry.Requester, notify.Title{
+				Name: entry.Title, MediaType: entry.MediaType, TMDBID: entry.TMDBID,
+				PosterPath: entry.PosterPath, Seasons: entry.Seasons,
+			}, entry.ID, entry.RequestIDs, entry.Pending)
+			notice.UserID = admin.ID
+			notices.Post(notice)
 		}
 	}
 }
 
-func newRequestMessage(lang string, entry mediahub.FeedEntry) push.Message {
-	return push.Message{
-		Kind:       push.KindNewRequest,
-		ID:         entry.ID,
-		Title:      i18n.T(lang, "Nouvelle demande de {0}", entry.Requester),
-		Body:       requestedTitle(lang, entry.Title, entry.MediaType, entry.Seasons),
-		MediaType:  entry.MediaType,
-		TMDBID:     entry.TMDBID,
-		PosterPath: entry.PosterPath,
+// failed retient le début d'une panne, et l'annonce quand elle dure. Un refus
+// (compte sans droit chez le compagnon) n'est pas une panne : il répond.
+func (n *newRequestWatch) failed(err error, now time.Time) {
+	var refused *mediahub.StatusError
+	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
+		return
+	}
+	if n.failingSince.IsZero() {
+		// Une ligne au début de la panne, pas une par minute.
+		log.Printf("push: flux des demandes illisible: %v", err)
+		n.failingSince = now
+	}
+	if !n.downSaid && now.Sub(n.failingSince) >= serviceDownAfter {
+		n.downSaid = true
+		postToAll(notify.Down(companionName(), n.failingSince), 0)
 	}
 }
 
-// requestedTitle nomme ce qui a été demandé, comme l'app
-// (NewRequestAlert.body) : le titre, puis « Film » ou les saisons.
-func requestedTitle(lang, title, mediaType string, seasons []int) string {
-	what := i18n.T(lang, "Film")
-	switch {
-	case mediaType == "movie":
-	case len(seasons) == 0:
-		what = i18n.T(lang, "Série")
-	case len(seasons) == 1:
-		what = i18n.T(lang, "Saison {0}", seasons[0])
-	default:
-		numbers := make([]string, len(seasons))
-		for i, season := range seasons {
-			numbers[i] = strconv.Itoa(season)
-		}
-		what = i18n.T(lang, "Saisons {0}", strings.Join(numbers, ", "))
+func (n *newRequestWatch) recovered(now time.Time) {
+	if n.downSaid {
+		postToAll(notify.Up(companionName(), n.failingSince, now), 0)
 	}
-	return title + " · " + what
+	n.failingSince, n.downSaid = time.Time{}, false
 }
 
 // requestOutcome est ce qu'un changement de statut apprend au demandeur.
@@ -200,12 +193,13 @@ type requestUpdate struct {
 	outcome requestOutcome
 	request mediahub.Request
 	seasons []int
+	// ids : les lignes du compagnon qui ont changé, une par saison.
+	ids []int
 }
 
 // requestUpdateWatch annonce au demandeur le sort de sa demande.
 type requestUpdateWatch struct {
 	settle time.Duration
-	send   func(push.Subscription, push.Message)
 
 	mu      sync.Mutex
 	pending map[string]*requestUpdate
@@ -216,21 +210,20 @@ type requestUpdateWatch struct {
 	said *ttlcache.Cache[bool]
 }
 
-func newRequestUpdateWatch(settle time.Duration, send func(push.Subscription, push.Message)) *requestUpdateWatch {
+func newRequestUpdateWatch(settle time.Duration) *requestUpdateWatch {
 	return &requestUpdateWatch{
 		settle:  settle,
-		send:    send,
 		pending: map[string]*requestUpdate{},
 		said:    ttlcache.New[bool](12*time.Hour, 1000),
 	}
 }
 
-var requestUpdatePush = newRequestUpdateWatch(requestSettle, pushSender.Send)
+var requestUpdatePush = newRequestUpdateWatch(requestSettle)
 
 // observe reçoit un changement de statut annoncé par MediaHub.
 func (u *requestUpdateWatch) observe(data mediahub.RequestEventData) {
 	outcome := requestOutcomeOf(data.PreviousStatus, data.Request.Status)
-	if outcome == outcomeNone || data.Request.Requester == "" || !config.PushEnabled() {
+	if outcome == outcomeNone || data.Request.Requester == "" {
 		return
 	}
 	key := fmt.Sprintf("%s|%s|%d|%s", strings.ToLower(data.Request.Requester),
@@ -249,6 +242,7 @@ func (u *requestUpdateWatch) observe(data mediahub.RequestEventData) {
 		time.AfterFunc(u.settle, func() { u.flush(key) })
 	}
 	update.seasons = append(update.seasons, data.Request.Seasons...)
+	update.ids = append(update.ids, data.Request.ID)
 }
 
 func (u *requestUpdateWatch) flush(key string) {
@@ -262,46 +256,54 @@ func (u *requestUpdateWatch) flush(key string) {
 	slices.Sort(update.seasons)
 	update.seasons = slices.Compact(update.seasons)
 
-	subscribers, err := push.Subscribers(database.DB, push.KindRequestUpdate)
+	users, err := accountsNamed(update.request.Requester)
 	if err != nil {
 		log.Printf("push: %v", err)
 		return
 	}
-	for _, target := range subscribers {
-		// Par le nom, comme le flux : requesterId est le numéro du compte chez
-		// MediaHub, pas ici.
-		user, err := LoadUser(target.UserID)
-		if err != nil || !strings.EqualFold(user.Username, update.request.Requester) ||
-			!user.Permissions.Has(models.PermRequestMedia) {
-			continue
+	for _, userID := range users {
+		if err := update.tell(userID, time.Now()); err != nil {
+			log.Printf("push: %v", err)
 		}
-		u.send(target, requestUpdateMessage(target.Language, *update))
 	}
 }
 
-func requestUpdateMessage(lang string, update requestUpdate) push.Message {
-	request := update.request
-	body := requestedTitle(lang, request.Title, request.MediaType, update.seasons)
-	var title string
-	switch update.outcome {
-	case outcomeAvailable:
-		title = i18n.T(lang, "Votre demande est disponible")
-	case outcomeDeclined:
-		title = i18n.T(lang, "Votre demande est refusée")
-		if request.Note != nil && strings.TrimSpace(*request.Note) != "" {
-			body += "\n" + shortened(strings.TrimSpace(*request.Note), maxPushNote)
-		}
-	default:
-		title = i18n.T(lang, "Votre demande est acceptée")
+var outcomeKinds = map[requestOutcome]notify.Kind{
+	outcomeApproved:  notify.RequestApproved,
+	outcomeDeclined:  notify.RequestDeclined,
+	outcomeAvailable: notify.RequestReady,
+}
+
+// tell écrit la suite de la notification de cette demande.
+func (u requestUpdate) tell(userID int, now time.Time) error {
+	kind, request := outcomeKinds[u.outcome], u.request
+	title := notify.Title{Name: request.Title, MediaType: request.MediaType, TMDBID: request.TMDBID,
+		PosterPath: request.PosterPath, Seasons: u.seasons}
+	last, _, open, err := notices.Last(userID, title.Thread())
+	if err != nil {
+		return err
 	}
-	return push.Message{
-		Kind:       push.KindRequestUpdate,
-		Title:      title,
-		Body:       body,
-		MediaType:  request.MediaType,
-		TMDBID:     request.TMDBID,
-		PosterPath: request.PosterPath,
+	same := open && overlaps(last.RequestIDs, u.ids)
+	if same && last.Kind == kind {
+		// Le relevé (request_track.go) l'a vu le premier.
+		return nil
 	}
+	var before []notify.Step
+	// Une demande close puis refaite recommence son parcours.
+	if open && (same || !notify.Ended(last.Kind)) {
+		before = last.Steps
+	}
+	detail := notify.RequestDetail{}
+	if u.outcome == outcomeDeclined && request.Note != nil {
+		detail.Reason = notify.Raw(shortened(strings.TrimSpace(*request.Note), maxPushNote))
+	}
+	notice := notify.Request(kind, title, detail, before, now)
+	notice.UserID, notice.RequestIDs = userID, u.ids
+	notices.Post(notice)
+	if state, ok := liveState(notice, nil); ok && config.PushEnabled() {
+		return pushSender.SendLive(context.Background(), userID, notice.Thread, state)
+	}
+	return nil
 }
 
 func shortened(text string, limit int) string {
@@ -310,4 +312,15 @@ func shortened(text string, limit int) string {
 		return text
 	}
 	return strings.TrimSpace(string(runes[:limit])) + "…"
+}
+
+// companionName nomme le service de demandes réglé.
+func companionName() string {
+	switch mediaHubClient(mediaHubHTTPClient).Service {
+	case mediahub.ServiceOverseerr:
+		return "Overseerr"
+	case mediahub.ServiceJellyseerr:
+		return "Jellyseerr"
+	}
+	return "MediaHub"
 }

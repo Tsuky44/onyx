@@ -103,6 +103,18 @@ class ServerCapabilities {
   /// `POST /api/me/retro/:year/seen` : le Rétro de fin d'année.
   static const retro = 'retro';
 
+  /// `GET /api/tonight` et `POST /api/tonight/next` : un film proposé chaque
+  /// soir.
+  static const tonight = 'tonight';
+
+  /// `/api/me/notifications` et `/api/notification-groups` : la cloche et les
+  /// réglages de notifications sont gardés par le serveur.
+  static const notificationCenter = 'notification_center';
+
+  /// Un groupe de notifications dit, sorte par sorte, ce que ses comptes
+  /// reçoivent. Sans elle, il n'a qu'un niveau (serveur 1.3.15).
+  static const notificationKinds = 'notification_kinds';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

@@ -85,8 +85,6 @@ void main() {
 
     expect(center.suspended, isFalse);
     expect(center.confirmation?.notice.message, '22 épisodes marqués vus');
-    expect(center.confirmation?.anchor, isNull,
-        reason: 'le bouton touché n’est plus là : la bulle monte du bas');
     expect(center.flight?.notice.message, '2 notifications pendant ta lecture');
   });
 
@@ -123,7 +121,7 @@ void main() {
     expect(center.confirmation?.notice.message, '22 épisodes marqués vus');
   });
 
-  test('l’historique suit le compte, et ouvrir la cloche, c’est avoir vu',
+  test('l’historique suit le compte, et une ligne lue le reste',
       () async {
     await center.useAccount('salon');
     center.announce(arrived);
@@ -136,7 +134,7 @@ void main() {
     expect(center.history.single.message, 'Dune est disponible');
     expect(center.unread, 1);
 
-    center.markAllRead();
+    center.markRead();
     expect(center.unread, 0);
     expect(store.saved['salon']!.single.read, isTrue);
   });

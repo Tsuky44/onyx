@@ -1,9 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/tr.dart';
+import '../../../models/my_request.dart';
+import '../../../models/server_notice.dart';
+import '../../../navigation/notice_opener.dart';
+import '../../../screens/settings/pages/my_notifications_page.dart';
 import '../../../services/notices/notices.dart';
+import '../../../services/notices/server_bell_feed.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_motion.dart';
@@ -13,14 +19,18 @@ import 'notice_panel.dart';
 
 /// La cloche de la barre du haut : ce qui est arrivé sans geste (ADR
 /// 2026-12-08-fytroz-notifications-ancrees-et-cloche). Une pastille compte
-/// ce qui n'a pas été vu ; une annonce qui y entre la fait osciller.
+/// ce qui n'a pas été lu, sur cet appareil et chez le serveur ; une annonce
+/// qui y entre la fait osciller.
 class NoticeBell extends StatefulWidget {
-  const NoticeBell({super.key, this.size = 34, this.center});
+  const NoticeBell({super.key, this.size = 34, this.center, this.feed});
 
   final double size;
 
   /// Pour les tests ; [NoticeCenter.instance] sinon.
   final NoticeCenter? center;
+
+  /// Pour les tests ; [ServerBellFeed.instance] sinon.
+  final ServerBellFeed? feed;
 
   /// Où les annonces vont se poser : la cloche visible, dans le repère de
   /// l'écran, ou nul s'il n'y en a pas (écran de connexion, réglages
@@ -56,6 +66,7 @@ class _NoticeBellState extends State<NoticeBell>
   late int _landings;
 
   NoticeCenter get _center => widget.center ?? NoticeCenter.instance;
+  late final ServerBellFeed _feed = widget.feed ?? ServerBellFeed.instance;
 
   @override
   void initState() {
@@ -63,6 +74,7 @@ class _NoticeBellState extends State<NoticeBell>
     _mounted.add(_key);
     _landings = _center.landings;
     _center.addListener(_changed);
+    _feed.addListener(_changed);
   }
 
   @override
@@ -88,29 +100,35 @@ class _NoticeBellState extends State<NoticeBell>
 
   Future<void> _open() async {
     final center = _center;
-    final entries = center.history;
-    final unseen = {
-      for (final entry in entries)
-        if (!entry.read) entry.id,
-    };
-    // Ouvrir la cloche, c'est avoir vu : la pastille tombe tout de suite, les
-    // lignes neuves gardent leur point jusqu'à la fermeture.
-    center.markAllRead();
+    final feed = _feed;
     final choice = await showAnchoredPanel<NoticePanelChoice>(
       context: context,
       anchorKey: _key,
       panel: (scale, pick) => NoticePanel(
-        entries: entries,
-        unseen: unseen,
+        center: center,
+        feed: feed,
         scale: scale,
         onChoice: pick,
+        onDecide: (notice, action, {reason}) => NoticeOpener.decideRequest(
+          context,
+          NoticeTarget.of(notice),
+          action == NoticeAction.approve
+              ? RequestModeration.approve
+              : RequestModeration.decline,
+          reason: reason,
+        ),
       ),
     );
     switch (choice) {
-      case NoticePanelOpen(:final entry):
-        entry.onOpen?.call();
-      case NoticePanelClear():
-        center.clearHistory();
+      case NoticePanelOpen(:final line, :final action):
+        final notice = line.notice;
+        if (notice == null) {
+          line.entry!.onOpen?.call();
+        } else {
+          feed.onOpen?.call(notice, action: action);
+        }
+      case NoticePanelSettings():
+        if (mounted) unawaited(openMyNotifications(context));
       case null:
         break;
     }
@@ -120,13 +138,14 @@ class _NoticeBellState extends State<NoticeBell>
   void dispose() {
     _mounted.remove(_key);
     _center.removeListener(_changed);
+    _feed.removeListener(_changed);
     _swing.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final unread = _center.unread;
+    final unread = _center.unread + _feed.unread;
     final size = widget.size;
     final label = unread == 0
         ? tr('Notifications')

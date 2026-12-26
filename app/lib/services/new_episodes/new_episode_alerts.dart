@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../l10n/app_language.dart';
+import '../../models/server_account.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
 import '../api_client.dart';
@@ -227,12 +228,24 @@ abstract final class NewEpisodeAlerts {
     return true;
   }
 
+  /// Les comptes à relever : un serveur qui tient les réglages de
+  /// notifications et sait joindre l'appareil annonce lui-même, et le redire
+  /// passerait outre ce que la personne a coupé.
+  static Future<List<ServerAccount>> _unfollowed(ApiClient api) async {
+    final following = await PushNotifications.followingAccounts();
+    return [
+      for (final account in api.servers.accounts)
+        if (!following.contains(account.id)) account,
+    ];
+  }
+
   static Future<void> _announce(
     ApiClient api, {
     Set<String> quiet = const {},
   }) async {
+    final accounts = await _unfollowed(api);
     final alerts = await NewEpisodeWatch(
-      accounts: () => api.servers.accounts,
+      accounts: () => accounts,
       fetch: (account) => api.continueWatchingOf(account.id),
     ).check(quiet: quiet);
     final nameServer = api.servers.hasMultipleServers;
@@ -242,8 +255,9 @@ abstract final class NewEpisodeAlerts {
   }
 
   static Future<void> _announceRequests(ApiClient api) async {
+    final accounts = await _unfollowed(api);
     final alerts = await RequestAlertWatch(
-      accounts: () => api.servers.accounts,
+      accounts: () => accounts,
       fetch: (account, after) => api.requestFeedOf(account.id, after: after),
       alreadyAnnounced: PushNotifications.announced,
     ).check();

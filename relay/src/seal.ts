@@ -12,7 +12,13 @@ export interface Device {
   subscription: Bytes;
   /** Vrai pour une app lancée par Xcode : Apple a un service à part. */
   sandbox: boolean;
+  /** Vrai quand le jeton est celui d'une activité en direct, pas de l'app. */
+  live: boolean;
 }
+
+/** Les bits du second octet. */
+const SANDBOX = 1;
+const LIVE = 2;
 
 export const SERVER_KEY_BYTES = 65;
 export const SUBSCRIPTION_BYTES = 16;
@@ -32,7 +38,7 @@ export async function sealKey(secret: string): Promise<CryptoKey> {
 
 export async function seal(key: CryptoKey, device: Device): Promise<string> {
   const plain = new Uint8Array(FIXED_BYTES + device.token.length);
-  plain.set([VERSION, device.sandbox ? 1 : 0]);
+  plain.set([VERSION, (device.sandbox ? SANDBOX : 0) | (device.live ? LIVE : 0)]);
   plain.set(device.server, HEADER_BYTES);
   plain.set(device.subscription, HEADER_BYTES + SERVER_KEY_BYTES);
   plain.set(device.token, FIXED_BYTES);
@@ -59,7 +65,8 @@ export async function unseal(key: CryptoKey, text: string): Promise<Device | nul
   }
   if (plain[0] !== VERSION || plain.length <= FIXED_BYTES) return null;
   return {
-    sandbox: plain[1] === 1,
+    sandbox: (plain[1]! & SANDBOX) !== 0,
+    live: (plain[1]! & LIVE) !== 0,
     server: plain.slice(HEADER_BYTES, HEADER_BYTES + SERVER_KEY_BYTES),
     subscription: plain.slice(HEADER_BYTES + SERVER_KEY_BYTES, FIXED_BYTES),
     token: plain.slice(FIXED_BYTES),

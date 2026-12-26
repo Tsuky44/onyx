@@ -1,0 +1,98 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/media.dart';
+import '../models/tonight_idea.dart';
+import '../services/api_client.dart';
+
+/// « Des idées pour ce soir » du compte connecté (ADR
+/// 2026-12-25-fytroz-une-idee-pour-ce-soir).
+///
+/// Le serveur choisit les titres et s'en souvient : ce provider le relit et lui
+/// transmet « Autre idée » et « Déjà vu ». Un serveur qui ne connaît pas l'idée
+/// du soir laisse [ideas] vide : rien ne s'affiche.
+class TonightProvider extends ChangeNotifier {
+  TonightProvider(this.apiClient);
+
+  final ApiClient apiClient;
+
+  List<TonightIdea> _ideas = const [];
+  bool _busy = false;
+  int _request = 0;
+  bool _disposed = false;
+
+  /// Au plus trois, dans l'ordre du serveur.
+  List<TonightIdea> get ideas => _ideas;
+
+  /// Un geste attend la réponse du serveur. Les boutons restent actifs : en
+  /// désactiver un qui a le focus le ferait perdre à la télécommande.
+  bool get busy => _busy;
+
+  /// Relit les idées. Un échec garde celles qu'on avait : une coupure réseau ne
+  /// doit pas faire sauter l'accueil.
+  Future<void> load() async {
+    if (_busy) return;
+    final request = ++_request;
+    try {
+      final fresh = await apiClient.getTonight();
+      if (_disposed || request != _request) return;
+      _ideas = fresh;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('TonightProvider: idée du soir indisponible: $e');
+    }
+  }
+
+  /// « Autre idée », à la place de [idea]. Faux quand le serveur n'en a plus ;
+  /// lève quand il ne répond pas, et les idées affichées restent.
+  Future<bool> next(TonightIdea idea) =>
+      _replace(() => apiClient.nextTonight(idea.media.id));
+
+  /// « Déjà vu » : le titre rejoint l'historique, et le serveur en propose un
+  /// autre. Rend et lève comme [next].
+  Future<bool> markSeen(TonightIdea idea) => _replace(() async {
+        // Une série, c'est tous ses épisodes : le serveur les connaît. Un film
+        // passe par la route de toujours, qu'un serveur d'avant a aussi.
+        if (idea.media.type == MediaType.show) {
+          return apiClient.nextTonight(idea.media.id, seen: true);
+        }
+        await apiClient.setMediaWatched(idea.media.id, true);
+        return apiClient.getTonight();
+      });
+
+  Future<bool> _replace(Future<List<TonightIdea>> Function() ask) async {
+    if (_busy) return true;
+    final before = _ideas.length;
+    final request = ++_request;
+    _busy = true;
+    notifyListeners();
+    try {
+      final fresh = await ask();
+      if (_disposed || request != _request) return true;
+      _ideas = fresh;
+      return fresh.length >= before;
+    } finally {
+      // Un changement de serveur en cours de route a déjà tout remis à zéro.
+      if (!_disposed && request == _request) {
+        _busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Vide l'état du serveur qu'on quitte. Voir `LibraryProvider.reset`.
+  void reset() {
+    _request++;
+    _ideas = const [];
+    _busy = false;
+    notifyListeners();
+    unawaited(load());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

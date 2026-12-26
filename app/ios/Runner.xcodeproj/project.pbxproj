@@ -25,7 +25,16 @@
 		AAF200000000000000000016 /* PushStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000006 /* PushStore.swift */; };
 		AAF200000000000000000017 /* PushNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000007 /* PushNotice.swift */; };
 		AAF200000000000000000018 /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000008 /* PushKeychain.swift */; };
+		AAF200000000000000000019 /* PushAnnouncement.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000009 /* PushAnnouncement.swift */; };
+		AAF20000000000000000001A /* PushCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF20000000000000000000A /* PushCategory.swift */; };
 		AAF200000000000000000024 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = AAF200000000000000000023 /* Localizable.strings */; };
+		AAF300000000000000000011 /* NoticeContent.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000001 /* NoticeContent.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AAF300000000000000000013 /* NoticeContentController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000003 /* NoticeContentController.swift */; };
+		AAF300000000000000000014 /* NoticeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000004 /* NoticeCard.swift */; };
+		AAF300000000000000000015 /* PushNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF300000000000000000005 /* PushNotice.swift */; };
+		AAF400000000000000000011 /* OnyxLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000001 /* OnyxLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AAF400000000000000000013 /* OnyxLiveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000003 /* OnyxLiveWidget.swift */; };
+		AAF400000000000000000014 /* OnyxLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000004 /* OnyxLiveActivity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +51,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = AAF200000000000000000040;
 			remoteInfo = NotificationService;
+		};
+		AAF300000000000000000030 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AAF300000000000000000040;
+			remoteInfo = NoticeContent;
+		};
+		AAF400000000000000000030 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AAF400000000000000000040;
+			remoteInfo = OnyxLive;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -63,6 +86,8 @@
 			dstSubfolderSpec = 13;
 			files = (
 				AAF200000000000000000011 /* NotificationService.appex in Embed Foundation Extensions */,
+				AAF300000000000000000011 /* NoticeContent.appex in Embed Foundation Extensions */,
+				AAF400000000000000000011 /* OnyxLive.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -105,9 +130,20 @@
 		AAF200000000000000000006 /* PushStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushStore.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushStore.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000007 /* PushNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushNotice.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushNotice.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000008 /* PushKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushKeychain.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushKeychain.swift; sourceTree = SOURCE_ROOT; };
+		AAF200000000000000000009 /* PushAnnouncement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushAnnouncement.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushAnnouncement.swift; sourceTree = SOURCE_ROOT; };
+		AAF20000000000000000000A /* PushCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushCategory.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushCategory.swift; sourceTree = SOURCE_ROOT; };
 		AAF200000000000000000020 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		AAF200000000000000000021 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		AAF200000000000000000022 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		AAF300000000000000000001 /* NoticeContent.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NoticeContent.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AAF300000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AAF300000000000000000003 /* NoticeContentController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoticeContentController.swift; sourceTree = "<group>"; };
+		AAF300000000000000000004 /* NoticeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoticeCard.swift; sourceTree = "<group>"; };
+		AAF300000000000000000005 /* PushNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushNotice.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushNotice.swift; sourceTree = SOURCE_ROOT; };
+		AAF400000000000000000001 /* OnyxLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OnyxLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AAF400000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AAF400000000000000000003 /* OnyxLiveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnyxLiveWidget.swift; sourceTree = "<group>"; };
+		AAF400000000000000000004 /* OnyxLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnyxLiveActivity.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/OnyxLiveActivity.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -129,6 +165,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AAF200000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAF300000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAF400000000000000000032 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -187,6 +237,8 @@
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
 				AAF200000000000000000033 /* NotificationService */,
+				AAF300000000000000000033 /* NoticeContent */,
+				AAF400000000000000000033 /* OnyxLive */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				8DC0B5BFFD9A5D4490192F0F /* Pods */,
@@ -200,6 +252,8 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				AAF200000000000000000001 /* NotificationService.appex */,
+				AAF300000000000000000001 /* NoticeContent.appex */,
+				AAF400000000000000000001 /* OnyxLive.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -231,10 +285,33 @@
 				AAF200000000000000000006 /* PushStore.swift */,
 				AAF200000000000000000007 /* PushNotice.swift */,
 				AAF200000000000000000008 /* PushKeychain.swift */,
+				AAF200000000000000000009 /* PushAnnouncement.swift */,
+				AAF20000000000000000000A /* PushCategory.swift */,
 				AAF200000000000000000003 /* Info.plist */,
 				AAF200000000000000000002 /* NotificationService.entitlements */,
 			);
 			path = NotificationService;
+			sourceTree = "<group>";
+		};
+		AAF300000000000000000033 /* NoticeContent */ = {
+			isa = PBXGroup;
+			children = (
+				AAF300000000000000000003 /* NoticeContentController.swift */,
+				AAF300000000000000000004 /* NoticeCard.swift */,
+				AAF300000000000000000005 /* PushNotice.swift */,
+				AAF300000000000000000002 /* Info.plist */,
+			);
+			path = NoticeContent;
+			sourceTree = "<group>";
+		};
+		AAF400000000000000000033 /* OnyxLive */ = {
+			isa = PBXGroup;
+			children = (
+				AAF400000000000000000003 /* OnyxLiveWidget.swift */,
+				AAF400000000000000000004 /* OnyxLiveActivity.swift */,
+				AAF400000000000000000002 /* Info.plist */,
+			);
+			path = OnyxLive;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -277,6 +354,8 @@
 			);
 			dependencies = (
 				AAF200000000000000000034 /* PBXTargetDependency */,
+				AAF300000000000000000034 /* PBXTargetDependency */,
+				AAF400000000000000000034 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -302,6 +381,38 @@
 			productReference = AAF200000000000000000001 /* NotificationService.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		AAF300000000000000000040 /* NoticeContent */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAF300000000000000000050 /* Build configuration list for PBXNativeTarget "NoticeContent" */;
+			buildPhases = (
+				AAF300000000000000000035 /* Sources */,
+				AAF300000000000000000032 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NoticeContent;
+			productName = NoticeContent;
+			productReference = AAF300000000000000000001 /* NoticeContent.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AAF400000000000000000040 /* OnyxLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAF400000000000000000050 /* Build configuration list for PBXNativeTarget "OnyxLive" */;
+			buildPhases = (
+				AAF400000000000000000035 /* Sources */,
+				AAF400000000000000000032 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OnyxLive;
+			productName = OnyxLive;
+			productReference = AAF400000000000000000001 /* OnyxLive.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -321,6 +432,12 @@
 						LastSwiftMigration = 1100;
 					};
 					AAF200000000000000000040 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					AAF300000000000000000040 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					AAF400000000000000000040 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -345,6 +462,8 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				AAF200000000000000000040 /* NotificationService */,
+				AAF300000000000000000040 /* NoticeContent */,
+				AAF400000000000000000040 /* OnyxLive */,
 			);
 		};
 /* End PBXProject section */
@@ -495,6 +614,27 @@
 				AAF200000000000000000016 /* PushStore.swift in Sources */,
 				AAF200000000000000000017 /* PushNotice.swift in Sources */,
 				AAF200000000000000000018 /* PushKeychain.swift in Sources */,
+				AAF200000000000000000019 /* PushAnnouncement.swift in Sources */,
+				AAF20000000000000000001A /* PushCategory.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAF300000000000000000035 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AAF300000000000000000013 /* NoticeContentController.swift in Sources */,
+				AAF300000000000000000014 /* NoticeCard.swift in Sources */,
+				AAF300000000000000000015 /* PushNotice.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAF400000000000000000035 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AAF400000000000000000013 /* OnyxLiveWidget.swift in Sources */,
+				AAF400000000000000000014 /* OnyxLiveActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -510,6 +650,16 @@
 			isa = PBXTargetDependency;
 			target = AAF200000000000000000040 /* NotificationService */;
 			targetProxy = AAF200000000000000000030 /* PBXContainerItemProxy */;
+		};
+		AAF300000000000000000034 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AAF300000000000000000040 /* NoticeContent */;
+			targetProxy = AAF300000000000000000030 /* PBXContainerItemProxy */;
+		};
+		AAF400000000000000000034 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AAF400000000000000000040 /* OnyxLive */;
+			targetProxy = AAF400000000000000000030 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -907,6 +1057,167 @@
 			};
 			name = Profile;
 		};
+		AAF300000000000000000051 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = J399YTMT5R;
+				INFOPLIST_FILE = NoticeContent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					UserNotificationsUI,
+					"-framework",
+					UserNotifications,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.NoticeContent;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AAF300000000000000000052 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = J399YTMT5R;
+				INFOPLIST_FILE = NoticeContent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					UserNotificationsUI,
+					"-framework",
+					UserNotifications,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.NoticeContent;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		AAF300000000000000000053 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = J399YTMT5R;
+				INFOPLIST_FILE = NoticeContent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					UserNotificationsUI,
+					"-framework",
+					UserNotifications,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.NoticeContent;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Profile;
+		};
+		AAF400000000000000000051 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = J399YTMT5R;
+				INFOPLIST_FILE = OnyxLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.OnyxLive;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AAF400000000000000000052 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = J399YTMT5R;
+				INFOPLIST_FILE = OnyxLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.OnyxLive;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		AAF400000000000000000053 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = J399YTMT5R;
+				INFOPLIST_FILE = OnyxLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsuky.onyx.OnyxLive;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -946,6 +1257,26 @@
 				AAF200000000000000000051 /* Debug */,
 				AAF200000000000000000052 /* Release */,
 				AAF200000000000000000053 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAF300000000000000000050 /* Build configuration list for PBXNativeTarget "NoticeContent" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AAF300000000000000000051 /* Debug */,
+				AAF300000000000000000052 /* Release */,
+				AAF300000000000000000053 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAF400000000000000000050 /* Build configuration list for PBXNativeTarget "OnyxLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AAF400000000000000000051 /* Debug */,
+				AAF400000000000000000052 /* Release */,
+				AAF400000000000000000053 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

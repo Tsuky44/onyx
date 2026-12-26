@@ -117,6 +117,11 @@ type FeedEntry struct {
 	Seasons     []int   `json:"seasons"`
 	Requester   string  `json:"requester"`
 	RequestedAt string  `json:"requestedAt"`
+	// RequestIDs et Pending servent aux boutons de la notification : les lignes
+	// à modérer ensemble, et si elles attendent une décision. Vides chez OnyxHub
+	// et Seerr.
+	RequestIDs []int `json:"-"`
+	Pending    bool  `json:"-"`
 }
 
 // Feed est une page du flux : Cursor est à repasser au passage suivant.
@@ -186,6 +191,8 @@ func feedEntries(rows []Request, reader string) []FeedEntry {
 			if last.TMDBID == row.TMDBID && last.MediaType == row.MediaType &&
 				strings.EqualFold(last.Requester, row.Requester) && row.MediaType == "tv" {
 				last.Seasons = append(last.Seasons, row.Seasons...)
+				last.RequestIDs = append(last.RequestIDs, row.ID)
+				last.Pending = last.Pending || row.Status == "pending"
 				continue
 			}
 		}
@@ -199,6 +206,8 @@ func feedEntries(rows []Request, reader string) []FeedEntry {
 			Seasons:     seasons,
 			Requester:   row.Requester,
 			RequestedAt: row.RequestedAt,
+			RequestIDs:  []int{row.ID},
+			Pending:     row.Status == "pending",
 		})
 	}
 	return entries

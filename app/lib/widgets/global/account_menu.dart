@@ -12,9 +12,10 @@ import '../../screens/auth/switch_account_flow.dart';
 import '../../screens/auth/user_choice_screen.dart';
 import '../../screens/settings/add_server_screen.dart';
 import '../../screens/settings/servers/servers_center_screen.dart';
-import '../../screens/settings/settings_screen.dart';
+import '../../screens/settings/settings_sections.dart';
 import '../../screens/settings/tv_link_scanner_screen.dart';
 import '../../models/profile_avatar.dart';
+import '../../navigation/settings_navigation.dart';
 import '../../navigation/shell_navigator.dart';
 import '../../utils/responsive.dart';
 import '../../theme/app_colors.dart';
@@ -155,9 +156,9 @@ class _AccountMenuState extends State<AccountMenu> {
       // « Serveurs » a quitté ce menu : il ouvrait les mêmes Paramètres sur
       // une autre section.
       case AccountMenuAction.settings:
-        _openSettings(navigator);
+        openSettings(context);
       case AccountMenuAction.children:
-        _openSettings(navigator, section: SettingsSections.children);
+        openSettings(context, section: SettingsSections.children);
       case AccountMenuAction.linkDevice:
         navigator.push(
           MaterialPageRoute(builder: (_) => const TvLinkScannerScreen()),
@@ -166,18 +167,6 @@ class _AccountMenuState extends State<AccountMenu> {
         if (!await confirmSignOut(context) || !mounted) return;
         await auth.logout();
     }
-  }
-
-  /// Sur un écran de bureau, les paramètres s'ouvrent sous la barre d'Onyx,
-  /// comme une fiche : on ne quitte pas l'app pour les régler, et un onglet de
-  /// la barre ramène où l'on était. Un téléphone les ouvre en plein écran ; un
-  /// téléviseur n'a pas de navigateur sous sa barre.
-  void _openSettings(NavigatorState navigator, {String? section}) {
-    final underBar = AppLayout.isWide(context) && !TvScope.of(context);
-    (underBar ? shellNavigatorOf(context) : navigator).push(
-      MaterialPageRoute(
-          builder: (_) => SettingsScreen(initialSection: section)),
-    );
   }
 
   @override

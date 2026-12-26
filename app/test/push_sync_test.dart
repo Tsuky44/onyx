@@ -64,7 +64,7 @@ void main() {
           final key = servers[account.id];
           return key == null ? null : PushOffer(publicKey: key, kinds: both);
         },
-        save: (account, address, _) async => saved[account.id] = address.url,
+        save: (account, address, _, follows) async => saved[account.id] = address.url,
         delete: (account) async => deleted.add(account.id),
         bridge: push,
       );

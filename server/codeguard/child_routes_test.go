@@ -25,7 +25,10 @@ var childReviewed = map[string]string{
 	"LookupDevicePairing": noTitle, "ApproveDevicePairing": noTitle, "DenyDevicePairing": noTitle,
 	"CreateDeviceSession": noTitle, "ListMyDevices": ownData, "RevokeMyDevice": ownData,
 	"SetMyAvatar": ownData, "UploadMyAvatarPhoto": ownData, "GetUserAvatar": noTitle,
-	"GetPushKey": noTitle, "SavePushSubscription": noTitle, "DeletePushSubscription": noTitle,
+	"GetNoticeSettings": ownData, "SaveNoticeSettings": ownData, "SetNoticeDevice": ownData,
+	"SendNoticeSample": noTitle, "MarkNoticesRead": noReturn, "SaveLiveActivity": noTitle,
+	"GetNoticeBell": "ses notifications ; chaque annonce d'un titre passe par parental.Limit avant d'être écrite (notices_library.go)",
+	"GetPushKey":    noTitle, "SavePushSubscription": noTitle, "DeletePushSubscription": noTitle,
 	"RenameMe": ownData, "SetProfilePin": ownData, "VerifyProfilePin": ownData,
 	"GetPlaybackPreferences": ownData, "UpdatePlaybackPreferences": ownData,
 	"GetMyScreenTime": ownData, "ListAccountLinks": ownData, "CreateAccountLink": ownData, "CreateLinkCode": ownData, "DeleteAccountLink": ownData,
@@ -36,7 +39,7 @@ var childReviewed = map[string]string{
 	"GetScanStatus": "avancement des analyses ; l'app n'en montre le détail que dans l'administration",
 
 	"CreatePlaybackTicket": filters, "UpdatePlaybackTicket": filters,
-	"Home": filters, "GetMovies": filters, "GetShows": filters, "ListLibraries": filters,
+	"Home": filters, "GetTonight": filters, "NextTonight": filters, "GetMovies": filters, "GetShows": filters, "ListLibraries": filters,
 	"GetPersonDetails": filters, "GetCollectionDetails": filters,
 	"GetLibraryTMDBIndex": filters, "GetLibraryShowEpisodes": filters, "ResolveMedia": filters,
 	"GetMediaIdentities": "numéros TMDB seuls : ni titre, ni affiche",
@@ -73,6 +76,11 @@ func TestEveryOpenRouteSaysHowItHoldsTheChildLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	more, err := os.ReadFile("../notice_routes.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source = append(source, more...)
 	found := map[string]bool{}
 	for _, match := range openRoute.FindAllStringSubmatch(string(source), -1) {
 		found[match[1]] = true

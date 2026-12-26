@@ -2,14 +2,16 @@
 
 // Les notifications instantanées d'Onyx sur iPhone : l'abonnement auprès
 // d'Apple et du relais. L'affichage est dans app/ios/NotificationService, qui
-// compile aussi les fichiers PushKeys, PushNotice et PushStore d'ici.
+// compile aussi des fichiers d'ici, comme NoticeContent (l'appui long) et
+// OnyxLive (l'écran verrouillé et la Dynamic Island).
 
 import PackageDescription
 
 let package = Package(
   name: "onyx_push",
   platforms: [
-    .iOS("16.0")
+    // Le plancher de l'app ; les activités en direct demandent iOS 16.2.
+    .iOS("18.0")
   ],
   products: [
     .library(name: "onyx-push", targets: ["onyx_push"])

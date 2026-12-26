@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../services/new_episodes/new_episode_alerts.dart';
 import '../../../tv/tv_mode.dart';
 import '../../../tv/tv_navigation_sound.dart';
 import '../../../utils/app_platform.dart';
@@ -12,7 +11,6 @@ import '../widgets/download_settings_groups.dart';
 import '../widgets/image_cache_group.dart';
 import '../widgets/lite_mode_tile.dart';
 import '../widgets/navigation_sound_tile.dart';
-import '../widgets/new_episode_alerts_group.dart';
 import '../../../navigation/shell_navigator.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/global/interface_tour/interface_tour.dart';
@@ -131,8 +129,8 @@ class _DevicePageState extends State<DevicePage> {
       description: downloads
           ? tr('L’affichage, les téléchargements et l’aide de cet appareil. '
               'Rien ici ne suit votre compte.')
-          : tr('L’affichage, la langue et les notifications de cet '
-              'appareil. Rien ici ne suit votre compte.'),
+          : tr('L’affichage et la langue de cet appareil. Rien ici ne suit '
+              'votre compte.'),
       // Seule, hors de l'écran des paramètres, la page garde sa colonne.
       maxWidth: SettingsPage.cardsMaxWidth,
       fill: true,
@@ -145,7 +143,6 @@ class _DevicePageState extends State<DevicePage> {
             [
               SettingsHeading(tr('Affichage')),
               display,
-              if (NewEpisodeAlerts.supported) const NewEpisodeAlertsGroup(),
               // Sur Apple TV seulement : ailleurs le système joue ses
               // propres sons, ou n'en a pas.
               if (TvNavigationSound.supported)

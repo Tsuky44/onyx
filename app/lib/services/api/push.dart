@@ -33,6 +33,7 @@ mixin _PushEndpoints {
     required String auth,
     required String language,
     required Set<String> kinds,
+    bool followsAccount = false,
   }) =>
       _withAccount(
         accountId,
@@ -42,6 +43,12 @@ mixin _PushEndpoints {
           'auth': auth,
           'language': language,
           'kinds': kinds.toList(),
+          if (followsAccount) ...{
+            'follows_account': true,
+            // L'heure de la personne : son silence de nuit se compte chez
+            // elle, pas chez le serveur.
+            'utc_offset': DateTime.now().timeZoneOffset.inMinutes,
+          },
         }),
       );
 

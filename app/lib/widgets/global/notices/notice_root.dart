@@ -1,26 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../services/notices/notice_anchor.dart';
+import '../../../navigation/notice_opener.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../services/notices/notices.dart';
+import '../../../services/notices/server_bell_feed.dart';
 import 'notice_layer.dart';
 
 /// Branche les messages sur l'app, une fois au démarrage (ADR
 /// 2026-12-08-fytroz-notifications-ancrees-et-cloche).
 ///
 /// Une perte de la télé pilotée ([remoteMessages]) arrive sans geste : elle va
-/// dans la cloche. Le focus est suivi pour qu'une réponse à la télécommande
-/// naisse de ce qui a été pressé.
-void installNotices({required Stream<String> remoteMessages}) {
+/// dans la cloche. Celle que le serveur garde suit le compte de [auth] (ADR
+/// 2026-12-25-fytroz-notifications-par-groupes). Rend de quoi ouvrir une
+/// notification, que la cloche et le téléphone partagent.
+NoticeOpener installNotices({
+  required Stream<String> remoteMessages,
+  required AuthProvider auth,
+  required GlobalKey<NavigatorState> navigatorKey,
+}) {
   remoteMessages.listen(
       (message) => Notices.announce(message, tone: NoticeTone.warning));
-  NoticeAnchor.watchFocus();
+  final opener = NoticeOpener(auth: auth, navigatorKey: navigatorKey);
+  ServerBellFeed.instance
+    ..onOpen = ((notice, {action}) {
+      ServerBellFeed.instance.markRead([notice.id]);
+      opener.open(NoticeTarget.of(notice, action: action));
+    })
+    ..follow(auth);
+  return opener;
 }
 
 /// Les messages au-dessus de toutes les routes, dialogues compris : posé
 /// dans le `builder` de `MaterialApp`, au-dessus du `Navigator`.
-///
-/// Chaque appui y est noté avant qu'un widget ne le prenne : la réponse à un
-/// geste naît de là où il a eu lieu (voir [NoticeAnchor]).
 class NoticeRoot extends StatelessWidget {
   const NoticeRoot({super.key, required this.child});
 
@@ -28,16 +39,12 @@ class NoticeRoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (event) => NoticeAnchor.notePointer(event.position),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          child,
-          const Positioned.fill(child: NoticeLayer()),
-        ],
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        const Positioned.fill(child: NoticeLayer()),
+      ],
     );
   }
 }

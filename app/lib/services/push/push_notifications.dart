@@ -7,10 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_language.dart';
 import '../../l10n/tr.dart';
 import '../../models/push_offer.dart';
+import '../../navigation/notice_opener.dart';
 import '../../utils/app_platform.dart';
 import '../api_client.dart';
 import '../new_episodes/new_episode_alerts.dart';
 import '../notifications/onyx_notifications.dart';
+import 'live_downloads.dart';
 import 'push_sync.dart';
 
 /// Les notifications instantanées, sur Android et iPhone (ADR
@@ -22,16 +24,34 @@ import 'push_sync.dart';
 /// en panne, serveur ancien, message perdu.
 abstract final class PushNotifications {
   static const String _myRequestsKey = 'my_request_alerts_enabled';
+  static const String _tonightKey = 'tonight_alerts_enabled';
+  static const String _followingKey = 'push_following_accounts';
   static const OnyxPush _bridge = OnyxPush();
 
   /// Le sort de ses propres demandes. Vrai par défaut, comme les autres.
   static final ValueNotifier<bool> myRequestsEnabled =
       ValueNotifier<bool>(true);
 
+  /// L'idée du soir. Faux par défaut, à l'inverse des autres : elle n'annonce
+  /// rien qu'on attende, et une notification par jour se demande.
+  static final ValueNotifier<bool> tonightEnabled = ValueNotifier<bool>(false);
+
   /// Ce qu'au moins un serveur de l'appareil peut annoncer : les réglages ne
   /// montrent pas d'interrupteur pour le reste.
   static final ValueNotifier<Set<String>> offered =
       ValueNotifier<Set<String>>(const {});
+
+  /// Les comptes dont le serveur tient les réglages et joint cet appareil :
+  /// rien n'est plus relevé pour eux, et leurs interrupteurs sont sur la page
+  /// « Notifications ».
+  static final ValueNotifier<Set<String>> following =
+      ValueNotifier<Set<String>>(const {});
+
+  /// [following], lisible aussi depuis la tâche de fond.
+  static Future<Set<String>> followingAccounts() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_followingKey) ?? const []).toSet();
+  }
 
   static bool get supported => _hasBridge && NewEpisodeAlerts.supported;
 
@@ -47,23 +67,34 @@ abstract final class PushNotifications {
 
   /// À appeler une fois au démarrage. S'abonne, puis suit les comptes, les
   /// réglages et la langue de l'app.
-  static Future<void> start(ApiClient api) => _starting ??= _start(api);
+  /// [opener] reçoit les notifications touchées.
+  static Future<void> start(ApiClient api, {NoticeOpener? opener}) =>
+      _starting ??= _start(api, opener);
 
-  static Future<void> _start(ApiClient api) async {
+  static Future<void> _start(ApiClient api, NoticeOpener? opener) async {
     if (!supported) return;
+    if (opener != null) {
+      _bridge.listen(() => unawaited(opener.takeTap(_bridge)));
+      unawaited(opener.takeTap(_bridge));
+    }
     _api = api;
     await NewEpisodeAlerts.start();
     final prefs = await SharedPreferences.getInstance();
     myRequestsEnabled.value = prefs.getBool(_myRequestsKey) ?? true;
+    tonightEnabled.value = prefs.getBool(_tonightKey) ?? false;
+    following.value = await followingAccounts();
     for (final source in <Listenable>[
       api.servers,
       NewEpisodeAlerts.requestsEnabled,
       myRequestsEnabled,
+      tonightEnabled,
       AppLanguage.notifier,
     ]) {
       source.addListener(() => unawaited(refresh()));
     }
     await refresh();
+    // Après l'abonnement : le serveur signe avec lui ses envois au relais.
+    LiveDownloads.start(api);
   }
 
   /// Remet les abonnements d'accord avec l'état de l'appareil. Ne fait rien
@@ -95,6 +126,7 @@ abstract final class PushNotifications {
     final kinds = {
       if (NewEpisodeAlerts.requestsEnabled.value) PushOffer.newRequest,
       if (myRequestsEnabled.value) PushOffer.requestUpdate,
+      if (tonightEnabled.value) PushOffer.tonightIdea,
     };
     final language = AppLanguage.current.code;
     // Le jeton en fait partie : une nouvelle session du même compte n'est pas
@@ -112,13 +144,14 @@ abstract final class PushNotifications {
     final result = await PushSync(
       accounts: () => api.servers.accounts,
       offer: (account) => api.pushOfferOf(account.id),
-      save: (account, address, kinds) => api.savePushSubscription(
+      save: (account, address, kinds, follows) => api.savePushSubscription(
         account.id,
         endpoint: address.url,
         p256dh: address.p256dh,
         auth: address.auth,
         language: language,
         kinds: kinds,
+        followsAccount: follows,
       ),
       delete: (account) => api.deletePushSubscription(account.id),
     ).run(kinds);
@@ -128,30 +161,46 @@ abstract final class PushNotifications {
     } else {
       offered.value = {...offered.value, ...result.offered};
     }
+    // Un serveur muet garde ce qu'on savait de lui.
+    following.value = {
+      ...result.following,
+      if (!result.complete) ...following.value,
+    }.intersection({for (final account in api.servers.accounts) account.id});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_followingKey, following.value.toList());
   }
 
   /// Les canaux existent avant le premier message, que le natif affiche sans
   /// pouvoir les nommer dans la langue de l'app.
   static Future<void> _ensureChannels() async {
+    for (final (id, name, description) in OnyxNotifications.pushChannels()) {
+      await _bridge.ensureChannel(id: id, name: name, description: description);
+    }
     await _bridge.ensureChannel(
-      id: OnyxNotifications.requestsChannelId,
-      name: tr('Nouvelles demandes'),
-      description: tr('Un compte de votre serveur vient de demander un film '
-          'ou une série.'),
-    );
-    await _bridge.ensureChannel(
-      id: OnyxNotifications.myRequestsChannelId,
-      name: tr('Mes demandes'),
-      description: tr('Votre demande est acceptée, refusée ou disponible.'),
+      id: OnyxNotifications.progressChannelId,
+      name: tr('Avancement d’une demande'),
+      description: tr('Le téléchargement qui avance, sans sonner.'),
+      silent: true,
     );
   }
 
   /// Le réglage « Mes demandes », qui se comporte comme
   /// [NewEpisodeAlerts.setRequestsEnabled].
-  static Future<bool> setMyRequestsEnabled(bool value) async {
-    myRequestsEnabled.value = value;
+  static Future<bool> setMyRequestsEnabled(bool value) =>
+      _set(myRequestsEnabled, _myRequestsKey, value);
+
+  /// Le réglage « Idée pour ce soir ». Voir [setMyRequestsEnabled].
+  static Future<bool> setTonightEnabled(bool value) =>
+      _set(tonightEnabled, _tonightKey, value);
+
+  static Future<bool> _set(
+    ValueNotifier<bool> setting,
+    String key,
+    bool value,
+  ) async {
+    setting.value = value;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_myRequestsKey, value);
+    await prefs.setBool(key, value);
     if (!value) return true;
     return OnyxNotifications.requestPermission();
   }

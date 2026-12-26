@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/julienschmidt/httprouter"
 
@@ -420,6 +421,11 @@ func TestMediaHubContractImportEventForgetsTheCachedStatus(t *testing.T) {
 
 func TestMediaHubContractRequestEventsAreAccepted(t *testing.T) {
 	t.Setenv("MEDIAHUB_API_KEY", "cle")
+	// Le vrai guetteur annoncerait le changement trois secondes plus tard, en
+	// lisant la base d'un autre test pendant que celui-ci la remplace.
+	previous := requestUpdatePush
+	requestUpdatePush = newRequestUpdateWatch(time.Hour)
+	t.Cleanup(func() { requestUpdatePush = previous })
 	for _, name := range []string{"event_request_created.json", "event_request_status_changed.json"} {
 		mediaHubStatusCache.Put("1399", map[int]string{1: "pending"})
 		if recorder := postEvent(t, mediaHubContract(t, name), "cle", "cle"); recorder.Code != http.StatusAccepted {
@@ -428,6 +434,9 @@ func TestMediaHubContractRequestEventsAreAccepted(t *testing.T) {
 		if _, ok := mediaHubStatusCache.Get("1399"); ok {
 			t.Errorf("%s : statut en cache gardé", name)
 		}
+	}
+	if len(requestUpdatePush.pending) != 1 {
+		t.Errorf("%d annonces en attente pour le demandeur, attendu 1", len(requestUpdatePush.pending))
 	}
 }
 

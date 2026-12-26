@@ -7,6 +7,7 @@ import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../tv/tv_mode.dart';
+import '../app_network_image.dart';
 import 'notice_bell.dart';
 import 'notice_bubble.dart';
 import 'notice_style.dart';
@@ -201,7 +202,14 @@ class _FlightCardState extends State<_FlightCard>
         ),
         child: Row(
           children: [
-            NoticeToneBadge(tone: _notice.tone, size: 34 * k),
+            if (_notice.imageUrl case final url?)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8 * k),
+                child: AppNetworkImage(
+                    url: url, width: 40 * k, height: 58 * k),
+              )
+            else
+              NoticeToneBadge(tone: _notice.tone, size: 34 * k),
             SizedBox(width: 12 * k),
             Expanded(
               child: Column(

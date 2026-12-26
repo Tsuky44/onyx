@@ -180,25 +180,39 @@ func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, pa
 	if err := to.Check(); err != nil {
 		return err
 	}
-	endpoint, err := url.Parse(to.Endpoint)
-	if err != nil {
-		return fmt.Errorf("webpush: endpoint: %w", err)
-	}
 	body, err := encrypt(to, payload)
 	if err != nil {
 		return err
+	}
+	return k.post(ctx, client, to.Endpoint, body, ttl, "aes128gcm")
+}
+
+// SendOpen remet un contenu en clair, que le relais iPhone lit : iOS ne laisse
+// aucune app déchiffrer l’état d’une activité en direct. N’y mettre que ce que
+// tout le monde peut lire.
+func (k *Key) SendOpen(ctx context.Context, client *http.Client, endpoint string, body []byte, ttl time.Duration) error {
+	return k.post(ctx, client, endpoint, body, ttl, "")
+}
+
+func (k *Key) post(ctx context.Context, client *http.Client, address string, body []byte, ttl time.Duration, encoding string) error {
+	endpoint, err := url.Parse(address)
+	if err != nil {
+		return fmt.Errorf("webpush: endpoint: %w", err)
 	}
 	authorization, err := k.authorization(endpoint, time.Now())
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, to.Endpoint, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("webpush: request: %w", err)
 	}
 	req.Header.Set("Authorization", authorization)
-	req.Header.Set("Content-Encoding", "aes128gcm")
-	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("Content-Type", "application/json")
+	if encoding != "" {
+		req.Header.Set("Content-Encoding", encoding)
+		req.Header.Set("Content-Type", "application/octet-stream")
+	}
 	req.Header.Set("TTL", strconv.Itoa(int(ttl.Seconds())))
 	req.Header.Set("Urgency", "high")
 

@@ -31,12 +31,21 @@ final class NotificationService: UNNotificationServiceExtension {
     content.title = announcement.title
     content.body = announcement.body
     if announcement.quiet { hush(content) }
-    guard let poster = announcement.posterURL else {
-      finish()
-      return
+    let opened = announcement.opened
+    content.threadIdentifier = opened.notice.thread
+    content.categoryIdentifier = OpenedNotice.category
+    do {
+      try opened.attach(to: &content.userInfo)
+    } catch {
+      // La notification s'affiche ; l'appui long n'aura que le texte.
+      NSLog("OnyxPush: détail non joint")
     }
     download = Task { @MainActor in
-      if let attachment = await Self.attachment(from: poster) { content.attachments = [attachment] }
+      if let poster = announcement.posterURL, let attachment = await Self.attachment(from: poster) {
+        content.attachments = [attachment]
+      }
+      await PushCategory.register()
+      await Self.retire(replacedBy: opened)
       finish()
     }
   }
@@ -66,6 +75,16 @@ final class NotificationService: UNNotificationServiceExtension {
       NSLog("OnyxPush: message illisible (%@)", String(describing: type(of: error)))
       return nil
     }
+  }
+
+  /// Une demande n'a qu'une notification : la nouvelle étape prend la place de
+  /// la précédente au lieu de s'y ajouter.
+  private static func retire(replacedBy opened: OpenedNotice) async {
+    let center = UNUserNotificationCenter.current()
+    let old = await center.deliveredNotifications().filter {
+      OpenedNotice.read($0.request.content.userInfo).map(opened.replaces) ?? false
+    }
+    center.removeDeliveredNotifications(withIdentifiers: old.map(\.request.identifier))
   }
 
   private func hush(_ content: UNMutableNotificationContent) {

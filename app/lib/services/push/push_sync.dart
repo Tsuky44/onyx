@@ -7,10 +7,18 @@ import '../../models/server_account.dart';
 
 /// Ce qu'un passage a donné.
 class PushSyncResult {
-  const PushSyncResult({required this.offered, required this.complete});
+  const PushSyncResult({
+    required this.offered,
+    required this.complete,
+    this.following = const {},
+  });
 
   /// Les sortes qu'au moins un serveur de l'appareil peut annoncer.
   final Set<String> offered;
+
+  /// Les comptes dont le serveur tient les réglages, et sait joindre
+  /// l'appareil : l'app n'a plus rien à relever pour eux.
+  final Set<String> following;
 
   /// Faux quand un serveur, ou Google, n'a pas répondu : à refaire.
   final bool complete;
@@ -35,6 +43,7 @@ class PushSync {
     ServerAccount account,
     PushAddress address,
     Set<String> kinds,
+    bool followsAccount,
   ) save;
   final Future<void> Function(ServerAccount account) delete;
   final OnyxPush bridge;
@@ -53,7 +62,8 @@ class PushSync {
       try {
         return (
           ok: true,
-          offered: await _sync(
+          account: account.id,
+          offer: await _sync(
             account,
             kinds,
             subscribed: subscribed.contains(account.id),
@@ -65,35 +75,40 @@ class PushSync {
         // relevé périodique (ADR-0077) couvre le reste.
         debugPrint('PushSync: ${account.prettyHost} remis à plus tard '
             '(${error.runtimeType})');
-        return (ok: false, offered: const <String>{});
+        return (ok: false, account: account.id, offer: null);
       }
     }));
     return PushSyncResult(
-      offered: {for (final result in results) ...result.offered},
+      offered: {for (final result in results) ...?result.offer?.kinds},
+      following: {
+        for (final result in results)
+          if (result.offer?.followsAccount ?? false) result.account,
+      },
       complete: results.every((result) => result.ok),
     );
   }
 
-  Future<Set<String>> _sync(
+  Future<PushOffer?> _sync(
     ServerAccount account,
     Set<String> kinds, {
     required bool subscribed,
     required bool nameServer,
   }) async {
     final offered = await offer(account);
-    if (offered == null || kinds.isEmpty) {
+    final follows = offered?.followsAccount ?? false;
+    if (offered == null || (kinds.isEmpty && !follows)) {
       if (offered != null) await delete(account);
       if (subscribed) await bridge.unsubscribe(account.id);
-      return offered?.kinds ?? const {};
+      return offered;
     }
     final address = await bridge.subscribe(
       account: account.id,
       vapid: offered.publicKey,
-      kinds: kinds,
+      kinds: follows ? const {OnyxPush.everyKind} : kinds,
       bodyPattern:
           nameServer ? tr('{0} — sur {1}', ['{0}', account.displayName]) : null,
     );
-    await save(account, address, kinds);
-    return offered.kinds;
+    await save(account, address, kinds, follows);
+    return offered;
   }
 }

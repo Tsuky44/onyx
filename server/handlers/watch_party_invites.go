@@ -14,6 +14,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/notify"
 	"project-player/server/parental"
 
 	"github.com/julienschmidt/httprouter"
@@ -553,5 +554,8 @@ func InviteToWatchParty(w http.ResponseWriter, r *http.Request, ps httprouter.Pa
 		writeWatchPartyInviteError(w, err)
 		return
 	}
+	notice := notify.Invite(name, code)
+	notice.UserID = body.UserID
+	notices.Post(notice)
 	w.WriteHeader(http.StatusNoContent)
 }

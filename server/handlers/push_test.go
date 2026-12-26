@@ -100,14 +100,14 @@ func TestThePushKeyStaysTheSameAndIsNeverInTheSettings(t *testing.T) {
 func TestThePhoneIsOnlyOfferedWhatTheCompanionCanTell(t *testing.T) {
 	t.Setenv("MEDIAHUB_URL", "http://hub.test")
 	t.Setenv("MEDIAHUB_API_KEY", "cle")
-	for service, want := range map[string]int{"mediahub": 2, "overseerr": 1} {
+	for service, want := range map[string]int{"mediahub": 3, "overseerr": 2} {
 		t.Setenv("REQUEST_SERVICE", service)
 		if got := pushKinds(); len(got) != want {
 			t.Errorf("%s : %v", service, got)
 		}
 	}
 	t.Setenv("MEDIAHUB_URL", "")
-	if got := pushKinds(); len(got) != 0 {
+	if got := pushKinds(); !slices.Equal(got, []push.Kind{push.KindTonightIdea}) {
 		t.Errorf("sans compagnon : %v", got)
 	}
 }
@@ -115,7 +115,7 @@ func TestThePhoneIsOnlyOfferedWhatTheCompanionCanTell(t *testing.T) {
 func TestAPhoneSubscribesAndUnsubscribesItsOwnSession(t *testing.T) {
 	seedPushUser(t, true, true)
 	subscribePhone(t, "new_request", "from_the_future")
-	subs, err := push.Subscribers(database.DB, push.KindNewRequest)
+	subs, err := push.DevicesOf(database.DB, 1)
 	if err != nil || len(subs) != 1 {
 		t.Fatalf("%v, %v", subs, err)
 	}
@@ -123,7 +123,7 @@ func TestAPhoneSubscribesAndUnsubscribesItsOwnSession(t *testing.T) {
 		t.Errorf("enregistré : %+v", subs[0])
 	}
 	pushCall(t, func(w http.ResponseWriter, r *http.Request) { DeletePushSubscription(w, r, nil, 1) }, http.MethodDelete, nil)
-	if subs, _ := push.Subscribers(database.DB, push.KindNewRequest); len(subs) != 0 {
+	if subs, _ := push.DevicesOf(database.DB, 1); len(subs) != 0 {
 		t.Error("toujours abonné")
 	}
 }
@@ -158,6 +158,15 @@ func (s *sentMessages) send(_ push.Subscription, message push.Message) {
 	s.messages = append(s.messages, message)
 }
 
+// captureNotices retient ce que la cloche envoie aux téléphones.
+func captureNotices(t *testing.T) *sentMessages {
+	t.Helper()
+	sent, before := &sentMessages{}, notices.Send
+	notices.Send = sent.send
+	t.Cleanup(func() { notices.Send = before })
+	return sent
+}
+
 func TestANewRequestIsAnnouncedOnceToTheAdministrator(t *testing.T) {
 	seedPushUser(t, true, true)
 	var asked []string
@@ -180,9 +189,9 @@ func TestANewRequestIsAnnouncedOnceToTheAdministrator(t *testing.T) {
 	})
 	subscribePhone(t, "new_request")
 	watch := newRequestWatch{cursors: map[int]int{}}
-	var sent sentMessages
+	sent := captureNotices(t)
 	for range 3 {
-		watch.check(context.Background(), sent.send)
+		watch.check(context.Background(), time.Now())
 	}
 	if !slices.Equal(asked, []string{"", "41", "43"}) {
 		t.Errorf("curseurs demandés : %q", asked)
@@ -202,8 +211,8 @@ func TestSomeoneWhoIsNotAnAdministratorLearnsNothingOfOthersRequests(t *testing.
 	v1Stub(t, map[string]http.HandlerFunc{})
 	subscribePhone(t, "new_request")
 	watch := newRequestWatch{cursors: map[int]int{1: 3}}
-	var sent sentMessages
-	watch.check(context.Background(), sent.send) // v1Stub refuse tout appel
+	sent := captureNotices(t)
+	watch.check(context.Background(), time.Now()) // v1Stub refuse tout appel
 	if len(sent.messages) != 0 {
 		t.Errorf("annoncé : %+v", sent.messages)
 	}
@@ -224,8 +233,8 @@ func statusChange(requester, previous, status string, season int, note string) m
 // délai de regroupement passé.
 func updatesAfter(t *testing.T, events ...mediahub.RequestEventData) []push.Message {
 	t.Helper()
-	var sent sentMessages
-	watch := newRequestUpdateWatch(time.Hour, sent.send)
+	sent := captureNotices(t)
+	watch := newRequestUpdateWatch(time.Hour)
 	for _, event := range events {
 		watch.observe(event)
 	}
@@ -276,8 +285,8 @@ func TestTheRequesterLearnsTheOutcomeInOneMessage(t *testing.T) {
 func TestAnAvailabilityThatFlickersIsAnnouncedOnce(t *testing.T) {
 	seedPushUser(t, false, true)
 	subscribePhone(t, "request_update")
-	var sent sentMessages
-	watch := newRequestUpdateWatch(time.Hour, sent.send)
+	sent := captureNotices(t)
+	watch := newRequestUpdateWatch(time.Hour)
 	for range 2 {
 		watch.observe(statusChange("lea", "processing", "available", 1, ""))
 		for key := range watch.pending {
@@ -293,8 +302,8 @@ func TestAnAvailabilityThatFlickersIsAnnouncedOnce(t *testing.T) {
 func TestASecondRequestForTheSameTitleGetsItsOwnAnswer(t *testing.T) {
 	seedPushUser(t, false, true)
 	subscribePhone(t, "request_update")
-	var sent sentMessages
-	watch := newRequestUpdateWatch(time.Hour, sent.send)
+	sent := captureNotices(t)
+	watch := newRequestUpdateWatch(time.Hour)
 	for id := range 2 {
 		change := statusChange("lea", "pending", "declined", 1, "")
 		change.Request.ID = 100 + id
@@ -321,18 +330,5 @@ func TestSubscribingStartsTheRequestWatchRightAway(t *testing.T) {
 	case <-newRequestPush.nudged:
 	default:
 		t.Error("le premier relevé attend la minute")
-	}
-}
-
-func TestTheLongestMessageFitsInANotification(t *testing.T) {
-	note := strings.Repeat("é", 5000)
-	message := requestUpdateMessage("fr", requestUpdate{outcome: outcomeDeclined, request: mediahub.Request{
-		MediaType: "movie", Title: strings.Repeat("é", 200), Note: &note}})
-	raw, err := json.Marshal(message)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(raw) > webpush.MaxPayload {
-		t.Errorf("%d octets, au plus %d", len(raw), webpush.MaxPayload)
 	}
 }

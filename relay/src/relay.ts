@@ -1,7 +1,7 @@
 // Le relais : deux routes, aucune base de données. Ce que Cloudflare fournit
 // arrive par RelayOptions (worker.ts), pour que les tests tournent sans lui.
 
-import { type AppleKey, applePayload, appleRequest, MAX_PAYLOAD, ProviderToken, pushStatus, type TokenStore } from "./apns.ts";
+import { type AppleKey, applePayload, appleRequest, livePayload, MAX_PAYLOAD, ProviderToken, pushStatus, type TokenStore } from "./apns.ts";
 import { fromBase64 } from "./bytes.ts";
 import { type Device, MAX_TOKEN_BYTES, seal, sealKey, SERVER_KEY_BYTES, SUBSCRIPTION_BYTES, unseal } from "./seal.ts";
 import { checkSender, importServerKey } from "./vapid.ts";
@@ -53,7 +53,9 @@ export class Relay {
     const device = body && (await readDevice(body));
     if (!device) return refuse(400, "invalid_subscription");
     const endpoint = origin + PUSH_PATH + (await seal(await this.#sealKey(), device));
-    return Response.json({ endpoint }, { status: 201 });
+    // `live` est redit : un relais d'avant l'ignorerait, et ferait sonner le
+    // téléphone à chaque pourcent.
+    return Response.json({ endpoint, live: device.live }, { status: 201 });
   }
 
   /** Un envoi Web Push (RFC 8030), dont le contenu reste fermé. */
@@ -64,14 +66,16 @@ export class Relay {
     const sender = await checkSender(request.headers.get("authorization"), device.server, origin, now);
     if (sender === "foreign") return refuse(403, "wrong_server_key");
     if (sender === "invalid") return refuse(401, "invalid_signature");
-    if (request.headers.get("content-encoding") !== "aes128gcm") return refuse(415, "aes128gcm_only");
+    const encoding = request.headers.get("content-encoding");
+    if (!device.live && encoding !== "aes128gcm") return refuse(415, "aes128gcm_only");
     // Par appareil et non par serveur : un serveur a autant d'appareils qu'il
     // veut, un téléphone n'a pas à sonner trente fois par minute.
     if (!(await this.#options.allow(`push:${await fingerprint(device)}`))) return refuse(429, "too_many_requests");
     const message = await readAtMost(request, MAX_MESSAGE);
     if (!message) return refuse(413, "message_too_long");
     if (message.length === 0) return refuse(400, "empty_message");
-    const payload = applePayload(device, message);
+    const payload = device.live ? livePayload(message, now) : applePayload(device, message);
+    if (payload === null) return refuse(400, "invalid_live_state");
     if (payload.length > MAX_PAYLOAD) return refuse(413, "message_too_long");
     return this.#deliver(request, device, payload, now);
   }
@@ -108,7 +112,7 @@ export class Relay {
 }
 
 async function readDevice(body: Uint8Array): Promise<Device | null> {
-  let value: { token?: unknown; server_key?: unknown; subscription?: unknown; sandbox?: unknown } | null;
+  let value: { token?: unknown; server_key?: unknown; subscription?: unknown; sandbox?: unknown; live?: unknown } | null;
   try {
     value = JSON.parse(new TextDecoder().decode(body));
   } catch {
@@ -123,7 +127,7 @@ async function readDevice(body: Uint8Array): Promise<Device | null> {
   const subscription = fromBase64(value.subscription);
   if (server?.length !== SERVER_KEY_BYTES || !(await importServerKey(server))) return null;
   if (subscription?.length !== SUBSCRIPTION_BYTES) return null;
-  return { token, server, subscription, sandbox: value.sandbox === true };
+  return { token, server, subscription, sandbox: value.sandbox === true, live: value.live === true };
 }
 
 /** Null au-delà de `limit`, sans lire la suite. */

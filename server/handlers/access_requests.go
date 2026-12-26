@@ -11,6 +11,7 @@ import (
 
 	"project-player/server/database"
 	"project-player/server/models"
+	"project-player/server/notify"
 	"project-player/server/safego"
 
 	"github.com/julienschmidt/httprouter"
@@ -229,6 +230,7 @@ func RequestAccess(w http.ResponseWriter, r *http.Request, _ httprouter.Params) 
 		return
 	}
 
+	announce(notify.Access(username, clampText(body.DeviceName, 64), clampText(body.Message, 280)), 0)
 	json.NewEncoder(w).Encode(AccessRequestTicket{
 		RequestCode: code,
 		Username:    username,

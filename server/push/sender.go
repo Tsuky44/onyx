@@ -26,21 +26,55 @@ type Message struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	// MediaType : "movie" ou "tv", comme les demandes.
-	MediaType  string  `json:"media_type"`
+	MediaType string `json:"media_type"`
+	// MediaTitle est le nom du film ou de la série, là où Title est une phrase.
+	MediaTitle string  `json:"media_title,omitempty"`
 	TMDBID     int     `json:"tmdb_id"`
 	PosterPath *string `json:"poster_path"`
+
+	// La suite ne sert qu'aux apps qui la lisent ; une app d'avant l'ignore.
+
+	// Category choisit le canal (notify.Category).
+	Category string `json:"category,omitempty"`
+	// Thread : une notification remplace la précédente du même fil.
+	Thread string `json:"thread,omitempty"`
+	// Route est l'écran à ouvrir (notify.Route…).
+	Route    string   `json:"route,omitempty"`
+	Steps    []Step   `json:"steps,omitempty"`
+	Facts    []Fact   `json:"facts,omitempty"`
+	Actions  []Action `json:"actions,omitempty"`
+	Progress *int     `json:"progress,omitempty"`
+	// Quiet met à jour sans sonner.
+	Quiet bool `json:"quiet,omitempty"`
+}
+
+// Step est une étape d'un parcours. At est l'heure, déjà écrite (« 21:17 »),
+// vide tant que l'étape n'est pas franchie. State : done, current, todo, failed.
+type Step struct {
+	Label string `json:"label"`
+	At    string `json:"at"`
+	State string `json:"state"`
+}
+
+// Fact est une ligne du détail.
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Action est un bouton de la notification.
+type Action struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 // MessageVersion change le jour où une app d'avant ne saurait plus lire.
 const MessageVersion = 1
 
 const (
-	// messageLife : au-delà, une demande n'est plus une nouvelle. Le service de
-	// push la garde jusque-là pour un téléphone éteint.
-	messageLife = 24 * time.Hour
-	attempts    = 3
-	workers     = 4
-	queueSize   = 256
+	attempts  = 3
+	workers   = 4
+	queueSize = 256
 )
 
 // retryDelay espace les essais ; il double à chaque fois.
@@ -49,6 +83,7 @@ var retryDelay = 5 * time.Second
 type delivery struct {
 	to      Subscription
 	payload []byte
+	life    time.Duration
 	attempt int
 }
 
@@ -75,7 +110,7 @@ func (s *Sender) Send(to Subscription, message Message) {
 		log.Printf("push: message illisible: %v", err)
 		return
 	}
-	s.enqueue(delivery{to: to, payload: payload, attempt: 1})
+	s.enqueue(delivery{to: to, payload: payload, life: message.Kind.life(), attempt: 1})
 }
 
 func (s *Sender) enqueue(d delivery) {
@@ -112,7 +147,7 @@ func (s *Sender) deliver(ctx context.Context, d delivery) {
 		log.Printf("push: clé du serveur illisible: %v", err)
 		return
 	}
-	err = key.Send(ctx, s.client, d.to.Device, d.payload, messageLife)
+	err = key.Send(ctx, s.client, d.to.Device, d.payload, d.life)
 	if err == nil || ctx.Err() != nil {
 		return
 	}

@@ -344,7 +344,7 @@ final class AetherPlayer {
   // MARK: - État
 
   func snapshot() -> OnyxApplePlayerStatus {
-    let phase = engine.playbackPhase
+    let phase = StatusMapping.phase(of: engine)
     let width = Int64(engine.sourceVideoWidth)
     let height = Int64(engine.sourceVideoHeight)
     let pixelAspect = engine.sourceVideoPixelAspectRatio
@@ -408,6 +408,12 @@ final class AetherPlayer {
     let tick = RunLoop.main
     let changes: [AnyPublisher<Void, Never>] = [
       Self.signal(engine.$playbackPhase),
+      // `StatusMapping.phase` les lit aussi : pendant une reconnexion, la phase
+      // reste `.stalled` quand la réserve se vide, et l'horloge arrêtée ne
+      // ferait partir aucun instantané.
+      Self.signal(engine.$state),
+      Self.signal(engine.$isBuffering),
+      Self.signal(engine.$isSeeking),
       Self.signal(engine.$duration),
       Self.signal(engine.$audioTracks),
       Self.signal(engine.$subtitleTracks),

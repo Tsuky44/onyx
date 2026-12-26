@@ -2,21 +2,19 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../screens/shell/mobile_bottom_nav.dart';
 import '../../../services/notices/notice.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../tv/tv_mode.dart';
-import '../../../utils/responsive.dart';
+import 'notice_floor.dart';
 import 'notice_style.dart';
 
-/// La réponse à un geste, née de ce qu'on vient de toucher (piste « Ancrée »,
-/// ADR 2026-12-08-fytroz-notifications-ancrees-et-cloche).
+/// La réponse à un geste : une capsule charbon, toujours à la même place, en
+/// bas au centre (ADR 2026-12-25-fytroz-les-reponses-ont-une-place-fixe).
 ///
-/// Elle part du rectangle du bouton, blanche comme lui, et s'étire en une
-/// capsule charbon centrée sur lui ; la marée d'accent se retire pendant sa
-/// vie, puis la capsule se replie dans le bouton. Sans bouton connu, elle
-/// monte du bas de l'écran.
+/// Elle naît en disque blanc, monte de quelques points et s'étire en capsule ;
+/// la marée d'accent se retire pendant sa vie, puis elle se replie. Un appui
+/// ou un glissement vers le bas la replie avant l'heure.
 class NoticeBubble extends StatefulWidget {
   const NoticeBubble({
     super.key,
@@ -30,9 +28,10 @@ class NoticeBubble extends StatefulWidget {
   final VoidCallback onDone;
 
   static const double height = 48;
-  static const double heightWithDetail = 62;
-  static const double maxWidth = 380;
-  static const double margin = 12;
+  static const double maxWidth = 440;
+
+  /// La marge des côtés : celle de la barre d'onglets d'un téléphone.
+  static const double margin = 16;
 
   @override
   State<NoticeBubble> createState() => _NoticeBubbleState();
@@ -101,83 +100,62 @@ class _NoticeBubbleState extends State<NoticeBubble>
     super.dispose();
   }
 
-  /// La largeur de la capsule ouverte : son texte, son icône, son bouton.
-  double _widthFor(double k, double screen, bool withAction) {
-    final text = math.max(
-      _measure(_notice.message, NoticeStyle.message(k)),
-      _measure(_notice.detail, NoticeStyle.detail(k)),
-    );
+  /// La taille de la capsule ouverte : son icône, son texte, son bouton. Un
+  /// message trop long pour une ligne en prend deux plutôt que d'être coupé.
+  Size _sizeFor(double k, double screen, bool withAction) {
     // Les marges de [_Content] : 9 à gauche, l'icône de 30, 10 d'écart ; puis
-    // 18 à droite, ou 10, le bouton (son texte et 2 × 14) et 6.
+    // 18 à droite, ou 10, le bouton (son texte et 2 × 14) et 6. Et deux points
+    // de plus : un arrondi de mesure ne doit pas couper le dernier mot.
     final end = withAction
-        ? 10 * k + _measure(_notice.actionLabel, NoticeStyle.action(k)) +
-            28 * k +
-            6 * k
+        ? 44 * k + _measure(_notice.actionLabel, NoticeStyle.action(k)).width
         : 18 * k;
-    // Quelques points de marge : un arrondi de mesure ne doit pas couper le
-    // dernier mot.
-    final width = 49 * k + text + end + 4 * k;
-    return math.min(width,
-        math.min(NoticeBubble.maxWidth * k, screen - 2 * NoticeBubble.margin));
+    final around = 49 * k + end + 2;
+    final room = math.max(
+        0.0,
+        math.min(NoticeBubble.maxWidth * k, screen - 2 * NoticeBubble.margin) -
+            around);
+    final message = _measure(_notice.message, NoticeStyle.message(k),
+        maxLines: 2, maxWidth: room);
+    final detail =
+        _measure(_notice.detail, NoticeStyle.detail(k), maxWidth: room);
+    return Size(
+      around + math.max(message.width, detail.width),
+      math.max(
+          NoticeBubble.height * k, message.height + detail.height + 26 * k),
+    );
   }
 
-  double _measure(String? text, TextStyle style) {
-    if (text == null || text.isEmpty) return 0;
+  Size _measure(
+    String? text,
+    TextStyle style, {
+    int maxLines = 1,
+    double maxWidth = double.infinity,
+  }) {
+    if (text == null || text.isEmpty) return Size.zero;
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
-      maxLines: 1,
+      maxLines: maxLines,
+      ellipsis: '…',
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = painter.width;
+    )..layout(maxWidth: maxWidth);
+    final size = painter.size;
     painter.dispose();
-    return width;
+    return size;
   }
 
   @override
   Widget build(BuildContext context) {
     final k = NoticeStyle.scaleOf(context);
-    final media = MediaQuery.of(context);
-    final screen = media.size;
     // Une télécommande n'atteint pas ce qui est posé au-dessus des pages
     // (ADR de la pilule, §7) : sur un téléviseur, la bulle parle sans bouton.
     final withAction = _notice.hasAction && !TvScope.of(context);
-    final height = (_notice.detail == null
-            ? NoticeBubble.height
-            : NoticeBubble.heightWithDetail) *
-        k;
-    final width = _widthFor(k, screen.width, withAction);
-
-    final anchor = widget.confirmation.anchor;
-    final Offset center;
-    final Rect start;
-    if (anchor != null) {
-      center = anchor.center;
-      start = anchor;
-    } else {
-      final compact = AppLayout.isCompact(context);
-      final bottom = compact
-          ? MobileBottomNav.bottomFor(media.padding) +
-              MobileBottomNav.height +
-              12
-          : 28 * k + media.padding.bottom;
-      center = Offset(screen.width / 2, screen.height - bottom - height / 2);
-      start = Rect.fromCenter(center: center, width: height, height: height);
-    }
-    final m = NoticeBubble.margin;
-    final target = Rect.fromCenter(
-      center: Offset(
-        center.dx.clamp(
-          m + width / 2,
-          math.max(m + width / 2, screen.width - m - width / 2),
-        ),
-        center.dy.clamp(
-          media.padding.top + m + height / 2,
-          math.max(media.padding.top + m + height / 2,
-              screen.height - media.padding.bottom - m - height / 2),
-        ),
-      ),
-      width: width,
+    final size = _sizeFor(k, MediaQuery.sizeOf(context).width, withAction);
+    final target = NoticeFloor.placeFor(context, size, scale: k);
+    final height = size.height;
+    final start = Rect.fromCenter(
+      center: target.center + Offset(0, 16 * k),
+      width: height,
       height: height,
     );
     final reduced = AppMotion.reduced(context);
@@ -201,50 +179,56 @@ class _NoticeBubbleState extends State<NoticeBubble>
             child: MouseRegion(
               onEnter: (_) => _hover(true),
               onExit: (_) => _hover(false),
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                label: _notice.message,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: fill,
-                    borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(
-                      color: _notice.tone == NoticeTone.error
-                          ? AppColors.error.withValues(alpha: 0.5)
-                          : AppColors.border,
+              child: GestureDetector(
+                onTap: _leave,
+                onVerticalDragEnd: (drag) {
+                  if ((drag.primaryVelocity ?? 0) > 0) _leave();
+                },
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: _notice.message,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(radius),
+                      border: Border.all(
+                        color: _notice.tone == NoticeTone.error
+                            ? AppColors.error.withValues(alpha: 0.5)
+                            : AppColors.border,
+                      ),
+                      boxShadow: NoticeStyle.shadow(k),
                     ),
-                    boxShadow: NoticeStyle.shadow(k),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(radius),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CustomPaint(
-                          painter: NoticeTidePainter(
-                            level: _shape.isCompleted || _leaving
-                                ? 1 - _life.value
-                                : 1,
-                            radius: radius,
-                          ),
-                        ),
-                        OverflowBox(
-                          minWidth: target.width,
-                          maxWidth: target.width,
-                          minHeight: target.height,
-                          maxHeight: target.height,
-                          child: Opacity(
-                            opacity: content,
-                            child: _Content(
-                              notice: _notice,
-                              scale: k,
-                              withAction: withAction,
-                              onAction: _act,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(
+                            painter: NoticeTidePainter(
+                              level: _shape.isCompleted || _leaving
+                                  ? 1 - _life.value
+                                  : 1,
+                              radius: radius,
                             ),
                           ),
-                        ),
-                      ],
+                          OverflowBox(
+                            minWidth: target.width,
+                            maxWidth: target.width,
+                            minHeight: target.height,
+                            maxHeight: target.height,
+                            child: Opacity(
+                              opacity: content,
+                              child: _Content(
+                                notice: _notice,
+                                scale: k,
+                                withAction: withAction,
+                                onAction: _act,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -289,7 +273,7 @@ class _Content extends StatelessWidget {
                 children: [
                   Text(
                     notice.message,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: NoticeStyle.message(k),
                   ),

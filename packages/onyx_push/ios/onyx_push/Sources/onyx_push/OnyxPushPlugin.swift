@@ -5,7 +5,9 @@ import UserNotifications
 /// Le bout iOS du canal `onyx/push` (`lib/onyx_push.dart`).
 ///
 /// Il abonne l'appareil. Les messages, eux, sont ouverts et mis en forme par
-/// l'extension `NotificationService`, que iOS lance app fermée ou ouverte.
+/// l'extension `NotificationService`, que iOS lance app fermée ou ouverte. Il
+/// dit aussi à l'app quelle notification on vient de toucher, et lance les
+/// activités en direct.
 public final class OnyxPushPlugin: NSObject, FlutterPlugin {
   /// Une seule instance pour tous les moteurs : celui de la tâche de fond
   /// inscrit aussi les plugins, et Apple ne donne son jeton qu'à l'app.
@@ -13,13 +15,21 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
   private static var attached = false
 
   private lazy var token = MainActor.assumeIsolated { AppleToken() }
+  private lazy var live = MainActor.assumeIsolated { LiveActivities() }
+
+  /// Le canal du moteur de l'app : celui de la tâche de fond n'ouvre rien.
+  private var channel: FlutterMethodChannel?
+  /// La notification touchée que l'app n'a pas encore lue.
+  private var tap: [String: Any]?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "onyx/push", binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(shared, channel: channel)
     if attached { return }
     attached = true
+    shared.channel = channel
     registrar.addApplicationDelegate(shared)
+    Task { await PushCategory.register() }
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -59,6 +69,15 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     case "unsubscribe":
       try store().remove(text("account"))
       return nil
+    case "takeTap":
+      defer { tap = nil }
+      return tap
+    case "startLive":
+      return try await startLive(arguments)
+    case "keepLive":
+      await live.keep(
+        Set(arguments["threads"] as? [String] ?? []), account: try text("account"))
+      return nil
     case "accounts":
       return try store().accounts().map(\.id)
     case "announced":
@@ -96,6 +115,29 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     ]
   }
 
+  @MainActor
+  private func startLive(_ arguments: [String: Any]) async throws -> String? {
+    guard let id = arguments["account"] as? String, let thread = arguments["thread"] as? String,
+      let title = arguments["title"] as? String, let progress = arguments["progress"] as? Int,
+      let step = arguments["step"] as? String
+    else { throw MissingArgument() }
+    guard let relay = PushRelay() else { throw NotConfigured() }
+    // Sans abonnement, le serveur n'a pas de quoi signer ses envois au relais.
+    guard let account = try store().account(id: id) else { return nil }
+    let steps = (arguments["steps"] as? [[String: Any]] ?? []).compactMap { step in
+      (step["label"] as? String).map {
+        OnyxLiveActivity.Step(label: $0, at: step["at"] as? String)
+      }
+    }
+    return try await live.start(
+      LiveActivities.Start(
+        account: account, thread: thread, title: title,
+        posterURL: (arguments["poster"] as? String).flatMap(URL.init(string:)),
+        steps: steps, words: arguments["words"] as? [String: String] ?? [:],
+        state: .init(progress: progress, step: step, eta: nil)),
+      relay: relay)
+  }
+
   // MARK: - Ce qu'iOS dit à l'app
 
   public func application(
@@ -120,6 +162,41 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     guard PushAnnouncement.isPush(notification.request.content.userInfo) else { return }
-    completionHandler([.banner, .list, .sound])
+    // Un pourcentage qui avance ne recouvre pas l'app.
+    completionHandler(
+      notification.request.content.interruptionLevel == .passive
+        ? [.list] : [.banner, .list, .sound])
+  }
+
+  /// Une notification touchée, ou l'un des boutons de sa carte. Celles de
+  /// `flutter_local_notifications` lui restent.
+  public func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let fields = response.notification.request.content.userInfo
+    guard PushAnnouncement.isPush(fields) else { return }
+    if response.actionIdentifier != UNNotificationDismissActionIdentifier,
+      let opened = OpenedNotice.read(fields)
+    {
+      let touched =
+        response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        ? "" : response.actionIdentifier
+      // Les clés sont celles de `OnyxPush.takeTap`.
+      var tap: [String: Any] = [
+        "account": opened.account,
+        "route": opened.notice.route,
+        "action": touched,
+        "title": opened.notice.mediaTitle.isEmpty ? opened.notice.title : opened.notice.mediaTitle,
+        "thread": opened.notice.thread,
+        "media_type": opened.notice.mediaType,
+        "tmdb_id": opened.notice.tmdbId,
+      ]
+      if let poster = opened.notice.posterPath { tap["poster_path"] = poster }
+      self.tap = tap
+      channel?.invokeMethod("tapped", arguments: nil)
+    }
+    completionHandler()
   }
 }

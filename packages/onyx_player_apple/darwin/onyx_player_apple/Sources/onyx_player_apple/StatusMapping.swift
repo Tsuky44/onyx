@@ -6,6 +6,26 @@ import Foundation
 /// Des fonctions pures, à part du lecteur : c'est ici que se décide ce que
 /// l'app croit de la lecture, et rien de cela ne dépend d'un moteur vivant.
 enum StatusMapping {
+  /// Ce que fait l'image, et non ce que fait la connexion à la source.
+  ///
+  /// `playbackPhase` passe en `.stalled` dès que le moteur rouvre sa connexion
+  /// au fichier, même quand AVPlayer a encore de quoi jouer : cet état prime sur
+  /// `.playing`. Rendu tel quel, l'anneau de chargement se posait au milieu d'un
+  /// film qui continuait, et la lecture se disait à l'arrêt (Apple TV,
+  /// 2026-12-25). Tant que la réserve tient, la coupure ne se voit pas : c'est
+  /// une lecture. Réserve vide ou saut en cours, l'image attend vraiment.
+  @MainActor
+  static func phase(of engine: AetherEngine) -> PlaybackPhase {
+    guard case .stalled = engine.playbackPhase,
+      engine.hasFirstFrameReadyForDisplay, !engine.isBuffering, !engine.isSeeking
+    else { return engine.playbackPhase }
+    switch engine.state {
+    case .playing: return .playing
+    case .paused: return .paused
+    default: return engine.playbackPhase
+    }
+  }
+
   static func state(_ phase: PlaybackPhase) -> OnyxApplePlaybackState {
     switch phase {
     case .idle, .error: return .idle

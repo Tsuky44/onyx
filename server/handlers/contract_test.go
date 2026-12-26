@@ -14,6 +14,7 @@ import (
 	"project-player/server/libraries"
 	"project-player/server/mediahub"
 	"project-player/server/models"
+	"project-player/server/notify"
 	"project-player/server/parental"
 	"project-player/server/push"
 	"project-player/server/streaming"
@@ -201,8 +202,34 @@ func TestAPIContract(t *testing.T) {
 	pushMessage.Version = push.MessageVersion
 	pushMessage.Kind = push.KindNewRequest
 	pushMessage.MediaType = "tv"
+	pushMessage.Category = string(notify.CategoryAdmin)
+	pushMessage.Route = notify.RouteTitle
+	pushMessage.Steps[0].State = string(notify.StepDone)
+	pushMessage.Actions[0].ID = notify.ActionWatch
+	noticeSample := filled[notify.View]()
+	noticeSample.Kind, noticeSample.Category = notify.RequestProgress, notify.CategoryRequests
+	noticeSample.MediaType, noticeSample.Route = "movie", notify.RouteTitle
+	noticeSample.Steps[0].State = string(notify.StepCurrent)
+	noticeSample.Actions[0].ID = notify.ActionOpen
+	noticeSample.At = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	describedKind := filled[noticeKind]()
+	describedKind.Kind, describedKind.Category, describedKind.Sample = notify.RequestProgress, notify.CategoryRequests, noticeSample
+	minutes := 60
+	noticePage := filled[noticeSettings]()
+	noticePage.Kinds = []noticeKind{describedKind}
+	noticePage.Personal = notify.Personal{QuietOn: true,
+		QuietFrom: "23:00", QuietTo: "08:00", NotDuringFilm: true, GroupByTitle: true, UTCOffset: &minutes}
+	groupsPage := filled[noticeGroups]()
+	groupsPage.Kinds = []noticeKind{describedKind}
+	groupsPage.Groups[0].Kinds = notify.Choices{notify.RequestProgress: true, notify.RequestFound: false}
+	bell := notify.Bell{Revision: 7, Items: []notify.View{noticeSample}}
 	pushKey := filled[pushKeyResponse]()
-	pushKey.Kinds = []push.Kind{push.KindNewRequest, push.KindRequestUpdate}
+	pushKey.Kinds = []push.Kind{push.KindTonightIdea, push.KindNewRequest, push.KindRequestUpdate}
+	tonightIdeas := filled[tonightResponse]()
+	tonightIdeas.Idea.Media.Type = models.TypeMovie
+	tonightIdeas.Idea.Media.Versions[0].Type = models.TypeMovie
+	tonightIdeas.Idea.Genres = []int{53}
+	tonightIdeas.Ideas = []tonightIdea{*tonightIdeas.Idea}
 	requestAccess := filled[mediahub.Access]()
 	requestAccess.Service = "mediahub"
 	linkTest := filled[mediaHubLinkResult]()
@@ -293,7 +320,12 @@ func TestAPIContract(t *testing.T) {
 		"screen_time":           filled[parental.ScreenTime](),
 		"playback_ticket":       filled[playbackTicketResponse](),
 		"push_key":              pushKey,
+		"tonight":               tonightIdeas,
+		"tonight_none":          tonightResponse{Ideas: []tonightIdea{}},
 		"push_message":          pushMessage,
+		"notification_settings": noticePage,
+		"notification_groups":   groupsPage,
+		"notification_bell":     bell,
 	}
 
 	update := os.Getenv("ONYX_UPDATE_CONTRACT") != ""

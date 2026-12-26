@@ -7,6 +7,14 @@
 /// l'une ouvre sa catégorie à cet endroit.
 abstract final class SettingsSections {
   static const account = 'account';
+
+  /// Les groupes de l'administration. Ce qu'un compte règle pour lui s'ouvre
+  /// depuis « Mon compte » (`openMyNotifications`).
+  static const notifications = 'notifications';
+
+  /// L'ancienne adresse des groupes, quand ils étaient un onglet
+  /// d'« Utilisateurs ».
+  static const notificationGroups = 'notification-groups';
   static const playback = 'playback';
   static const downloads = 'downloads';
   static const servers = 'servers';

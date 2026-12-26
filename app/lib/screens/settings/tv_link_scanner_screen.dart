@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/api_client.dart';
+import '../../services/tv_link_delivery.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_platform.dart';
 import 'tv_pairing_screen.dart';
@@ -124,21 +125,20 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
       // A computer offers every address it has, likeliest first. Only silence
       // moves on to the next one: an answer, even a refusal, came from the
       // device that showed the code.
-      late Response<dynamic> response;
-      for (var i = 0; i < offer.endpoints.length; i++) {
-        try {
-          response = await client.postUri<dynamic>(
-            offer.endpoints[i],
-            data: data,
-          );
-          break;
-        } on DioException {
-          if (i == offer.endpoints.length - 1) rethrow;
-        }
+      final bool accepted;
+      try {
+        accepted = await TvLinkDelivery(
+          endpoints: offer.endpoints,
+          alive: () => mounted,
+          post: (endpoint) async =>
+              (await client.postUri<dynamic>(endpoint, data: data)).statusCode,
+        ).run();
+      } finally {
+        client.close();
       }
 
       if (!mounted) return;
-      if (response.statusCode != 200) {
+      if (!accepted) {
         setState(() {
           _phase = _LinkPhase.failed;
           _error = tr('L’appareil a refusé la connexion. Affichez un nouveau '
@@ -184,12 +184,14 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
     }
   }
 
+  /// La caméra repart d'elle-même quand l'aperçu revient (`autoStart`). La
+  /// démarrer ici en plus lançait deux démarrages à la fois, et le second
+  /// levait une erreur que personne n'attrapait.
   void _retry() {
     setState(() {
       _phase = _LinkPhase.scanning;
       _error = null;
     });
-    unawaited(_controller.start());
   }
 
   @override
