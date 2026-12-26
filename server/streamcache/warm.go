@@ -6,6 +6,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"project-player/server/safego"
 )
 
 const (
@@ -47,12 +49,12 @@ func Warm(path string) {
 	if !fileWarmer.claim(path, time.Now()) {
 		return
 	}
-	go func() {
+	go safego.Run("préchargement avant lecture", func() {
 		defer func() { <-fileWarmer.slots }()
 		if _, err := readEdges(path); err != nil {
 			log.Printf("streamcache: préchargement impossible: %v", err)
 		}
-	}()
+	})
 }
 
 // claim réserve une place pour path ; faux s'il vient d'être lu ou si toutes
