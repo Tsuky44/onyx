@@ -21,6 +21,20 @@ extension PlayerControllerDirectPlayGate on PlayerController {
       : serverQualityForUndecodableVideo(
           PlaybackCapabilitiesResolver.current, mediaTracks?.video);
 
+  /// Quitte le fichier pour une session du serveur en [quality], et dit si
+  /// elle s'est ouverte.
+  ///
+  /// `switchToQuality` ne lève rien quand le serveur refuse : l'appelant qui
+  /// comptait sur une exception prenait le refus pour une réussite. Une
+  /// ouverture encore en route compte comme une réussite, elle a sa suite.
+  Future<bool> _fallBackToServer(String quality, {int? startSeconds}) async {
+    // L'Auto ne ramènera pas la lecture sur un fichier que le moteur refuse.
+    _directPlayRuledOut = true;
+    _autoCeilingKey = quality;
+    await switchToQuality(quality, startSeconds: startSeconds);
+    return _disposed || _hlsSwapInFlight || currentQuality != null;
+  }
+
   bool _directPlayCannotDecodeVideo() =>
       currentQuality == null && _serverQualityForVideo != null;
 

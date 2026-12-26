@@ -96,10 +96,7 @@ extension PlayerControllerRescue on PlayerController {
         final quality = nativeTierKey(mediaTracks?.video?.height ?? 0);
         ClientLog.error('Player: lecture figée à ${seconds}s — repli HLS '
             '$quality');
-        _directPlayRuledOut = true;
-        _autoCeilingKey = quality;
-        await switchToQuality(quality, startSeconds: seconds);
-        return true;
+        return _fallBackToServer(quality, startSeconds: seconds);
       case RescueStep.giveUp:
         ClientLog.error('Player: lecture figée à ${seconds}s — abandon');
         // Pendant que la séance est encore vivante côté serveur — voir

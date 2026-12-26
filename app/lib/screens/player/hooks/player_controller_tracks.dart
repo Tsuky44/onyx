@@ -407,15 +407,8 @@ extension PlayerControllerTracks on PlayerController {
         currentQuality == null) {
       final quality = nativeTierKey(mediaTracks?.video?.height ?? 0);
       debugPrint('Player: Direct Play refusé ($failure) — repli HLS $quality');
-      _directPlayRuledOut = true;
-      _autoCeilingKey = quality;
-      try {
-        await switchToQuality(quality);
-        return;
-      } catch (e) {
-        debugPrint(
-            'Player: repli HLS impossible : ${redactPlaybackDiagnostic(e)}');
-      }
+      if (await _fallBackToServer(quality)) return;
+      debugPrint('Player: repli HLS impossible');
     }
 
     ClientLog.error('Player: démarrage abandonné — $failure');

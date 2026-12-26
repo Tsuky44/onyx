@@ -334,6 +334,17 @@ extension PlayerControllerHls on PlayerController {
     if (_media == null || _apiClient == null) return;
     if (currentQuality == null) return;
 
+    final String streamUrl;
+    try {
+      // Avant de toucher à quoi que ce soit : un ticket expiré laisse la
+      // session en cours continuer.
+      streamUrl = _directPlaySource(_apiClient!, _media!.id);
+    } catch (e) {
+      ClientLog.error('Player: retour au Direct Play impossible — '
+          '${redactPlaybackDiagnostic(e)}');
+      return;
+    }
+
     final savedSeconds = position.inSeconds;
     // À la milliseconde quand c'est l'Auto qui remonte : rouvrir à la seconde
     // entière rejouait jusqu'à une seconde de film, mesuré.
@@ -349,7 +360,7 @@ extension PlayerControllerHls on PlayerController {
       _onQualitySwitchingChanged?.call();
     }
 
-    await _destroyHlsSession();
+    final closeSession = _detachHlsSession();
 
     currentQuality = null;
     _hlsStartOffset = 0;
@@ -358,34 +369,51 @@ extension PlayerControllerHls on PlayerController {
     _hlsBurnedSubTypedIndex = -1;
     if (!quiet) duration = Duration.zero;
 
-    await session.applyDirectPlayTuning(PlaybackProfiles.current);
-    // Back to the file's own tracks: load straight onto the language the user
-    // was listening to, instead of the container default followed by a switch.
-    await _applyPreferredAudioLanguage(_selectedAudioLang);
-    final streamUrl = _directPlaySource(_apiClient!, _media!.id);
-    // Open straight at the position the HLS session was left at. The previous
-    // shape — open at 0, wait out a full buffering cycle, seek, wait again —
-    // buffered the head of the file for nothing and made every switch back to
-    // Direct Play take several seconds of spinner.
-    _openedAtSeconds = savedSeconds > 0 ? savedSeconds : 0;
-    await session.open(
-      streamUrl,
-      start: savedSeconds > 0 ? resumeAt : null,
-      play: wantsPlay,
-    );
-    if (savedSeconds > 0) {
-      position = resumeAt;
-      _onPositionChanged?.call();
+    var opened = false;
+    try {
+      await session.applyDirectPlayTuning(PlaybackProfiles.current);
+      if (_disposed) return;
+      // Back to the file's own tracks: load straight onto the language the user
+      // was listening to, instead of the container default followed by a switch.
+      await _applyPreferredAudioLanguage(_selectedAudioLang);
+      if (_disposed) return;
+      // Open straight at the position the HLS session was left at. The previous
+      // shape — open at 0, wait out a full buffering cycle, seek, wait again —
+      // buffered the head of the file for nothing and made every switch back to
+      // Direct Play take several seconds of spinner.
+      _openedAtSeconds = savedSeconds > 0 ? savedSeconds : 0;
+      await session.open(
+        streamUrl,
+        start: savedSeconds > 0 ? resumeAt : null,
+        play: wantsPlay,
+      );
+      if (_disposed) return;
+      opened = true;
+      if (savedSeconds > 0) {
+        position = resumeAt;
+        _onPositionChanged?.call();
+      }
+      _reapplySelectionsAfterLoad();
+    } catch (e) {
+      ClientLog.error('Player: retour au Direct Play raté à ${savedSeconds}s — '
+          '${redactPlaybackDiagnostic(e)}');
+    } finally {
+      // Quoi qu'il arrive : restés levés, ces drapeaux figeaient la position ou
+      // laissaient l'anneau tourner jusqu'à la fin de la séance.
+      if (quiet) {
+        _hlsSwapInFlight = false;
+      } else {
+        isSwitchingQuality = false;
+      }
+      // Après l'ouverture, et sans l'attendre : le serveur met jusqu'à trois
+      // secondes à arrêter un transcodage dont plus personne n'a besoin.
+      unawaited(closeSession());
     }
-
-    _reapplySelectionsAfterLoad();
-
-    if (quiet) {
-      _hlsSwapInFlight = false;
-      return;
-    }
-    isSwitchingQuality = false;
-    _onQualitySwitchingChanged?.call();
+    if (_disposed) return;
+    if (!quiet) _onQualitySwitchingChanged?.call();
+    // Plus rien n'est ouvert : le rattrapage rouvre, puis transcode, puis le
+    // dit à l'écran.
+    if (!opened) _rescue?.noteFailure(savedSeconds);
   }
 
   /// Small tolerance for forward seeks, used only as a floor under the player's
@@ -573,15 +601,24 @@ extension PlayerControllerHls on PlayerController {
     });
   }
 
-  Future<void> _destroyHlsSession() async {
-    _hlsPreload?.close();
+  /// Oublie la session en cours et rend de quoi la fermer, une fois que le
+  /// moteur n'y lit plus. L'identifiant est repris tout de suite : fermée plus
+  /// tard, elle ne doit pas emporter celle qui l'aurait remplacée.
+  Future<void> Function() _detachHlsSession() {
+    final preload = _hlsPreload;
+    final sessionId = _hlsSessionId;
+    final access = _playbackAccess;
+    final media = _media;
+    final api = _apiClient;
     _hlsPreload = null;
+    _hlsSessionId = null;
     _hlsLiveSubtitles = null;
     _hlsRetainSeconds = null;
     liveSubtitles.stop();
-    if (_hlsSessionId == null || _media == null || _apiClient == null) return;
-    await _apiClient!
-        .destroyHlsSession(_media!.id, _hlsSessionId!, access: _playbackAccess);
-    _hlsSessionId = null;
+    return () async {
+      preload?.close();
+      if (sessionId == null || media == null || api == null) return;
+      await api.destroyHlsSession(media.id, sessionId, access: access);
+    };
   }
 }
