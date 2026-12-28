@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -71,7 +73,8 @@ class OnyxProgressBar extends StatefulWidget {
 
   /// Le cumul des appuis aux flèches, en secondes : la bulle se pose sur la
   /// position et le dit (« +30 s »), sans pointeur ni focus. Nul hors d'une
-  /// suite d'appuis.
+  /// suite d'appuis. Une pastille seule au clavier ; sur un téléviseur, où
+  /// l'image n'avance qu'une fois les appuis arrêtés, avec la vignette.
   final int? seekDelta;
 
   const OnyxProgressBar({
@@ -367,14 +370,58 @@ class _OnyxProgressBarState extends State<OnyxProgressBar> {
   int? get _shownDelta => _dragFraction == null ? widget.seekDelta : null;
 
   Widget _buildPointerLabel(double width, double rowHeight) {
+    final delta = _shownDelta;
     final previews = widget.previews;
+    if (delta != null && (!widget.focusable || previews == null)) {
+      return _buildDeltaPill(width, rowHeight, delta);
+    }
     if (previews == null) return _buildTimeBubble(width, rowHeight);
     // Only the label rebuilds as stills arrive, not the whole bar.
     return ListenableBuilder(
       listenable: previews,
       builder: (context, _) => previews.isReady
           ? _buildPreview(width, rowHeight, previews)
-          : _buildTimeBubble(width, rowHeight),
+          : delta != null
+              ? _buildDeltaPill(width, rowHeight, delta)
+              : _buildTimeBubble(width, rowHeight),
+    );
+  }
+
+  /// Le cumul des appuis, seul dans une pastille : le temps d'arrivée se lit
+  /// déjà sous la barre.
+  Widget _buildDeltaPill(double width, double rowHeight, int delta) {
+    // Fixe, pour ne pas trembler d'un appui à l'autre.
+    final pillWidth = widget.metrics.timeSize *
+        (delta.abs() < Duration.secondsPerHour ? 5.4 : 7.0);
+    final left = (_shownFraction * width - pillWidth / 2)
+        .clamp(0.0, math.max<double>(0, width - pillWidth));
+
+    return Positioned(
+      left: left,
+      bottom: rowHeight / 2 + 14,
+      child: IgnorePointer(
+        child: Container(
+          key: const ValueKey('onyx-seek-delta'),
+          width: pillWidth,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: const ShapeDecoration(
+            color: OnyxChromeTheme.tooltipSurface,
+            shape: StadiumBorder(),
+          ),
+          child: Text(
+            _formatDelta(delta),
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: widget.metrics.timeSize + 1,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

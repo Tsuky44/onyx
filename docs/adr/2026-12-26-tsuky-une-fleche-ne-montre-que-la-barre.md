@@ -18,8 +18,10 @@ sa position qu'une fois la recherche faite : des appuis rapides pouvaient partir
 1. **Gauche et droite (et J, L) ne lèvent que la barre et ses temps**, au clavier comme à la
    télécommande. Chaque élément garde sa place : rien ne saute quand le reste arrive.
 2. **Un chrome déjà entier le reste.** Rien ne disparaît sous une flèche.
-3. **Une bulle sur la position donne le cumul** (« +30 s », puis « +01:30 »), avec la vignette quand
-   elle existe. Elle part après 1,2 s sans appui ; changer de sens recompte depuis zéro.
+3. **Une bulle sur la position donne le cumul** (« +30 s », puis « +01:30 »). Au clavier, une pastille
+   arrondie seule, sans vignette ni temps d'arrivée (demande de l'utilisateur, 2026-12-27) : l'image
+   du film suit déjà. Sur un téléviseur, où la recherche attend la fin des appuis, la vignette
+   reste. La bulle part après 1,2 s sans appui ; changer de sens recompte depuis zéro.
 4. **Chaque pas part de la cible du précédent**, pas de la position rapportée par le moteur.
 5. **Au clavier, le premier appui part tout de suite ; les suivants, à moins de 250 ms, ne font
    qu'une recherche**, vers la dernière cible. Une touche maintenue en demandait une trentaine par

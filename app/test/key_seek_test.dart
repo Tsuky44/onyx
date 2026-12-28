@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/screens/player/hooks/use_key_seek.dart';
 import 'package:onyx/screens/player/player_key_routing.dart';
+import 'package:onyx/screens/player/playback/timeline_previews.dart';
+import 'package:onyx/screens/player/widgets/onyx/onyx_chrome_theme.dart';
 import 'package:onyx/screens/player/widgets/onyx/onyx_controls_layer.dart';
+import 'package:onyx/screens/player/widgets/onyx/onyx_progress_bar.dart';
 
 /// Une flèche ne montre que la barre, et sa bulle dit le cumul des appuis.
 void main() {
@@ -178,6 +183,14 @@ void main() {
 
       expect(find.text('+30 s'), findsOneWidget);
       expect(opacityOf(find.text('+30 s')), 1);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('onyx-seek-delta')),
+          matching: find.byType(Text),
+        ),
+        findsOneWidget,
+        reason: 'la pastille ne dit que le temps ajouté',
+      );
       expect(opacityOf(remaining), 1);
       expect(opacityOf(settings), 0);
       expect(opacityOf(find.text('Un film').first), 0);
@@ -189,6 +202,47 @@ void main() {
       expect(find.text('+30 s'), findsNothing);
       expect(tester.getTopLeft(remaining), barTop, reason: 'rien ne saute');
       await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final isTv in [false, true]) {
+    testWidgets(
+        isTv
+            ? 'sur un téléviseur, la vignette accompagne le cumul'
+            : 'au clavier, pas de vignette : la pastille seule',
+        (tester) async {
+      final previews = TimelinePreviews(
+        open: () async =>
+            {'interval': 10, 'count': 240, 'width': 320, 'height': 180},
+        fetch: (_) => Completer<Uint8List>().future,
+      );
+      addTearDown(previews.dispose);
+      await previews.start();
+      expect(previews.isReady, isTrue);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: OnyxProgressBar(
+                progress: 0.5,
+                buffered: 0.5,
+                duration: const Duration(minutes: 40),
+                metrics: const OnyxChromeMetrics.handheld(),
+                onSeek: (_) {},
+                marker: true,
+                focusable: isTv,
+                previews: previews,
+                seekDelta: 30,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('+30 s'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onyx-seek-delta')),
+          isTv ? findsNothing : findsOneWidget);
+      expect(find.text('20:00'), isTv ? findsOneWidget : findsNothing);
     });
   }
 
