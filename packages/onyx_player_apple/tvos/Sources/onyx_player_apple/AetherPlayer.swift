@@ -439,6 +439,23 @@ final class AetherPlayer {
         MainActor.assumeIsolated { self?.scheduleSubtitles() }
       }
       .store(in: &subscriptions)
+
+    #if os(iOS)
+      // « Diffuser sur… » a son propre lecteur : tant qu'il tient la sortie
+      // AirPlay, celui-ci n'y touche pas (AirPlayCast.claimsRoute). Relu aussi
+      // quand le moteur change d'AVPlayer, qui repart avec le droit d'y aller.
+      Publishers.Merge(
+        Self.signal(engine.$currentAVPlayer),
+        Self.signal(NotificationCenter.default.publisher(for: AirPlayCast.claimChanged))
+      )
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.engine.currentAVPlayer?.allowsExternalPlayback = !AirPlayCast.claimsRoute
+        }
+      }
+      .store(in: &subscriptions)
+    #endif
   }
 
   private static func signal<P: Publisher>(_ publisher: P) -> AnyPublisher<Void, Never>

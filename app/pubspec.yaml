@@ -312,3 +312,8 @@ flutter:
     - family: PhosphorFill
       fonts:
         - asset: assets/fonts/Phosphor-Fill.ttf
+    # Les icônes que Phosphor n'a pas, dessinées par nous à son trait et
+    # fabriquées par `tool/onyx_icons.cjs`.
+    - family: OnyxIcons
+      fonts:
+        - asset: assets/fonts/OnyxIcons.ttf

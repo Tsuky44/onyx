@@ -52,7 +52,7 @@ abstract interface class RemoteControlledPlayer {
 }
 
 /// La boîte des ordres envoyés à cet appareil depuis un autre appareil du
-/// compte (« Envoyer sur un appareil », la télécommande du téléphone).
+/// compte (« Lire sur un autre appareil », la télécommande du téléphone).
 ///
 /// Tant que l'app est vue, elle attend en long-polling pour chaque compte de
 /// son carnet sur le serveur actif : celui qu'elle affiche, et les autres,

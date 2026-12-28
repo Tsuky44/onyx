@@ -5,6 +5,7 @@ import 'package:onyx/models/media_subtitle_track.dart';
 import 'package:onyx/models/media_tracks.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/cast/cast_playback.dart';
+import 'package:onyx/services/cast/cast_preparation.dart';
 import 'package:onyx/services/cast/cast_profile.dart';
 import 'package:onyx/services/cast/cast_receiver.dart';
 import 'package:onyx/services/media_tracks_cache.dart';
@@ -178,6 +179,8 @@ void main() {
     int? audio = 0,
     String? subtitle,
     Duration every = const Duration(hours: 1),
+    CastPreparation? preparation,
+    Duration startLimit = const Duration(hours: 1),
   }) =>
       CastPlayback.start(
         api: server,
@@ -187,6 +190,8 @@ void main() {
         audioIndex: audio,
         subtitleLang: subtitle,
         progressEvery: every,
+        preparation: preparation,
+        startLimit: startLimit,
       );
 
   setUp(() {
@@ -410,6 +415,124 @@ void main() {
     expect(CastPlayback.current.value, isNull);
     expect(server.revoked, 1);
     expect(tv.stops, 1);
+  });
+
+  test('une session ouverte pendant le choix de l’écran sert telle quelle, et '
+      'le ticket avec elle', () async {
+    tv = _Tv(CastKind.airplay);
+    final preparation = CastPreparation(
+        api: server, mediaId: _film.id, audioIndex: 0);
+    final url = await preparation.openSession(CastKind.airplay, 120);
+
+    // Le film a continué six secondes derrière la feuille.
+    final playback = await cast(at: 126, preparation: preparation);
+    await preparation.dispose();
+
+    expect(server.sessions, hasLength(1));
+    expect(server.tickets, [true]);
+    expect(tv.loads.single.url, url);
+    expect(playback.position, 120);
+    expect(server.destroyed, isEmpty);
+    expect(server.revoked, 0);
+  });
+
+  test('une session préparée pour un autre écran, ou trop loin en arrière, '
+      'est fermée et remplacée', () async {
+    final other = CastPreparation(api: server, mediaId: _film.id, audioIndex: 0);
+    await other.openSession(CastKind.airplay, 120);
+    await cast(preparation: other);
+    await _settle();
+    expect(server.sessions, hasLength(2));
+    expect(server.sessions.last.capabilities,
+        CastProfile.capabilities(CastKind.chromecast));
+    expect(server.destroyed, ['s1']);
+    await CastPlayback.current.value?.stop();
+
+    tv = _Tv(CastKind.airplay);
+    final old = CastPreparation(api: server, mediaId: _film.id, audioIndex: 0);
+    await old.openSession(CastKind.airplay, 120);
+    await cast(at: 600, preparation: old);
+    expect(server.sessions.last.start, 600);
+  });
+
+  test('une deuxième tentative après un échec prend un ticket neuf', () async {
+    final preparation = CastPreparation(
+        api: server, mediaId: _film.id, audioIndex: 0);
+    server.refusesSessions = true;
+    await expectLater(cast(preparation: preparation), throwsStateError);
+    expect(server.revoked, 1);
+
+    server.refusesSessions = false;
+    await cast(preparation: preparation);
+
+    expect(server.tickets, [true, true]);
+    expect(tv.loads.single.url, contains('ticket2'));
+  });
+
+  test('une feuille fermée sans choisir ne laisse ni session ni ticket',
+      () async {
+    final preparation = CastPreparation(
+        api: server, mediaId: _film.id, audioIndex: 0);
+    await preparation.openSession(CastKind.airplay, 0);
+
+    await preparation.dispose();
+
+    expect(server.destroyed, ['s1']);
+    expect(server.revoked, 1);
+  });
+
+  test('un écran AirPlay où rien n’avance reçoit une fois le flux que tous '
+      'lisent, puis l’échec se dit', () async {
+    tv = _Tv(CastKind.airplay);
+    final playback =
+        await cast(startLimit: const Duration(milliseconds: 40));
+    // Il se dit en lecture, mais son horloge ne bouge pas.
+    tv.says(CastPhase.playing);
+
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(server.sessions, hasLength(2));
+    expect(server.sessions.last.quality, '1080p');
+    expect(server.sessions.last.capabilities,
+        CastProfile.capabilities(CastKind.airplay, compatible: true));
+    expect(server.sessions.last.start, 120);
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(server.sessions, hasLength(2));
+    expect(playback.phase, CastPhase.failed);
+  });
+
+  test('un écran AirPlay qui lit garde sa qualité', () async {
+    tv = _Tv(CastKind.airplay);
+    final playback =
+        await cast(startLimit: const Duration(milliseconds: 40));
+    tv.says(CastPhase.playing, seconds: 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(server.sessions, hasLength(1));
+    expect(playback.phase, CastPhase.playing);
+  });
+
+  test('un autre titre prend la place du premier sans rendre le téléviseur, '
+      'et ce que celui-ci disait du premier ne compte pas pour lui', () async {
+    final first = await cast();
+    tv.says(CastPhase.playing, seconds: 30);
+
+    final starting =
+        first.replace(const CastMedia(id: 8, title: 'La Suite'));
+    tv.says(CastPhase.ended, seconds: 5880);
+    final second = await starting;
+    await _settle();
+
+    expect(tv.stops, 0);
+    expect(first.closed, isTrue);
+    expect(CastPlayback.current.value, same(second));
+    expect(tv.loads.last.title, 'La Suite');
+    expect(server.destroyed, ['s1']);
+    expect(server.progress.where((p) => p.finished), isEmpty);
+    await expectLater(
+        first.replace(const CastMedia(id: 9, title: 'Autre')),
+        throwsStateError);
   });
 
   test('une app rouverte reprend la télécommande de ce que lit le '

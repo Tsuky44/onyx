@@ -8,7 +8,7 @@ import '../../services/remote_control_inbox.dart';
 import '../../theme/app_icons.dart';
 import 'send_to_device_sheet.dart';
 
-/// Le bouton « Envoyer sur un appareil » d'une fiche.
+/// Le bouton « Lire sur un autre appareil » d'une fiche.
 class SendToDeviceButton extends StatelessWidget {
   const SendToDeviceButton({
     super.key,
@@ -48,7 +48,7 @@ class SendToDeviceButton extends StatelessWidget {
     // appareils à qui envoyer.
     if (RemoteControlInbox.instance == null) return const SizedBox.shrink();
     return IconButton(
-      tooltip: tr('Envoyer sur un appareil'),
+      tooltip: tr('Lire sur un autre appareil'),
       icon: const Icon(AppIcons.sendToDevice),
       onPressed: () => _open(context),
     );

@@ -7,6 +7,7 @@ import '../../l10n/tr.dart';
 import '../../services/api_client.dart';
 import '../../services/cast/airplay_receiver.dart';
 import '../../services/cast/cast_playback.dart';
+import '../../services/cast/cast_preparation.dart';
 import '../../services/cast/cast_receiver.dart';
 import '../../services/cast/cast_support.dart';
 import '../../services/cast/google_cast_backend.dart';
@@ -18,11 +19,15 @@ import 'adaptive_panel.dart';
 import 'device_picker_row.dart';
 
 /// « Diffuser sur… » : les téléviseurs sans Onyx du réseau, Chromecast et, sur
-/// iPhone, l'Apple TV choisie par le bouton AirPlay du système. Toucher l'un
-/// d'eux y lance [media] ; la feuille rend alors la diffusion commencée.
+/// iPhone, les écrans AirPlay. Toucher un téléviseur y lance [media] ; toucher
+/// « AirPlay » ouvre la liste d'Apple, et l'écran qu'on y choisit lance [media]
+/// de lui-même. La feuille rend alors la diffusion commencée.
 ///
 /// [startSeconds] est lu au moment du choix : depuis le lecteur, la seconde où
-/// il en est. Voir l'ADR 2026-12-08-fytroz-diffusion-cast-et-airplay.
+/// il en est. [onStarting] part dès que l'écran est choisi, avant qu'il ne
+/// lise : le lecteur du téléphone se tait. Voir les ADR
+/// 2026-12-08-fytroz-diffusion-cast-et-airplay et
+/// 2026-12-28-fytroz-airplay-se-choisit-puis-part-aussitot.
 Future<CastPlayback?> showCastSheet(
   BuildContext context, {
   required ApiClient api,
@@ -30,6 +35,7 @@ Future<CastPlayback?> showCastSheet(
   required int Function() startSeconds,
   int? audioIndex,
   String? subtitleLang,
+  VoidCallback? onStarting,
   BuildContext? anchor,
 }) {
   return showAdaptivePanel<CastPlayback>(
@@ -46,6 +52,7 @@ Future<CastPlayback?> showCastSheet(
       startSeconds: startSeconds,
       audioIndex: audioIndex,
       subtitleLang: subtitleLang,
+      onStarting: onStarting,
     ),
   );
 }
@@ -58,9 +65,11 @@ class CastSheet extends StatefulWidget {
     required this.startSeconds,
     this.audioIndex,
     this.subtitleLang,
+    this.onStarting,
     this.chromecasts,
     this.airPlay,
     this.connect,
+    this.showAirPlayPicker,
   });
 
   final ApiClient api;
@@ -68,6 +77,7 @@ class CastSheet extends StatefulWidget {
   final int Function() startSeconds;
   final int? audioIndex;
   final String? subtitleLang;
+  final VoidCallback? onStarting;
 
   /// Les Chromecast du réseau ; par défaut, ceux de Google Cast. Les tests
   /// donnent les leurs.
@@ -79,6 +89,10 @@ class CastSheet extends StatefulWidget {
 
   /// Se connecte à un téléviseur ; par défaut, par son protocole.
   final Future<CastReceiver> Function(CastDevice device)? connect;
+
+  /// Ouvre la liste AirPlay ; faux si elle ne s'est pas ouverte. Par défaut,
+  /// celle du système.
+  final Future<bool> Function()? showAirPlayPicker;
 
   @override
   State<CastSheet> createState() => _CastSheetState();
@@ -94,6 +108,22 @@ class _CastSheetState extends State<CastSheet> {
   Timer? _searchTimer;
   List<CastDevice> _chromecasts = const [];
   String? _airPlayRoute;
+
+  /// La liste AirPlay est ouverte, et l'écran qui servait à son ouverture : le
+  /// prochain, s'il est différent, est celui que l'on vient d'y choisir.
+  bool _picking = false;
+  bool _awaitsRoute = false;
+  String? _routeBefore;
+
+  /// iOS n'a pas ouvert la liste : il faut toucher son bouton.
+  bool _pickerRefused = false;
+
+  late final CastPreparation _preparation = CastPreparation(
+    api: widget.api,
+    mediaId: widget.media.id,
+    audioIndex: widget.audioIndex,
+    subtitleLang: widget.subtitleLang,
+  );
   bool _searching = true;
   CastDevice? _starting;
   String? _error;
@@ -101,6 +131,7 @@ class _CastSheetState extends State<CastSheet> {
   @override
   void initState() {
     super.initState();
+    _preparation.warm();
     _chromecastWatch =
         (widget.chromecasts ?? GoogleCastBackend.devices()).listen(
       (devices) {
@@ -114,9 +145,7 @@ class _CastSheetState extends State<CastSheet> {
     final airPlay =
         widget.airPlay ?? (CastSupport.airPlay ? OnyxAirPlay.statuses : null);
     _airPlayWatch = airPlay?.listen(
-      (status) {
-        if (mounted) setState(() => _airPlayRoute = status.route);
-      },
+      _onAirPlay,
       onError: (Object error) => debugPrint('CastSheet: airplay: $error'),
     );
     _searchTimer = Timer(_searchFor, () {
@@ -132,7 +161,67 @@ class _CastSheetState extends State<CastSheet> {
     if (widget.chromecasts == null) {
       unawaited(GoogleCastBackend.stopDiscovery());
     }
+    unawaited(_preparation.dispose());
+    // Rien ne part en AirPlay : ce qui était chargé d'avance s'en va, et le
+    // lecteur du téléphone retrouve le droit à cette sortie. `_starting` reste
+    // posé une fois la diffusion lancée.
+    if (CastSupport.airPlay &&
+        _starting?.kind != CastKind.airplay &&
+        !_airPlayRunning) {
+      unawaited(OnyxAirPlay.stop());
+    }
     super.dispose();
+  }
+
+  void _onAirPlay(AirPlayStatus status) {
+    if (!mounted) return;
+    final route = status.route;
+    if (status.picking && !_picking) {
+      _awaitsRoute = true;
+      _routeBefore = _airPlayRoute;
+      unawaited(_prepareAirPlay());
+    }
+    setState(() {
+      _picking = status.picking;
+      _airPlayRoute = route;
+    });
+    if (_awaitsRoute && route != null && route != _routeBefore) {
+      _awaitsRoute = false;
+      unawaited(_start(_airPlayDevice(route)));
+    }
+  }
+
+  /// Une diffusion AirPlay tourne déjà : son lecteur ne se touche pas d'ici.
+  static bool get _airPlayRunning =>
+      CastPlayback.current.value?.receiver.kind == CastKind.airplay;
+
+  static CastDevice _airPlayDevice(String route) =>
+      CastDevice(id: route, name: route, kind: CastKind.airplay);
+
+  /// Pendant que l'on choisit l'écran, le serveur ouvre la session et l'iPhone
+  /// en charge le début.
+  Future<void> _prepareAirPlay() async {
+    final url = await _preparation.openSession(
+        CastKind.airplay, widget.startSeconds());
+    // Déjà choisi : la diffusion charge la session elle-même.
+    if (url == null || !mounted || !CastSupport.airPlay) return;
+    if (_starting != null || _airPlayRunning) return;
+    try {
+      await OnyxAirPlay.prepare(url);
+    } catch (error) {
+      // La diffusion chargera la session elle-même, un peu plus tard.
+      debugPrint('CastSheet: airplay prepare: $error');
+    }
+  }
+
+  Future<void> _openAirPlayPicker() async {
+    var opened = false;
+    try {
+      opened = await (widget.showAirPlayPicker ?? OnyxAirPlay.showPicker)();
+    } catch (error) {
+      debugPrint('CastSheet: airplay picker: $error');
+    }
+    if (mounted) setState(() => _pickerRefused = !opened);
   }
 
   Future<CastReceiver> _connect(CastDevice device) {
@@ -150,6 +239,7 @@ class _CastSheetState extends State<CastSheet> {
       _starting = device;
       _error = null;
     });
+    widget.onStarting?.call();
     try {
       final receiver = await _connect(device);
       final playback = await CastPlayback.start(
@@ -159,6 +249,7 @@ class _CastSheetState extends State<CastSheet> {
         startSeconds: widget.startSeconds(),
         audioIndex: widget.audioIndex,
         subtitleLang: widget.subtitleLang,
+        preparation: _preparation,
       );
       if (mounted) Navigator.of(context).pop(playback);
     } catch (error) {
@@ -210,6 +301,34 @@ class _CastSheetState extends State<CastSheet> {
                 ),
               ),
               if (_error != null) _Notice(_error!, error: true),
+              if (showsAirPlay) ...[
+                DevicePickerSection(tr('AirPlay')),
+                if (route != null)
+                  DevicePickerRow(
+                    key: const ValueKey('cast-airplay'),
+                    icon: AppIcons.airplay,
+                    name: route,
+                    status: tr('AirPlay'),
+                    busy: _starting?.kind == CastKind.airplay,
+                    onTap: _starting == null
+                        ? () => _start(_airPlayDevice(route))
+                        : null,
+                  ),
+                // Le bouton d'Apple reste dans la ligne : c'est lui qui ouvre
+                // la liste, touché directement ou par la ligne.
+                DevicePickerRow(
+                  key: const ValueKey('cast-airplay-picker'),
+                  icon: AppIcons.airplay,
+                  name: route == null
+                      ? tr('Choisir un écran AirPlay')
+                      : tr('Choisir un autre écran'),
+                  status: _pickerRefused
+                      ? tr('Touchez l’icône AirPlay à droite')
+                      : tr('Apple TV et téléviseurs compatibles'),
+                  trailing: const ExcludeSemantics(child: AirPlayRouteButton()),
+                  onTap: _starting == null ? _openAirPlayPicker : null,
+                ),
+              ],
               DevicePickerSection(tr('Chromecast')),
               if (_chromecasts.isEmpty)
                 _Notice(
@@ -229,62 +348,9 @@ class _CastSheetState extends State<CastSheet> {
                     busy: _starting == device,
                     onTap: _starting == null ? () => _start(device) : null,
                   ),
-              if (showsAirPlay) ...[
-                DevicePickerSection(tr('AirPlay')),
-                if (route != null)
-                  DevicePickerRow(
-                    key: const ValueKey('cast-airplay'),
-                    icon: AppIcons.airplay,
-                    name: route,
-                    status: tr('AirPlay'),
-                    busy: _starting?.kind == CastKind.airplay,
-                    onTap: _starting == null
-                        ? () => _start(CastDevice(
-                            id: route, name: route, kind: CastKind.airplay))
-                        : null,
-                  ),
-                _AirPlayChooser(chosen: route != null),
-              ],
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Le bouton AirPlay du système et ce qu'il faut en faire : la sortie se
-/// choisit dans le sélecteur d'Apple, puis la ligne de l'Apple TV apparaît.
-class _AirPlayChooser extends StatelessWidget {
-  const _AirPlayChooser({required this.chosen});
-
-  final bool chosen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-      child: Row(
-        children: [
-          Semantics(
-            button: true,
-            label: tr('Choisir un écran AirPlay'),
-            child: const AirPlayRouteButton(),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              chosen
-                  ? tr('Ce bouton change d’écran AirPlay.')
-                  : tr('Choisissez d’abord une Apple TV avec ce bouton : '
-                      'elle apparaîtra ici.'),
-              style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: AppType.subhead,
-                  height: 1.45),
-            ),
-          ),
-        ],
       ),
     );
   }

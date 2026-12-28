@@ -61,6 +61,9 @@ extension _PlayerRemoteLink on _PlayerScreenState {
       position: () => controller.position,
       audioIndex: controller.selectedAudioIndex,
       subtitleLang: controller.selectedSubtitleLang,
+      onStarting: () {
+        if (mounted && !_isLeaving) _pauseByChoice();
+      },
     );
     if (!mounted || _isLeaving) return;
     if (!started) {
@@ -69,7 +72,6 @@ extension _PlayerRemoteLink on _PlayerScreenState {
     }
     // Le téléviseur lit : ce lecteur n'a plus rien à jouer, la télécommande
     // le remplace.
-    _pauseByChoice();
     await _leavePlayer();
     if (navigator.mounted) PlayerCast.openRemote(navigator);
   }

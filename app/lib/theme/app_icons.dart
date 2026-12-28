@@ -21,6 +21,9 @@ abstract final class AppIcons {
   static const String _regular = 'PhosphorRegular';
   static const String _fill = 'PhosphorFill';
 
+  /// Ce que Phosphor n'a pas, dessiné à son trait (`tool/onyx_icons.cjs`).
+  static const String _own = 'OnyxIcons';
+
   // Onglets : creux au repos, pleins quand ils sont actifs.
   static const IconData home = IconData(0xe2c2, fontFamily: _regular); // house
   static const IconData homeSelected =
@@ -105,15 +108,17 @@ abstract final class AppIcons {
   // Une lecture en cours sur un autre appareil du compte (ADR-0127).
   static const IconData devices =
       IconData(0xeba4, fontFamily: _regular); // devices
-  // Envoyer un média sur un autre appareil du compte.
+  // « Lire sur… » : un autre appareil du compte, que l'on pilote ensuite. Une
+  // télécommande qui émet, et pas un écran avec des ondes : c'est le signe de
+  // la diffusion, juste à côté.
   static const IconData sendToDevice =
-      IconData(0xe404, fontFamily: _regular); // screencast
-  // Diffuser sur un téléviseur sans Onyx (Chromecast, AirPlay) ; plein quand
-  // une diffusion est en cours.
+      IconData(0xe900, fontFamily: _own); // télécommande
+  // Diffuser sur un téléviseur sans Onyx (Chromecast, AirPlay) : l'écran aux
+  // ondes que tout le monde connaît ; plein quand une diffusion est en cours.
   static const IconData cast =
-      IconData(0xe0f2, fontFamily: _regular); // broadcast
+      IconData(0xe404, fontFamily: _regular); // screencast
   static const IconData castActive =
-      IconData(0xe0f2, fontFamily: _fill); // broadcast
+      IconData(0xe404, fontFamily: _fill); // screencast
   static const IconData airplay =
       IconData(0xe004, fontFamily: _regular); // airplay
   static const IconData television =

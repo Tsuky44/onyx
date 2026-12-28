@@ -17,7 +17,8 @@ abstract final class PlayerCast {
   /// le lecteur n'a alors plus qu'à se fermer.
   ///
   /// [position] est lu au moment du choix, pas à l'ouverture de la feuille :
-  /// le film continue derrière elle.
+  /// le film continue derrière elle. [onStarting] part quand l'écran est
+  /// choisi : le lecteur se met en pause pendant que le téléviseur démarre.
   static Future<bool> pick(
     BuildContext context, {
     required ApiClient api,
@@ -29,6 +30,7 @@ abstract final class PlayerCast {
     required Duration Function() position,
     required int audioIndex,
     required String? subtitleLang,
+    required VoidCallback onStarting,
   }) async {
     final episode = showTitle.isNotEmpty;
     final started = await showCastSheet(
@@ -44,6 +46,7 @@ abstract final class PlayerCast {
       startSeconds: () => position().inSeconds,
       audioIndex: audioIndex,
       subtitleLang: subtitleLang,
+      onStarting: onStarting,
     );
     return started != null;
   }

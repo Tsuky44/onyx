@@ -3,7 +3,7 @@ import 'remote_state.dart' show RemoteSettingKey;
 import 'user.dart' show AccountRef;
 
 /// Un autre appareil du compte, ou d'un enfant dont il est un parent, tel que
-/// « Envoyer sur un appareil » le montre.
+/// « Lire sur un autre appareil » le montre.
 class RemoteDevice {
   const RemoteDevice({
     required this.id,

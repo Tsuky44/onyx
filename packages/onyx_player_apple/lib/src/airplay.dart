@@ -29,6 +29,17 @@ class OnyxAirPlay {
   static Future<String?> routeName() =>
       _methods.invokeMethod<String>('routeName');
 
+  /// Ouvre la liste des écrans AirPlay du système, par le dernier
+  /// [AirPlayRouteButton] affiché. Faux quand iOS ne s'y prête pas : le bouton
+  /// reste à toucher.
+  static Future<bool> showPicker() async =>
+      await _methods.invokeMethod<bool>('showPicker') ?? false;
+
+  /// Charge [url] d'avance, en pause, pendant que l'on choisit l'écran :
+  /// [load] avec la même adresse part alors aussitôt. [stop] y renonce.
+  static Future<void> prepare(String url) =>
+      _methods.invokeMethod('prepare', {'url': url});
+
   /// Lit [url] à partir de [startSeconds] (dans la session, pas dans le
   /// fichier).
   static Future<void> load(String url, {double startSeconds = 0}) =>
@@ -58,6 +69,7 @@ class AirPlayStatus {
   const AirPlayStatus({
     this.route,
     this.routesAvailable = false,
+    this.picking = false,
     this.external = false,
     this.state,
     this.position = 0,
@@ -72,6 +84,9 @@ class AirPlayStatus {
 
   /// Un écran AirPlay est à portée.
   final bool routesAvailable;
+
+  /// La liste des écrans AirPlay du système est ouverte.
+  final bool picking;
 
   /// L'image passe sur l'écran AirPlay.
   final bool external;
@@ -98,6 +113,7 @@ class AirPlayStatus {
     return AirPlayStatus(
       route: map['route'] as String?,
       routesAvailable: map['routesAvailable'] == true,
+      picking: map['picking'] == true,
       external: map['external'] == true,
       state: map['state'] as String?,
       position: seconds(map['position']),

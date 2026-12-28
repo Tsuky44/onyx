@@ -6,7 +6,7 @@ import '../../utils/app_platform.dart';
 ///
 /// Un téléphone ou une tablette, Android ou iPhone : le SDK Google Cast n'a
 /// que ces deux plateformes, et AirPlay vidéo que l'iPhone. Un téléviseur
-/// reçoit, il n'envoie pas (comme « Envoyer sur un appareil »), et une vidéo
+/// reçoit, il n'envoie pas (comme « Lire sur un autre appareil »), et une vidéo
 /// de l'appareil n'est pas sur le serveur, où le téléviseur irait la chercher.
 abstract final class CastSupport {
   static bool get onThisDevice =>

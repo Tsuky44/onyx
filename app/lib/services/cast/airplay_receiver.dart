@@ -11,10 +11,32 @@ import 'cast_receiver.dart';
 /// session HLS du serveur dans un AVPlayer qui n'affiche rien sur le
 /// téléphone, et l'image part sur le téléviseur.
 class AirPlayReceiver implements CastReceiver {
-  AirPlayReceiver(this.deviceName) {
-    _subscription = OnyxAirPlay.statuses.listen((status) {
-      if (_controller.isClosed) return;
-      _controller.add(statusOf(status));
+  AirPlayReceiver(this.deviceName, {Stream<AirPlayStatus>? statuses}) {
+    _subscription = (statuses ?? OnyxAirPlay.statuses).listen(_onStatus);
+  }
+
+  /// Le temps qu'une sortie disparue a pour revenir. iOS la perd un instant
+  /// quand le lecteur s'ouvre ou change de flux, le temps que le téléviseur
+  /// réponde : la prendre au mot arrêtait la diffusion à peine lancée. Une fois
+  /// le film parti, elle ne disparaît plus que si on l'a rendue.
+  static const Duration startGrace = Duration(seconds: 5);
+  static const Duration playingGrace = Duration(seconds: 1);
+
+  Timer? _lost;
+  bool _played = false;
+
+  void _onStatus(AirPlayStatus status) {
+    if (_controller.isClosed) return;
+    final said = statusOf(status);
+    if (said.connected) {
+      _lost?.cancel();
+      _lost = null;
+      if (said.phase == CastPhase.playing && status.external) _played = true;
+      _controller.add(said);
+      return;
+    }
+    _lost ??= Timer(_played ? playingGrace : startGrace, () {
+      if (!_controller.isClosed) _controller.add(said);
     });
   }
 
@@ -53,7 +75,10 @@ class AirPlayReceiver implements CastReceiver {
   }
 
   @override
-  Future<void> load(CastLoad load) => OnyxAirPlay.load(load.url);
+  Future<void> load(CastLoad load) {
+    _played = false;
+    return OnyxAirPlay.load(load.url);
+  }
 
   @override
   Future<void> play() => OnyxAirPlay.play();
@@ -73,6 +98,7 @@ class AirPlayReceiver implements CastReceiver {
 
   @override
   Future<void> detach() async {
+    _lost?.cancel();
     await _subscription.cancel();
     await _controller.close();
   }

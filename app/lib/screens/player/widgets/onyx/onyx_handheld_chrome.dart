@@ -180,7 +180,7 @@ extension _OnyxHandheldChrome on OnyxControlsLayer {
                   m,
                   id: 'send',
                   icon: AppIcons.sendToDevice,
-                  tooltip: tr('Envoyer sur un appareil'),
+                  tooltip: tr('Lire sur un autre appareil'),
                   onPressed: onSendToDevice!,
                 ),
               if (onCast != null)

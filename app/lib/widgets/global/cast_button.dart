@@ -19,7 +19,7 @@ import 'cast_sheet.dart';
 ///
 /// Rien sur un téléviseur, sur le bureau, ni pour une vidéo de l'appareil
 /// ([CastSupport.canCast]), ni sans compte (lien de partage), comme
-/// « Envoyer sur un appareil ».
+/// « Lire sur un autre appareil ».
 class CastButton extends StatefulWidget {
   const CastButton({super.key, required this.media, this.resumeAt});
 

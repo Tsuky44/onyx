@@ -1,3 +1,4 @@
+import '../../models/media_subtitle_track.dart';
 import 'cast_receiver.dart';
 
 /// Ce que lit le téléviseur, à la place de ce que lit le téléphone (ADR-0014 :
@@ -17,7 +18,23 @@ abstract final class CastProfile {
   /// elle s'y prête, au lieu de la réencoder (comme pour l'AVPlayer du
   /// téléphone, ADR-0035). Le Dolby Vision reste au téléphone : la session ne
   /// le publie pas d'une façon qu'une sortie AirPlay sache reprendre.
-  static Map<String, String> capabilities(CastKind kind) => switch (kind) {
+  ///
+  /// [compatible] : ce que lisent tous les écrans AirPlay, H.264 en SDR et
+  /// stéréo. Un téléviseur qui refuse le HEVC ou le HDR ne le dit pas : il
+  /// reste sur du noir, et c'est la diffusion qui le constate.
+  static Map<String, String> capabilities(CastKind kind,
+          {bool compatible = false}) =>
+      switch (kind) {
+        CastKind.airplay when compatible => const {
+            'container': 'fmp4',
+            'vcodec': 'h264',
+            'acodec': 'aac',
+            'channels': '2',
+            'bitdepth': '8',
+            'hdr': '0',
+            'dv': '0',
+            'remux': '1',
+          },
         CastKind.chromecast => const {
             'container': 'ts',
             'vcodec': 'h264',
@@ -44,10 +61,21 @@ abstract final class CastProfile {
 
   /// Le barreau demandé : 1080p pour un Chromecast, 4K pour une Apple TV (le
   /// serveur descend de lui-même sous la résolution du fichier).
-  static String quality(CastKind kind) => switch (kind) {
+  static String quality(CastKind kind, {bool compatible = false}) =>
+      switch (kind) {
         CastKind.chromecast => '1080p',
-        CastKind.airplay => '2160p',
+        CastKind.airplay => compatible ? '1080p' : '2160p',
       };
+
+  /// Les sous-titres que l'on peut proposer. Une Apple TV n'a que les
+  /// sous-titres image, incrustés par le serveur : la session HLS ne publie pas
+  /// de piste texte qu'AirPlay sache choisir, et le serveur n'incruste jamais
+  /// le texte.
+  static List<MediaSubtitleTrack> subtitles(
+          CastKind kind, List<MediaSubtitleTrack> tracks) =>
+      kind == CastKind.airplay
+          ? tracks.where((track) => track.image).toList()
+          : tracks;
 
   /// Segments fMP4 : le récepteur a besoin de le savoir pour une playlist HLS.
   static bool fmp4(CastKind kind) => kind == CastKind.airplay;

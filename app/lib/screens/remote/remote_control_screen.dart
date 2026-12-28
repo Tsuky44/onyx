@@ -26,7 +26,7 @@ void openRemoteControl(
   int? expectedMediaId,
 }) {
   // La télé pilotée a sa télécommande complète, qui suit la session ; les
-  // autres appareils (« Envoyer sur un appareil ») gardent celle-ci.
+  // autres appareils (« Lire sur un autre appareil ») gardent celle-ci.
   final session = RemoteSession.instance;
   if (session != null && session.device?.id == device.id) {
     unawaited(openTvRemote(navigator,
@@ -44,7 +44,7 @@ void openRemoteControl(
   );
 }
 
-/// Après « Envoyer sur un appareil » : cet appareil devient celui que l'on
+/// Après « Lire sur un autre appareil » : cet appareil devient celui que l'on
 /// pilote, comme depuis « Piloter un appareil » — mini-lecteur, télécommande
 /// complète, et les lectures suivantes partent sur lui. Si la connexion est
 /// refusée (serveur trop ancien, compte changé), la télécommande simple

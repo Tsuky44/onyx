@@ -3578,7 +3578,7 @@ const Map<String, String> kEnglish = <String, String>{
       'A proxy answered {0} instead of the server, without saying why: the deletion may still be finishing. Refresh in a moment.',
   'La demande a été refusée sans explication (code {0}), sans doute par un proxy devant le serveur : rien n’a été supprimé.':
       'The request was refused without saying why (code {0}), probably by a proxy in front of the server: nothing was deleted.',
-  'Envoyer sur un appareil': 'Send to a device',
+  'Lire sur un autre appareil': 'Play on another device',
   'Piloté depuis {0}': 'Controlled from {0}',
   'Piloter un appareil': 'Control a device',
   'Appareil piloté : {0}': 'Controlling {0}',
@@ -3957,9 +3957,10 @@ const Map<String, String> kEnglish = <String, String>{
   'La diffusion sur {0} n’a pas démarré. Vérifiez que le téléviseur est allumé et sur le même réseau que le serveur, puis réessayez.':
       'Casting to {0} did not start. Check that the TV is on and on the same network as the server, then try again.',
   'Choisir un écran AirPlay': 'Choose an AirPlay screen',
-  'Ce bouton change d’écran AirPlay.': 'This button switches AirPlay screens.',
-  'Choisissez d’abord une Apple TV avec ce bouton : elle apparaîtra ici.':
-      'First pick an Apple TV with this button: it will show up here.',
+  'Choisir un autre écran': 'Choose another screen',
+  'Apple TV et téléviseurs compatibles': 'Apple TV and compatible TVs',
+  'Touchez l’icône AirPlay à droite': 'Tap the AirPlay icon on the right',
+  'La lecture sur {0} n’a pas démarré.': 'Playback on {0} did not start.',
   'Diffusion': 'Casting',
   'La diffusion est terminée.': 'Casting has ended.',
   'Préparation sur le téléviseur…': 'Getting the TV ready…',

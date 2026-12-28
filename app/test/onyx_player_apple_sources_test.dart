@@ -79,6 +79,20 @@ void main() {
     expect(player, contains('options.nativeRemoteHLS = !isRawFile'));
   });
 
+  test('« Diffuser sur… » tient seul la sortie AirPlay', () {
+    // Sans ce verrou, le lecteur du téléphone prend lui aussi l'écran choisi
+    // (AetherEngine reconstruit sa session vers le téléviseur), et les deux se
+    // le disputent. Et un AVPlayer neuf à chaque saut rend le téléviseur à son
+    // accueil. Seul Xcode compile ces fichiers : ce test tient la règle.
+    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    expect(player,
+        contains('allowsExternalPlayback = !AirPlayCast.claimsRoute'));
+    final cast = File('$_darwin/AirPlayCast.swift').readAsStringSync();
+    expect(cast, contains('if open { Self.claimsRoute = true }'));
+    expect('AVPlayer(playerItem:'.allMatches(cast), hasLength(1));
+    expect(cast, contains('player.replaceCurrentItem(with: item)'));
+  });
+
   test('le natif dit quand la première image est à l’écran', () {
     // Le cache du lecteur se lève sur le verrou du moteur, pas sur l'horloge
     // qui avance : la couche vidéo tient une image avant que la réserve ne

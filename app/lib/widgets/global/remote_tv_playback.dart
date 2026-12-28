@@ -9,14 +9,19 @@ import '../../navigation/playback_launcher.dart';
 import '../../screens/remote/remote_control_screen.dart';
 import '../../services/notices/notices.dart';
 import '../../services/remote_session.dart';
+import 'cast_launch.dart';
 import 'child_title_offer.dart';
 import 'remote_device_info.dart';
 
 /// Branche [PlaybackLauncher] sur la télé que [session] pilote : tant qu'une
-/// télé est connectée, une lecture demandée part sur elle.
+/// télé est connectée, une lecture demandée part sur elle. Une diffusion en
+/// cours (Chromecast, AirPlay) passe d'abord : c'est elle que l'on regarde.
 void installTvPlayback(RemoteSession session) {
-  PlaybackLauncher.elsewhere =
-      (context, request) => playOnConnectedTv(context, session, request);
+  PlaybackLauncher.elsewhere = (context, request) async {
+    if (await playOnCastingTv(context, request)) return true;
+    if (!context.mounted) return false;
+    return playOnConnectedTv(context, session, request);
+  };
 }
 
 /// L'identifiant du titre de [media] (`Media` ou `HomeMediaItem`), nul pour

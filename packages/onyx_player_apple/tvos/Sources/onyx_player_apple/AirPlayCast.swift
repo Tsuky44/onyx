@@ -34,9 +34,31 @@ import Foundation
     private var legibleOptions: [AVMediaSelectionOption] = []
     private var ended = false
     private let detector = AVRouteDetector()
+    private var startWatch: Task<Void, Never>?
+    /// L'URL chargée d'avance par `prepare`, en pause, pas encore lue.
+    private var preparedURL: URL?
+    /// La liste des écrans AirPlay du système est ouverte.
+    private var picking = false
+    /// Le dernier bouton AirPlay posé dans l'interface : `showPicker` ouvre sa
+    /// liste.
+    fileprivate static weak var picker: AVRoutePickerView?
+    fileprivate static weak var shared: AirPlayCast?
+
+    /// Tant qu'une diffusion se choisit ou tourne, le lecteur du téléphone n'a
+    /// pas droit à la sortie AirPlay. AetherEngine la prend sinon aussi : il
+    /// reconstruit sa session vers le téléviseur (`handleExternalPlaybackChange`)
+    /// pendant que celle-ci s'y ouvre, et les deux se la disputent.
+    static let claimChanged = Notification.Name("onyx.airplay.claimChanged")
+    private(set) static var claimsRoute = false {
+      didSet {
+        guard claimsRoute != oldValue else { return }
+        NotificationCenter.default.post(name: claimChanged, object: nil)
+      }
+    }
 
     static func register(with messenger: FlutterBinaryMessenger) -> AirPlayCast {
       let cast = AirPlayCast()
+      shared = cast
       let methods = FlutterMethodChannel(name: methodChannel, binaryMessenger: messenger)
       methods.setMethodCallHandler { call, result in cast.handle(call, result: result) }
       FlutterEventChannel(name: eventChannel, binaryMessenger: messenger)
@@ -54,12 +76,19 @@ import Foundation
       switch call.method {
       case "routeName":
         result(Self.airPlayRouteName())
-      case "load":
+      case "showPicker":
+        // Un canal de méthodes appelle toujours sur le fil principal.
+        result(MainActor.assumeIsolated { Self.showPicker() })
+      case "prepare", "load":
         guard let raw = args["url"] as? String, let url = URL(string: raw) else {
           result(FlutterError(code: "bad_url", message: "URL de flux invalide", details: nil))
           return
         }
-        load(url, start: (args["start"] as? NSNumber)?.doubleValue ?? 0)
+        if call.method == "prepare" {
+          prepare(url)
+        } else {
+          load(url, start: (args["start"] as? NSNumber)?.doubleValue ?? 0)
+        }
         result(nil)
       case "play":
         player?.play()
@@ -90,15 +119,58 @@ import Foundation
 
     // MARK: - Lecture
 
+    /// Charge [url] en pause pendant que la liste AirPlay est ouverte : les
+    /// playlists et le premier segment sont là quand l'écran est choisi, et
+    /// `load` n'a plus qu'à lancer la lecture.
+    private func prepare(_ url: URL) {
+      // Déjà en lecture : l'écran a été choisi avant la fin de la préparation.
+      if (player?.currentItem?.asset as? AVURLAsset)?.url == url { return }
+      mount(url)
+      preparedURL = url
+      // De quoi partir, pas plus : une fois l'écran choisi, c'est le
+      // téléviseur qui télécharge.
+      player?.currentItem?.preferredForwardBufferDuration = 4
+    }
+
     private func load(_ url: URL, start: Double) {
-      stop()
+      Self.claimsRoute = true
       try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
       try? AVAudioSession.sharedInstance().setActive(true)
+      let ready = preparedURL == url && player?.currentItem != nil
+        && player?.currentItem?.status != .failed
+      preparedURL = nil
+      if ready {
+        player?.currentItem?.preferredForwardBufferDuration = 0
+      } else {
+        mount(url)
+      }
+      if start > 0 {
+        player?.seek(to: CMTime(seconds: start, preferredTimescale: 600))
+      }
+      player?.play()
+      startPromptly()
+    }
+
+    /// Pose [url] dans le lecteur. Le même AVPlayer sert toute la diffusion :
+    /// la sortie AirPlay lui appartient, et en créer un autre à chaque saut
+    /// renvoyait le téléviseur à son accueil avant de le reprendre.
+    private func mount(_ url: URL) {
+      forgetItem()
       let item = AVPlayerItem(url: url)
-      let player = AVPlayer(playerItem: item)
-      player.allowsExternalPlayback = true
-      player.usesExternalPlaybackWhileExternalScreenIsActive = true
-      self.player = player
+      let player: AVPlayer
+      if let current = self.player {
+        player = current
+        player.pause()
+        player.replaceCurrentItem(with: item)
+      } else {
+        player = AVPlayer(playerItem: item)
+        player.allowsExternalPlayback = true
+        player.usesExternalPlaybackWhileExternalScreenIsActive = true
+        self.player = player
+        timeObserver = player.addPeriodicTimeObserver(
+          forInterval: CMTime(seconds: 1, preferredTimescale: 1), queue: .main
+        ) { [weak self] _ in self?.emit() }
+      }
       ended = false
 
       observations = [
@@ -113,14 +185,48 @@ import Foundation
       NotificationCenter.default.addObserver(
         self, selector: #selector(itemEnded),
         name: .AVPlayerItemDidPlayToEndTime, object: item)
-      timeObserver = player.addPeriodicTimeObserver(
-        forInterval: CMTime(seconds: 1, preferredTimescale: 1), queue: .main
-      ) { [weak self] _ in self?.emit() }
+    }
 
-      if start > 0 {
-        player.seek(to: CMTime(seconds: start, preferredTimescale: 600))
+    /// Part dès que la réserve suffit, avec la règle de `FastStart` : AVPlayer
+    /// attend sinon plusieurs segments avant la première image. Jamais sur un
+    /// tampon vide, qu'il prendrait pour une panne.
+    private func startPromptly() {
+      startWatch?.cancel()
+      let item = player?.currentItem
+      startWatch = Task { @MainActor [weak self] in
+        let deadline = ContinuousClock.now + .seconds(20)
+        while !Task.isCancelled, ContinuousClock.now < deadline {
+          try? await Task.sleep(for: .milliseconds(50))
+          guard !Task.isCancelled, let player = self?.player, let item,
+                player.currentItem === item
+          else { return }
+          switch player.timeControlStatus {
+          case .waitingToPlayAtSpecifiedRate:
+            guard player.reasonForWaitingToPlay == .toMinimizeStalls,
+                  !item.isPlaybackBufferEmpty,
+                  FastStart.isEnough(ahead: FastStart.bufferedAhead(of: item), fillRate: nil)
+            else { continue }
+            player.playImmediately(atRate: 1)
+            return
+          default:
+            // En lecture : c'est parti. En pause : on l'a demandée.
+            return
+          }
+        }
       }
-      player.play()
+    }
+
+    /// Cesse d'écouter l'élément en cours, sans toucher au lecteur.
+    private func forgetItem() {
+      startWatch?.cancel()
+      startWatch = nil
+      preparedURL = nil
+      observations.forEach { $0.invalidate() }
+      observations = []
+      NotificationCenter.default.removeObserver(
+        self, name: .AVPlayerItemDidPlayToEndTime, object: nil)
+      audioOptions = []
+      legibleOptions = []
     }
 
     private func loadSelectionGroups(_ item: AVPlayerItem) {
@@ -151,17 +257,42 @@ import Foundation
     }
 
     private func stop() {
+      forgetItem()
       if let observer = timeObserver { player?.removeTimeObserver(observer) }
       timeObserver = nil
-      observations.forEach { $0.invalidate() }
-      observations = []
-      NotificationCenter.default.removeObserver(
-        self, name: .AVPlayerItemDidPlayToEndTime, object: nil)
       player?.pause()
       player?.replaceCurrentItem(with: nil)
       player = nil
-      audioOptions = []
-      legibleOptions = []
+      Self.claimsRoute = false
+    }
+
+    // MARK: - Choix de l'écran
+
+    /// Ouvre la liste des écrans AirPlay. iOS ne la donne à aucune app et n'a
+    /// pas d'appel public pour l'ouvrir : on touche à sa place le bouton que
+    /// contient `AVRoutePickerView`. Rend faux s'il n'y est plus ; le bouton
+    /// visible reste alors à toucher.
+    @MainActor private static func showPicker() -> Bool {
+      guard let picker, picker.window != nil, let target = button(in: picker) else {
+        return false
+      }
+      target.sendActions(for: .touchUpInside)
+      return true
+    }
+
+    @MainActor private static func button(in view: UIView) -> UIButton? {
+      for child in view.subviews {
+        if let found = child as? UIButton ?? button(in: child) { return found }
+      }
+      return nil
+    }
+
+    fileprivate func pickerChanged(open: Bool) {
+      picking = open
+      // Avant que l'écran ne soit choisi : après, le lecteur du téléphone
+      // l'aurait déjà pris.
+      if open { Self.claimsRoute = true }
+      emit()
     }
 
     @objc private func itemEnded() {
@@ -203,7 +334,8 @@ import Foundation
       }
       guard let sink else { return }
       var event: [String: Any] = [
-        "routesAvailable": detector.multipleRoutesDetected
+        "routesAvailable": detector.multipleRoutesDetected,
+        "picking": picking,
       ]
       if let route = Self.airPlayRouteName() { event["route"] = route }
       if let player, let item = player.currentItem {
@@ -264,10 +396,22 @@ import Foundation
       picker.activeTintColor = .systemBlue
       picker.backgroundColor = .clear
       super.init()
+      picker.delegate = self
+      AirPlayCast.picker = picker
     }
 
     func view() -> UIView {
       picker
+    }
+  }
+
+  extension AirPlayPicker: AVRoutePickerViewDelegate {
+    func routePickerViewWillBeginPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+      AirPlayCast.shared?.pickerChanged(open: true)
+    }
+
+    func routePickerViewDidEndPresentingRoutes(_ routePickerView: AVRoutePickerView) {
+      AirPlayCast.shared?.pickerChanged(open: false)
     }
   }
 

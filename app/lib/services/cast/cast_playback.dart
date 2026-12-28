@@ -5,9 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../../models/media_subtitle_track.dart';
 import '../../models/media_tracks.dart';
 import '../api_client.dart';
-import '../media_tracks_cache.dart';
 import '../playback_access.dart';
-import '../playback_preferences_storage.dart';
+import 'cast_preparation.dart';
 import 'cast_profile.dart';
 import 'cast_receiver.dart';
 import 'cast_seek.dart';
@@ -54,7 +53,13 @@ class CastMedia {
 /// récepteur. Il ne décide rien lui-même.
 class CastPlayback extends ChangeNotifier {
   CastPlayback._(this._api, this.receiver, this.media,
-      {required this.progressEvery});
+      {required this.progressEvery, this.startLimit = defaultStartLimit});
+
+  /// Ce qu'un écran AirPlay a pour faire avancer l'image avant qu'on le tienne
+  /// pour incapable de lire ce flux. L'encodage d'un film 4K met quelques
+  /// secondes à partir : au-dessous, on accuserait l'écran à la place du
+  /// serveur.
+  static const Duration defaultStartLimit = Duration(seconds: 12);
 
   /// La diffusion en cours, ou null. Une seule à la fois.
   static final ValueNotifier<CastPlayback?> current =
@@ -64,6 +69,7 @@ class CastPlayback extends ChangeNotifier {
   final CastReceiver receiver;
   final CastMedia media;
   final Duration progressEvery;
+  final Duration startLimit;
 
   PlaybackAccess? _access;
   String? _sessionId;
@@ -75,6 +81,17 @@ class CastPlayback extends ChangeNotifier {
   bool _closed = false;
   bool _rescued = false;
   bool _finishedReported = false;
+
+  /// Le récepteur a reçu notre flux. Avant, ce qu'il dit parle de ce qu'il
+  /// lisait encore ([replace]).
+  bool _loaded = false;
+
+  /// Un écran AirPlay qui refuse un flux ne le dit pas toujours : il reste en
+  /// attente. [_startTimer] le constate, et la session suivante est
+  /// [_compatible].
+  Timer? _startTimer;
+  bool _started = false;
+  bool _compatible = false;
 
   CastPhase _phase = CastPhase.loading;
   int _position = 0;
@@ -99,18 +116,17 @@ class CastPlayback extends ChangeNotifier {
       _tracks?.subtitles ?? const [];
   MediaSubtitleTrack? get subtitle => _subtitle;
 
-  /// Ce que la télécommande propose. Une Apple TV n'a que les sous-titres
-  /// image, incrustés par le serveur : la session HLS ne publie pas de piste
-  /// texte qu'AirPlay sache choisir, et le serveur n'incruste jamais le texte.
+  /// Ce que la télécommande propose ([CastProfile.subtitles]).
   List<MediaSubtitleTrack> get subtitleChoices =>
-      receiver.kind == CastKind.airplay
-          ? subtitleTracks.where((track) => track.image).toList()
-          : subtitleTracks;
+      CastProfile.subtitles(receiver.kind, subtitleTracks);
 
   /// Lance [media] sur [receiver], à [startSeconds] secondes du fichier.
   ///
   /// [audioIndex] est la position dans la liste des pistes du serveur, comme
   /// dans le lecteur. Remplace la diffusion en cours, s'il y en a une.
+  ///
+  /// [preparation] : ce que l'appelant a demandé d'avance au serveur ; il le
+  /// rend lui-même. [audioIndex] et [subtitleLang] sont alors les siens.
   static Future<CastPlayback> start({
     required ApiClient api,
     required CastReceiver receiver,
@@ -118,19 +134,47 @@ class CastPlayback extends ChangeNotifier {
     int startSeconds = 0,
     int? audioIndex,
     String? subtitleLang,
+    CastPreparation? preparation,
     Duration progressEvery = const Duration(seconds: 10),
+    Duration startLimit = defaultStartLimit,
   }) async {
-    await current.value?.stop();
-    final playback =
-        CastPlayback._(api, receiver, media, progressEvery: progressEvery);
+    final previous = current.value;
+    if (previous != null) {
+      await previous._end(
+          keepReceiver: identical(previous.receiver, receiver));
+    }
+    final playback = CastPlayback._(api, receiver, media,
+        progressEvery: progressEvery, startLimit: startLimit);
     current.value = playback;
     try {
-      await playback._begin(startSeconds, audioIndex, subtitleLang);
+      await playback._begin(
+          startSeconds,
+          preparation ??
+              CastPreparation(
+                api: api,
+                mediaId: media.id,
+                audioIndex: audioIndex,
+                subtitleLang: subtitleLang,
+              ));
     } catch (_) {
       await playback.stop();
       rethrow;
     }
     return playback;
+  }
+
+  /// Lance [media] à la place de ce que lit le téléviseur, sans s'en
+  /// déconnecter.
+  Future<CastPlayback> replace(CastMedia media, {int startSeconds = 0}) async {
+    if (_closed) throw StateError('la diffusion est arrêtée');
+    return start(
+      api: _api,
+      receiver: receiver,
+      media: media,
+      startSeconds: startSeconds,
+      progressEvery: progressEvery,
+      startLimit: startLimit,
+    );
   }
 
   /// Reprend la main sur un téléviseur qui lit déjà : l'app a été fermée
@@ -166,37 +210,29 @@ class CastPlayback extends ChangeNotifier {
     );
     playback._sessionStart = start is int ? start : 0;
     playback._position = playback._sessionStart;
+    playback._loaded = true;
     current.value = playback;
     playback._listen();
-    unawaited(playback._loadTracks());
+    unawaited(playback._adoptTracks());
     return playback;
   }
 
-  Future<void> _begin(
-      int startSeconds, int? audioIndex, String? subtitleLang) async {
+  Future<void> _begin(int startSeconds, CastPreparation preparation) async {
     _position = startSeconds;
-    await _loadTracks();
-    _audioIndex = audioIndex ??
-        PlaybackPreferencesStorage.pickAudioIndex(audioTracks,
-            await PlaybackPreferencesStorage().loadDefaultAudioLang());
-    if (subtitleLang != null) {
-      for (final track in subtitleChoices) {
-        if (track.lang == subtitleLang) _subtitle = track;
-      }
-    }
     _listen();
-    await _open(startSeconds);
+    preparation.warm();
+    final choices = await preparation.choose(receiver.kind);
+    _tracks = choices.tracks;
+    _audioIndex = choices.audioIndex;
+    _subtitle = choices.subtitle;
+    _access = await preparation.takeAccess();
+    final ready = await preparation.takeSession(receiver.kind, startSeconds);
+    await _open(startSeconds, ready: ready);
   }
 
-  Future<void> _loadTracks() async {
-    try {
-      _tracks = await MediaTracksCache.load(_api, media.id);
-      if (!_closed) notifyListeners();
-    } catch (_) {
-      // Sans la liste des pistes, la diffusion part sur la première piste
-      // audio du fichier et sans sous-titres : mieux qu'aucune image.
-      _tracks = null;
-    }
+  Future<void> _adoptTracks() async {
+    _tracks = await CastPreparation.loadTracks(_api, media.id);
+    if (!_closed) notifyListeners();
   }
 
   void _listen() {
@@ -207,28 +243,31 @@ class CastPlayback extends ChangeNotifier {
   /// Ouvre une session qui commence à [startSeconds] et la donne au récepteur.
   ///
   /// [newTicket] : après un échec du récepteur. Un serveur redémarré a oublié
-  /// ses tickets, et l'app croit encore le sien valide.
-  Future<void> _open(int startSeconds, {bool newTicket = false}) async {
+  /// ses tickets, et l'app croit encore le sien valide. [ready] : la session
+  /// déjà ouverte pendant que l'on choisissait l'écran.
+  Future<void> _open(int startSeconds,
+      {bool newTicket = false, HlsSession? ready}) async {
     if (newTicket) {
       unawaited(_access?.close());
       _access = null;
     }
     final access = await _freshAccess();
-    final burn = (_subtitle?.image ?? false) ? _subtitle!.typedIndex : -1;
     final previousId = _sessionId;
-    final session = await _api.startHlsSession(
-      media.id,
-      CastProfile.quality(receiver.kind),
-      startSeconds: startSeconds,
-      audioIndex: _audioIndex,
-      burnSubtitleIndex: burn,
-      access: access,
-      capabilities: CastProfile.capabilities(receiver.kind),
-      purge: false,
-    );
+    final session = ready ??
+        await openCastSession(
+          _api,
+          media.id,
+          kind: receiver.kind,
+          startSeconds: startSeconds,
+          audioIndex: _audioIndex,
+          subtitle: _subtitle,
+          access: access,
+          compatible: _compatible,
+        );
     if (_closed) {
       await _api.destroyHlsSession(media.id, session.sessionId,
           access: access);
+      await access.close();
       return;
     }
     _sessionId = session.sessionId;
@@ -245,6 +284,8 @@ class CastPlayback extends ChangeNotifier {
         : texts.where((t) => t.language == wanted.lang).firstOrNull?.id;
     _position = _sessionStart;
     final left = _sessionDuration - _sessionStart;
+    _loaded = true;
+    _watchStart();
     await receiver.load(CastLoad(
       url: session.masterUrl,
       title: media.title,
@@ -255,6 +296,27 @@ class CastPlayback extends ChangeNotifier {
       fmp4: CastProfile.fmp4(receiver.kind),
       resumeData: media.toResumeData(_sessionStart, duration),
     ));
+  }
+
+  /// Laisse [startLimit] à un écran AirPlay pour faire avancer l'image, puis
+  /// lui donne une session que tous savent lire ; si elle n'avance pas non
+  /// plus, la diffusion a échoué. Un Chromecast, lui, dit ses échecs, et
+  /// reçoit déjà ce que tous lisent.
+  void _watchStart() {
+    _startTimer?.cancel();
+    if (receiver.kind != CastKind.airplay) return;
+    _startTimer = Timer(startLimit, () {
+      if (_closed || _reopening || _phase == CastPhase.paused) return;
+      debugPrint('CastPlayback: nothing plays after ${startLimit.inSeconds}s, '
+          'compatible=$_compatible');
+      if (_compatible) {
+        _phase = CastPhase.failed;
+        notifyListeners();
+        return;
+      }
+      _compatible = true;
+      unawaited(_reopen(_position));
+    });
   }
 
   /// Les sous-titres texte du fichier, en WebVTT décalé sur le début de la
@@ -300,13 +362,22 @@ class CastPlayback extends ChangeNotifier {
       unawaited(stop());
       return;
     }
+    if (!_loaded) return;
     if (!_reopening) {
       _position = _sessionStart + status.position.inSeconds;
       _phase = status.phase;
-      // Il relit : une panne plus tard aura droit à sa relance, elle aussi.
-      if (status.phase == CastPhase.playing) _rescued = false;
+      if (status.phase == CastPhase.playing) {
+        // Il relit : une panne plus tard aura droit à sa relance, elle aussi.
+        _rescued = false;
+        // L'horloge avance vraiment : un écran qui refuse le flux passe lui
+        // aussi par « lecture » un instant.
+        if (status.position > const Duration(milliseconds: 500)) {
+          _started = true;
+          _startTimer?.cancel();
+        }
+      }
     }
-    if (status.phase == CastPhase.ended) {
+    if (status.phase == CastPhase.ended && !_reopening) {
       // Un récepteur redit « terminé » tant qu'on ne lui donne rien d'autre :
       // le « vu » ne part qu'une fois par session.
       if (!_finishedReported) {
@@ -318,6 +389,9 @@ class CastPlayback extends ChangeNotifier {
       // serveur (ADR-0033) : une seule nouvelle tentative, là où on en était,
       // tant qu'il n'a pas relu.
       _rescued = true;
+      // Il n'a jamais rien lu : c'est le flux qu'il refuse, pas une session
+      // fermée.
+      if (receiver.kind == CastKind.airplay && !_started) _compatible = true;
       unawaited(_reopen(_position, newTicket: true));
     }
     notifyListeners();
@@ -414,24 +488,44 @@ class CastPlayback extends ChangeNotifier {
   }
 
   /// Arrête la diffusion, rapporte où on en était et rend le ticket.
-  Future<void> stop() async {
+  Future<void> stop() => _end();
+
+  /// [keepReceiver] : une autre lecture prend la suite sur le même téléviseur,
+  /// qui reste connecté.
+  Future<void> _end({bool keepReceiver = false}) async {
     if (_closed) return;
-    await _report();
+    // Fermée d'abord : ce que le téléviseur dirait pendant l'envoi de la
+    // position (« terminé », quand un autre titre arrive) ne compte plus.
     _closed = true;
+    final reported = _report();
     _progressTimer?.cancel();
+    _startTimer?.cancel();
     await _statuses?.cancel();
+    if (keepReceiver) {
+      // La suivante prend sa place dans [current] : la télécommande n'annonce
+      // pas une fin entre les deux, et n'attend pas le ménage de celle-ci.
+      unawaited(reported);
+      unawaited(_release());
+      return;
+    }
     if (identical(current.value, this)) current.value = null;
     try {
       await receiver.stop();
     } catch (_) {
       // Le téléviseur est peut-être déjà parti : il n'y a rien à arrêter.
     }
+    await reported;
+    await _release();
+    notifyListeners();
+  }
+
+  /// Ferme la session et rend le ticket.
+  Future<void> _release() async {
     final sessionId = _sessionId;
     final access = _access;
     if (sessionId != null && access != null) {
       await _api.destroyHlsSession(media.id, sessionId, access: access);
     }
     await access?.close();
-    notifyListeners();
   }
 }

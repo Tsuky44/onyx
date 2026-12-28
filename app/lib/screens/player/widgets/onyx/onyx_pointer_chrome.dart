@@ -130,7 +130,7 @@ extension _OnyxPointerChrome on OnyxControlsLayer {
                   OnyxIconButton(
                     key: const ValueKey('onyx-send'),
                     icon: AppIcons.sendToDevice,
-                    tooltip: tr('Envoyer sur un appareil'),
+                    tooltip: tr('Lire sur un autre appareil'),
                     metrics: m,
                     glass: true,
                     onPressed: onSendToDevice!,
