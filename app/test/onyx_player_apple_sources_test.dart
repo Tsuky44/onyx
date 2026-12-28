@@ -20,10 +20,15 @@ const _tvos = '$_package/tvos/Sources/onyx_player_apple';
 const _fix = 'Lancer `dart run tool/sync_tvos.dart` depuis '
     'packages/onyx_player_apple.';
 
+/// Le contenu de [path], fins de ligne d'un dépôt cloné sous Windows ramenées à
+/// celles du dépôt : les règles ci-dessous lisent plusieurs lignes à la fois.
+String _read(String path) =>
+    File(path).readAsStringSync().replaceAll('\r\n', '\n');
+
 Map<String, String> _swiftSources(String dir) => {
       for (final file in Directory(dir).listSync().whereType<File>())
         file.uri.pathSegments.last:
-            file.readAsStringSync().replaceAll('\r\n', '\n'),
+            _read(file.path),
     };
 
 void main() {
@@ -44,7 +49,7 @@ void main() {
   test('le code généré par Pigeon importe Flutter sur l’Apple TV', () {
     // Pigeon n'importe `Flutter` que sous `os(iOS)` : régénérer le contrat sans
     // repasser le script casse la compilation tvOS, et seulement elle.
-    final generated = File('$_darwin/Messages.g.swift').readAsStringSync();
+    final generated = _read('$_darwin/Messages.g.swift');
     expect(generated, contains('#if os(iOS) || os(tvOS)\n  import Flutter'),
         reason: 'Garde d’import de Pigeon non corrigée. $_fix');
   });
@@ -53,7 +58,7 @@ void main() {
     // Un FFmpeg par build, et le même sur les trois appareils : une Apple TV
     // qui lit autrement qu'un iPhone serait un bug qu'on ne reproduit pas.
     String requirement(String manifest) {
-      final source = File(manifest).readAsStringSync();
+      final source = _read(manifest);
       final match =
           RegExp(r'AetherEngine",\s*(\.upToNextMinor\(from: "[^"]+"\))')
               .firstMatch(source);
@@ -75,7 +80,7 @@ void main() {
     // segment payés à chaque changement de qualité, pour une vérification
     // (HEVC en MPEG-TS) que nos segments fMP4 ne déclenchent jamais. Seul
     // Xcode compile ce fichier : ce test tient la règle.
-    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    final player = _read('$_darwin/AetherPlayer.swift');
     expect(player, contains('options.nativeRemoteHLS = !isRawFile'));
   });
 
@@ -84,10 +89,10 @@ void main() {
     // (AetherEngine reconstruit sa session vers le téléviseur), et les deux se
     // le disputent. Et un AVPlayer neuf à chaque saut rend le téléviseur à son
     // accueil. Seul Xcode compile ces fichiers : ce test tient la règle.
-    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    final player = _read('$_darwin/AetherPlayer.swift');
     expect(player,
         contains('allowsExternalPlayback = !AirPlayCast.claimsRoute'));
-    final cast = File('$_darwin/AirPlayCast.swift').readAsStringSync();
+    final cast = _read('$_darwin/AirPlayCast.swift');
     expect(cast, contains('if open { Self.claimsRoute = true }'));
     expect('AVPlayer(playerItem:'.allMatches(cast), hasLength(1));
     expect(cast, contains('player.replaceCurrentItem(with: item)'));
@@ -98,7 +103,7 @@ void main() {
     // qui avance : la couche vidéo tient une image avant que la réserve ne
     // laisse partir la lecture. Il faut l'état dans l'instantané, et un
     // instantané quand il change.
-    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    final player = _read('$_darwin/AetherPlayer.swift');
     expect(player,
         contains('firstFrameShown: engine.hasFirstFrameReadyForDisplay'));
     expect(player,
@@ -109,7 +114,7 @@ void main() {
     // Deux seuils, et la règle qui choisit entre eux : 2 s de réserve, ou
     // 1 s quand elle se remplit au moins deux fois plus vite qu'elle ne se
     // lit. Le second sans le premier ferait caler une ligne juste.
-    final fastStart = File('$_darwin/FastStart.swift').readAsStringSync();
+    final fastStart = _read('$_darwin/FastStart.swift');
     expect(fastStart, contains('static let minimumBufferAhead: Double = 2.0'));
     expect(fastStart,
         contains('static let minimumGrowingBufferAhead: Double = 1.0'));
@@ -122,7 +127,7 @@ void main() {
     // La même question qu'AetherEngine pose avant de choisir sa route : sans
     // elle, une Apple TV HD ouvre en Direct Play ce qu'elle décode en
     // logiciel.
-    final host = File('$_darwin/PlayerHost.swift').readAsStringSync();
+    final host = _read('$_darwin/PlayerHost.swift');
     expect(
         host,
         contains(
@@ -139,7 +144,7 @@ void main() {
     // secondes d'attente puis « La lecture ne démarre pas » devant une
     // session prête (journal iOS 1.1.52). Seul Xcode compile ce fichier : ce
     // test tient la règle faute de pouvoir l'exécuter.
-    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    final player = _read('$_darwin/AetherPlayer.swift');
     final superseded = RegExp(
       r'catch is CancellationError \{(.*?)\n      \} catch \{',
       dotAll: true,
@@ -167,7 +172,7 @@ void main() {
     // play() partait sur un lecteur sans item : l'état passait à `.playing`,
     // la phase restait `.loading`, et le film restait bloqué en pause quoi
     // qu'on presse. Seul Xcode compile ce fichier : ce test tient la règle.
-    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    final player = _read('$_darwin/AetherPlayer.swift');
     String? body(String signature) => RegExp(
           '${RegExp.escape(signature)} \\{(.*?)\\n  \\}\\n',
           dotAll: true,
@@ -205,11 +210,74 @@ void main() {
     );
   });
 
+  test('chaque projet Xcode fige le moteur que le paquet demande', () {
+    // Un `Package.resolved` en retard sur `Package.swift` fait résoudre autre
+    // chose à Xcode, ou échouer le build là où la résolution est figée.
+    final pinned = RegExp(r'AetherEngine",\s*\.upToNextMinor\(from: "([^"]+)"')
+        .firstMatch(_read('$_package/tvos/Package.swift'))!
+        .group(1)!;
+    for (final project in const [
+      'ios/Runner.xcodeproj/project.xcworkspace',
+      'ios/Runner.xcworkspace',
+      'macos/Runner.xcodeproj/project.xcworkspace',
+      'macos/Runner.xcworkspace',
+      'tvos/Runner.xcworkspace',
+    ]) {
+      final resolved =
+          _read('$project/xcshareddata/swiftpm/Package.resolved');
+      final version = RegExp(
+              r'superuser404notfound/AetherEngine".*?"version" : "([^"]+)"',
+              dotAll: true)
+          .firstMatch(resolved)
+          ?.group(1);
+      expect(version, pinned, reason: project);
+    }
+  });
+
+  test('le fichier brut s’ouvre sans rien télécharger deux fois', () {
+    // Voir l'ADR 2026-12-28-tsuky-aetherengine-7-87. Seul Xcode compile ce
+    // fichier : ce test tient les réglages.
+    final player = _read('$_darwin/AetherPlayer.swift');
+    expect(player, contains('options.sharesSourceBytes = isRawFile'),
+        reason: 'Le lecteur de sous-titres télécharge le film une 2e fois.');
+    expect(player, contains('options.skipsContainerAttachments = isRawFile'),
+        reason: 'Les polices jointes passent avant la première image.');
+    expect(player, contains('options.vodSegmentDuration = isRawFile ? 2 : nil'),
+        reason: 'Sous 1,5 s, le premier segment ne suffit plus au départ '
+            'rapide ; à 4 s, chaque saut attend le double.');
+    expect(player, contains('audioSourceStreamIndex: audioStream'));
+  });
+
+  test('un sous-titre image ne s’encode pas sur le thread principal', () {
+    final frames = _read('$_darwin/SubtitleFrames.swift');
+    expect(frames, contains('await Task.detached'));
+    // `position` est déjà en fractions : la diviser par le canevas peignait
+    // chaque PGS large d'un millième de l'image.
+    expect(frames, isNot(contains('canvas.width')));
+    final player = _read('$_darwin/AetherPlayer.swift');
+    expect(player, contains('self.subtitleRevision == revision'),
+        reason: 'Une image encodée trop tard reviendrait par-dessus la '
+            'réplique suivante.');
+  });
+
+  test('le débit reçu est celui de la source, pas du serveur local', () {
+    final player = _read('$_darwin/AetherPlayer.swift');
+    expect(player, contains('bytes: telemetry.demuxerBytesFetched'));
+    expect(player, isNot(contains('networkThroughputMbps')));
+  });
+
+  test('le ticket est masqué avant de précharger l’épisode suivant', () {
+    final host = _read('$_darwin/PlayerHost.swift');
+    final secret = host.indexOf('AetherPlayer.registerSecrets(of: source)');
+    expect(secret, isNonNegative);
+    expect(secret, lessThan(host.indexOf('sourcePreload.start(')));
+  });
+
   test('le fichier brut est servi en segments progressifs (ADR-0093)', () {
     // Sans ce réglage, le premier segment d'un remux 4K attend sa coupe
     // entière (~1,1 s mesuré). Il ne vaut que pour le fichier brut : le HLS
     // de transcodage du serveur ne passe pas par la boucle locale.
-    final player = File('$_darwin/AetherPlayer.swift').readAsStringSync();
+    final player = _read('$_darwin/AetherPlayer.swift');
     expect(player, contains('options.progressiveSegmentDelivery = isRawFile'),
         reason: 'Démarrage progressif retiré : le premier segment attend '
             'de nouveau sa coupe entière (ADR-0093).');

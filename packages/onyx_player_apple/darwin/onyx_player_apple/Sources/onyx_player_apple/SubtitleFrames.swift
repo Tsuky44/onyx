@@ -33,36 +33,43 @@ struct ActiveCues {
 }
 
 enum SubtitleFrames {
-  /// Le cadre prêt à partir vers Dart.
-  ///
-  /// [canvas] est la taille de l'image vidéo, qui sert quand le PGS ne dit pas
-  /// la sienne : sans l'une ni l'autre, un bitmap ne peut pas être placé, et
-  /// il est écarté plutôt que posé au hasard.
-  static func frame(playerId: Int64, cues: [SubtitleCue], canvas: CGSize) -> OnyxAppleSubtitleFrame {
-    var lines: [String] = []
-    var bitmaps: [OnyxAppleSubtitleBitmap] = []
-    for cue in cues {
-      switch cue.body {
-      case .text, .richText:
-        if let text = cue.text, !text.isEmpty { lines.append(text) }
-      case .image(let image):
-        if let bitmap = bitmap(image, fallbackCanvas: canvas) { bitmaps.append(bitmap) }
-      }
+  /// Les images de [cues], dans leur ordre.
+  static func images(in cues: [SubtitleCue]) -> [SubtitleImage] {
+    cues.compactMap { cue in
+      if case .image(let image) = cue.body { return image }
+      return nil
+    }
+  }
+
+  /// Encode hors du thread principal : l'interface et l'horloge du lecteur
+  /// attendaient la compression de chaque PGS, plein écran parfois.
+  static func encode(_ images: [SubtitleImage]) async -> [Data?] {
+    await Task.detached(priority: .userInitiated) { images.map { png($0.cgImage) } }.value
+  }
+
+  /// Le cadre prêt à partir vers Dart. [pngs] est ce qu'[encode] a rendu pour
+  /// les images de [cues], dans le même ordre ; une image qui n'a pas pu être
+  /// encodée est écartée.
+  static func frame(playerId: Int64, cues: [SubtitleCue], pngs: [Data?] = []) -> OnyxAppleSubtitleFrame {
+    let lines = cues.compactMap(\.text).filter { !$0.isEmpty }
+    let bitmaps = zip(images(in: cues), pngs).compactMap { image, png in
+      png.map { bitmap(image, png: $0) }
     }
     return OnyxAppleSubtitleFrame(playerId: playerId, lines: lines, bitmaps: bitmaps)
   }
 
-  /// Un sous-titre image, placé en fractions du canevas (origine en haut à
-  /// gauche, comme le PGS).
-  private static func bitmap(_ image: SubtitleImage, fallbackCanvas: CGSize) -> OnyxAppleSubtitleBitmap? {
-    let canvas = image.canvasSize.width > 0 && image.canvasSize.height > 0 ? image.canvasSize : fallbackCanvas
-    guard canvas.width > 0, canvas.height > 0, let png = png(image.cgImage) else { return nil }
-    return OnyxAppleSubtitleBitmap(
+  /// `position` est déjà en fractions du canevas (0 à 1, origine en haut à
+  /// gauche) : la diviser encore par sa taille en pixels, comme on l'a fait,
+  /// peignait chaque PGS large d'un millième de l'image, donc invisible.
+  private static func bitmap(_ image: SubtitleImage, png: Data) -> OnyxAppleSubtitleBitmap {
+    OnyxAppleSubtitleBitmap(
       png: FlutterStandardTypedData(bytes: png),
-      left: image.position.minX / canvas.width,
-      top: image.position.minY / canvas.height,
-      width: image.position.width / canvas.width,
-      height: image.position.height / canvas.height)
+      left: image.position.minX,
+      top: image.position.minY,
+      width: image.position.width,
+      height: image.position.height,
+      canvasWidth: image.canvasSize.width,
+      canvasHeight: image.canvasSize.height)
   }
 
   private static func png(_ image: CGImage) -> Data? {

@@ -541,10 +541,11 @@ struct OnyxAppleDeviceCapabilities: Hashable, CustomStringConvertible {
   }
 }
 
-/// Un sous-titre image, placé en fractions de l'image vidéo.
+/// Un sous-titre image, placé en fractions (0 à 1) du canevas du disque.
 ///
-/// Les fractions et non des pixels : la vue Flutter qui le peint n'a pas la
-/// taille du canevas du PGS, et c'est elle qui sait où est l'image à l'écran.
+/// Le canevas n'est pas toujours l'image : un film rogné de ses bandes garde
+/// des PGS écrits pour 1920×1080. Sa taille voyage avec, et c'est Dart, qui
+/// sait où est l'image à l'écran, qui ramène l'un à l'autre.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct OnyxAppleSubtitleBitmap: Hashable, CustomStringConvertible {
@@ -553,6 +554,10 @@ struct OnyxAppleSubtitleBitmap: Hashable, CustomStringConvertible {
   var top: Double
   var width: Double
   var height: Double
+  /// La taille du canevas en pixels ; 0 quand le moteur ne la connaît pas, et
+  /// le canevas se confond alors avec l'image.
+  var canvasWidth: Double
+  var canvasHeight: Double
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -562,13 +567,17 @@ struct OnyxAppleSubtitleBitmap: Hashable, CustomStringConvertible {
     let top = pigeonVar_list[2] as! Double
     let width = pigeonVar_list[3] as! Double
     let height = pigeonVar_list[4] as! Double
+    let canvasWidth = pigeonVar_list[5] as! Double
+    let canvasHeight = pigeonVar_list[6] as! Double
 
     return OnyxAppleSubtitleBitmap(
       png: png,
       left: left,
       top: top,
       width: width,
-      height: height
+      height: height,
+      canvasWidth: canvasWidth,
+      canvasHeight: canvasHeight
     )
   }
   func toList() -> [Any?] {
@@ -578,13 +587,15 @@ struct OnyxAppleSubtitleBitmap: Hashable, CustomStringConvertible {
       top,
       width,
       height,
+      canvasWidth,
+      canvasHeight,
     ]
   }
   static func == (lhs: OnyxAppleSubtitleBitmap, rhs: OnyxAppleSubtitleBitmap) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.png, rhs.png) && MessagesPigeonInternal.deepEquals(lhs.left, rhs.left) && MessagesPigeonInternal.deepEquals(lhs.top, rhs.top) && MessagesPigeonInternal.deepEquals(lhs.width, rhs.width) && MessagesPigeonInternal.deepEquals(lhs.height, rhs.height)
+    return MessagesPigeonInternal.deepEquals(lhs.png, rhs.png) && MessagesPigeonInternal.deepEquals(lhs.left, rhs.left) && MessagesPigeonInternal.deepEquals(lhs.top, rhs.top) && MessagesPigeonInternal.deepEquals(lhs.width, rhs.width) && MessagesPigeonInternal.deepEquals(lhs.height, rhs.height) && MessagesPigeonInternal.deepEquals(lhs.canvasWidth, rhs.canvasWidth) && MessagesPigeonInternal.deepEquals(lhs.canvasHeight, rhs.canvasHeight)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -594,10 +605,12 @@ struct OnyxAppleSubtitleBitmap: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: top, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: width, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: height, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: canvasWidth, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: canvasHeight, hasher: &hasher)
   }
 
   public var description: String {
-    return "OnyxAppleSubtitleBitmap(png: \(String(describing: png)), left: \(String(describing: left)), top: \(String(describing: top)), width: \(String(describing: width)), height: \(String(describing: height)))"
+    return "OnyxAppleSubtitleBitmap(png: \(String(describing: png)), left: \(String(describing: left)), top: \(String(describing: top)), width: \(String(describing: width)), height: \(String(describing: height)), canvasWidth: \(String(describing: canvasWidth)), canvasHeight: \(String(describing: canvasHeight)))"
   }
 }
 
@@ -674,6 +687,10 @@ struct OnyxApplePlaybackStats: Hashable, CustomStringConvertible {
   /// `streamCopy`, `bridged`, `decoded`… : l'audio est-il passé tel quel.
   var audioDelivery: String? = nil
   var container: String? = nil
+  /// Ce que le moteur a tiré du serveur pendant la dernière seconde. Null sur
+  /// une session HLS, qu'AVPlayer télécharge lui-même, et tant que rien n'est
+  /// mesuré.
+  var sourceBitsPerSecond: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -689,6 +706,7 @@ struct OnyxApplePlaybackStats: Hashable, CustomStringConvertible {
     let route: String? = nilOrValue(pigeonVar_list[8])
     let audioDelivery: String? = nilOrValue(pigeonVar_list[9])
     let container: String? = nilOrValue(pigeonVar_list[10])
+    let sourceBitsPerSecond: Int64? = nilOrValue(pigeonVar_list[11])
 
     return OnyxApplePlaybackStats(
       droppedFrames: droppedFrames,
@@ -701,7 +719,8 @@ struct OnyxApplePlaybackStats: Hashable, CustomStringConvertible {
       averageBitrateMbps: averageBitrateMbps,
       route: route,
       audioDelivery: audioDelivery,
-      container: container
+      container: container,
+      sourceBitsPerSecond: sourceBitsPerSecond
     )
   }
   func toList() -> [Any?] {
@@ -717,13 +736,14 @@ struct OnyxApplePlaybackStats: Hashable, CustomStringConvertible {
       route,
       audioDelivery,
       container,
+      sourceBitsPerSecond,
     ]
   }
   static func == (lhs: OnyxApplePlaybackStats, rhs: OnyxApplePlaybackStats) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.droppedFrames, rhs.droppedFrames) && MessagesPigeonInternal.deepEquals(lhs.observedFps, rhs.observedFps) && MessagesPigeonInternal.deepEquals(lhs.containerFps, rhs.containerFps) && MessagesPigeonInternal.deepEquals(lhs.videoCodec, rhs.videoCodec) && MessagesPigeonInternal.deepEquals(lhs.videoDecoder, rhs.videoDecoder) && MessagesPigeonInternal.deepEquals(lhs.audioDecoder, rhs.audioDecoder) && MessagesPigeonInternal.deepEquals(lhs.videoBitrate, rhs.videoBitrate) && MessagesPigeonInternal.deepEquals(lhs.averageBitrateMbps, rhs.averageBitrateMbps) && MessagesPigeonInternal.deepEquals(lhs.route, rhs.route) && MessagesPigeonInternal.deepEquals(lhs.audioDelivery, rhs.audioDelivery) && MessagesPigeonInternal.deepEquals(lhs.container, rhs.container)
+    return MessagesPigeonInternal.deepEquals(lhs.droppedFrames, rhs.droppedFrames) && MessagesPigeonInternal.deepEquals(lhs.observedFps, rhs.observedFps) && MessagesPigeonInternal.deepEquals(lhs.containerFps, rhs.containerFps) && MessagesPigeonInternal.deepEquals(lhs.videoCodec, rhs.videoCodec) && MessagesPigeonInternal.deepEquals(lhs.videoDecoder, rhs.videoDecoder) && MessagesPigeonInternal.deepEquals(lhs.audioDecoder, rhs.audioDecoder) && MessagesPigeonInternal.deepEquals(lhs.videoBitrate, rhs.videoBitrate) && MessagesPigeonInternal.deepEquals(lhs.averageBitrateMbps, rhs.averageBitrateMbps) && MessagesPigeonInternal.deepEquals(lhs.route, rhs.route) && MessagesPigeonInternal.deepEquals(lhs.audioDelivery, rhs.audioDelivery) && MessagesPigeonInternal.deepEquals(lhs.container, rhs.container) && MessagesPigeonInternal.deepEquals(lhs.sourceBitsPerSecond, rhs.sourceBitsPerSecond)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -739,10 +759,11 @@ struct OnyxApplePlaybackStats: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: route, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: audioDelivery, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: container, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: sourceBitsPerSecond, hasher: &hasher)
   }
 
   public var description: String {
-    return "OnyxApplePlaybackStats(droppedFrames: \(String(describing: droppedFrames)), observedFps: \(String(describing: observedFps)), containerFps: \(String(describing: containerFps)), videoCodec: \(String(describing: videoCodec)), videoDecoder: \(String(describing: videoDecoder)), audioDecoder: \(String(describing: audioDecoder)), videoBitrate: \(String(describing: videoBitrate)), averageBitrateMbps: \(String(describing: averageBitrateMbps)), route: \(String(describing: route)), audioDelivery: \(String(describing: audioDelivery)), container: \(String(describing: container)))"
+    return "OnyxApplePlaybackStats(droppedFrames: \(String(describing: droppedFrames)), observedFps: \(String(describing: observedFps)), containerFps: \(String(describing: containerFps)), videoCodec: \(String(describing: videoCodec)), videoDecoder: \(String(describing: videoDecoder)), audioDecoder: \(String(describing: audioDecoder)), videoBitrate: \(String(describing: videoBitrate)), averageBitrateMbps: \(String(describing: averageBitrateMbps)), route: \(String(describing: route)), audioDelivery: \(String(describing: audioDelivery)), container: \(String(describing: container)), sourceBitsPerSecond: \(String(describing: sourceBitsPerSecond)))"
   }
 }
 
@@ -1028,7 +1049,18 @@ protocol OnyxApplePlayerApi {
   ///
   /// Rend la main tout de suite : l'ouverture et ses pannes arrivent par le
   /// flux d'état, comme sur Android.
-  func open(playerId: Int64, url: String, startPositionMs: Int64, play: Bool) throws
+  ///
+  /// [audioStreamIndex] est la piste à charger d'emblée, par son index de flux
+  /// dans le conteneur ; null laisse les langues préférées choisir. Sans effet
+  /// sur une session HLS.
+  func open(playerId: Int64, url: String, startPositionMs: Int64, play: Bool, audioStreamIndex: Int64?) throws
+  /// Garde en mémoire le début et l'index de [url], que la prochaine ouverture
+  /// de cette même URL reprendra. Aucun lecteur ni décodeur n'est pris. Une
+  /// seule URL à la fois : la suivante remplace la précédente.
+  func preload(url: String, headBytes: Int64) throws
+  /// Rend ce que [preload] a gardé pour [url]. Sans effet si une autre URL a
+  /// pris sa place.
+  func cancelPreload(url: String) throws
   func play(playerId: Int64) throws
   func pause(playerId: Int64) throws
   func seekTo(playerId: Int64, positionMs: Int64) throws
@@ -1110,6 +1142,10 @@ class OnyxApplePlayerApiSetup {
     ///
     /// Rend la main tout de suite : l'ouverture et ses pannes arrivent par le
     /// flux d'état, comme sur Android.
+    ///
+    /// [audioStreamIndex] est la piste à charger d'emblée, par son index de flux
+    /// dans le conteneur ; null laisse les langues préférées choisir. Sans effet
+    /// sur une session HLS.
     let openChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.open\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       openChannel.setMessageHandler { message, reply in
@@ -1118,8 +1154,9 @@ class OnyxApplePlayerApiSetup {
         let urlArg = args[1] as! String
         let startPositionMsArg = args[2] as! Int64
         let playArg = args[3] as! Bool
+        let audioStreamIndexArg: Int64? = nilOrValue(args[4])
         do {
-          try api.open(playerId: playerIdArg, url: urlArg, startPositionMs: startPositionMsArg, play: playArg)
+          try api.open(playerId: playerIdArg, url: urlArg, startPositionMs: startPositionMsArg, play: playArg, audioStreamIndex: audioStreamIndexArg)
           reply(wrapResult(nil))
         } catch {
           reply(wrapError(error))
@@ -1127,6 +1164,42 @@ class OnyxApplePlayerApiSetup {
       }
     } else {
       openChannel.setMessageHandler(nil)
+    }
+    /// Garde en mémoire le début et l'index de [url], que la prochaine ouverture
+    /// de cette même URL reprendra. Aucun lecteur ni décodeur n'est pris. Une
+    /// seule URL à la fois : la suivante remplace la précédente.
+    let preloadChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.preload\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      preloadChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        let headBytesArg = args[1] as! Int64
+        do {
+          try api.preload(url: urlArg, headBytes: headBytesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      preloadChannel.setMessageHandler(nil)
+    }
+    /// Rend ce que [preload] a gardé pour [url]. Sans effet si une autre URL a
+    /// pris sa place.
+    let cancelPreloadChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.cancelPreload\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      cancelPreloadChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        do {
+          try api.cancelPreload(url: urlArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      cancelPreloadChannel.setMessageHandler(nil)
     }
     let playChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.play\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

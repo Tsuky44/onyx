@@ -28,7 +28,10 @@ d'avance. Le lecteur suivant reprend ce qui est prêt.
 - **ExoPlayer (Android, Android TV)** : des octets seulement, début et index du
   fichier, 12 Mo sur un boîtier et 24 sur un téléphone. Le remplissage s'arrête
   s'il reste moins de 64 Mo au tas Java. Aucun décodeur n'est pris.
-- **LG, Samsung, Apple, web** : ni moteur ni octets.
+- **AetherEngine (iPhone, Mac, Apple TV)** : des octets seulement, le début et
+  l'index, avec le même budget (`AetherEngine.prewarm`). Ajouté le jour même,
+  voir [AetherEngine 7.87](2026-12-28-tsuky-aetherengine-7-87.md).
+- **LG, Samsung, web** : ni moteur ni octets.
 
 Rien n'est ouvert d'avance si la lecture en cours est transcodée, si l'épisode
 suivant devra l'être, ou s'il est en Dolby Vision profil 5. Revenir avant le

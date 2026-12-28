@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart' show BoxFit;
 
 import '../../../utils/app_platform.dart';
 import 'aether_playback_session.dart';
+import 'aether_standby.dart';
 import 'engine_standby.dart';
 import 'exo_playback_session.dart';
 import 'exo_standby.dart';
@@ -31,11 +32,11 @@ PlaybackSession createPlaybackSession() {
 /// Ce que le moteur d'ici peut avancer du média suivant, ou null.
 ///
 /// Rien sur un téléviseur LG ou Samsung, dont l'unique décodeur est pris par
-/// le film en cours, ni sur un appareil Apple, où un second AetherEngine n'a
-/// pas été essayé : le ticket et les pistes y sont quand même prêts d'avance.
+/// le film en cours : le ticket et les pistes y sont quand même prêts d'avance.
 EngineStandby? createEngineStandby() {
   if (AppPlatform.isAndroid) return ExoStandby();
-  if (AppPlatform.isApple || AppPlatform.isWeb) return null;
+  if (AppPlatform.isApple) return AetherStandby();
+  if (AppPlatform.isWeb) return null;
   return MpvStandby();
 }
 

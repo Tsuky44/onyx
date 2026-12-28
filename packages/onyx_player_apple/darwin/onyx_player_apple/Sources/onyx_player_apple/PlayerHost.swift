@@ -15,6 +15,7 @@ final class PlayerHost: NSObject, OnyxApplePlayerApi {
   let pictureInPicture = PictureInPictureStream()
   let remoteCommands = RemoteCommandStream()
   let engineLog = EngineLogRelay()
+  private let sourcePreload = SourcePreload()
 
   private var players: [Int64: AetherPlayer] = [:]
   private var nextId: Int64 = 1
@@ -60,8 +61,25 @@ final class PlayerHost: NSObject, OnyxApplePlayerApi {
     onMain { players.removeValue(forKey: playerId)?.release() }
   }
 
-  func open(playerId: Int64, url: String, startPositionMs: Int64, play: Bool) throws {
-    try onMain { try require(playerId).open(url, startMs: startPositionMs, play: play) }
+  func open(playerId: Int64, url: String, startPositionMs: Int64, play: Bool, audioStreamIndex: Int64?) throws {
+    try onMain {
+      try require(playerId).open(
+        url, startMs: startPositionMs, play: play, audioStreamIndex: audioStreamIndex)
+    }
+  }
+
+  func preload(url: String, headBytes: Int64) throws {
+    onMain {
+      // Un fichier téléchargé est déjà sur l'appareil.
+      guard let source = AetherPlayer.sourceURL(url), !source.isFileURL else { return }
+      // Avant le moindre octet : le moteur journalise l'URL, ticket compris.
+      AetherPlayer.registerSecrets(of: source)
+      sourcePreload.start(url, source: source, headBytes: Int(headBytes))
+    }
+  }
+
+  func cancelPreload(url: String) throws {
+    onMain { sourcePreload.cancel(url) }
   }
 
   func play(playerId: Int64) throws {

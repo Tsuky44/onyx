@@ -9,6 +9,7 @@ import '../playback_profile.dart';
 import 'aether_failure.dart';
 import 'aether_tracks.dart';
 import 'aether_video_fit.dart';
+import 'audio_track_pairing.dart';
 import 'first_frame_edge.dart';
 import 'gained_volume.dart';
 import 'native_video_framing.dart';
@@ -30,7 +31,8 @@ import 'subtitle_overlay.dart';
 /// Tout le reste (reprise, sessions HLS, heartbeat, pistes, préférences)
 /// appartient au contrôleur partagé. Comme pour ExoPlayer, cette classe ne
 /// fait que traduire.
-class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
+class AetherPlaybackSession
+    implements PlaybackSession, NowPlayingSurface, ExactAudioOpening {
   /// Construite tout de suite, prête un peu après : le contrôleur construit sa
   /// session dans son constructeur, et l'écran demande la surface avant que
   /// quoi que ce soit ne soit chargé. Même montage qu'`ExoPlaybackSession`.
@@ -91,8 +93,7 @@ class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
   /// L'app parle en 0..100, comme mpv ; le moteur en 0..1. Retenu ici, faute
   /// d'être relu du natif.
   late final GainedVolume _volume = GainedVolume(
-    apply: (volume) =>
-        _run((p) => p.setVolume((volume / 100).clamp(0.0, 1.0))),
+    apply: (volume) => _run((p) => p.setVolume((volume / 100).clamp(0.0, 1.0))),
   );
 
   /// Les répliques texte à afficher maintenant, peintes par [SubtitleOverlay].
@@ -244,11 +245,23 @@ class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
     await _ready;
   }
 
+  int? _openingAudioStream;
+
+  @override
+  set openingAudioStream(int? streamIndex) => _openingAudioStream = streamIndex;
+
   @override
   Future<void> open(String url, {Duration? start, bool play = false}) {
     _durationOverride = null;
+    final audioStream = _openingAudioStream;
+    _openingAudioStream = null;
     return _run(
-      (p) => p.open(url, startPosition: start ?? Duration.zero, play: play),
+      (p) => p.open(
+        url,
+        startPosition: start ?? Duration.zero,
+        play: play,
+        audioStreamIndex: audioStream,
+      ),
     );
   }
 
@@ -347,9 +360,11 @@ class AetherPlaybackSession implements PlaybackSession, NowPlayingSurface {
   @override
   Duration get duration => _durationOverride ?? _nativeDuration;
 
-  /// Le moteur ne publie pas ce qu'il reçoit : la ligne se mesure à côté.
+  /// Null sur une session HLS, qu'AVPlayer télécharge lui-même : la ligne se
+  /// mesure alors à côté.
   @override
-  Future<int?> receivingBps() async => null;
+  Future<int?> receivingBps() async =>
+      (await (await _ready).stats()).sourceBitsPerSecond;
 
   @override
   Duration get bufferedAhead {
@@ -571,7 +586,13 @@ class _AetherSurfaceState extends State<_AetherSurface> {
                       NativeVideoFraming(
                         fit: widget.fit,
                         aspectRatio: aspectRatio,
-                        child: SubtitleBitmapOverlay(bitmaps: session.bitmaps),
+                        child: SubtitleBitmapOverlay(
+                          bitmaps: session.bitmaps,
+                          videoSize: Size(
+                            (params.width ?? 0).toDouble(),
+                            (params.height ?? 0).toDouble(),
+                          ),
+                        ),
                       ),
                     ],
                   );

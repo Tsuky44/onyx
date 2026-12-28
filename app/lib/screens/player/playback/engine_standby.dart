@@ -4,9 +4,9 @@ import 'playback_session.dart';
 /// termine, sans gêner celui-ci.
 ///
 /// Les moteurs n'ont pas la même marge : mpv, sur un ordinateur, tient un
-/// second fichier ouvert en pause ([session]) ; ExoPlayer ne garde que des
-/// octets, parce qu'un téléviseur n'a souvent qu'un décodeur 4K. Les deux sont
-/// bornés à quelques secondes de film.
+/// second fichier ouvert en pause ([session]) ; ExoPlayer et AetherEngine ne
+/// gardent que des octets, parce qu'un téléviseur n'a souvent qu'un décodeur
+/// 4K. Tous sont bornés à quelques secondes de film.
 abstract interface class EngineStandby {
   /// Le moteur déjà ouvert sur le média, ou null s'il n'y en a pas : la
   /// lecture construit alors le sien, comme d'habitude.

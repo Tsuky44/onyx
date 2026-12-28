@@ -88,6 +88,15 @@ class OnyxApplePlayer {
     await player.release();
   }
 
+  /// Avance le début et l'index de [url] pour sa prochaine ouverture, sans
+  /// lecteur ni décodeur. Une seule URL à la fois.
+  static Future<void> preload(String url, {required int headBytes}) =>
+      OnyxApplePlayerApi().preload(url, headBytes);
+
+  /// Rend ce que [preload] a gardé pour [url], et elle seule.
+  static Future<void> cancelPreload(String url) =>
+      OnyxApplePlayerApi().cancelPreload(url);
+
   /// Crée le lecteur natif. Rien n'est chargé tant qu'[open] n'est pas appelé.
   static Future<OnyxApplePlayer> create() async {
     final api = OnyxApplePlayerApi();
@@ -122,11 +131,20 @@ class OnyxApplePlayer {
 
   /// Charge [url] (fichier du serveur, chemin d'un téléchargement ou session
   /// HLS) en se plaçant à [startPosition] dans le même geste.
+  /// [audioStreamIndex] : la piste audio à charger d'emblée, par son index de
+  /// flux dans le conteneur.
   Future<void> open(
     String url, {
     Duration startPosition = Duration.zero,
     bool play = false,
-  }) => _api.open(_id, url, startPosition.inMilliseconds, play);
+    int? audioStreamIndex,
+  }) => _api.open(
+    _id,
+    url,
+    startPosition.inMilliseconds,
+    play,
+    audioStreamIndex,
+  );
 
   Future<void> play() => _api.play(_id);
 

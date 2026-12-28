@@ -382,6 +382,7 @@ extension PlayerControllerHls on PlayerController {
       // buffered the head of the file for nothing and made every switch back to
       // Direct Play take several seconds of spinner.
       _openedAtSeconds = savedSeconds > 0 ? savedSeconds : 0;
+      _aimAudioTrack(mediaTracks, _selectedAudioIndex);
       await session.open(
         streamUrl,
         start: savedSeconds > 0 ? resumeAt : null,

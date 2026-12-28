@@ -80,6 +80,7 @@ extension PlayerControllerDirectPlayGate on PlayerController {
     final media = _media;
     if (api == null || media == null) return;
     debugPrint('Player: session du serveur refusée, ouverture du fichier');
+    _aimAudioTrack(mediaTracks, _selectedAudioIndex);
     await _openDirect(_directPlaySource(api, media.id), position.inSeconds,
         play: true);
   }

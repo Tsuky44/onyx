@@ -1,5 +1,8 @@
 # AetherEngine monte de 7.42.0 à 7.83.0
 
+> La version épinglée est depuis la 7.87.0 :
+> [2026-12-28](2026-12-28-tsuky-aetherengine-7-87.md). Le reste tient.
+
 - **Statut :** accepté, **non compilé** (écrit sous Windows). Le premier build Apple de la CI
   tranche ; la validation sur appareils reste à faire.
 - **Date :** 2026-12-15

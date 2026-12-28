@@ -56,6 +56,19 @@ void main() {
     expect(engineAudioTrackFor(2, catalogue, tracks), tracks[1]);
   });
 
+  test('la piste à ouvrir se dit par son index de flux, pas par son rang', () {
+    // L'image occupe le flux 0 : la première piste audio est le flux 1.
+    final catalogue = [audio(1, 'fre'), audio(2, 'fre')];
+
+    expect(audioStreamIndexOf(1, catalogue), 2);
+    expect(audioStreamIndexOf(2, catalogue), isNull);
+    expect(audioStreamIndexOf(-1, catalogue), isNull);
+  });
+
+  test('un serveur qui ne numérote pas ses flux ne désigne rien', () {
+    expect(audioStreamIndexOf(1, [audio(0, 'fre'), audio(0, 'eng')]), isNull);
+  });
+
   test('rien à choisir : pas de piste, pas d\'exception', () {
     expect(engineAudioTrackFor(0, [audio(0, 'fre')], const []), isNull);
     expect(engineAudioTrackFor(3, [audio(0, 'fre')], [engine('0', 'fre')]),

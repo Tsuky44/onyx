@@ -196,10 +196,11 @@ class OnyxAppleDeviceCapabilities {
   final bool hardwareHevc;
 }
 
-/// Un sous-titre image, placé en fractions de l'image vidéo.
+/// Un sous-titre image, placé en fractions (0 à 1) du canevas du disque.
 ///
-/// Les fractions et non des pixels : la vue Flutter qui le peint n'a pas la
-/// taille du canevas du PGS, et c'est elle qui sait où est l'image à l'écran.
+/// Le canevas n'est pas toujours l'image : un film rogné de ses bandes garde
+/// des PGS écrits pour 1920×1080. Sa taille voyage avec, et c'est Dart, qui
+/// sait où est l'image à l'écran, qui ramène l'un à l'autre.
 class OnyxAppleSubtitleBitmap {
   OnyxAppleSubtitleBitmap({
     required this.png,
@@ -207,6 +208,8 @@ class OnyxAppleSubtitleBitmap {
     required this.top,
     required this.width,
     required this.height,
+    required this.canvasWidth,
+    required this.canvasHeight,
   });
 
   final Uint8List png;
@@ -214,6 +217,11 @@ class OnyxAppleSubtitleBitmap {
   final double top;
   final double width;
   final double height;
+
+  /// La taille du canevas en pixels ; 0 quand le moteur ne la connaît pas, et
+  /// le canevas se confond alors avec l'image.
+  final double canvasWidth;
+  final double canvasHeight;
 }
 
 /// Ce qu'il faut afficher comme sous-titres à cet instant.
@@ -249,6 +257,7 @@ class OnyxApplePlaybackStats {
     this.route,
     this.audioDelivery,
     this.container,
+    this.sourceBitsPerSecond,
   });
 
   final int? droppedFrames;
@@ -272,6 +281,11 @@ class OnyxApplePlaybackStats {
   /// `streamCopy`, `bridged`, `decoded`… : l'audio est-il passé tel quel.
   final String? audioDelivery;
   final String? container;
+
+  /// Ce que le moteur a tiré du serveur pendant la dernière seconde. Null sur
+  /// une session HLS, qu'AVPlayer télécharge lui-même, et tant que rien n'est
+  /// mesuré.
+  final int? sourceBitsPerSecond;
 }
 
 /// La fenêtre d'image dans l'image, quand le système l'ouvre ou la referme.
@@ -352,7 +366,26 @@ abstract class OnyxApplePlayerApi {
   ///
   /// Rend la main tout de suite : l'ouverture et ses pannes arrivent par le
   /// flux d'état, comme sur Android.
-  void open(int playerId, String url, int startPositionMs, bool play);
+  ///
+  /// [audioStreamIndex] est la piste à charger d'emblée, par son index de flux
+  /// dans le conteneur ; null laisse les langues préférées choisir. Sans effet
+  /// sur une session HLS.
+  void open(
+    int playerId,
+    String url,
+    int startPositionMs,
+    bool play,
+    int? audioStreamIndex,
+  );
+
+  /// Garde en mémoire le début et l'index de [url], que la prochaine ouverture
+  /// de cette même URL reprendra. Aucun lecteur ni décodeur n'est pris. Une
+  /// seule URL à la fois : la suivante remplace la précédente.
+  void preload(String url, int headBytes);
+
+  /// Rend ce que [preload] a gardé pour [url]. Sans effet si une autre URL a
+  /// pris sa place.
+  void cancelPreload(String url);
 
   void play(int playerId);
 

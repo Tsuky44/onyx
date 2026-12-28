@@ -57,6 +57,10 @@ extension PlayerControllerStartup on PlayerController {
     // décode l'image de ce fichier (voir [PlayerControllerDirectPlayGate]).
     final tracksFuture = prepared?.tracks ?? _loadTracks(apiClient, media.id);
     tracksFuture.ignore();
+    MediaTracks? arrivedTracks;
+    tracksFuture.then((tracks) {
+      arrivedTracks = tracks;
+    }).ignore();
     // Sans choix transmis par l'épisode qu'on quitte, c'est celui que le
     // compte a retenu pour la série (ADR-0044). La demande part avec le
     // ticket : partie après `prepare` et le réglage du moteur, qui construit
@@ -339,6 +343,18 @@ extension PlayerControllerStartup on PlayerController {
         _mark('opened');
         _startup.note('préchargé');
       } else {
+        // Sans l'attendre : pas encore là, la langue posée plus haut choisit.
+        final known = arrivedTracks;
+        if (known != null) {
+          final defaultLang = await _loadDefaultAudioLang();
+          if (_disposed) return;
+          _aimAudioTrack(
+              known,
+              inheritedPreferences?.audioIndexIn(known.audio,
+                      defaultLang: defaultLang) ??
+                  PlaybackPreferencesStorage.pickAudioIndex(
+                      known.audio, defaultLang));
+        }
         await _openDirect(streamUrl, startAt);
       }
     }
@@ -375,6 +391,18 @@ extension PlayerControllerStartup on PlayerController {
   String _directPlaySource(ApiClient apiClient, int mediaId) =>
       _localFilePath ??
       apiClient.getStreamUrl(mediaId, access: _playbackAccess);
+
+  /// Dit au moteur, s'il sait s'en servir, la piste exacte à charger avec le
+  /// fichier : la langue seule peut prendre l'autre piste française, et la
+  /// corriger ensuite lui fait tout reconstruire. Pas pour un téléchargement,
+  /// dont le fichier n'est pas forcément celui que le serveur décrit.
+  void _aimAudioTrack(MediaTracks? tracks, int index) {
+    if (session case final ExactAudioOpening opening) {
+      opening.openingAudioStream = _localFilePath != null
+          ? null
+          : audioStreamIndexOf(index, tracks?.audio ?? const []);
+    }
+  }
 
   /// Ouvre le fichier lui-même à [startAt] ; négatif : point de reprise pas
   /// encore connu, l'ouverture se fait au début et `startPlayback` cherchera.

@@ -2,6 +2,27 @@ import '../../../models/models.dart';
 import '../../../services/playback_preferences_storage.dart';
 import 'playback_session.dart';
 
+/// Une session qui sait ouvrir un fichier droit sur une piste audio, désignée
+/// par son index de flux dans le conteneur (AetherEngine).
+///
+/// Les autres moteurs changent de piste sans rien rouvrir ; celui-là
+/// reconstruit sa session, environ une seconde d'attente (ADR-0093).
+abstract interface class ExactAudioOpening {
+  /// Vaut pour la prochaine ouverture seulement. Null : les langues préférées
+  /// choisissent.
+  set openingAudioStream(int? streamIndex);
+}
+
+/// L'index de flux de la piste [index] de [canonical], pour
+/// [ExactAudioOpening]. Null quand le serveur ne le dit pas : deux pistes au
+/// même index viennent d'un serveur qui ne les numérote pas.
+int? audioStreamIndexOf(int index, List<MediaAudioTrack> canonical) {
+  if (index < 0 || index >= canonical.length) return null;
+  final stream = canonical[index].index;
+  final sharing = canonical.where((track) => track.index == stream).length;
+  return stream < 0 || sharing > 1 ? null : stream;
+}
+
 /// La piste audio du moteur qui correspond à celle que le serveur numérote.
 ///
 /// Le client choisit une piste par son rang dans la liste du serveur, qui suit

@@ -93,6 +93,7 @@ extension PlayerControllerCut on PlayerController {
     }
 
     _openedAtSeconds = seconds;
+    _aimAudioTrack(mediaTracks, _selectedAudioIndex);
     // Un serveur revenu pendant une pause ne relance pas le film tout seul.
     await session.open(
       _directPlaySource(api, media.id),

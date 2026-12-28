@@ -491,10 +491,11 @@ class OnyxAppleDeviceCapabilities {
   }
 }
 
-/// Un sous-titre image, placé en fractions de l'image vidéo.
+/// Un sous-titre image, placé en fractions (0 à 1) du canevas du disque.
 ///
-/// Les fractions et non des pixels : la vue Flutter qui le peint n'a pas la
-/// taille du canevas du PGS, et c'est elle qui sait où est l'image à l'écran.
+/// Le canevas n'est pas toujours l'image : un film rogné de ses bandes garde
+/// des PGS écrits pour 1920×1080. Sa taille voyage avec, et c'est Dart, qui
+/// sait où est l'image à l'écran, qui ramène l'un à l'autre.
 class OnyxAppleSubtitleBitmap {
   OnyxAppleSubtitleBitmap({
     required this.png,
@@ -502,6 +503,8 @@ class OnyxAppleSubtitleBitmap {
     required this.top,
     required this.width,
     required this.height,
+    required this.canvasWidth,
+    required this.canvasHeight,
   });
 
   Uint8List png;
@@ -514,6 +517,12 @@ class OnyxAppleSubtitleBitmap {
 
   double height;
 
+  /// La taille du canevas en pixels ; 0 quand le moteur ne la connaît pas, et
+  /// le canevas se confond alors avec l'image.
+  double canvasWidth;
+
+  double canvasHeight;
+
   List<Object?> _toList() {
     return <Object?>[
       png,
@@ -521,6 +530,8 @@ class OnyxAppleSubtitleBitmap {
       top,
       width,
       height,
+      canvasWidth,
+      canvasHeight,
     ];
   }
 
@@ -535,6 +546,8 @@ class OnyxAppleSubtitleBitmap {
       top: result[2]! as double,
       width: result[3]! as double,
       height: result[4]! as double,
+      canvasWidth: result[5]! as double,
+      canvasHeight: result[6]! as double,
     );
   }
 
@@ -547,7 +560,7 @@ class OnyxAppleSubtitleBitmap {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(png, other.png) && _deepEquals(left, other.left) && _deepEquals(top, other.top) && _deepEquals(width, other.width) && _deepEquals(height, other.height);
+    return _deepEquals(png, other.png) && _deepEquals(left, other.left) && _deepEquals(top, other.top) && _deepEquals(width, other.width) && _deepEquals(height, other.height) && _deepEquals(canvasWidth, other.canvasWidth) && _deepEquals(canvasHeight, other.canvasHeight);
   }
 
   @override
@@ -556,7 +569,7 @@ class OnyxAppleSubtitleBitmap {
 
   @override
   String toString() {
-    return 'OnyxAppleSubtitleBitmap(png: $png, left: $left, top: $top, width: $width, height: $height)';
+    return 'OnyxAppleSubtitleBitmap(png: $png, left: $left, top: $top, width: $width, height: $height, canvasWidth: $canvasWidth, canvasHeight: $canvasHeight)';
   }
 }
 
@@ -635,6 +648,7 @@ class OnyxApplePlaybackStats {
     this.route,
     this.audioDelivery,
     this.container,
+    this.sourceBitsPerSecond,
   });
 
   int? droppedFrames;
@@ -665,6 +679,11 @@ class OnyxApplePlaybackStats {
 
   String? container;
 
+  /// Ce que le moteur a tiré du serveur pendant la dernière seconde. Null sur
+  /// une session HLS, qu'AVPlayer télécharge lui-même, et tant que rien n'est
+  /// mesuré.
+  int? sourceBitsPerSecond;
+
   List<Object?> _toList() {
     return <Object?>[
       droppedFrames,
@@ -678,6 +697,7 @@ class OnyxApplePlaybackStats {
       route,
       audioDelivery,
       container,
+      sourceBitsPerSecond,
     ];
   }
 
@@ -698,6 +718,7 @@ class OnyxApplePlaybackStats {
       route: result[8] as String?,
       audioDelivery: result[9] as String?,
       container: result[10] as String?,
+      sourceBitsPerSecond: result[11] as int?,
     );
   }
 
@@ -710,7 +731,7 @@ class OnyxApplePlaybackStats {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(droppedFrames, other.droppedFrames) && _deepEquals(observedFps, other.observedFps) && _deepEquals(containerFps, other.containerFps) && _deepEquals(videoCodec, other.videoCodec) && _deepEquals(videoDecoder, other.videoDecoder) && _deepEquals(audioDecoder, other.audioDecoder) && _deepEquals(videoBitrate, other.videoBitrate) && _deepEquals(averageBitrateMbps, other.averageBitrateMbps) && _deepEquals(route, other.route) && _deepEquals(audioDelivery, other.audioDelivery) && _deepEquals(container, other.container);
+    return _deepEquals(droppedFrames, other.droppedFrames) && _deepEquals(observedFps, other.observedFps) && _deepEquals(containerFps, other.containerFps) && _deepEquals(videoCodec, other.videoCodec) && _deepEquals(videoDecoder, other.videoDecoder) && _deepEquals(audioDecoder, other.audioDecoder) && _deepEquals(videoBitrate, other.videoBitrate) && _deepEquals(averageBitrateMbps, other.averageBitrateMbps) && _deepEquals(route, other.route) && _deepEquals(audioDelivery, other.audioDelivery) && _deepEquals(container, other.container) && _deepEquals(sourceBitsPerSecond, other.sourceBitsPerSecond);
   }
 
   @override
@@ -719,7 +740,7 @@ class OnyxApplePlaybackStats {
 
   @override
   String toString() {
-    return 'OnyxApplePlaybackStats(droppedFrames: $droppedFrames, observedFps: $observedFps, containerFps: $containerFps, videoCodec: $videoCodec, videoDecoder: $videoDecoder, audioDecoder: $audioDecoder, videoBitrate: $videoBitrate, averageBitrateMbps: $averageBitrateMbps, route: $route, audioDelivery: $audioDelivery, container: $container)';
+    return 'OnyxApplePlaybackStats(droppedFrames: $droppedFrames, observedFps: $observedFps, containerFps: $containerFps, videoCodec: $videoCodec, videoDecoder: $videoDecoder, audioDecoder: $audioDecoder, videoBitrate: $videoBitrate, averageBitrateMbps: $averageBitrateMbps, route: $route, audioDelivery: $audioDelivery, container: $container, sourceBitsPerSecond: $sourceBitsPerSecond)';
   }
 }
 
@@ -1058,14 +1079,59 @@ class OnyxApplePlayerApi {
   ///
   /// Rend la main tout de suite : l'ouverture et ses pannes arrivent par le
   /// flux d'état, comme sur Android.
-  Future<void> open(int playerId, String url, int startPositionMs, bool play) async {
+  ///
+  /// [audioStreamIndex] est la piste à charger d'emblée, par son index de flux
+  /// dans le conteneur ; null laisse les langues préférées choisir. Sans effet
+  /// sur une session HLS.
+  Future<void> open(int playerId, String url, int startPositionMs, bool play, int? audioStreamIndex) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.open$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, url, startPositionMs, play]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, url, startPositionMs, play, audioStreamIndex]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Garde en mémoire le début et l'index de [url], que la prochaine ouverture
+  /// de cette même URL reprendra. Aucun lecteur ni décodeur n'est pris. Une
+  /// seule URL à la fois : la suivante remplace la précédente.
+  Future<void> preload(String url, int headBytes) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.preload$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[url, headBytes]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Rend ce que [preload] a gardé pour [url]. Sans effet si une autre URL a
+  /// pris sa place.
+  Future<void> cancelPreload(String url) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_apple.OnyxApplePlayerApi.cancelPreload$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[url]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     _extractReplyValueOrThrow(

@@ -53,6 +53,17 @@ final class AetherPlayer {
   private var statusScheduled = false
   private var subtitlesScheduled = false
   private var activeCues = ActiveCues()
+  /// Le numéro du cadre de sous-titres voulu à l'écran. Une image encodée
+  /// après coup ne part que si c'est encore le sien : sinon une réplique finie
+  /// reviendrait par-dessus la suivante, ou par-dessus le film d'après.
+  private var subtitleRevision = 0
+
+  /// Les pistes déjà traduites pour Dart, refaites quand le moteur les change.
+  /// Un instantané part quatre fois par seconde, et un remux en porte des
+  /// dizaines qui ne bougent pas de tout le film.
+  private var mappedTracks: (audio: [OnyxAppleTrack], subtitles: [OnyxAppleTrack])?
+
+  private var sourceRate = SourceRate()
 
   /// Le WebVTT du serveur, écrit dans un fichier parce qu'AetherEngine ne prend
   /// des sous-titres externes que par URL.
@@ -82,7 +93,7 @@ final class AetherPlayer {
 
   // MARK: - Commandes
 
-  func open(_ url: String, startMs: Int64, play: Bool) throws {
+  func open(_ url: String, startMs: Int64, play: Bool, audioStreamIndex: Int64?) throws {
     guard let source = Self.sourceURL(url) else {
       throw PigeonError(code: "bad_url", message: "URL de lecture illisible", details: nil)
     }
@@ -94,6 +105,7 @@ final class AetherPlayer {
     // fichier de l'ancienne ne sert plus à rien.
     forgetExternalSubtitle()
     clearSubtitleFrame()
+    sourceRate.reset()
     nowPlaying.reapply()
 
     wantsPlay = play
@@ -131,6 +143,25 @@ final class AetherPlayer {
     // tête ; l'index d'un film de trois heures dépasse souvent, et c'est un
     // aller-retour de plus avant la première image. 512 Ko le couvrent.
     options.sourceTailPrefetchBytes = isRawFile ? 512 * 1024 : nil
+    // Tous les lecteurs du fichier (image, sous-titres, réouverture après un
+    // saut) puisent dans les mêmes octets. Le lecteur de sous-titres, qui
+    // prend une minute d'avance, téléchargeait sinon le film une seconde fois
+    // à côté de la connexion tenue : le banc du moteur passe de 27 à 9 s de
+    // remise en tampon à 18 Mb/s (AetherEngine 7.87, `measurements.md`).
+    options.sharesSourceBytes = isRawFile
+    // Un départ et un saut hors du tampon attendent des segments entiers : 2 s
+    // au lieu de 4 en divisent l'attente par deux quand la ligne est juste.
+    // Pas 1 s, le minimum : pendant l'attente du départ, AVPlayer peut ne
+    // demander que le premier segment, et `vodStartsPromptly` veut 1,5 s en
+    // réserve. Un premier segment d'une seconde lui ôterait son départ rapide.
+    options.vodSegmentDuration = isRawFile ? 2 : nil
+    // Les polices jointes d'un MKV d'anime pèsent des dizaines de Mo, et sur
+    // une connexion tenue le moteur les lit avant la première image. L'app
+    // peint les sous-titres texte avec sa propre police : elles ne servent pas.
+    options.skipsContainerAttachments = isRawFile
+    // Les vignettes de la barre viennent du serveur : celles que le moteur
+    // prépare quand la ligne est libre ne sont jamais demandées.
+    options.generatesBackgroundScrubPreviews = false
     // Une session HLS du serveur va droit à AVPlayer. Sans ceci, le moteur
     // tente d'abord de la démultiplexer comme un fichier, échoue (FFmpeg ne
     // lit pas une playlist ici), relit la playlist et télécharge la tête du
@@ -142,10 +173,15 @@ final class AetherPlayer {
     options.nativeRemoteHLS = !isRawFile
     let loadOptions = options
     let start: Double? = startMs > 0 ? Double(startMs) / 1000 : nil
+    // La piste exacte plutôt que sa langue : entre deux pistes françaises, la
+    // langue peut prendre l'autre, et la corriger après coup reconstruit la
+    // session (ADR-0093). Le moteur revalide l'index contre le fichier.
+    let audioStream = isRawFile ? audioStreamIndex.map { Int32(clamping: $0) } : nil
     loadTask = Task { [weak self] in
       guard let self else { return }
       do {
-        try await self.engine.load(url: source, startPosition: start, options: loadOptions)
+        try await self.engine.load(
+          url: source, startPosition: start, options: loadOptions, audioSourceStreamIndex: audioStream)
         guard !Task.isCancelled else { return }
         self.loadTask = nil
         if self.wantsPlay != play {
@@ -289,6 +325,7 @@ final class AetherPlayer {
     forgetExternalSubtitle()
     engine.stop(resetDisplayCriteria: false, finalTeardown: false)
     clearSubtitleFrame()
+    sourceRate.reset()
     scheduleStatus()
   }
 
@@ -343,7 +380,18 @@ final class AetherPlayer {
 
   // MARK: - État
 
+  private func currentTracks() -> (audio: [OnyxAppleTrack], subtitles: [OnyxAppleTrack]) {
+    if let mappedTracks { return mappedTracks }
+    let tracks = (
+      audio: engine.audioTracks.map(StatusMapping.track),
+      subtitles: engine.subtitleTracks.map(StatusMapping.track)
+    )
+    mappedTracks = tracks
+    return tracks
+  }
+
   func snapshot() -> OnyxApplePlayerStatus {
+    let tracks = currentTracks()
     let phase = StatusMapping.phase(of: engine)
     let width = Int64(engine.sourceVideoWidth)
     let height = Int64(engine.sourceVideoHeight)
@@ -368,8 +416,8 @@ final class AetherPlayer {
       bufferedPositionMs: StatusMapping.milliseconds(engine.clock.bufferedPosition),
       videoSize: width > 0 && height > 0 ? OnyxAppleVideoSize(width: width, height: height) : nil,
       pixelAspectRatio: pixelAspect.isFinite && pixelAspect > 0 && pixelAspect != 1 ? pixelAspect : nil,
-      audioTracks: engine.audioTracks.map(StatusMapping.track),
-      subtitleTracks: engine.subtitleTracks.map(StatusMapping.track),
+      audioTracks: tracks.audio,
+      subtitleTracks: tracks.subtitles,
       selectedAudioTrackId: engine.activeAudioTrackIndex.map { String($0) },
       selectedSubtitleTrackId: engine.activeSubtitleTrackIndex.map { String($0) },
       videoFormat: StatusMapping.videoFormat(engine.videoFormat),
@@ -392,7 +440,10 @@ final class AetherPlayer {
       averageBitrateMbps: telemetry?.averageBitrateMbps,
       route: engine.videoRoute.rawValue,
       audioDelivery: engine.audioDelivery.rawValue,
-      container: engine.sourceContainerFormat)
+      container: engine.sourceContainerFormat,
+      // Le moteur ne voit pas passer une session HLS : AVPlayer la tire seul.
+      sourceBitsPerSecond: engine.videoRoute == .remoteBypass
+        ? nil : sourceRate.value(at: ProcessInfo.processInfo.systemUptime))
   }
 
   // MARK: - Observation
@@ -437,6 +488,27 @@ final class AetherPlayer {
     Publishers.Merge(Self.signal(engine.$subtitleCues), Self.signal(engine.clock.$sourceTime))
       .sink { [weak self] _ in
         MainActor.assumeIsolated { self?.scheduleSubtitles() }
+      }
+      .store(in: &subscriptions)
+
+    // Émis avant l'écriture, comme les autres : la liste est relue au prochain
+    // instantané, quand la nouvelle est en place.
+    Publishers.Merge(Self.signal(engine.$audioTracks), Self.signal(engine.$subtitleTracks))
+      .sink { [weak self] _ in
+        MainActor.assumeIsolated { self?.mappedTracks = nil }
+      }
+      .store(in: &subscriptions)
+
+    engine.diagnostics.$liveTelemetry
+      .sink { [weak self] telemetry in
+        MainActor.assumeIsolated {
+          guard let telemetry else {
+            self?.sourceRate.reset()
+            return
+          }
+          self?.sourceRate.note(
+            bytes: telemetry.demuxerBytesFetched, at: ProcessInfo.processInfo.systemUptime)
+        }
       }
       .store(in: &subscriptions)
 
@@ -493,13 +565,25 @@ final class AetherPlayer {
 
   private func emitSubtitles() {
     guard let active = activeCues.update(engine.subtitleCues, at: engine.clock.sourceTime) else { return }
-    let canvas = CGSize(width: Int(engine.sourceVideoWidth), height: Int(engine.sourceVideoHeight))
-    onSubtitles(SubtitleFrames.frame(playerId: id, cues: active, canvas: canvas))
+    subtitleRevision += 1
+    let images = SubtitleFrames.images(in: active)
+    // Le texte, et surtout l'effacement, partent tout de suite.
+    guard !images.isEmpty else {
+      onSubtitles(SubtitleFrames.frame(playerId: id, cues: active))
+      return
+    }
+    let revision = subtitleRevision
+    Task { [weak self] in
+      let pngs = await SubtitleFrames.encode(images)
+      guard let self, !self.released, self.subtitleRevision == revision else { return }
+      self.onSubtitles(SubtitleFrames.frame(playerId: self.id, cues: active, pngs: pngs))
+    }
   }
 
   /// Efface ce qui est à l'écran, une fois. Une réplique restée affichée par-
   /// dessus le film suivant est le genre de reste qu'on remarque tout de suite.
   private func clearSubtitleFrame() {
+    subtitleRevision += 1
     guard !activeCues.ids.isEmpty else { return }
     activeCues.reset()
     onSubtitles(OnyxAppleSubtitleFrame(playerId: id, lines: [], bitmaps: []))
