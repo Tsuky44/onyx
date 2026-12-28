@@ -8,6 +8,7 @@
   `server/handlers/next_up.go`, `server/handlers/show_track_preferences.go`,
   `app/lib/screens/player/playback/audio_language_gap.dart`,
   `app/lib/screens/player/hooks/use_episode_navigation.dart`,
+  `app/lib/screens/player/hooks/language_gap_question.dart`,
   `app/lib/screens/player/hooks/player_controller_language.dart`,
   `app/lib/screens/player/widgets/language_gap_overlay.dart`,
   `app/lib/screens/player/playback/series_track_memory.dart`.
@@ -42,10 +43,15 @@ sont épinglées par le même jeu de cas, de chaque côté.
 
 ### 2. Le lecteur demande avant d'enchaîner dans une autre langue
 
-`GET /api/episodes/:id/next` joint les langues audio de l'épisode suivant. Au moment d'enchaîner
-— compte à rebours du générique, fin du fichier, bouton « épisode suivant » — si cet épisode n'a
-ni la langue qu'on entend ni celle qu'on a héritée, une carte de fin pose la question :
+`GET /api/episodes/:id/next` joint les langues audio de l'épisode suivant. Si cet épisode n'a ni
+la langue qu'on entend ni celle qu'on a héritée, une carte de fin pose la question :
 « L'épisode suivant n'est pas disponible en français. » avec deux réponses.
+
+Elle se pose dès le générique, **à la place** de la page de l'épisode suivant (ADR-0130), et
+aussi à la fin du fichier ou sur le bouton « épisode suivant » quand le générique n'est pas connu.
+*Révisé le 2026-12-28 :* elle n'arrivait qu'au bout du compte à rebours de cette page, qui
+annonçait donc un épisode que la question retenait ensuite. Après « attendre » ou une carte
+fermée, la page ne vient pas non plus.
 
 - **Continuer en japonais** : on enchaîne. La langue héritée reste le français, donc un épisode
   ultérieur qui l'a la retrouve sans question ; tant qu'on entend du japonais, les épisodes en

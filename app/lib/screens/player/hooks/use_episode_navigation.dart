@@ -7,8 +7,10 @@ import '../../../models/models.dart';
 import '../../../services/api_client.dart';
 import '../../../services/playback_preferences_storage.dart';
 import '../../../l10n/tr.dart';
+import 'language_gap_question.dart';
 
-class EpisodeNavigationController extends ChangeNotifier {
+class EpisodeNavigationController extends ChangeNotifier
+    with LanguageGapQuestion {
   final ApiClient _apiClient;
   final int _episodeId;
   final VoidCallback? onAutoPlay;
@@ -17,41 +19,16 @@ class EpisodeNavigationController extends ChangeNotifier {
   /// run out untouched.
   final VoidCallback? onAutoSkipIntro;
 
+  /// Ce qui manque à un épisode dont on donne les langues audio, face à celle
+  /// qu'on entend maintenant. Le lecteur seul le sait.
+  final AudioLanguageGap? Function(List<String> langs)? languageGapWith;
+
   EpisodeTimestamps? timestamps;
   HomeMediaItem? nextEpisode;
 
   /// Les langues audio de [nextEpisode], vide quand le serveur ne les connaît
   /// pas. Voir [AudioLanguageGap].
   List<String> nextEpisodeAudioLangs = const [];
-
-  /// La question en cours : l'épisode suivant n'existe pas dans la langue
-  /// qu'on suit. Elle tient l'écran comme les deux autres cartes de fin.
-  AudioLanguageGap? _languageGap;
-  AudioLanguageGap? get languageGap => _languageGap;
-  bool get showLanguageGapCard => _languageGap != null;
-
-  /// « Non » a été répondu, ou la carte fermée : plus rien n'enchaîne de
-  /// lui-même sur cet épisode. Redemander la suite à la main repose la
-  /// question — on a le droit de changer d'avis.
-  bool _languageGapDeclined = false;
-  bool get languageGapDeclined => _languageGapDeclined;
-
-  /// La même question, posée au lancement : c'est l'épisode qu'on vient
-  /// d'ouvrir qui n'existe pas dans la langue qu'on suit.
-  AudioLanguageGap? _launchLanguageGap;
-  AudioLanguageGap? get launchLanguageGap => _launchLanguageGap;
-  bool get showLaunchLanguageCard => _launchLanguageGap != null;
-
-  void askLaunchLanguage(AudioLanguageGap gap) {
-    _launchLanguageGap = gap;
-    notifyListeners();
-  }
-
-  void closeLaunchLanguageCard() {
-    if (_launchLanguageGap == null) return;
-    _launchLanguageGap = null;
-    notifyListeners();
-  }
 
   /// Set when the season that follows is missing from the server.
   ///
@@ -211,6 +188,7 @@ class EpisodeNavigationController extends ChangeNotifier {
     PlaybackSession? session,
     this.onAutoPlay,
     this.onAutoSkipIntro,
+    this.languageGapWith,
   })  : _apiClient = apiClient,
         _episodeId = episodeId {
     if (initialTimestamps != null) {
@@ -468,18 +446,33 @@ class EpisodeNavigationController extends ChangeNotifier {
       if (inOutro && upcomingEpisode != null && !_upcomingDismissed) {
         _upcomingForced = true;
       }
-      if (inOutro &&
-          nextEpisode != null &&
-          !showEndCard &&
-          !_languageGapDeclined &&
-          !_nextEpisodeDeferred) {
-        _startOutroAutoPlay();
+      if (showNextEpisodePage) {
+        _offerNextEpisode();
       } else {
         _cancelOutroAutoPlay();
       }
       notifyListeners();
+    } else if (showNextEpisodePage) {
+      // Repris en plein générique, l'épisode suivant ou les pistes peuvent
+      // n'arriver qu'après : la question passe encore devant la page.
+      _askLanguageFirst();
     }
   }
+
+  /// Propose l'épisode suivant : sa page et son compte à rebours, ou d'abord la
+  /// question de la langue s'il n'a pas celle qu'on suit. La page promettait
+  /// sinon un épisode que la question retenait à la fin du compte (ADR-0057).
+  void _offerNextEpisode() {
+    if (!_askLanguageFirst()) _startOutroAutoPlay();
+  }
+
+  bool _askLanguageFirst() => holdForLanguageGap(
+        languageGapWith?.call(nextEpisodeAudioLangs),
+        automatic: true,
+      );
+
+  @override
+  void onLanguageQuestionRaised() => _cancelOutroAutoPlay();
 
   /// Le passage sauté est-il derrière la lecture ? Une position dehors ne le
   /// dit pas : un saut annonce sa cible avant d'y être, et les positions
@@ -506,31 +499,6 @@ class EpisodeNavigationController extends ChangeNotifier {
   void forgetSkip() {
     _skippedSegment = null;
     _leftSkippedAt = null;
-  }
-
-  /// Retient le passage à l'épisode suivant quand il lui manque la langue
-  /// qu'on suit, et lève la carte qui pose la question. Rend vrai tant que
-  /// l'enchaînement ne doit pas se faire.
-  ///
-  /// [automatic] pour un enchaînement que personne n'a demandé — compte à
-  /// rebours, fin du fichier : après un « non », il ne repose pas la question.
-  bool holdForLanguageGap(AudioLanguageGap? gap, {required bool automatic}) {
-    if (gap == null) return false;
-    if (_languageGap != null) return true;
-    if (_languageGapDeclined && automatic) return true;
-    _languageGap = gap;
-    _cancelOutroAutoPlay();
-    notifyListeners();
-    return true;
-  }
-
-  /// Range la carte sans enchaîner. Ce que ce refus vaut pour la suite de la
-  /// série — attendre sa langue — est l'affaire de l'écran, pas la sienne.
-  void declineLanguageGap() {
-    if (_languageGap == null) return;
-    _languageGap = null;
-    _languageGapDeclined = true;
-    notifyListeners();
   }
 
   /// Arms the countdown that skips the intro — or the recap — by itself. Does
@@ -652,10 +620,12 @@ class EpisodeNavigationController extends ChangeNotifier {
 
   /// Whether the next-episode page should be on screen: in the credits, with
   /// an episode to go to, no end card over it, and not put away (ADR-0130).
+  /// Ni après « attendre » : la réponse vaut pour la page aussi (ADR-0057).
   bool get showNextEpisodePage =>
       showNextEpisodeOutro &&
       nextEpisode != null &&
       !showEndCard &&
+      !languageGapDeclined &&
       !_nextEpisodeDeferred;
 
   /// « Plus tard » : la page se range pour de bon. Pas [cancelAutoPlay], qui
@@ -709,12 +679,7 @@ class EpisodeNavigationController extends ChangeNotifier {
     _nextSeasonDismissed = true;
     // Putting the card away mid-outro hands the outro back to the next-episode
     // pill, countdown included — the behaviour of any other episode.
-    if (showNextEpisodeOutro &&
-        nextEpisode != null &&
-        !showEndCard &&
-        !_nextEpisodeDeferred) {
-      _startOutroAutoPlay();
-    }
+    if (showNextEpisodePage) _offerNextEpisode();
     notifyListeners();
   }
 

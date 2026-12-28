@@ -171,7 +171,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Le menu ouvert par un bouton rond d'un téléviseur : son bouton reste
   /// allumé tant qu'il l'est.
   OnyxMenuSection? _openMenu;
-  bool _nextEpisodePageWasVisible = false;
+  bool _nextStepWasVisible = false;
   late final PlaybackHandoffWatch _handoff;
   late final PlayerWatchParty _party;
   late final PlayerInviteWatch _invite;
@@ -676,9 +676,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     Positioned.fill(
                       child: PlayerTapZones(
-                        // Only where two fingers can reach the picture: a
-                        // television is driven by a remote and a desktop by a
-                        // mouse, and neither can produce this gesture.
+                        // Only where two fingers can reach the picture. The
+                        // touchpad of a laptop pinches too, but the zones
+                        // listen for that one on their own.
                         pinch: _handheld ? _pinch : null,
                         onPinchZoom: _applyPinchZoom,
                         doubleTapTogglesFullscreen: _doubleTapTogglesFullscreen,

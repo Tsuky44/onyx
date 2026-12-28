@@ -149,15 +149,17 @@ extension _PlayerOverlays on _PlayerScreenState {
   /// de fin ou l'épisode suivant. Le chrome ne s'y pose pas.
   bool get _pageOverImage => _endCardVisible || _nextEpisodePageVisible;
 
-  /// La page de l'épisode suivant vient d'arriver : un menu ou un volet resté
-  /// ouvert lui disputerait la télécommande.
+  /// La page de l'épisode suivant, ou la question de la langue qui passe
+  /// devant elle, vient d'arriver : un menu ou un volet resté ouvert lui
+  /// disputerait la télécommande.
   void _handleEpisodeNavChanged() {
-    final visible = _nextEpisodePageVisible;
-    if (visible && !_nextEpisodePageWasVisible) {
+    final visible = _nextEpisodePageVisible ||
+        (_episodeNav?.showLanguageGapCard ?? false);
+    if (visible && !_nextStepWasVisible) {
       _popups.dismissTop();
       _tabs.close();
     }
-    _nextEpisodePageWasVisible = visible;
+    _nextStepWasVisible = visible;
     _introFade.follow(_episodeNav);
     _safeSetState(() {});
   }
@@ -352,8 +354,8 @@ extension _PlayerOverlays on _PlayerScreenState {
             child: PlayerBackButton(onTap: _leavePlayer),
           ),
         ),
-      // Une seule page à la fois : la question de la langue se pose au moment
-      // d'enchaîner, donc à la place de celle qui l'a lancée.
+      // Une seule page à la fois : la question de la langue se pose avant la
+      // page de l'épisode suivant, ou à la place de la carte qui l'a lancée.
       if (nav != null && nav.showLaunchLanguageCard)
         page(LanguageGapOverlay(
           gap: nav.launchLanguageGap!,

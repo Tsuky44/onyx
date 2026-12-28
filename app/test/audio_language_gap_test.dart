@@ -132,6 +132,105 @@ void main() {
     });
   });
 
+  group('au générique, la question passe avant la page de l\'épisode suivant',
+      () {
+    late int played;
+    late String? heard;
+
+    EpisodeNavigationController controller() {
+      played = 0;
+      heard = 'fr';
+      final nav = EpisodeNavigationController(
+        apiClient: ApiClient(),
+        episodeId: 1,
+        initialTimestamps: EpisodeTimestamps(
+          introStart: 0,
+          introEnd: 0,
+          outroStart: 2900,
+          outroEnd: 3000,
+        ),
+        onAutoPlay: () => played++,
+        languageGapWith: (langs) => AudioLanguageGap.between(
+            heard: heard, wanted: null, next: langs),
+      );
+      addTearDown(nav.dispose);
+      return nav;
+    }
+
+    HomeMediaItem next() => HomeMediaItem.fromJson({
+          'id': 2,
+          'type': 'episode',
+          'title': 'Épisode 2',
+        });
+
+    void credits(EpisodeNavigationController nav, [int second = 2910]) =>
+        nav.checkPosition(second, mediaDurationSeconds: 3000);
+
+    testWidgets('sans la langue suivie, la page ne se montre à aucun moment',
+        (tester) async {
+      final nav = controller()
+        ..nextEpisode = next()
+        ..nextEpisodeAudioLangs = const ['ja'];
+      var pageSeen = false;
+      nav.addListener(() => pageSeen |= nav.showNextEpisodePage);
+
+      credits(nav);
+      expect(nav.showLanguageGapCard, isTrue);
+      expect(nav.outroAutoPlayActive, isFalse);
+
+      credits(nav, 2920);
+      await tester.pump(const Duration(seconds: 10));
+      expect(pageSeen, isFalse);
+      expect(played, 0);
+    });
+
+    testWidgets('« attendre » ne ramène pas la page derrière la question',
+        (tester) async {
+      final nav = controller()
+        ..nextEpisode = next()
+        ..nextEpisodeAudioLangs = const ['ja'];
+      credits(nav);
+      nav.declineLanguageGap();
+
+      credits(nav, 2920);
+      await tester.pump(const Duration(seconds: 10));
+      expect(nav.showLanguageGapCard, isFalse);
+      expect(nav.showNextEpisodePage, isFalse);
+      expect(played, 0);
+    });
+
+    testWidgets('avec la langue suivie, la page vient comme avant',
+        (tester) async {
+      final nav = controller()
+        ..nextEpisode = next()
+        ..nextEpisodeAudioLangs = const ['ja', 'fr'];
+      credits(nav);
+      expect(nav.showLanguageGapCard, isFalse);
+      expect(nav.showNextEpisodePage, isTrue);
+      expect(nav.outroAutoPlayActive, isTrue);
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pump(EpisodeNavigationController.nextEpisodeZeroBeat);
+      expect(played, 1);
+    });
+
+    testWidgets('repris au générique, la langue connue après coup suffit',
+        (tester) async {
+      final nav = controller()
+        ..nextEpisode = next()
+        ..nextEpisodeAudioLangs = const ['ja'];
+      heard = null;
+      credits(nav);
+      expect(nav.showLanguageGapCard, isFalse);
+
+      heard = 'fr';
+      credits(nav, 2911);
+      expect(nav.showLanguageGapCard, isTrue);
+      expect(nav.outroAutoPlayActive, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+      expect(played, 0);
+    });
+  });
+
   group('la langue attendue', () {
     Media episode(int id) => Media.fromJson({
           'id': id,

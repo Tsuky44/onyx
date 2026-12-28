@@ -137,6 +137,7 @@ extension _PlayerStartup on _PlayerScreenState {
         session: _playerController.session,
         onAutoPlay: _autoAdvanceToNextEpisode,
         onAutoSkipIntro: _autoSkipIntro,
+        languageGapWith: _playerController.audioLanguageGapWith,
       );
       _episodeNav!.addListener(_episodeNavListener!);
       unawaited(_episodeNav!.load());

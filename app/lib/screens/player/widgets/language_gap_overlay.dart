@@ -9,8 +9,8 @@ import '../playback/audio_language_gap.dart';
 import 'end_card_chrome.dart';
 
 /// Page levée quand un épisode n'existe pas dans la langue qu'on suit — la VF
-/// d'un anime sorti d'abord en VOSTFR (ADR-0057) : au moment d'enchaîner sur
-/// l'épisode suivant, ou au lancement de celui qu'on ouvre ([atLaunch]).
+/// d'un anime sorti d'abord en VOSTFR (ADR-0057) : au générique, avant la page
+/// de l'épisode suivant, ou au lancement de celui qu'on ouvre ([atLaunch]).
 ///
 /// Comme les autres pages de fin, elle n'agit jamais seule : continuer dans une
 /// autre langue ou attendre la sienne est toujours un choix, jamais un compte à
