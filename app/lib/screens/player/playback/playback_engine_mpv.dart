@@ -2,8 +2,11 @@ import 'package:flutter/painting.dart' show BoxFit;
 
 import '../../../utils/app_platform.dart';
 import 'aether_playback_session.dart';
+import 'engine_standby.dart';
 import 'exo_playback_session.dart';
+import 'exo_standby.dart';
 import 'mpv_playback_session.dart';
+import 'mpv_standby.dart';
 import 'playback_session.dart';
 import 'tizen_playback_session.dart';
 import 'webos_playback_session.dart';
@@ -23,6 +26,17 @@ PlaybackSession createPlaybackSession() {
   if (AppPlatform.isWebOS) return createWebOSPlaybackSession();
   if (AppPlatform.isTizen) return createTizenPlaybackSession();
   return MpvPlaybackSession();
+}
+
+/// Ce que le moteur d'ici peut avancer du média suivant, ou null.
+///
+/// Rien sur un téléviseur LG ou Samsung, dont l'unique décodeur est pris par
+/// le film en cours, ni sur un appareil Apple, où un second AetherEngine n'a
+/// pas été essayé : le ticket et les pistes y sont quand même prêts d'avance.
+EngineStandby? createEngineStandby() {
+  if (AppPlatform.isAndroid) return ExoStandby();
+  if (AppPlatform.isApple || AppPlatform.isWeb) return null;
+  return MpvStandby();
 }
 
 /// Si le moteur d'ici ouvre le fichier lui-même (Direct Play).

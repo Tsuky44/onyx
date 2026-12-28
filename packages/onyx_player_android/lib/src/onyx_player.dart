@@ -53,6 +53,15 @@ class OnyxPlayer {
   /// besoin (voir `warmUp` dans `pigeons/messages.dart`).
   static Future<void> warmUp(String url) => OnyxPlayerApi().warmUp(url);
 
+  /// Garde en mémoire le début et l'index de [url] (voir `preload` dans
+  /// `pigeons/messages.dart`).
+  static Future<void> preload(String url, {required int headBytes}) =>
+      OnyxPlayerApi().preload(url, headBytes);
+
+  /// Rend la mémoire d'un [preload] qui ne servira pas.
+  static Future<void> cancelPreload(String url) =>
+      OnyxPlayerApi().cancelPreload(url);
+
   /// Crée le lecteur natif. Rien n'est chargé tant qu'[open] n'est pas appelé.
   static Future<OnyxPlayer> create() async {
     final api = OnyxPlayerApi();

@@ -93,11 +93,12 @@ extension PlayerControllerTracks on PlayerController {
   /// instantanée, elle décrit exactement le fichier qu'on est en train de lire,
   /// et surtout elle existe hors ligne — où l'appel réseau ne ferait
   /// qu'attendre son délai avant de laisser les menus vides.
-  Future<MediaTracks?> _loadTracks(ApiClient apiClient, int mediaId) async {
+  Future<MediaTracks?> _loadTracks(ApiClient apiClient, int mediaId,
+      {bool? local}) async {
     // Une vidéo de l'appareil n'a pas de fiche de pistes : le moteur garde
     // celles que le conteneur marque par défaut (ADR-0104).
     if (isDeviceVideoId(mediaId)) return null;
-    if (_localFilePath != null) {
+    if (local ?? _localFilePath != null) {
       final offline = localPlaybackTracks(mediaId);
       if (offline != null) return MediaTracks.fromJson(offline);
     }
@@ -760,6 +761,9 @@ extension PlayerControllerTracks on PlayerController {
     bool hasAudio() =>
         session.audioTracks.any((e) => e.id != 'auto' && e.id != 'no');
 
+    // Un moteur ouvert d'avance a déjà listé ses pistes : il ne les
+    // annoncera plus.
+    if (_sessionPreopened && hasAudio()) return apply();
     _reapplySubscription = session.trackChanges.listen((_) {
       if (hasAudio()) apply();
     });

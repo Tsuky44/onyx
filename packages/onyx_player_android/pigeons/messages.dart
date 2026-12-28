@@ -365,6 +365,15 @@ abstract class OnyxPlayerApi {
   /// rien, n'échoue jamais : sans elle, ExoPlayer ouvre la sienne.
   void warmUp(String url);
 
+  /// Garde en mémoire les [headBytes] premiers octets de [url] et son index,
+  /// pour que le lecteur qui l'ouvrira ensuite parte sans attendre le réseau.
+  /// Aucun décodeur n'est pris. Une seule adresse à la fois : la suivante
+  /// remplace la précédente. N'échoue jamais.
+  void preload(String url, int headBytes);
+
+  /// Rend la mémoire de [preload] si [url] n'a finalement pas été ouverte.
+  void cancelPreload(String url);
+
   /// L'état à cet instant. Les changements arrivent par le flux d'événements ;
   /// ceci sert à s'amorcer sans attendre le premier.
   OnyxPlayerStatus status(int playerId);

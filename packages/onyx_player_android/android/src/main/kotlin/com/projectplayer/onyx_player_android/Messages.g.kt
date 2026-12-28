@@ -920,6 +920,15 @@ interface OnyxPlayerApi {
    */
   fun warmUp(url: String)
   /**
+   * Garde en mémoire les [headBytes] premiers octets de [url] et son index,
+   * pour que le lecteur qui l'ouvrira ensuite parte sans attendre le réseau.
+   * Aucun décodeur n'est pris. Une seule adresse à la fois : la suivante
+   * remplace la précédente. N'échoue jamais.
+   */
+  fun preload(url: String, headBytes: Long)
+  /** Rend la mémoire de [preload] si [url] n'a finalement pas été ouverte. */
+  fun cancelPreload(url: String)
+  /**
    * L'état à cet instant. Les changements arrivent par le flux d'événements ;
    * ceci sert à s'amorcer sans attendre le premier.
    */
@@ -1278,6 +1287,43 @@ interface OnyxPlayerApi {
             val urlArg = args[0] as String
             val wrapped: List<Any?> = try {
               api.warmUp(urlArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.onyx_player_android.OnyxPlayerApi.preload$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urlArg = args[0] as String
+            val headBytesArg = args[1] as Long
+            val wrapped: List<Any?> = try {
+              api.preload(urlArg, headBytesArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.onyx_player_android.OnyxPlayerApi.cancelPreload$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urlArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              api.cancelPreload(urlArg)
               listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)

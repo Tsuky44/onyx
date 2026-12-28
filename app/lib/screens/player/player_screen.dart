@@ -43,6 +43,7 @@ import 'hooks/use_episodes_panel.dart';
 import 'hooks/use_gesture_hints.dart';
 import 'hooks/use_key_seek.dart';
 import 'hooks/use_landscape_side.dart';
+import 'hooks/prepared_playback.dart';
 import 'hooks/use_playback_handoff.dart';
 import 'hooks/use_player_controller.dart';
 import 'hooks/use_player_exit.dart';
@@ -135,6 +136,7 @@ class PlayerScreen extends StatefulWidget {
   final int? seasonNumber;
   final int? resumeAtSeconds;
   final bool startPaused;
+  final PreparedPlayback? prepared;
   final Map<String, DateTime> relayAttempts;
 
   const PlayerScreen({
@@ -146,6 +148,7 @@ class PlayerScreen extends StatefulWidget {
     this.seasonNumber,
     this.resumeAtSeconds,
     this.startPaused = false,
+    this.prepared,
     this.relayAttempts = const {},
   });
 
@@ -158,6 +161,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final PlayerMediaInfo _info = PlayerMediaInfo(widget.media as Object,
       seasonNumber: widget.seasonNumber);
   EpisodeNavigationController? _episodeNav;
+  final NextPlaybackStandby _standby = NextPlaybackStandby();
   late final EpisodesPanelController _episodesPanel;
 
   /// Les onglets du lecteur et leurs mesures en direct (ADR-0130).
@@ -419,7 +423,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     SleepTimer.instance.retain();
     StillWatching.instance.retain();
     SleepTimer.instance.addListener(_applySleepTimer);
-    _playerController = PlayerController(wantsPlay: !widget.startPaused);
+    _playerController = PlayerController(
+        wantsPlay: !widget.startPaused, prepared: widget.prepared);
     _introFade = IntroSkipFade(
       setGain: (gain) => _playerController.session.setGain(gain),
       position: () => _playerController.position,
@@ -558,13 +563,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
     }
     _landscapeLock?.dispose();
-    if (!_isEpisodeTransition && _ownsDeviceOrientation) {
-      SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
-      ]);
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    }
+    _restoreSystemScreen();
+    _standby.dispose();
     // Not between two episodes: the next screen is already built and holding
     // the same override, and dropping it here would flash the panel back to
     // the system brightness in the middle of a series.

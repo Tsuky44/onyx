@@ -1,5 +1,7 @@
 // Les panneaux d'état du lecteur : ce qui remplace l'image quand elle ne
 // vient pas, ou quand la lecture est ailleurs. Sortis de player_screen.dart.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -56,7 +58,11 @@ class PlayerLoadingSpinner extends StatefulWidget {
     this.visible = true,
     this.isTv = false,
     this.centreAt = 0.5,
+    this.quietFor = Duration.zero,
   });
+
+  /// Le temps laissé à la première image avant de dire qu'on attend.
+  final Duration quietFor;
 
   /// Le lecteur attend son image. Faux, l'anneau s'efface en fondu puis se
   /// démonte : sans attente, aucune animation ne tourne.
@@ -76,6 +82,27 @@ class _PlayerLoadingSpinnerState extends State<PlayerLoadingSpinner> {
   /// de sortie.
   late bool _mounted = widget.visible;
 
+  Timer? _quiet;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.quietFor == Duration.zero) return;
+    _quiet = Timer(widget.quietFor, () {
+      setState(() {
+        _quiet = null;
+        // Venue entre-temps, l'image n'a pas d'anneau à effacer.
+        _mounted = widget.visible;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _quiet?.cancel();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(covariant PlayerLoadingSpinner oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -89,7 +116,7 @@ class _PlayerLoadingSpinnerState extends State<PlayerLoadingSpinner> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_mounted) return const SizedBox.shrink();
+    if (!_mounted || _quiet != null) return const SizedBox.shrink();
     const size = OnyxLoadingRing.defaultSize;
     return PlayerTvScale.layer(
       isTv: widget.isTv,

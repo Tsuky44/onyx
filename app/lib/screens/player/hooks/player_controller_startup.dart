@@ -31,8 +31,10 @@ extension PlayerControllerStartup on PlayerController {
     _localFilePath = apiClient.isGuest
         ? null
         : localPlaybackPath(media.id);
+    final prepared = _preparedFor(media.id, apiClient);
+    if (prepared == null) _sessionPreopened = false;
     final Future<PlaybackAccess>? accessFuture = _localFilePath == null
-        ? apiClient.openPlaybackAccess(media.id)
+        ? _accessFrom(prepared, apiClient, media.id)
         : null;
     // L'échec est relu à l'`await` plus bas ; sans ceci, une sortie anticipée
     // (moteur qui échoue, écran fermé) le laisserait remonter sans preneur.
@@ -53,7 +55,7 @@ extension PlayerControllerStartup on PlayerController {
     // La liste des pistes part avec le ticket au lieu d'attendre l'ouverture :
     // elle revient d'ordinaire avec lui, et c'est elle qui dit si la puce
     // décode l'image de ce fichier (voir [PlayerControllerDirectPlayGate]).
-    final tracksFuture = _loadTracks(apiClient, media.id);
+    final tracksFuture = prepared?.tracks ?? _loadTracks(apiClient, media.id);
     tracksFuture.ignore();
     // Sans choix transmis par l'épisode qu'on quitte, c'est celui que le
     // compte a retenu pour la série (ADR-0044). La demande part avec le
@@ -81,7 +83,11 @@ extension PlayerControllerStartup on PlayerController {
     WebPlayback.install();
 
     try {
-      await session.applyDirectPlayTuning(PlaybackProfiles.current);
+      if (_sessionPreopened) {
+        await prepared?.promote();
+      } else {
+        await session.applyDirectPlayTuning(PlaybackProfiles.current);
+      }
     } catch (e) {
       debugPrint(
           "Player: failed to apply native MPV properties: ${redactPlaybackDiagnostic(e)}");
@@ -145,6 +151,8 @@ extension PlayerControllerStartup on PlayerController {
       duration = dur;
       onDurationChanged();
     });
+
+    _catchUpWithOpenSession();
 
     _cuts = _newCutRecovery();
     _rescue = _newRescue();
@@ -325,6 +333,11 @@ extension PlayerControllerStartup on PlayerController {
         _directPlayRuledOut = true;
         position = Duration(seconds: startAt > 0 ? startAt : 0);
         _mark('gated');
+      } else if (_sessionPreopened && startAt <= 0) {
+        // Le moteur est déjà sur la première image de ce fichier.
+        _openedAtSeconds = 0;
+        _mark('opened');
+        _startup.note('préchargé');
       } else {
         await _openDirect(streamUrl, startAt);
       }

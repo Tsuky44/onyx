@@ -1134,6 +1134,47 @@ class OnyxPlayerApi {
     ;
   }
 
+  /// Garde en mémoire les [headBytes] premiers octets de [url] et son index,
+  /// pour que le lecteur qui l'ouvrira ensuite parte sans attendre le réseau.
+  /// Aucun décodeur n'est pris. Une seule adresse à la fois : la suivante
+  /// remplace la précédente. N'échoue jamais.
+  Future<void> preload(String url, int headBytes) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_android.OnyxPlayerApi.preload$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[url, headBytes]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Rend la mémoire de [preload] si [url] n'a finalement pas été ouverte.
+  Future<void> cancelPreload(String url) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.onyx_player_android.OnyxPlayerApi.cancelPreload$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[url]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// L'état à cet instant. Les changements arrivent par le flux d'événements ;
   /// ceci sert à s'amorcer sans attendre le premier.
   Future<OnyxPlayerStatus> status(int playerId) async {

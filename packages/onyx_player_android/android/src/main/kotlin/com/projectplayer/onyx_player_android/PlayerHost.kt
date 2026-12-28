@@ -107,6 +107,8 @@ internal class PlayerInstance(
             keyframeStart.notePictureShown()
             if (firstFrameShown) return
             firstFrameShown = true
+            // L'image est là : le début préchargé a fini de servir.
+            HeadPreload.shared.clear(currentUrl)
             emit()
         }
 
@@ -441,6 +443,7 @@ internal class PlayerInstance(
         externalSubtitle = null
         subtitleFile?.delete()
         subtitleFile = null
+        HeadPreload.shared.clear(currentUrl)
         currentUrl = null
         cues = emptyList()
         forcedDurationMs = 0
@@ -917,6 +920,11 @@ internal class PlayerHost(private val context: Context) : OnyxPlayerApi {
     override fun warmUp(url: String) {
         PlayerHttp.warmUp(url)
     }
+
+    override fun preload(url: String, headBytes: Long) =
+        HeadPreload.shared.start(url, headBytes)
+
+    override fun cancelPreload(url: String) = HeadPreload.shared.clear(url)
 
     override fun status(playerId: Long): OnyxPlayerStatus =
         players[playerId]?.status() ?: OnyxPlayerStatus(

@@ -31,6 +31,7 @@ import '../playback/starved_playback.dart';
 import '../playback/stream_cut_recovery.dart';
 import 'announced_position.dart';
 import 'playback_reporter.dart';
+import 'prepared_playback.dart';
 import 'use_auto_quality.dart';
 import '../playback/timeline_previews.dart';
 import '../playback_profile.dart';
@@ -56,6 +57,7 @@ part 'player_controller_dolby_vision.dart';
 part 'player_controller_hls.dart';
 part 'player_controller_language.dart';
 part 'player_controller_rescue.dart';
+part 'player_controller_standby.dart';
 part 'player_controller_startup.dart';
 part 'player_controller_subtitle_offer.dart';
 part 'player_controller_tracks.dart';
@@ -598,10 +600,14 @@ class PlayerController {
   /// [session] : le moteur, pour un test qui n'en a pas de vrai.
   /// [wantsPlay] : faux pour un lecteur ouvert en pause (séance partagée,
   /// relais derrière une pause).
-  PlayerController({PlaybackSession? session, bool wantsPlay = true})
-      : _intent = PlaybackIntent(wantsPlay: wantsPlay) {
-    this.session = session ?? createPlaybackSession();
+  /// [prepared] : ce que l'épisode précédent a avancé ([PlayerControllerStandby]).
+  PlayerController(
+      {PlaybackSession? session, bool wantsPlay = true, PreparedPlayback? prepared})
+      : _intent = PlaybackIntent(wantsPlay: wantsPlay), _prepared = prepared {
+    this.session = session ?? prepared?.takeSession() ?? createPlaybackSession();
   }
+  final PreparedPlayback? _prepared;
+  late bool _sessionPreopened = _prepared?.sessionTaken ?? false;
 
   /// Signature of the external subtitle currently attached in HLS mode. The poll
   /// loop re-attaches only when this changes — first availability, or a
@@ -696,6 +702,7 @@ class PlayerController {
   // ==================== Teardown ====================
 
   Future<void> _releasePlaybackAccess() async {
+    _prepared?.discard();
     final access = _playbackAccess;
     final sessionIds = [_hlsSessionId, _preparedSessionId].nonNulls.toList();
     _playbackAccess = null;

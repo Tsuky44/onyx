@@ -47,9 +47,10 @@ internal object PlayerHttp {
     fun httpFactory(): HttpDataSource.Factory = OkHttpDataSource.Factory(client)
 
     /// Ce que lit ExoPlayer : le HTTP ci-dessus, et les schémas locaux
-    /// (`file://` d'un téléchargement, `content://`) comme avant.
+    /// (`file://` d'un téléchargement, `content://`) comme avant. Le début d'un
+    /// épisode préchargé vient de la mémoire (voir [HeadPreload]).
     fun dataSourceFactory(context: Context): DataSource.Factory =
-        DefaultDataSource.Factory(context, httpFactory())
+        HeadPreload.shared.wrap(DefaultDataSource.Factory(context, httpFactory()))
 
     /// Ouvre la connexion vers le serveur de [url] sans rien attendre : la
     /// requête part sur un fil d'OkHttp, sa réponse est jetée, et la

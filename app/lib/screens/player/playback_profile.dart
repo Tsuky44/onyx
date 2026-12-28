@@ -89,6 +89,11 @@ class PlaybackProfile {
 
   static const int _mb = 1024 * 1024;
 
+  /// Ce que l'épisode suivant peut occuper en mémoire avant d'être regardé :
+  /// de quoi afficher et tenir le temps que le réseau prenne le relais, pas un
+  /// second tampon entier. 12 Mo sur un boîtier, 32 au plus.
+  int get standbyBytes => (demuxerMaxBytes ~/ 4).clamp(12 * _mb, 32 * _mb);
+
   /// What every platform used before this existed. Still what desktops get.
   static const PlaybackProfile desktop = PlaybackProfile(
     demuxerMaxBytes: 256 * _mb,

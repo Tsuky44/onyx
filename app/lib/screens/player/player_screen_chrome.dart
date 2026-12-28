@@ -605,6 +605,11 @@ extension _PlayerChrome on _PlayerScreenState {
   Widget _buildLoadingRing(bool isTv) => PlayerLoadingSpinner(
         key: const ValueKey('player-wait'),
         visible: _awaitingPicture,
+        // Un épisode préchargé montre son image avant ce délai : un anneau
+        // d'un quart de seconde ne ferait que clignoter.
+        quietFor: widget.prepared == null
+            ? Duration.zero
+            : const Duration(milliseconds: 800),
         isTv: isTv,
         centreAt: _handheld ? OnyxChromeTheme.handheldCentreAt : 0.5,
       );

@@ -14,8 +14,43 @@ extension _PlayerFlow on _PlayerScreenState {
     );
     _introFade.notePosition(_playerController.position);
     _prepareSkipArrivals();
+    _followNextEpisode();
     unawaited(_syncMediaSession());
     _refreshPositionUi();
+  }
+
+  /// Avant la fin d'un fichier dont personne ne connaît le générique.
+  static const int _standbyWithoutOutroSeconds = 30;
+
+  /// Pendant le générique, l'épisode suivant se prépare derrière la page qui
+  /// l'annonce ; revenir en arrière rend ce qu'il occupait.
+  void _followNextEpisode() {
+    final next = _isLeaving ? null : _upcomingAutoPlay();
+    if (next != null && !_standby.isHolding && !_playerController.canPrepareNext) {
+      return;
+    }
+    _standby.follow(next?.media.id, _playerController.prepareNext);
+  }
+
+  /// L'épisode qui va s'enchaîner, une fois le générique atteint et si rien ne
+  /// doit retenir le passage.
+  HomeMediaItem? _upcomingAutoPlay() {
+    final nav = _episodeNav;
+    final next = nav?.nextEpisode;
+    if (nav == null || next == null) return null;
+    final left =
+        _playerController.duration.inSeconds - _playerController.position.inSeconds;
+    final ending = nav.showNextEpisodeOutro ||
+        (_playerController.duration > Duration.zero &&
+            left <= _standbyWithoutOutroSeconds);
+    if (!ending ||
+        nav.languageGapDeclined ||
+        SleepTimer.instance.stopsAfterThisEpisode ||
+        _playerController.audioLanguageGapWith(nav.nextEpisodeAudioLangs) !=
+            null) {
+      return null;
+    }
+    return next;
   }
 
   /// L'image où chaque saut à venir arrive, demandée dès que la lecture a ses
@@ -480,6 +515,7 @@ extension _PlayerFlow on _PlayerScreenState {
     }
     final inheritedPreferences = _playerController.exportPreferences();
     final displayMode = _chosenDisplayMode;
+    final prepared = _standby.take(next.media.id);
 
     // Cancel all streams BEFORE navigation
     _playerController.cancelStreams();
@@ -510,9 +546,13 @@ extension _PlayerFlow on _PlayerScreenState {
 
     // Awaiting the stop also lets pending stream events flush safely.
     unawaited(stopped.then((_) {
-      if (!mounted) return;
+      if (!mounted) {
+        prepared?.discard();
+        return;
+      }
       _replaceWithPlayer(PlayerScreen(
         media: next,
+        prepared: prepared,
         inheritedPreferences: inheritedPreferences,
         autoAdvance: true,
         initialDisplayMode: displayMode,
@@ -543,6 +583,18 @@ extension _PlayerFlow on _PlayerScreenState {
         builder: (_) => next,
       ),
     );
+  }
+
+  /// Rend l'écran au système, sauf au lecteur qui prend la place.
+  void _restoreSystemScreen() {
+    if (_isEpisodeTransition || !_PlayerScreenState._ownsDeviceOrientation) {
+      return;
+    }
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
   /// La dernière position, envoyée une fois. Ne dépile rien : la sortie est
