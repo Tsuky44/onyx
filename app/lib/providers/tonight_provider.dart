@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/media.dart';
+import '../models/tonight_answer.dart';
 import '../models/tonight_idea.dart';
 import '../services/api_client.dart';
 
@@ -17,13 +18,19 @@ class TonightProvider extends ChangeNotifier {
 
   final ApiClient apiClient;
 
-  List<TonightIdea> _ideas = const [];
+  TonightAnswer _answer = const TonightAnswer();
   bool _busy = false;
   int _request = 0;
   bool _disposed = false;
 
   /// Au plus trois, dans l'ordre du serveur.
-  List<TonightIdea> get ideas => _ideas;
+  List<TonightIdea> get ideas => _answer.ideas;
+
+  /// Qui les a coupées ; nul quand elles sont là.
+  TonightOff? get off => _answer.off;
+
+  /// Le compte peut les couper : un serveur d'avant ne le sait pas.
+  bool get canTurnOff => _answer.canTurnOff;
 
   /// Un geste attend la réponse du serveur. Les boutons restent actifs : en
   /// désactiver un qui a le focus le ferait perdre à la télécommande.
@@ -42,11 +49,24 @@ class TonightProvider extends ChangeNotifier {
     try {
       final fresh = await apiClient.getTonight();
       if (_disposed || request != _request) return;
-      _ideas = fresh;
+      _answer = fresh;
       notifyListeners();
     } catch (e) {
       debugPrint('TonightProvider: idée du soir indisponible: $e');
     }
+  }
+
+  /// Coupe ou remet les idées du compte. Lève quand le serveur refuse ou ne
+  /// répond pas : rien n'a alors changé.
+  Future<void> setEnabled(bool enabled) async {
+    final request = ++_request;
+    // Une recherche en cours rendrait une réponse d'avant ce choix : la
+    // génération l'écarte, et elle ne remettra donc pas [busy] à zéro.
+    _busy = false;
+    final fresh = await apiClient.setMyTonight(enabled);
+    if (_disposed || request != _request) return;
+    _answer = fresh;
+    notifyListeners();
   }
 
   /// « Autre idée », à la place de [idea]. Faux quand le serveur n'en a plus ;
@@ -66,9 +86,9 @@ class TonightProvider extends ChangeNotifier {
         return apiClient.getTonight();
       });
 
-  Future<bool> _replace(Future<List<TonightIdea>> Function() ask) async {
+  Future<bool> _replace(Future<TonightAnswer> Function() ask) async {
     if (_busy) return true;
-    final before = _ideas.length;
+    final before = ideas.length;
     final request = ++_request;
     _busy = true;
     notifyListeners();
@@ -78,8 +98,8 @@ class TonightProvider extends ChangeNotifier {
       final left = _shownFor - shown.elapsed;
       if (left > Duration.zero) await Future<void>.delayed(left);
       if (_disposed || request != _request) return true;
-      _ideas = fresh;
-      return fresh.length >= before;
+      _answer = fresh;
+      return fresh.ideas.length >= before;
     } finally {
       // Un changement de serveur en cours de route a déjà tout remis à zéro.
       if (!_disposed && request == _request) {
@@ -92,7 +112,7 @@ class TonightProvider extends ChangeNotifier {
   /// Vide l'état du serveur qu'on quitte. Voir `LibraryProvider.reset`.
   void reset() {
     _request++;
-    _ideas = const [];
+    _answer = const TonightAnswer();
     _busy = false;
     notifyListeners();
     unawaited(load());

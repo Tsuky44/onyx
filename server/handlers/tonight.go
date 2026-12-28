@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"project-player/server/config"
 	"project-player/server/database"
 	"project-player/server/i18n"
 	"project-player/server/models"
@@ -39,6 +40,9 @@ type tonightResponse struct {
 	Idea *tonightIdea `json:"idea"`
 	// Ideas : au plus tonight.Count, dans l'ordre où elles se montrent.
 	Ideas []tonightIdea `json:"ideas"`
+	// Off dit pourquoi il n'y en a pas quand quelqu'un les a coupées : "self",
+	// "admin" ou "server" (tonight_choice.go). Vide sinon, même sans idée.
+	Off string `json:"off"`
 }
 
 type tonightNextRequest struct {
@@ -82,13 +86,17 @@ func writeTonight(w http.ResponseWriter, r *http.Request, userID int, now time.T
 	if !ok {
 		return
 	}
-	ideas, err := tonightFor(userID, limit, languageOf(r), now)
+	off, err := tonightOff(userID)
+	ideas := []tonightIdea{}
+	if err == nil && off == "" {
+		ideas, err = tonightFor(userID, limit, languageOf(r), now)
+	}
 	if err != nil {
 		log.Printf("Tonight: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 		return
 	}
-	answer := tonightResponse{Ideas: ideas}
+	answer := tonightResponse{Ideas: ideas, Off: off}
 	for i := range ideas {
 		if ideas[i].Media.Type == models.TypeMovie {
 			answer.Idea = &ideas[i]
@@ -272,11 +280,17 @@ func RunTonight(ctx context.Context) {
 // Rejouable : un compte servi ne l'est plus avant plusieurs jours, et celui qui
 // n'est pas disponible le sera peut-être à la minute suivante.
 func announceTonight(now time.Time) error {
+	if !config.TonightEnabled() {
+		return nil
+	}
 	users, err := accountsFor(notify.TonightIdea)
 	if err != nil {
 		return err
 	}
 	for _, user := range users {
+		if user.TonightOff != "" {
+			continue
+		}
 		if err := announceTonightTo(user.ID, now); err != nil {
 			return fmt.Errorf("announce tonight to user %d: %w", user.ID, err)
 		}

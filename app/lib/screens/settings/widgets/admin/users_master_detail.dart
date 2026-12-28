@@ -11,6 +11,8 @@ import '../../../../theme/app_type.dart';
 import '../../user_admin_actions.dart';
 import '../admin_prompts.dart';
 import '../settings_ui.dart';
+import '../tonight_settings.dart';
+import '../user_account_tile.dart';
 import '../user_rights.dart';
 import 'user_detail_cards.dart';
 
@@ -146,6 +148,11 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
           user: selected,
           editable: mayTouch,
           onSaved: reloadUsers,
+        ),
+        UserTonightCard(
+          user: selected,
+          editable: mayTouch,
+          onToggle: () => runUserAction(selected, UserAction.tonight),
         ),
         UserDevicesCard(
           username: selected.username,

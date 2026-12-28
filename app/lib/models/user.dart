@@ -191,6 +191,14 @@ class User {
   /// envoyant `guardians`.
   final bool supportsGuardians;
 
+  /// Qui a coupé les idées pour ce soir de ce compte ; nul quand il en a.
+  /// Jamais [TonightOff.server], qui ne dépend pas d'un compte.
+  final TonightOff? tonightOff;
+
+  /// Le serveur sait les couper compte par compte : il le dit en envoyant
+  /// `tonight_off`.
+  final bool supportsTonightChoice;
+
   User({
     required this.id,
     required this.username,
@@ -209,6 +217,8 @@ class User {
     this.guardians = const [],
     this.children = const [],
     this.supportsGuardians = false,
+    this.tonightOff,
+    this.supportsTonightChoice = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -233,6 +243,8 @@ class User {
       guardians: AccountRef.listFromJson(json['guardians']),
       children: AccountRef.listFromJson(json['children']),
       supportsGuardians: json.containsKey('guardians'),
+      tonightOff: TonightOff.parse(json['tonight_off']),
+      supportsTonightChoice: json.containsKey('tonight_off'),
     );
   }
 
@@ -253,6 +265,7 @@ class User {
         'guardians': [for (final account in guardians) account.toJson()],
         'children': [for (final account in children) account.toJson()],
       },
+      if (supportsTonightChoice) 'tonight_off': tonightOff?.name ?? '',
     };
   }
 }

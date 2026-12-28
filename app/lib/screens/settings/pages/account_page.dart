@@ -12,6 +12,7 @@ import '../widgets/account_profile_card.dart';
 import '../widgets/other_devices_group.dart';
 import '../widgets/otp_security_group.dart';
 import '../widgets/settings_ui.dart';
+import '../widgets/tonight_settings.dart';
 import '../../../l10n/tr.dart';
 import '../../../utils/password_policy.dart';
 import '../../../widgets/global/onyx_dialog.dart';
@@ -255,6 +256,7 @@ class _AccountPageState extends State<AccountPage> {
           columns: [
             [
               const AccountNoticesCard(),
+              const AccountTonightCard(),
               devicesGroup,
               if (shares) const AccountSharesCard(),
             ],

@@ -220,6 +220,7 @@ mixin _LibraryAdminEndpoints {
     bool? playbackLogsEnabled,
     bool? playbackStatsEnabled,
     OtpPolicy? otpPolicy,
+    bool? tonightEnabled,
     bool? listAssistantEnabled,
     ListAssistantProvider? listAssistantProvider,
     String? listAssistantApiKey,
@@ -245,6 +246,7 @@ mixin _LibraryAdminEndpoints {
       if (playbackStatsEnabled != null)
         'playback_stats_enabled': playbackStatsEnabled,
       if (otpPolicy != null) 'otp_policy': otpPolicy.wire,
+      if (tonightEnabled != null) 'tonight_enabled': tonightEnabled,
       if (listAssistantEnabled != null)
         'list_assistant_enabled': listAssistantEnabled,
       if (listAssistantProvider != null)

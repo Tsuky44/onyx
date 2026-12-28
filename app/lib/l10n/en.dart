@@ -1363,6 +1363,38 @@ const Map<String, String> kEnglish = <String, String>{
   'Des idées pour ce soir': 'Ideas for tonight',
   'Parce que vous avez regardé {0}': 'Because you watched {0}',
   'Autre idée': 'Another idea',
+  'Idées pour ce soir': 'Ideas for tonight',
+  'Des titres à regarder, sur l’accueil et parfois en notification.':
+      'Titles to watch, on the home page and sometimes as a notification.',
+  'Désactivées : ni sur l’accueil, ni en notification.':
+      'Off: neither on the home page nor as a notification.',
+  'Un administrateur les a désactivées pour votre compte.':
+      'An administrator turned them off for your account.',
+  'Désactivées pour tout le serveur.': 'Off for the whole server.',
+  'Désactivées par {0}.': 'Turned off by {0}.',
+  'Désactivées par un administrateur : {0} ne peut pas les remettre.':
+      'Turned off by an administrator: {0} can’t turn them back on.',
+  '{0} peut aussi les désactiver dans son compte.':
+      '{0} can also turn them off in their account.',
+  'Chaque compte peut aussi les désactiver pour lui, et vous pouvez le faire à sa place dans Utilisateurs.':
+      'Each account can also turn them off for itself, and you can do it for them in Users.',
+  'Proposer des idées pour ce soir': 'Suggest ideas for tonight',
+  'Personne n’en reçoit. Chaque compte retrouvera son choix quand vous les réactiverez.':
+      'Nobody gets any. Each account gets its own choice back when you turn them on again.',
+  'Réactiver': 'Turn back on',
+  'Désactiver les idées pour ce soir': 'Turn off ideas for tonight',
+  'Réactiver les idées pour ce soir': 'Turn ideas for tonight back on',
+  'Idées du soir désactivées par ce compte':
+      'Tonight’s ideas turned off by this account',
+  'Idées du soir désactivées': 'Tonight’s ideas off',
+  'Réactiver les idées pour ce soir de {0} ?':
+      'Turn ideas for tonight back on for {0}?',
+  '{0} les a désactivées dans son compte. Elles reviendront sur son accueil, et parfois en notification.':
+      '{0} turned them off in their account. They will come back on their home page, and sometimes as a notification.',
+  'Idées pour ce soir réactivées pour {0}.':
+      'Ideas for tonight turned back on for {0}.',
+  'Idées pour ce soir désactivées pour {0}.':
+      'Ideas for tonight turned off for {0}.',
   'Recherche d’un autre film…': 'Finding another movie…',
   'Recherche d’une autre série…': 'Finding another show…',
   'D’après ce que vous regardez': 'Based on what you watch',

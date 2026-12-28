@@ -190,6 +190,9 @@ type User struct {
 	Guardians []AccountRef `json:"guardians"`
 	// Children : les profils enfants dont ce compte est un parent.
 	Children []AccountRef `json:"children"`
+	// TonightOff dit qui a coupé les idées du soir du compte : "self", "admin",
+	// ou vide quand il en a (ADR 2026-12-28-fytroz-couper-les-idees-du-soir).
+	TonightOff string `json:"tonight_off"`
 }
 
 // AccountRef nomme un compte lié à un autre.

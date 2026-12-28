@@ -85,6 +85,10 @@ class ServerSettings {
   /// La validation en deux étapes exigée sur ce serveur (ADR-0041).
   final OtpPolicy otpPolicy;
 
+  /// Les idées pour ce soir, pour tout le serveur. Nul sur un serveur qui ne
+  /// sait pas les couper.
+  final bool? tonightEnabled;
+
   /// L'assistant de liste : son service, qui l'ouvre, combien de fois par
   /// jour. Ses valeurs par défaut pour un serveur qui ne le connaît pas.
   final ListAssistantSettings listAssistant;
@@ -102,6 +106,7 @@ class ServerSettings {
     required this.playbackLogsEnabled,
     required this.playbackStatsEnabled,
     this.otpPolicy = OtpPolicy.optional,
+    this.tonightEnabled,
     this.listAssistant = const ListAssistantSettings(),
   });
 
@@ -119,6 +124,7 @@ class ServerSettings {
       playbackLogsEnabled: json['playback_logs_enabled'] as bool? ?? true,
       playbackStatsEnabled: json['playback_stats_enabled'] as bool? ?? true,
       otpPolicy: OtpPolicy.parse(json['otp_policy'] as String?),
+      tonightEnabled: json['tonight_enabled'] as bool?,
       listAssistant: ListAssistantSettings.fromJson(json),
     );
   }

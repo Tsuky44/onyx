@@ -195,6 +195,8 @@ List<_Setting> _settings(Permissions p) {
             'telephone recevoir push alerts bell phone'),
     _s(SettingsSections.account, tr('Mes notifications'), tr('Silence'),
         'nuit deranger heures notifications quiet hours night'),
+    _s(SettingsSections.account, tr('Mon compte'), tr('Idées pour ce soir'),
+        'idee soir accueil suggestion recommandation desactiver tonight ideas'),
     if (p.manageUsers)
       _s(
           SettingsSections.notifications,
@@ -319,6 +321,11 @@ List<_Setting> _settings(Permissions p) {
           'radarr sonarr'),
       _s(SettingsSections.security, tr('Validation en deux étapes'),
           tr('Validation en deux étapes'), 'otp 2fa obligatoire politique'),
+      _s(
+          SettingsSections.server,
+          tr('Idées pour ce soir'),
+          tr('Proposer des idées pour ce soir'),
+          'idee soir accueil suggestion desactiver tonight ideas'),
       _s(
           SettingsSections.serverLogs,
           tr('Journaux des lectures'),

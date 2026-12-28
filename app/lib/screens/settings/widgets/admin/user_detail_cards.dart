@@ -38,8 +38,8 @@ class UserProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final actions = UserAccountTile.actionsFor(user,
             isMe: isMe, viewerIsOwner: viewerIsOwner)
-        // Les droits se changent dans la carte d'en dessous.
-        .where((a) => a != UserAction.permissions)
+        // Les droits et les idées du soir ont leur carte en dessous.
+        .where((a) => a != UserAction.permissions && a != UserAction.tonight)
         .toList();
     final created = user.createdAt;
     return SettingsCard(

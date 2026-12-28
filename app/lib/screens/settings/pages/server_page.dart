@@ -4,6 +4,7 @@ import '../../../l10n/tr.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
 import '../widgets/settings_ui.dart';
+import '../widgets/tonight_settings.dart';
 import 'announcement_page.dart';
 import 'integrations_page.dart';
 import 'linked_servers_page.dart';
@@ -45,6 +46,7 @@ class ServerPage extends StatelessWidget {
             [
               _ColumnTitle(tr('Comptes et administration')),
               _embed(const SecurityPage()),
+              const ServerTonightGroup(),
               _embed(const ServerLogsPage()),
               _embed(const AnnouncementPage()),
               _embed(const LinkedServersPage()),

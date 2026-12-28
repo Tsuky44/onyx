@@ -1406,6 +1406,15 @@ var migrations = []migration{
 				FROM tonight_ideas WHERE announced = 1 GROUP BY user_id;`,
 		},
 	},
+	{
+		id:   56,
+		name: "tonight ideas can be turned off",
+		// Voir l'ADR 2026-12-28-fytroz-couper-les-idees-du-soir. Vide : le compte
+		// a ses idées ; 'self' : il les a coupées ; 'admin' : un administrateur.
+		stmts: []string{
+			`ALTER TABLE users ADD COLUMN tonight_off TEXT NOT NULL DEFAULT '';`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -23,6 +24,7 @@ const (
 	KeyPlaybackLogsEnabled  = "playback_logs_enabled"
 	KeyPlaybackStatsEnabled = "playback_stats_enabled"
 	KeyOTPPolicy            = "otp_policy"
+	KeyTonightEnabled       = "tonight_enabled"
 	// KeySetupCompleted : l'assistant du premier lancement est terminé ou
 	// écarté (ADR-0164). Absent, l'assistant reste proposé à l'administrateur.
 	KeySetupCompleted = "setup_completed"
@@ -205,6 +207,13 @@ func PlaybackStatsEnabled() bool {
 	return true
 }
 
+// TonightEnabled dit si le serveur propose des idées pour ce soir, sur l'accueil
+// et en notification. Oui tant qu'un administrateur ne les a pas coupées.
+func TonightEnabled() bool {
+	v, ok := getStored(KeyTonightEnabled)
+	return !ok || v != "false"
+}
+
 // OTPPolicy est la politique de validation en deux étapes du serveur
 // (db → OTP_POLICY → facultative). Une valeur inconnue retombe sur la
 // politique par défaut plutôt que de fermer ou d'ouvrir la porte au hasard.
@@ -249,6 +258,8 @@ type PublicSettings struct {
 	PlaybackLogsEnabled  bool   `json:"playback_logs_enabled"`
 	PlaybackStatsEnabled bool   `json:"playback_stats_enabled"`
 	OTPPolicy            string `json:"otp_policy"`
+	// TonightEnabled : les idées pour ce soir, pour tout le serveur.
+	TonightEnabled bool `json:"tonight_enabled"`
 	// L'assistant de liste (config/list_assistant.go).
 	ListAssistantEnabled bool `json:"list_assistant_enabled"`
 	// ListAssistantServices : les services, du meilleur au dernier recours
@@ -306,6 +317,7 @@ func Snapshot() PublicSettings {
 		PlaybackLogsEnabled:     PlaybackLogsEnabled(),
 		PlaybackStatsEnabled:    PlaybackStatsEnabled(),
 		OTPPolicy:               string(OTPPolicy()),
+		TonightEnabled:          TonightEnabled(),
 	}
 }
 
@@ -326,7 +338,8 @@ type UpdateRequest struct {
 	PlaybackStatsEnabled *bool   `json:"playback_stats_enabled"`
 	// OTPPolicy : une des valeurs d'otp.Policy. Le handler refuse les autres
 	// avant d'arriver ici.
-	OTPPolicy *string `json:"otp_policy"`
+	OTPPolicy      *string `json:"otp_policy"`
+	TonightEnabled *bool   `json:"tonight_enabled"`
 	// L'assistant de liste. ListAssistantServices range et règle les services
 	// (applyListAssistantServices) ; Provider, APIKey et Model sont ceux d'une
 	// app d'avant le classement (legacyListAssistantUpdate).
@@ -437,6 +450,12 @@ func ApplyUpdate(req UpdateRequest) (PublicSettings, error) {
 
 	if req.OTPPolicy != nil {
 		if err := setStored(KeyOTPPolicy, string(policy)); err != nil {
+			return PublicSettings{}, err
+		}
+	}
+
+	if req.TonightEnabled != nil {
+		if err := setStored(KeyTonightEnabled, strconv.FormatBool(*req.TonightEnabled)); err != nil {
 			return PublicSettings{}, err
 		}
 	}

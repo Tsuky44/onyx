@@ -276,6 +276,14 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   son âge.
 * `POST /api/tonight/next` — `{ "media_id", "seen": false }`, une idée affichée : l'écarte et rend les idées,
   une autre à sa place. `seen` la met d'abord dans l'historique, une série avec tous ses épisodes.
+* `off`, dans ces réponses, dit qui a coupé les idées (ADR 2026-12-28-fytroz-couper-les-idees-du-soir) : `self`,
+  `admin` ou `server`, vide sinon. `ideas` est alors vide et la notification du soir ne part pas.
+  * `PUT /api/me/tonight` — `{ "enabled": false }` : coupe ou remet les siennes, et rend les idées. `403` quand un
+    administrateur les a coupées.
+  * `PUT /api/users/:id/tonight` (`manage_users`) — le même corps pour un autre compte, et rend sa fiche, où
+    `tonight_off` vaut `self`, `admin` ou vide.
+  * `tonight_enabled` dans `GET/PUT /api/settings` (`manage_settings`) — pour tout le serveur, sans toucher au choix
+    de chaque compte.
 * `GET /api/library/tmdb-index` (`RequireAuth`, ADR-0073) — `{ "movies": { "<tmdb>": id },
   "shows": { "<tmdb>": id } }`, la plus ancienne fiche de chaque titre. L'app web ouvre une fiche
   depuis `?movie=ID` ou `?show=ID`. Capacité `library_tmdb_index`.

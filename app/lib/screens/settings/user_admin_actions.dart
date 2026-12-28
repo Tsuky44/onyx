@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
+import '../../models/tonight_answer.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/tonight_provider.dart';
 import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -77,6 +79,39 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
       // vient de se choisir lui-même n'a pas à relancer l'app.
       await auth.refreshProfile();
       if (mounted) reloadUsers();
+    } catch (e) {
+      userAdminToast(adminErrorText(e), error: true);
+    }
+  }
+
+  /// Coupe ou remet les idées pour ce soir d'un compte. Celles que la personne a
+  /// coupées elle-même ne reviennent pas sans qu'on l'ait dit.
+  Future<void> toggleTonight(User user) async {
+    final enabled = user.tonightOff != null;
+    final tonight = Provider.of<TonightProvider?>(context, listen: false);
+    final isMe = context.read<AuthProvider>().currentUser?.id == user.id;
+    if (user.tonightOff == TonightOff.self && !isMe) {
+      final confirmed = await showOnyxConfirm(
+        context,
+        title: tr('Réactiver les idées pour ce soir de {0} ?', [user.username]),
+        message: tr(
+            '{0} les a désactivées dans son compte. Elles reviendront sur son '
+            'accueil, et parfois en notification.',
+            [user.username]),
+        confirmLabel: tr('Réactiver'),
+        icon: AppIcons.moon,
+      );
+      if (!confirmed || !mounted) return;
+    }
+    try {
+      await context.read<ApiClient>().setUserTonight(user.id, enabled);
+      // Son propre compte : l'accueil de cet appareil suit.
+      if (isMe) tonight?.load();
+      if (!mounted) return;
+      userAdminToast(enabled
+          ? tr('Idées pour ce soir réactivées pour {0}.', [user.username])
+          : tr('Idées pour ce soir désactivées pour {0}.', [user.username]));
+      reloadUsers();
     } catch (e) {
       userAdminToast(adminErrorText(e), error: true);
     }
@@ -193,6 +228,7 @@ mixin UserAdminActions<T extends StatefulWidget> on State<T> {
         UserAction.permissions => editPermissions(user),
         UserAction.childMode => editChildMode(user),
         UserAction.guardians => editGuardians(user),
+        UserAction.tonight => toggleTonight(user),
         UserAction.password => resetPassword(user),
         UserAction.otp => resetOtp(user),
         UserAction.transfer => transferOwnership(user),

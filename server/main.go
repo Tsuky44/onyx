@@ -175,6 +175,7 @@ func main() {
 	router.PUT("/api/users/:id/child-mode", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildMode))
 	// Qui sont ses parents décide de qui peut lui ouvrir un titre : même garde.
 	router.PUT("/api/users/:id/guardians", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildGuardians))
+	router.PUT("/api/users/:id/tonight", handlers.RequirePermission(models.PermManageUsers, handlers.SetUserTonight))
 	// Ownership transfer is owner-only; the handler checks that itself.
 	router.POST("/api/users/:id/transfer-ownership", handlers.RequirePermission(models.PermManageUsers, handlers.TransferOwnership))
 
@@ -310,6 +311,7 @@ func main() {
 	// « Une idée pour ce soir » : chacun la sienne, bornée à ce qu'il peut voir.
 	router.GET("/api/tonight", handlers.RequireAuth(handlers.GetTonight))
 	router.POST("/api/tonight/next", handlers.RequireAuth(handlers.NextTonight))
+	router.PUT("/api/me/tonight", handlers.RequireAuth(handlers.SetMyTonight))
 	router.GET("/api/media-identities", handlers.RequireAuth(handlers.GetMediaIdentities))
 	router.POST("/api/media-resolve", handlers.RequireAuth(handlers.ResolveMedia))
 	// Ce que la bibliothèque a, par identifiant TMDB, pour OnyxHub (ADR-0073) :

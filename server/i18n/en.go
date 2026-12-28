@@ -191,6 +191,7 @@ var en = map[string]string{
 	"Le serveur n'a pas pu ouvrir ce lien.":                                                                        "The server couldn't open this link.",
 	"Le serveur ne joint pas TMDB : vérifiez que le conteneur a accès à Internet, puis réessayez.":                 "The server can't reach TMDB: check that the container has Internet access, then try again.",
 	"Le serveur ne joint pas cette adresse.":                                                                       "The server can't reach this address.",
+	"Un administrateur a désactivé les idées du soir de votre compte":                                              "An administrator turned off tonight's ideas for your account",
 	"Les droits du propriétaire ne peuvent pas être modifiés":                                                      "The owner's permissions can't be changed",
 	"Lien introuvable": "Link not found",
 	"Lien invalide":    "Invalid link",

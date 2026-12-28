@@ -14,6 +14,7 @@ import 'package:onyx/models/my_request.dart';
 import 'package:onyx/models/request_progress.dart';
 import 'package:onyx/models/request_transfer.dart';
 import 'package:onyx/models/retro.dart';
+import 'package:onyx/models/tonight_answer.dart';
 import 'package:onyx/models/tonight_idea.dart';
 import 'package:onyx/models/password_reset.dart';
 import 'package:onyx/models/push_offer.dart';
@@ -903,6 +904,8 @@ void main() {
     expect(user.children.single.id, greaterThan(0));
     expect(user.childSelectionOnly, isTrue);
     expect(user.supportsChildPage, isTrue);
+    expect(user.supportsTonightChoice, isTrue);
+    expect(user.tonightOff, TonightOff.admin);
 
     final title = TitleChildren.fromJson(_contract('title_children'));
     expect(title.age, greaterThan(0));
@@ -973,7 +976,16 @@ void main() {
     expect(idea.media.versions, isNotEmpty);
     expect(idea.genreIds, [53]);
     expect(idea.because, isNotEmpty);
-    expect(TonightIdea.listFromResponse(_contract('tonight_none')), isEmpty);
+    final evening = TonightAnswer.fromJson(_contract('tonight'));
+    expect(evening.ideas, hasLength(1));
+    expect(evening.off, isNull);
+    expect(evening.canTurnOff, isTrue);
+    final none = TonightAnswer.fromJson(_contract('tonight_none'));
+    expect(none.ideas, isEmpty);
+    expect(none.off, TonightOff.self);
+    expect(
+        TonightAnswer.fromJson(_contract('tonight')..remove('off')).canTurnOff,
+        isFalse);
     // Un serveur d'avant n'a que « idea ».
     final old = _contract('tonight')..remove('ideas');
     expect(TonightIdea.listFromResponse(old).single.because, 'because-value');

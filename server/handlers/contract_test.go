@@ -230,6 +230,9 @@ func TestAPIContract(t *testing.T) {
 	tonightIdeas.Idea.Media.Versions[0].Type = models.TypeMovie
 	tonightIdeas.Idea.Genres = []int{53}
 	tonightIdeas.Ideas = []tonightIdea{*tonightIdeas.Idea}
+	tonightIdeas.Off = ""
+	account := filled[models.User]()
+	account.TonightOff = tonightOffAdmin
 	requestAccess := filled[mediahub.Access]()
 	requestAccess.Service = "mediahub"
 	linkTest := filled[mediaHubLinkResult]()
@@ -313,7 +316,7 @@ func TestAPIContract(t *testing.T) {
 		"admin_storage":         adminStorage,
 		"admin_storage_delete":  adminDeleted,
 		"admin_storage_failed":  filled[storageDeleteFailure](),
-		"user":                  filled[models.User](),
+		"user":                  account,
 		"title_age":             filled[parental.TitleAge](),
 		"title_children":        filled[parental.TitleChildren](),
 		"child_page":            filled[childPage](),
@@ -324,7 +327,7 @@ func TestAPIContract(t *testing.T) {
 		"password_reset_ticket": filled[passwordResetTicket](),
 		"password_reset_state":  filled[passwordResetState](),
 		"tonight":               tonightIdeas,
-		"tonight_none":          tonightResponse{Ideas: []tonightIdea{}},
+		"tonight_none":          tonightResponse{Ideas: []tonightIdea{}, Off: tonightOffSelf},
 		"push_message":          pushMessage,
 		"notification_settings": noticePage,
 		"notification_groups":   groupsPage,
