@@ -219,7 +219,9 @@ void main() {
     await tester.pump(AirPlayReceiver.playingGrace);
     await tester.pump();
     expect(said, [true, true, false]);
-    await receiver.detach();
+    // Hors de l’horloge simulée : annuler un abonnement rend une future née
+    // dans la zone réelle, et l’attendre ici bloquait tout le fichier.
+    await tester.runAsync(receiver.detach);
   });
 
   testWidgets('la recherche qui ne trouve rien finit par le dire',

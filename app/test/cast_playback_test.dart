@@ -10,6 +10,7 @@ import 'package:onyx/services/cast/cast_profile.dart';
 import 'package:onyx/services/cast/cast_receiver.dart';
 import 'package:onyx/services/media_tracks_cache.dart';
 import 'package:onyx/services/playback_access.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Une session HLS demandée au serveur, telle que la diffusion l'a demandée.
 class _Asked {
@@ -195,6 +196,8 @@ void main() {
       );
 
   setUp(() {
+    // Un titre lancé à la place d'un autre reprend la langue audio préférée.
+    SharedPreferences.setMockInitialValues({});
     MediaTracksCache.clear();
     server = _Server();
     tv = _Tv();
