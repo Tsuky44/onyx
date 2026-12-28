@@ -87,6 +87,8 @@ class StillWatching {
   void _handlePointer(PointerEvent event) {
     final present = event is PointerDownEvent ||
         event is PointerSignalEvent ||
+        // Deux doigts sur un pavé tactile : ni un appui, ni un signal.
+        event is PointerPanZoomStartEvent ||
         // Un survol sans déplacement est celui que le moteur fabrique quand
         // l'image change sous une souris immobile : il ne prouve personne.
         (event is PointerHoverEvent &&

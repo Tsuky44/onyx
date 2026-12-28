@@ -42,7 +42,11 @@ haut et du bas, sans jamais déformer l'image.
    téléviseur et un ordinateur en « Original ». L'écran garde `null` pour « pas encore choisi »,
    et le transmet tel quel à l'épisode suivant.
 3. **Un pincement avance d'un cran** dans l'ordre Original → Remplir la hauteur → Remplir
-   l'écran, et revient d'un cran dans l'autre sens.
+   l'écran, et revient d'un cran dans l'autre sens. **Sur le pavé tactile d'un ordinateur**
+   (ajouté le 2026-12-28), il va d'un coup au bout : écarter donne « Remplir l'écran », resserrer
+   rend « Original ». Un ordinateur part de l'image entière et non de « Remplir la hauteur » :
+   cran par cran, il lui faudrait deux gestes là où un téléphone en demande un. Le pavé n'envoie
+   pas deux doigts mais une échelle, lue par `app/lib/screens/player/trackpad_pinch.dart`.
 4. **Chaque moteur reçoit le même `BoxFit`** :
    - ExoPlayer (Android, Android TV) a les trois en natif (`CONTAIN`, `FILL_HEIGHT`, `COVER`).
    - La texture de media_kit (Windows, web) les applique par `FittedBox`, et sa taille suit

@@ -391,8 +391,11 @@ extension _PlayerChrome on _PlayerScreenState {
   /// Pinch-to-zoom, the gesture people expect on a phone: spreading two
   /// fingers takes one more band of black away, pinching them back gives one
   /// back — a step along [VideoDisplayMode].
+  ///
+  /// Sur le pavé tactile d'un ordinateur, le geste va d'un coup au bout : voir
+  /// [PinchZoom.furthest].
   void _applyPinchZoom(PinchZoom zoom) {
-    final next = zoom.apply(_displayMode);
+    final next = _handheld ? zoom.apply(_displayMode) : zoom.furthest;
     if (next != _displayMode) _updateDisplayMode(next);
     // Shown even when the fit does not change, so pinching a picture that
     // already fills the screen answers instead of doing nothing at all.

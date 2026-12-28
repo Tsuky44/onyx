@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/still_watching_settings.dart';
@@ -121,6 +122,21 @@ void main() {
       guard.allowAutoAdvance(now: evening);
 
       await tester.tapAt(const Offset(40, 40));
+
+      expect(guard.unattendedEpisodes, 0);
+    });
+
+    testWidgets('deux doigts sur le pavé tactile remettent le compte à zéro',
+        (tester) async {
+      await tester.pumpWidget(const SizedBox.expand());
+      guard.retain();
+      guard.allowAutoAdvance(now: evening);
+      guard.allowAutoAdvance(now: evening);
+
+      final gesture =
+          await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await gesture.panZoomStart(const Offset(40, 40));
+      await gesture.panZoomEnd();
 
       expect(guard.unattendedEpisodes, 0);
     });

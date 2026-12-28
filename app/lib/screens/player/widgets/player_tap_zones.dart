@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../pinch_zoom_fit.dart';
+import '../trackpad_pinch.dart';
 import 'pointer_click_zone.dart';
 
 /// Les trois zones de l'image — recul, milieu, avance — et le pincement qui
@@ -24,7 +25,8 @@ class PlayerTapZones extends StatelessWidget {
   });
 
   /// Null off a touchscreen: nothing there can produce a second finger, and
-  /// tracking would only be bookkeeping.
+  /// tracking would only be bookkeeping. A laptop's touchpad pinches without
+  /// ever showing its fingers, and is read apart: see [TrackpadPinchListener].
   final PinchTracker? pinch;
   final ValueChanged<PinchZoom> onPinchZoom;
 
@@ -69,7 +71,7 @@ class PlayerTapZones extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tracker = pinch;
-    return Listener(
+    final zones = Listener(
       behavior: HitTestBehavior.deferToChild,
       onPointerDown: tracker?.down,
       onPointerMove: tracker == null
@@ -108,5 +110,6 @@ class PlayerTapZones extends StatelessWidget {
         ],
       ),
     );
+    return TrackpadPinchListener(onPinchZoom: onPinchZoom, child: zones);
   }
 }

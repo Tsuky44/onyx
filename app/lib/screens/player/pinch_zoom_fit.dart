@@ -11,6 +11,16 @@ enum PinchZoom {
   /// dans l'ordre de [VideoDisplayMode].
   VideoDisplayMode apply(VideoDisplayMode from) =>
       this == spread ? from.zoomedIn : from.zoomedOut;
+
+  /// Le bout de la liste vers lequel va ce pincement : « Remplir l'écran » ou
+  /// « Original ».
+  ///
+  /// C'est ce que fait un pavé tactile. Un ordinateur part de l'image entière,
+  /// pas de « Remplir la hauteur » comme un téléphone : un cran à la fois, le
+  /// premier geste ne changerait rien sur un 4:3, et il en faudrait deux pour
+  /// remplir l'écran là où un téléphone en demande un.
+  VideoDisplayMode get furthest =>
+      this == spread ? VideoDisplayMode.fill : VideoDisplayMode.original;
 }
 
 /// Reads a pinch as one step between the player's display modes.
@@ -32,7 +42,8 @@ abstract final class PinchZoomFit {
   /// [pointerCount] matters because a scale recognizer also reports one-finger
   /// drags, with [scale] pinned at 1.0. Those belong to the tap zones over the
   /// video, not here.
-  static PinchZoom? resolve({required double scale, required int pointerCount}) {
+  static PinchZoom? resolve(
+      {required double scale, required int pointerCount}) {
     if (pointerCount < 2) return null;
     if (scale >= spreadThreshold) return PinchZoom.spread;
     if (scale <= squeezeThreshold) return PinchZoom.squeeze;
