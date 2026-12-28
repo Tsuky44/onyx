@@ -20,6 +20,7 @@ class HeroPlayButton extends StatelessWidget {
     this.episodeCode,
     this.autofocus = false,
     this.isTv = false,
+    this.focusNode,
   });
 
   final String label;
@@ -27,6 +28,9 @@ class HeroPlayButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool autofocus;
   final bool isTv;
+
+  /// Pour un appelant qui amène lui-même la télécommande sur le bouton.
+  final FocusNode? focusNode;
 
   /// Ce que le numéro d'épisode garde de l'encre du bouton.
   static const double codeOpacity = 0.55;
@@ -64,6 +68,7 @@ class HeroPlayButton extends StatelessWidget {
     return ElevatedButton.icon(
       onPressed: onPressed,
       autofocus: autofocus,
+      focusNode: focusNode,
       icon: Icon(AppIcons.play, size: isTv ? 28 : 22),
       label: text,
       style: ElevatedButton.styleFrom(

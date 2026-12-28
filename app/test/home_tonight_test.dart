@@ -1,15 +1,24 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/models.dart';
+import 'package:onyx/models/tonight_answer.dart';
 import 'package:onyx/models/tonight_idea.dart';
 import 'package:onyx/providers/tonight_provider.dart';
 import 'package:onyx/screens/home/home_tonight_card.dart';
+import 'package:onyx/screens/home/tonight/tonight_accordion.dart';
+import 'package:onyx/screens/home/tonight/tonight_panel.dart';
+import 'package:onyx/screens/home/tonight/tonight_text.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/services/media_details_cache.dart';
 import 'package:onyx/tv/tv_mode.dart';
 import 'package:provider/provider.dart';
 
+import 'support/tv_nav_harness.dart';
+
 /// « Des idées pour ce soir » sur l'accueil (ADR
-/// 2026-12-25-fytroz-une-idee-pour-ce-soir).
+/// 2026-12-25-fytroz-une-idee-pour-ce-soir et
+/// 2026-12-28-fytroz-les-idees-du-soir-en-panorama).
 
 TonightIdea _idea(int id, String title,
         {String because = '', String type = 'movie'}) =>
@@ -38,6 +47,10 @@ class _Server extends ApiClient {
   final List<int> seen = [];
   final List<int> seenShows = [];
   bool down = false;
+  TonightOff? off;
+
+  TonightAnswer _tonight() => TonightAnswer(
+      ideas: off == null ? [...shown] : const [], off: off, canTurnOff: true);
 
   void _answer() {
     if (down) throw StateError('muet');
@@ -50,19 +63,30 @@ class _Server extends ApiClient {
   }
 
   @override
-  Future<List<TonightIdea>> getTonight() async {
+  Future<TonightAnswer> getTonight() async {
     _answer();
-    return [...shown];
+    return _tonight();
   }
 
   @override
-  Future<List<TonightIdea>> nextTonight(int mediaId,
-      {bool seen = false}) async {
+  Future<TonightAnswer> setMyTonight(bool enabled) async {
+    _answer();
+    off = enabled ? null : TonightOff.self;
+    return _tonight();
+  }
+
+  @override
+  Future<TonightAnswer> nextTonight(int mediaId, {bool seen = false}) async {
     _answer();
     if (seen) seenShows.add(mediaId);
     _pass(mediaId);
-    return [...shown];
+    return _tonight();
   }
+
+  /// Sans image large ni affiche : rien à télécharger dans un test.
+  @override
+  Future<MediaDetails> getMediaDetails(int mediaId) async =>
+      MediaDetails(id: mediaId, type: MediaType.movie, title: '');
 
   @override
   Future<Map<String, dynamic>> setMediaWatched(
@@ -84,7 +108,25 @@ List<TonightIdea> _evening() => [
       _idea(4, 'Station Sud'),
     ];
 
+/// Le titre du panneau ouvert, ou de la seule carte.
+String _openTitle(WidgetTester tester) => tester
+    .widgetList<TonightPanel>(find.byType(TonightPanel))
+    .firstWhere((panel) => panel.open)
+    .idea
+    .media
+    .title;
+
+/// Un bouton qu'on peut toucher : ceux d'un panneau replié ou d'une carte hors
+/// de l'écran n'en sont pas.
+Finder _button(String label) => find.text(label).hitTestable();
+
+/// [text] dans le contenu d'un panneau, sans le titre d'un panneau replié.
+Finder _written(String text) =>
+    find.descendant(of: find.byType(TonightText), matching: find.text(text));
+
 void main() {
+  setUp(MediaDetailsCache.clear);
+
   test(
       '« Autre idée » change une carte à sa place, puis dit qu’il n’y en a '
       'plus', () async {
@@ -108,6 +150,28 @@ void main() {
     await tonight.markSeen(tonight.ideas[1]);
     expect(server.seenShows, [2]);
     expect(server.seen, [1]);
+  });
+
+  test('couper les idées les retire, les remettre les rend', () async {
+    final tonight = TonightProvider(_Server(_evening()));
+    await tonight.load();
+    await tonight.setEnabled(false);
+    expect(tonight.ideas, isEmpty);
+    expect(tonight.off, TonightOff.self);
+    await tonight.setEnabled(true);
+    expect(_ids(tonight), [1, 2, 3]);
+    expect(tonight.off, isNull);
+  });
+
+  // La réponse d'une recherche d'avant le choix ne doit pas ramener les cartes.
+  test('couper pendant une recherche la laisse sans effet', () async {
+    final tonight = TonightProvider(_Server(_evening()));
+    await tonight.load();
+    final searching = tonight.next(tonight.ideas.first);
+    await tonight.setEnabled(false);
+    await searching;
+    expect(tonight.ideas, isEmpty);
+    expect(tonight.busy, isFalse);
   });
 
   test('un serveur muet laisse les idées en place', () async {
@@ -146,103 +210,212 @@ void main() {
     return played;
   }
 
-  for (final (name, width, tv, cards) in [
-    ('un téléphone', 375.0, false, 3),
-    ('une tablette', 760.0, false, 2),
-    ('un ordinateur', 1300.0, false, 3),
-    ('un grand écran', 1900.0, false, 3),
-    ('un téléviseur', 1300.0, true, 3),
+  for (final (name, width, tv) in [
+    ('un téléphone', 375.0, false),
+    ('une petite tablette', 620.0, false),
+    ('une tablette', 760.0, false),
+    ('un ordinateur', 1300.0, false),
+    ('un grand écran', 1900.0, false),
+    ('un téléviseur', 1300.0, true),
   ]) {
-    testWidgets('les cartes sur $name', (tester) async {
+    testWidgets('une idée ouverte sur $name', (tester) async {
       final played = await pump(
           tester, TonightProvider(_Server(_evening())), width,
           tv: tv);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Des idées pour ce soir'), findsOneWidget);
-      expect(find.text('Regarder'), findsNWidgets(cards));
-      expect(find.text('Parce que vous avez regardé Les Marées noires'),
+      expect(_openTitle(tester), 'Le Dernier Phare');
+      expect(_button('Regarder'), findsOneWidget);
+      expect(_written('Parce que vous avez regardé Les Marées noires'),
           findsOneWidget);
-      expect(find.text('Série'), findsOneWidget);
-      expect(find.textContaining('Thriller'), findsNWidgets(cards));
+      expect(_written('Série'), findsOneWidget);
 
       // « Déjà vu » n'est jamais seul sur sa ligne, même sur un téléphone.
-      expect(tester.getCenter(find.text('Déjà vu').first).dy,
-          tester.getCenter(find.text('Autre idée').first).dy);
+      expect(tester.getCenter(_button('Déjà vu')).dy,
+          tester.getCenter(_button('Autre idée')).dy);
 
-      await tester.tap(find.text('Regarder').first);
+      await tester.tap(_button('Regarder'));
       expect(played.single.id, 1);
 
-      await tester.tap(find.text('Autre idée').first);
+      await tester.tap(_button('Autre idée'));
       await tester.pumpAndSettle();
-      expect(find.text('Station Sud'), findsOneWidget);
-      expect(find.text('Le Dernier Phare'), findsNothing);
-      expect(find.text('Borée'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(_openTitle(tester), 'Station Sud');
+      expect(_written('Le Dernier Phare'), findsNothing);
+      expect(_written('Borée'), findsOneWidget);
     });
   }
+
+  testWidgets('un texte agrandi tient dans la carte', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final width in [375.0, 760.0, 1300.0]) {
+      await pump(tester, TonightProvider(_Server(_evening())), width);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'largeur $width');
+    }
+  });
+
+  testWidgets('la souris ouvre l’idée qu’elle survole et replie l’autre',
+      (tester) async {
+    await pump(tester, TonightProvider(_Server(_evening())), 1300);
+    await tester.pumpAndSettle();
+    Rect panel(int place) =>
+        tester.getRect(find.byType(TonightPanel).at(place));
+    final wide = panel(0).width;
+    final folded = panel(1).width;
+    expect(wide, greaterThan(3 * folded));
+    // Les trois tiennent dans les marges de la page.
+    expect(panel(0).left, 48);
+    expect(panel(2).right, moreOrLessEquals(1300 - 48, epsilon: 0.01));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(panel(1).center);
+    await tester.pumpAndSettle();
+    expect(_openTitle(tester), 'Borée');
+    expect(panel(1).width, moreOrLessEquals(wide, epsilon: 0.01));
+    expect(panel(0).width, moreOrLessEquals(folded, epsilon: 0.01));
+    expect(panel(2).right, moreOrLessEquals(1300 - 48, epsilon: 0.01));
+  });
+
+  testWidgets('toucher une idée repliée l’ouvre, sans rien lancer',
+      (tester) async {
+    final played =
+        await pump(tester, TonightProvider(_Server(_evening())), 1300);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byType(TonightPanel).at(2)));
+    await tester.pumpAndSettle();
+    expect(_openTitle(tester), 'Contre-courant');
+    expect(played, isEmpty);
+    await tester.tap(_button('Regarder'));
+    expect(played.single.id, 3);
+  });
+
+  testWidgets('sur un téléphone, glisser passe à l’idée suivante',
+      (tester) async {
+    final played =
+        await pump(tester, TonightProvider(_Server(_evening())), 375);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(-280, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(_button('Regarder'));
+    expect(played.single.id, 2);
+  });
 
   testWidgets('la carte dit qu’elle cherche, et un second appui ne compte pas',
       (tester) async {
     final server = _Server([..._evening(), _idea(5, 'Cap Nord')]);
     await pump(tester, TonightProvider(server), 1300);
-    await tester.tap(find.text('Autre idée').first);
+    await tester.pumpAndSettle();
+    await tester.tap(_button('Autre idée'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Recherche d’un autre film…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    // Le même bouton, puis celui de la carte d'à côté.
-    await tester.tap(find.text('Autre idée').first);
-    await tester.tap(find.text('Déjà vu').at(1));
+    // Le même bouton, puis son voisin.
+    await tester.tap(_button('Autre idée'));
+    await tester.tap(_button('Déjà vu'));
     await tester.pumpAndSettle();
-    expect(find.text('Station Sud'), findsOneWidget);
-    expect(find.text('Borée'), findsOneWidget);
-    expect(server.seenShows, isEmpty);
+    expect(_openTitle(tester), 'Station Sud');
+    expect(server.seen, isEmpty);
     expect(server.waiting.single.media.id, 5);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('« Déjà vu » dit que c’est noté', (tester) async {
     await pump(tester, TonightProvider(_Server(_evening())), 375);
-    await tester.tap(find.text('Déjà vu').first);
+    await tester.pumpAndSettle();
+    await tester.tap(_button('Déjà vu'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('C’est noté'), findsOneWidget);
+    expect(find.byType(TonightSeenMark), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
-    expect(find.text('Station Sud'), findsOneWidget);
+    expect(find.byType(TonightSeenMark), findsNothing);
+    expect(_openTitle(tester), 'Station Sud');
   });
 
   testWidgets('un serveur muet rend la carte comme elle était', (tester) async {
     final server = _Server(_evening());
     await pump(tester, TonightProvider(server), 1300);
-    server.down = true;
-    await tester.tap(find.text('Autre idée').first);
     await tester.pumpAndSettle();
-    expect(find.text('Le Dernier Phare'), findsOneWidget);
+    server.down = true;
+    await tester.tap(_button('Autre idée'));
+    await tester.pumpAndSettle();
+    expect(_openTitle(tester), 'Le Dernier Phare');
+    expect(_written('Le Dernier Phare'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('la télécommande garde sa place quand le titre change',
-      (tester) async {
-    await pump(tester, TonightProvider(_Server(_evening())), 1300, tv: true);
-    final button = find.ancestor(
-        of: find.text('Autre idée').first,
-        matching: find.bySubtype<OutlinedButton>());
-    Focus.of(tester.element(find.text('Autre idée').first)).requestFocus();
-    await tester.pump();
-    final focused = FocusManager.instance.primaryFocus;
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    expect(find.text('Station Sud'), findsOneWidget);
-    expect(FocusManager.instance.primaryFocus, focused);
+  TvNavHarness.forEachEngine((engine) {
+    /// Le titre du panneau où est la télécommande, et le bouton.
+    (String?, String?) remote(TvNavHarness tv) => (
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<TonightPanel>()
+              ?.idea
+              .media
+              .title,
+          tv.focusedLabel,
+        );
+
+    testWidgets('la télécommande ouvre l’idée voisine et arrive sur Regarder',
+        (tester) async {
+      final tonight = TonightProvider(_Server(_evening()));
+      await tonight.load();
+      final tv = await TvNavHarness.pump(
+        tester,
+        engine: engine,
+        Scaffold(body: HomeTonightCard(onPlay: (_) {}, onOpen: (_) {})),
+        around: (app) => ChangeNotifierProvider<TonightProvider>.value(
+            value: tonight, child: app),
+      );
+      Focus.of(tester.element(_button('Regarder'))).requestFocus();
+      await TvNavHarness.settle(tester);
+      expect(remote(tv), ('Le Dernier Phare', 'Regarder'));
+
+      await tv.press(TraversalDirection.right);
+      await tv.press(TraversalDirection.right);
+      expect(remote(tv), ('Le Dernier Phare', 'Déjà vu'));
+      await tv.press(TraversalDirection.right);
+      expect(_openTitle(tester), 'Borée');
+      expect(remote(tv), ('Borée', 'Regarder'));
+
+      await tv.press(TraversalDirection.left);
+      expect(remote(tv), ('Le Dernier Phare', 'Regarder'));
+    });
+
+    testWidgets('la télécommande garde sa place quand le titre change',
+        (tester) async {
+      final tonight = TonightProvider(_Server(_evening()));
+      await tonight.load();
+      final tv = await TvNavHarness.pump(
+        tester,
+        engine: engine,
+        Scaffold(body: HomeTonightCard(onPlay: (_) {}, onOpen: (_) {})),
+        around: (app) => ChangeNotifierProvider<TonightProvider>.value(
+            value: tonight, child: app),
+      );
+      Focus.of(tester.element(_button('Autre idée'))).requestFocus();
+      await TvNavHarness.settle(tester);
+      final focused = FocusManager.instance.primaryFocus;
+      await tv.select();
+      await tester.pumpAndSettle();
+      expect(_openTitle(tester), 'Station Sud');
+      expect(FocusManager.instance.primaryFocus, focused);
+    });
   });
 
   testWidgets('une idée seule ne s’étire pas sur tout l’écran', (tester) async {
     await pump(tester, TonightProvider(_Server([_idea(1, 'Phare')])), 1900);
     expect(find.text('Une idée pour ce soir'), findsOneWidget);
-    expect(tester.getSize(find.byType(InkWell).first).width,
-        lessThanOrEqualTo(640));
+    expect(tester.getSize(find.byType(TonightPanel)).width,
+        TonightAccordion.soloWidth);
   });
 
   testWidgets('rien sans idée', (tester) async {

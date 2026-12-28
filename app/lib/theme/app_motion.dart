@@ -88,6 +88,14 @@ abstract final class AppMotion {
   /// animations », les deux faces se fondent l'une dans l'autre.
   static const Duration flip = Duration(milliseconds: 420);
 
+  /// L'ouverture d'une idée pour ce soir, et le balayage qui en change l'image
+  /// (`TonightAccordion`, `TonightArt`). Hors de la plage 180–280 ms : le
+  /// panneau parcourt la moitié de l'écran, et à [emphasis] on lisait deux
+  /// images échangées, pas l'une qui s'ouvre pendant que l'autre se replie. La
+  /// télécommande est sur « Regarder » dès le départ. Passé par [move] : nul
+  /// sous « réduire les animations », où l'image change en fondu.
+  static const Duration unfold = Duration(milliseconds: 440);
+
   /// Le défilement d'une fiche de téléviseur d'une section à l'autre
   /// (`TvSectionsScroll`, ADR-0128) : de « Lecture » à la distribution, la
   /// page parcourt plus d'un demi-écran. Hors de la plage 180–280 ms : à
