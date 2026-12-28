@@ -36,6 +36,8 @@ class TonightPanel extends StatefulWidget {
     required this.onOpen,
     this.open = true,
     this.onWake,
+    this.onReach,
+    this.playFocus,
     this.drift,
     this.driftOffset,
   }) : assert((drift == null) == (driftOffset == null));
@@ -50,6 +52,12 @@ class TonightPanel extends StatefulWidget {
   final void Function(Media title) onOpen;
   final bool open;
   final VoidCallback? onWake;
+
+  /// La télécommande atteint le panneau replié.
+  final VoidCallback? onReach;
+
+  /// Le focus de « Regarder », pour l'accordéon qui y amène la télécommande.
+  final FocusNode? playFocus;
 
   /// Le défilement du carrousel d'un téléphone, et de combien le décor s'y
   /// attarde, entre -1 et 1 : il glisse moins vite que sa carte.
@@ -82,7 +90,6 @@ class _TonightPanelState extends State<TonightPanel> {
   static const double _driftRoom = 28;
   static final BorderRadius _corners = BorderRadius.circular(22);
 
-  final FocusNode _play = FocusNode(debugLabel: 'tonight-play');
   TonightAsk? _asked;
   bool _changed = false;
   late bool _alive = widget.open;
@@ -94,23 +101,8 @@ class _TonightPanelState extends State<TonightPanel> {
     if (oldWidget.idea.media.id != widget.idea.media.id) _changed = true;
   }
 
-  @override
-  void dispose() {
-    _play.dispose();
-    super.dispose();
-  }
-
   void _wake() {
     if (!widget.open) widget.onWake?.call();
-  }
-
-  /// La télécommande arrive sur un panneau replié : il s'ouvre, et le focus
-  /// passe à « Regarder », qui n'est atteignable qu'une fois le panneau ouvert.
-  void _wakeAndFocus() {
-    _wake();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.open) _play.requestFocus();
-    });
   }
 
   /// « Autre idée » et « Déjà vu » : le panneau dit qu'il cherche, puis change de
@@ -314,7 +306,7 @@ class _TonightPanelState extends State<TonightPanel> {
       child: HeroPlayButton(
         label: tr('Regarder'),
         isTv: widget.isTv,
-        focusNode: _play,
+        focusNode: widget.playFocus,
         onPressed: () {
           if (!searching) widget.onPlay(widget.idea.media);
         },
@@ -377,9 +369,9 @@ class _TonightPanelState extends State<TonightPanel> {
             enabled: !widget.open,
             borderRadius: _corners,
             focusScale: 1,
-            onSelect: _wakeAndFocus,
+            onSelect: widget.onReach,
             onFocusChange: (focused) {
-              if (focused) _wakeAndFocus();
+              if (focused) widget.onReach?.call();
             },
             child: Semantics(
               button: true,

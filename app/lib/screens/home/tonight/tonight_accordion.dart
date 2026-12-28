@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -38,8 +39,61 @@ class _TonightAccordionState extends State<TonightAccordion> {
   int _open = 0;
   double? _width;
 
+  /// « Regarder » de chaque place.
+  final List<FocusNode> _plays = [];
+
+  /// La télécommande était déjà sur l'un des panneaux.
+  bool _focusInside = false;
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: _panels);
+  void dispose() {
+    for (final play in _plays) {
+      play.dispose();
+    }
+    super.dispose();
+  }
+
+  FocusNode _playAt(int place) {
+    while (_plays.length <= place) {
+      _plays.add(FocusNode(debugLabel: 'tonight-play'));
+    }
+    return _plays[place];
+  }
+
+  /// L'arrivée et le panneau atteint se signalent ensemble, sans ordre garanti :
+  /// « déjà là » ne compte qu'une fois les deux passés.
+  void _onFocusInside(bool inside) {
+    if (!inside) {
+      _focusInside = false;
+      return;
+    }
+    scheduleMicrotask(() => _focusInside = true);
+  }
+
+  /// La télécommande atteint le panneau replié de [place] : il s'ouvre, et le
+  /// focus passe à son « Regarder », atteignable une fois le panneau ouvert.
+  ///
+  /// Venue d'une autre rangée, elle rejoint l'idée déjà ouverte : une bande est
+  /// plus haute que « Regarder », donc plus proche, et entrer changeait d'idée.
+  void _reach(int place) {
+    if (!_focusInside) {
+      _playAt(math.min(_open, widget.ideas.length - 1)).requestFocus();
+      return;
+    }
+    setState(() => _open = place);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _open == place) _playAt(place).requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onFocusChange: _onFocusInside,
+        child: LayoutBuilder(builder: _panels),
+      );
 
   Widget _panels(BuildContext context, BoxConstraints box) {
     final ideas = widget.ideas;
@@ -85,6 +139,8 @@ class _TonightAccordionState extends State<TonightAccordion> {
                 onOpen: widget.onOpen,
                 open: place == open,
                 onWake: () => setState(() => _open = place),
+                onReach: () => _reach(place),
+                playFocus: _playAt(place),
               ),
             ),
         ],

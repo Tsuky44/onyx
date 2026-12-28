@@ -26,6 +26,10 @@ rien qui donne envie. L'utilisateur voulait « de belles animations et un truc d
    ligne par ligne. « Déjà vu » dessine une coche.
 5. **La télécommande arrive toujours sur « Regarder ».** Un panneau replié est une seule cible, qui s'ouvre et
    passe le focus. Les boutons des panneaux repliés sont hors du parcours.
+   Venue d'une autre rangée, elle rejoint l'idée déjà ouverte, quelle que soit la bande atteinte (révisé le
+   2026-12-28) : une bande est plus haute que « Regarder », donc plus proche, et descendre d'une affiche de
+   droite changeait d'idée. C'est l'accordéon qui en décide (`TonightAccordion._reach`), pour les deux systèmes
+   de navigation.
 6. **Le décor ne respire pas au téléviseur** (comme le bandeau, ADR-0154), ni en mode léger, ni sous « réduire
    les animations », où les panneaux changent d'un coup et l'image en fondu.
 

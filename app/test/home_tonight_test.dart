@@ -390,6 +390,57 @@ void main() {
       expect(remote(tv), ('Le Dernier Phare', 'Regarder'));
     });
 
+    // Un panneau replié est plus haut que « Regarder », donc plus proche de qui
+    // descend d'une carte de droite : y entrer changeait d'idée.
+    testWidgets('la télécommande entre par l’idée ouverte, puis la retrouve',
+        (tester) async {
+      Widget row(String name) => Row(children: [
+            for (var i = 0; i < 6; i++)
+              Expanded(
+                child: TextButton(
+                  autofocus: name == 'Haut' && i == 5,
+                  onPressed: () {},
+                  child: Text('$name $i'),
+                ),
+              ),
+          ]);
+      final tonight = TonightProvider(_Server(_evening()));
+      await tonight.load();
+      final tv = await TvNavHarness.pump(
+        tester,
+        engine: engine,
+        Scaffold(
+          body: Column(children: [
+            row('Haut'),
+            HomeTonightCard(onPlay: (_) {}, onOpen: (_) {}),
+            row('Bas'),
+          ]),
+        ),
+        around: (app) => ChangeNotifierProvider<TonightProvider>.value(
+            value: tonight, child: app),
+      );
+      expect(tv.focusedLabel, 'Haut 5');
+
+      await tv.press(TraversalDirection.down);
+      expect(remote(tv), ('Le Dernier Phare', 'Regarder'));
+      for (var i = 0; i < 3; i++) {
+        await tv.press(TraversalDirection.right);
+      }
+      expect(remote(tv), ('Borée', 'Regarder'));
+
+      await tv.press(TraversalDirection.down);
+      expect(tv.focusedLabel, startsWith('Bas'));
+      await tv.press(TraversalDirection.up);
+      expect(remote(tv).$1, 'Borée');
+      expect(_openTitle(tester), 'Borée');
+
+      await tv.press(TraversalDirection.up);
+      expect(tv.focusedLabel, startsWith('Haut'));
+      await tv.press(TraversalDirection.down);
+      expect(remote(tv).$1, 'Borée');
+      expect(_openTitle(tester), 'Borée');
+    });
+
     testWidgets('la télécommande garde sa place quand le titre change',
         (tester) async {
       final tonight = TonightProvider(_Server(_evening()));
