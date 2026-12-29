@@ -62,6 +62,9 @@ Après l'essai, il a demandé l'aperçu à gauche, avec le dessin du volet de la
 
 ## Conséquences
 
+- Le focus seul ne ramène pas aux résultats qu'une page recouvre (ajout du 2026-12-29) : un menu de
+  l'en-tête le rend au champ en se fermant, et les paramètres qu'il venait d'ouvrir se refermaient. Un
+  clic dans le champ, la frappe, Entrée ou Ctrl K y ramènent.
 - `GlassCatalogSearch` perd son mode `staysAbovePages` : il ne sert plus qu'au téléphone et au
   téléviseur. `SearchResultsScreen.followingHeader` n'a plus d'appelant. Il est laissé en place
   (page du téléphone), et son retrait se fera à part.

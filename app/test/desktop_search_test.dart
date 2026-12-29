@@ -383,6 +383,42 @@ void main() {
     expect(find.byType(MediaCard), findsOneWidget);
   });
 
+  // Sous Windows, « Paramètres » choisi pendant une recherche ne s'ouvrait pas :
+  // le menu rendait le focus au champ, qui ramenait aux résultats.
+  testWidgets(
+      'une page ouverte depuis un menu de l’en-tête reste quand le champ '
+      'reprend le focus, et un clic dans le champ ramène aux résultats',
+      (tester) async {
+    await _pump(tester);
+    await _type(tester, 'Du');
+
+    final root = Navigator.of(tester.element(_field), rootNavigator: true);
+    final menu = showDialog<bool>(
+      context: tester.element(_field),
+      builder: (_) => const Text('Menu'),
+    ).then((_) {
+      shellNavigatorKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Paramètres')),
+      ));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Menu'), findsOneWidget);
+    root.pop(true);
+    await tester.pumpAndSettle();
+    await menu;
+    expect(find.text('Paramètres'), findsOneWidget);
+
+    tester.widget<TextField>(_field).focusNode!.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.text('Paramètres'), findsOneWidget);
+
+    await tester.tap(_field);
+    await tester.pumpAndSettle();
+    expect(find.text('Paramètres'), findsNothing);
+    expect(find.byType(MediaCard), findsNWidgets(2));
+    expect(_fieldHasFocus(tester), isTrue);
+  });
+
   testWidgets(
       'les titres absents suivent la bibliothèque, et Entrée ouvre leur '
       'fiche de demande', (tester) async {

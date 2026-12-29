@@ -164,6 +164,9 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
 
   bool get _isOpen => _route?.isActive ?? false;
 
+  /// Une page (une fiche, les paramètres) recouvre les résultats.
+  bool get _isCovered => _isOpen && !_route!.isCurrent;
+
   /// Le raccourci, tel que l'infobulle du champ le nomme.
   static String get _shortcutLabel => AppPlatform.isMacOS ? '⌘ K' : 'Ctrl K';
 
@@ -188,13 +191,9 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
     final controller = page?.controller ?? _controller;
     controller.selection =
         TextSelection(baseOffset: 0, extentOffset: controller.text.length);
-    if (page != null) {
-      _focusNode.requestFocus();
-    } else if (_focusNode.hasFocus) {
-      _open();
-    } else {
-      _focusNode.requestFocus();
-    }
+    // Une fiche recouvre les résultats : le focus seul n'y ramène pas.
+    if (page == null && (_isCovered || _focusNode.hasFocus)) _open();
+    _focusNode.requestFocus();
   }
 
   // ---------------------------------------------------------------------
@@ -206,10 +205,20 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
       // champ glisse au centre comme ailleurs, et revient en perdant le
       // focus (Échap, un clic dans la page, le rappel « ‹ Demandes »).
       context.read<SearchProvider>().setExpanded(_focusNode.hasFocus);
-    } else if (_focusNode.hasFocus) {
+    } else if (_focusNode.hasFocus && !_isOpen) {
+      // Recherche déjà ouverte, le focus ne ramène pas aux résultats : un menu
+      // de l'en-tête le rend au champ en se fermant, et les paramètres que ce
+      // menu venait d'ouvrir se refermaient aussitôt. Un clic dans le champ
+      // ([_onFieldPressed]), la frappe ou le raccourci y ramènent.
       _open();
     }
     setState(() {});
+  }
+
+  /// Un clic dans le champ ramène aux résultats qu'une page recouvre, qu'il ait
+  /// déjà le focus ou non.
+  void _onFieldPressed(PointerDownEvent _) {
+    if (_page == null && _isCovered) _open();
   }
 
   @override
@@ -361,6 +370,12 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
       return;
     }
     if (!_isOpen) return;
+    // Entrée ramène d'abord aux résultats : elle ouvrirait un titre qu'on ne
+    // voit pas.
+    if (_isCovered) {
+      _open();
+      return;
+    }
     if (_assistantMode) {
       final question = _controller.text.trim();
       // Pendant le décompte, Entrée ne fait rien : la demande retouchée
@@ -384,7 +399,10 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
 
   /// Une flèche que la grille prend, ou null pour la laisser au champ.
   bool _arrow(TraversalDirection direction) =>
-      _isOpen && !_assistantMode && _selection.arrow(direction);
+      _isOpen &&
+      !_isCovered &&
+      !_assistantMode &&
+      _selection.arrow(direction);
 
   @override
   Widget build(BuildContext context) {
@@ -434,42 +452,49 @@ class _DesktopHeaderSearchState extends State<DesktopHeaderSearch>
             duration: AppMotion.move(context),
             curve: AppMotion.curve,
             width: widget.width,
-            child: GlassSearchInput(
-              controller: controller,
-              focusNode: _focusNode,
-              canRequestFocus: canRequestFocus,
-              onChanged: _onChanged,
-              onSubmitted: _onSubmitted,
-              onClear: _clearText,
-              hint: page != null
-                  ? page.hint
-                  : assistant
-                      ? tr('Décris ce que tu as envie de regarder')
-                      : open
-                          ? tr('Titre, film, série…')
-                          : tr('Rechercher'),
-              focused: focused,
-              hasText: hasText,
-              leadingIcon: assistant ? AppIcons.isNew : null,
-              maxLength: assistant ? RecommendSession.maxQuestionLength : null,
-              // Un clic ailleurs : le champ d'une page lâche le focus et revient
-              // à sa place. Sous le voile, il le garde du début à la fin (ADR-0139) :
-              // on clique une affiche, une pastille, et la frappe continue.
-              onTapOutside: page != null ? (_) => _focusNode.unfocus() : (_) {},
-              trailing: page == null && open && _assistant.access.available
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (assistant)
-                          _Countdown(
-                            wait: _assistant.wait,
-                            size: GlassSearchInput.heightFor(large: false) - 8,
-                          ),
-                        _AssistantToggle(
-                            active: assistant, onTap: _toggleAssistant),
-                      ],
-                    )
-                  : null,
+            child: Listener(
+              onPointerDown: _onFieldPressed,
+              child: GlassSearchInput(
+                controller: controller,
+                focusNode: _focusNode,
+                canRequestFocus: canRequestFocus,
+                onChanged: _onChanged,
+                onSubmitted: _onSubmitted,
+                onClear: _clearText,
+                hint: page != null
+                    ? page.hint
+                    : assistant
+                        ? tr('Décris ce que tu as envie de regarder')
+                        : open
+                            ? tr('Titre, film, série…')
+                            : tr('Rechercher'),
+                focused: focused,
+                hasText: hasText,
+                leadingIcon: assistant ? AppIcons.isNew : null,
+                maxLength:
+                    assistant ? RecommendSession.maxQuestionLength : null,
+                // Un clic ailleurs : le champ d'une page lâche le focus et
+                // revient à sa place. Sous le voile, il le garde du début à la
+                // fin (ADR-0139) : on clique une affiche, une pastille, et la
+                // frappe continue.
+                onTapOutside:
+                    page != null ? (_) => _focusNode.unfocus() : (_) {},
+                trailing: page == null && open && _assistant.access.available
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (assistant)
+                            _Countdown(
+                              wait: _assistant.wait,
+                              size:
+                                  GlassSearchInput.heightFor(large: false) - 8,
+                            ),
+                          _AssistantToggle(
+                              active: assistant, onTap: _toggleAssistant),
+                        ],
+                      )
+                    : null,
+              ),
             ),
           ),
         ),
