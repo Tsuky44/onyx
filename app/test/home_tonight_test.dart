@@ -187,8 +187,8 @@ void main() {
 
   Future<List<Media>> pump(
       WidgetTester tester, TonightProvider tonight, double width,
-      {bool tv = false}) async {
-    tester.view.physicalSize = Size(width, 900);
+      {double height = 900, bool tv = false}) async {
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -280,6 +280,30 @@ void main() {
     expect(panel(0).width, moreOrLessEquals(folded, epsilon: 0.01));
     expect(panel(2).right, moreOrLessEquals(1300 - 48, epsilon: 0.01));
   });
+
+  // Sur une fenêtre de 3 800 px, le panneau ouvert faisait 7,6:1 : son image
+  // n'était plus qu'une tranche.
+  for (final (width, height) in [
+    (2560.0, 1440.0),
+    (3440.0, 1440.0),
+    (3840.0, 2160.0),
+  ]) {
+    testWidgets(
+        'sur ${width.round()} × ${height.round()}, la place en plus va aux '
+        'bandes', (tester) async {
+      await pump(tester, TonightProvider(_Server(_evening())), width,
+          height: height);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      Rect panel(int place) =>
+          tester.getRect(find.byType(TonightPanel).at(place));
+      expect(panel(0).width / panel(0).height, lessThan(2.9));
+      expect(panel(0).height, inInclusiveRange(500, 640));
+      expect(panel(1).width, greaterThan(320));
+      expect(panel(1).width, lessThan(0.61 * panel(0).width));
+      expect(panel(2).right, moreOrLessEquals(width - 48, epsilon: 0.01));
+    });
+  }
 
   testWidgets('toucher une idée repliée l’ouvre, sans rien lancer',
       (tester) async {

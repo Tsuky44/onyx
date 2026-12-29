@@ -28,6 +28,10 @@ rien qui donne envie. L'utilisateur voulait « de belles animations et un truc d
    passe le focus. Les boutons des panneaux repliés sont hors du parcours.
 6. **Le décor ne respire pas au téléviseur** (comme le bandeau, ADR-0154), ni en mode léger, ni sous « réduire
    les animations », où les panneaux changent d'un coup et l'image en fondu.
+7. **Un très grand écran élargit les bandes, pas le panneau ouvert** (ajout du 2026-12-29). Sur une fenêtre
+   de 3 800 px, le panneau ouvert faisait 7,6:1 et ne montrait qu'une tranche floue de l'image. Il s'arrête
+   maintenant à 2,8 fois sa hauteur, sauf si une bande dépassait alors 60 % de sa largeur. L'accordéon
+   monte avec la fenêtre, de 440 à 640 px, et l'image passe à sa taille d'origine au-delà de 1 280 px.
 
 ## Écarté
 
