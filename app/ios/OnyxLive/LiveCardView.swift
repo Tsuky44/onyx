@@ -20,15 +20,22 @@ enum LiveStyle {
 /// À plusieurs demandes, une ligne chacune.
 ///
 /// iOS coupe ce qui dépasse 160 points de haut, sans prévenir, et la Dynamic
-/// Island en garde déjà une quarantaine autour de la caméra : elle montre donc une
-/// ligne de moins, et les textes ne grandissent pas avec le réglage du téléphone.
+/// Island en garde déjà une quarantaine à hauteur de la caméra : elle montre donc
+/// une ligne de moins, et les textes ne grandissent pas avec le réglage du
+/// téléphone.
 struct LiveCardView: View {
   enum Place {
     case lockScreen, island
 
     /// Une de plus déborderait.
     var lines: Int { self == .lockScreen ? 3 : 2 }
+
+    var picture: LiveShelf.Picture { self == .lockScreen ? .banner : .island }
   }
+
+  /// La hauteur de la caméra, au-dessus de la carte : l'affiche la dépasse, et iOS
+  /// coupe le surplus à la forme de l'îlot.
+  private static let camera: CGFloat = 44
 
   let board: LiveBoard
   let place: Place
@@ -42,16 +49,19 @@ struct LiveCardView: View {
       }
     }
     .foregroundStyle(.white)
-    .padding(.horizontal, place == .lockScreen ? 16 : 12)
-    .padding(.bottom, place == .lockScreen ? 12 : 8)
+    // Une affiche claire reste claire derrière le texte de l'îlot.
+    .shadow(color: .black.opacity(place == .lockScreen ? 0 : 0.7), radius: 2)
+    // Dans la Dynamic Island, le texte s'écarte des coins, très ronds.
+    .padding(.horizontal, place == .lockScreen ? 16 : 24)
+    .padding(.bottom, place == .lockScreen ? 12 : 14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background { banner }
+    .background { banner.padding(.top, place == .lockScreen ? 0 : -Self.camera) }
     .dynamicTypeSize(.large)
     .environment(\.colorScheme, .dark)
   }
 
   private func single(_ row: LiveBoard.Row) -> some View {
-    VStack(alignment: .leading, spacing: 9) {
+    VStack(alignment: .leading, spacing: place == .lockScreen ? 9 : 6) {
       switch place {
       case .lockScreen:
         HStack(alignment: .center, spacing: 12) {
@@ -63,50 +73,60 @@ struct LiveCardView: View {
           Percent(step: row.item.step, percent: row.item.progress)
             .font(.title2.monospacedDigit())
         }
+        Bar(board: board, item: row.item)
       case .island:
         HStack(alignment: .firstTextBaseline, spacing: 12) {
           Text(verbatim: board.title(of: row)).font(.headline).lineLimit(1)
           Spacer(minLength: 0)
           Status(board: board, row: row).font(.footnote).layoutPriority(1)
         }
+        HStack(spacing: 10) {
+          Bar(board: board, item: row.item)
+          Percent(step: row.item.step, percent: row.item.progress)
+            .font(.subheadline.monospacedDigit())
+        }
       }
-      Bar(board: board, item: row.item)
       if let steps = row.card?.steps, !steps.isEmpty { Steps(steps: steps, step: row.item.step) }
     }
-    .padding(.top, place == .lockScreen ? 24 : 10)
+    .padding(.top, place == .lockScreen ? 24 : 4)
   }
 
   private var several: some View {
     VStack(alignment: .leading, spacing: 7) {
       ForEach(board.rows.prefix(place.lines)) { Line(board: board, row: $0) }
-      if place == .lockScreen, board.hidden(in: place) > 0 {
+      if board.hidden(in: place) > 0 {
         Text(verbatim: board.words.more(board.hidden(in: place))).font(.caption2)
           .foregroundStyle(.white.opacity(0.7))
       }
     }
-    .padding(.top, place == .lockScreen ? 12 : 10)
+    .padding(.top, place == .lockScreen ? 12 : 4)
   }
 
   private var banner: some View {
-    // Claire là où est le titre d'une seule demande, sombre sous des lignes.
-    let veil = board.state.count == 1 ? 0.3 : 0.65
-    return LiveStyle.background
+    LiveStyle.background
       .overlay(alignment: .top) {
-        if let image = board.banner.flatMap(UIImage.init(data:)) {
+        if let image = board.banners[place.picture].flatMap(UIImage.init(data:)) {
           Image(uiImage: image).resizable().scaledToFill()
         }
       }
       .clipped()
       .overlay {
         LinearGradient(
-          stops: [
-            .init(color: LiveStyle.background.opacity(veil), location: 0),
-            .init(color: LiveStyle.background.opacity(veil + 0.2), location: 0.35),
-            .init(color: LiveStyle.background.opacity(0.94), location: 0.72),
-            .init(color: LiveStyle.background, location: 1),
-          ], startPoint: .top, endPoint: .bottom)
+          stops: veil.map {
+            Gradient.Stop(color: LiveStyle.background.opacity($0.0), location: $0.1)
+          },
+          startPoint: .top, endPoint: .bottom)
       }
       .accessibilityHidden(true)
+  }
+
+  /// Ce qui assombrit l'affiche sous le texte : opacité, hauteur. Plus léger dans
+  /// la Dynamic Island, où elle remplace le fond noir d'iOS.
+  private var veil: [(Double, CGFloat)] {
+    if place == .island { return [(0, 0), (0.42, 0.3), (0.62, 0.6), (0.75, 1)] }
+    // Claire là où est le titre d'une seule demande, sombre sous des lignes.
+    let top = board.state.count == 1 ? 0.3 : 0.65
+    return [(top, 0), (top + 0.2, 0.35), (0.94, 0.72), (1, 1)]
   }
 }
 
@@ -284,18 +304,6 @@ struct Thumbs: View {
           .zIndex(Double(-row.id))
       }
     }
-  }
-}
-
-/// iOS cache le nom de l'app dans la Dynamic Island ouverte.
-struct AppName: View {
-  var body: some View {
-    HStack(spacing: 5) {
-      Image(systemName: "play.circle").accessibilityHidden(true)
-      Text(verbatim: "Onyx").fontWeight(.semibold)
-    }
-    .font(.subheadline)
-    .foregroundStyle(.white.opacity(0.85))
   }
 }
 

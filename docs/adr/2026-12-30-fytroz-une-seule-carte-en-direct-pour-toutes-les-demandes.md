@@ -40,12 +40,17 @@ ne déchiffre plus avec le trousseau, et la carte n'est plus une par demande. **
 6. **L'appui long a trois filets.** Le relais nomme la catégorie, l'app et l'extension la redéclarent à chaque
    fois, et la première image jointe est la bannière avec le parcours : si iOS montre quand même sa vue, elle
    ressemble à la nôtre.
+7. **L'affiche couvre la Dynamic Island ouverte.** Apple interdit d'en changer le fond noir : les marges
+   tombent à zéro et l'affiche, rangée avec un cadrage à elle, monte à hauteur de la caméra. Rien n'est écrit à
+   côté de la caméra, où l'affiche pourrait passer devant. Apple ne dit pas si iOS coupe l'image à cette
+   hauteur : la bande resterait alors noire, sans rien cacher.
 
 ## Écarté
 
 - **Donner à l'extension la clé des notifications.** Plus simple, mais un fichier lu par trois processus
   ouvrirait alors tout ce que le serveur envoie.
 - **Garder la notification finale, sans bruit.** Elle s'empile sous la carte : c'est le doublon reproché.
+- **« Onyx » et le pourcentage à côté de la caméra.** Le premier essai : une carte posée sur du noir.
 - **L'affiche dans le message.** Apple limite une mise à jour à 4 Ko.
 
 ## Conséquences

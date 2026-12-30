@@ -19,26 +19,10 @@ struct OnyxLiveWidget: Widget {
       // Déchiffré une fois pour tout l'îlot.
       let board = LiveBoard(context)
       return DynamicIsland {
-        DynamicIslandExpandedRegion(.leading) {
-          Group {
-            // Les lignes prennent toute la place dessous : ce qui n'y tient pas
-            // se dit ici.
-            if board.hidden(in: .island) > 0 {
-              Text(verbatim: board.words.more(board.hidden(in: .island))).font(.subheadline)
-                .foregroundStyle(.white.opacity(0.85))
-            } else {
-              AppName()
-            }
-          }
-          .padding(.leading, 6)
-        }
-        DynamicIslandExpandedRegion(.trailing) {
-          Percent(step: board.state.step, percent: board.state.progress)
-            .font(.headline.monospacedDigit()).padding(.trailing, 6)
-        }
+        // Rien à côté de la caméra : l'affiche y monte, et pourrait recouvrir ce
+        // qu'on y écrirait.
         DynamicIslandExpandedRegion(.bottom) {
           LiveCardView(board: board, place: .island)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
       } compactLeading: {
         Thumbs(rows: board.rows, height: 24)
@@ -48,6 +32,8 @@ struct OnyxLiveWidget: Widget {
       } minimal: {
         Ring(step: board.state.step, percent: board.state.progress)
       }
+      // iOS impose un fond noir : l'affiche va jusqu'aux bords pour le couvrir.
+      .contentMargins(.all, 0, for: .expanded)
       .keylineTint(LiveStyle.color(of: board.state.step))
     }
   }
@@ -66,7 +52,8 @@ struct LiveBoard {
 
   let state: OnyxLiveActivity.ContentState
   let rows: [Row]
-  let banner: Data?
+  /// L'affiche en fond, taillée pour chaque endroit.
+  let banners: [LiveShelf.Picture: Data]
   let words: LiveWords
   let isStale: Bool
 
@@ -84,7 +71,10 @@ struct LiveBoard {
           ?? shelf?.card(item.id.isEmpty ? context.activityID : item.id),
         thumb: shelf?.picture(.thumb, item.id))
     }
-    banner = context.state.shown.lazy.compactMap { shelf?.picture(.banner, $0.id) }.first
+    banners = [LiveShelf.Picture.banner, .island].reduce(into: [:]) { banners, kind in
+      banners[kind] =
+        context.state.shown.lazy.compactMap { shelf?.picture(kind, $0.id) }.first
+    }
   }
 
   /// Les demandes qui n'ont pas leur ligne.

@@ -56,9 +56,10 @@ struct LiveShelf {
     if self.card(id) != card { try write(JSONEncoder().encode(card), to: id + ".json") }
   }
 
-  /// `banner` : le haut de l'affiche, large. `thumb` : l'affiche entière, petite.
+  /// `banner` : le haut de l'affiche, large. `island` : la même, cadrée pour laisser
+  /// les visages sous la caméra. `thumb` : l'affiche entière, petite.
   enum Picture: String, CaseIterable {
-    case banner, thumb
+    case banner, island, thumb
   }
 
   func picture(_ kind: Picture, _ id: String) -> Data? {
