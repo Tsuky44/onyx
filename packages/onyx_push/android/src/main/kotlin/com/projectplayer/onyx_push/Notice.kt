@@ -31,6 +31,8 @@ data class Notice(
     val mediaTitle: String = "",
     /** Le groupe du compte veut lire de quel serveur vient la notification. */
     val nameServer: Boolean = false,
+    /** L'image paysage, le fond de la carte en direct de l'iPhone. Android montre l'affiche. */
+    val backdropPath: String? = null,
 ) {
     /** Une étape du parcours d'une demande, et son heure (« 20:41 ») quand elle est passée. */
     data class Step(val label: String, val at: String?, val state: String)
@@ -63,6 +65,7 @@ data class Notice(
                 quiet = json.optBoolean("quiet"),
                 mediaTitle = json.optString("media_title"),
                 nameServer = json.optBoolean("name_server"),
+                backdropPath = json.textOrNull("backdrop_path"),
             )
         }
 
