@@ -4,15 +4,19 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
+	"project-player/server/database"
+	"project-player/server/notify"
 	"project-player/server/push"
 )
 
 // followDownload suit un film qui se télécharge, sur un iPhone qui accepte les
-// activités en direct. Rend les cartes lancées et les messages partis.
-func followDownload(t *testing.T, before func()) ([]push.LiveCard, *sentMessages) {
+// activités en direct ; shown : la carte lancée vient d'y arriver. Rend les
+// cartes lancées et les messages partis.
+func followDownload(t *testing.T, shown bool, before func()) ([]push.LiveCard, *sentMessages) {
 	t.Helper()
 	seedPushUser(t, false, true)
 	receiveEverything(t)
@@ -31,9 +35,9 @@ func followDownload(t *testing.T, before func()) ([]push.LiveCard, *sentMessages
 	sent := captureNotices(t)
 	var cards []push.LiveCard
 	start := notices.StartLive
-	notices.StartLive = func(_ context.Context, _ push.Subscription, card push.LiveCard, _ push.LiveState, _ time.Time) error {
+	notices.StartLive = func(_ context.Context, _ push.Subscription, card push.LiveCard, _ time.Time) (bool, error) {
 		cards = append(cards, card)
-		return nil
+		return shown, nil
 	}
 	t.Cleanup(func() { notices.StartLive = start })
 	subscribeNewApp(t)
@@ -49,7 +53,7 @@ func followDownload(t *testing.T, before func()) ([]push.LiveCard, *sentMessages
 }
 
 func TestADownloadStartsItsCardWithoutTheApp(t *testing.T) {
-	cards, _ := followDownload(t, nil)
+	cards, _ := followDownload(t, true, nil)
 	if len(cards) == 0 {
 		t.Fatal("aucune carte lancée")
 	}
@@ -60,7 +64,7 @@ func TestADownloadStartsItsCardWithoutTheApp(t *testing.T) {
 }
 
 func TestAPausedPhoneGetsNoCard(t *testing.T) {
-	cards, _ := followDownload(t, func() {
+	cards, _ := followDownload(t, true, func() {
 		seedMedia(t, `UPDATE push_subscriptions SET paused = 1`)
 	})
 	if len(cards) != 0 {
@@ -68,14 +72,31 @@ func TestAPausedPhoneGetsNoCard(t *testing.T) {
 	}
 }
 
-// La carte éclaire déjà l'écran : sa notification ne sonne pas en plus.
-func TestTheCardRingsInsteadOfTheNotice(t *testing.T) {
-	_, sent := followDownload(t, func() {
-		seedMedia(t, `INSERT INTO push_live_starts (session_token, user_id, thread, started_at)
-			SELECT session_token, user_id, 'request:movie:550', 0 FROM push_subscriptions`)
-	})
-	last := sent.messages[len(sent.messages)-1]
-	if last.Kind != "request_progress" || !last.Quiet {
-		t.Errorf("dernier message %s, silencieux = %v", last.Kind, last.Quiet)
+// La carte éclaire déjà l'écran : la même chose n'arrive pas en notification.
+// Le téléphone qui n'en a pas voulu, lui, la reçoit.
+func TestTheCardComesInsteadOfTheNotice(t *testing.T) {
+	for _, shown := range []bool{true, false} {
+		_, sent := followDownload(t, shown, nil)
+		last := sent.messages[len(sent.messages)-1]
+		if told := last.Kind == "request_progress"; told == shown {
+			t.Errorf("carte montrée = %v, dernier message %s", shown, last.Kind)
+		}
+	}
+}
+
+// « Votre demande est disponible » n'arrive qu'une fois : sur la carte.
+func TestAReadyRequestIsAnnouncedOnTheCardOnly(t *testing.T) {
+	for _, shown := range []bool{true, false} {
+		_, _ = followDownload(t, shown, nil)
+		sent := captureNotices(t)
+		notice := notify.Request(notify.RequestReady, notify.Title{Name: "Fight Club", MediaType: "movie", TMDBID: 550}, notify.RequestDetail{}, nil, time.Now())
+		notice.UserID, notice.OnCard = 1, map[string]bool{database.SessionTokenDigest(pushToken): shown}
+		notices.Post(notice)
+		if want := map[bool]int{true: 0, false: 1}[shown]; len(sent.messages) != want {
+			t.Errorf("carte montrée = %v : %d notification(s), attendu %d", shown, len(sent.messages), want)
+		}
+		if kinds := bellKinds(t, 1); !slices.Contains(kinds, notify.RequestReady) {
+			t.Error("la cloche a perdu la demande disponible")
+		}
 	}
 }

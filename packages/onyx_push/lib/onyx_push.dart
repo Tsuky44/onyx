@@ -24,6 +24,32 @@ class PushAddress {
   final String? liveStart;
 }
 
+/// Une demande qui se télécharge, telle que la montre l'activité en direct de
+/// l'iPhone.
+class LiveDownload {
+  const LiveDownload({
+    required this.thread,
+    required this.title,
+    required this.poster,
+    required this.steps,
+    required this.progress,
+    required this.step,
+  });
+
+  final String thread;
+  final String title;
+
+  /// L'adresse de l'affiche.
+  final String? poster;
+
+  /// Le nom de chaque étape, et l'heure de celles qui sont passées.
+  final List<(String, String?)> steps;
+  final int progress;
+
+  /// `download`, `stalled` ou `import`.
+  final String step;
+}
+
 /// Une notification que la personne vient de toucher, ou l'un de ses boutons.
 class PushTap {
   const PushTap({
@@ -112,7 +138,8 @@ class OnyxPush {
   /// (« {0} — sur Chez Paul ») des messages dont le serveur demande qu'on le
   /// nomme (`name_server`). [server] et [liveWords] servent aux activités en
   /// direct que le serveur lance sur un iPhone, app fermée : où lui répondre, et
-  /// les mots de la carte (ceux de [startLive]). Lève une [PlatformException]
+  /// les mots de la carte : un par étape ([LiveDownload.step], `ready`, `failed`),
+  /// plus `arrival`, `stale` et `more`. Lève une [PlatformException]
   /// quand Google, Apple ou le relais ne répond pas.
   Future<PushAddress> subscribe({
     required String account,
@@ -184,41 +211,34 @@ class OnyxPush {
     );
   }
 
-  /// Suit un téléchargement sur l'écran verrouillé et dans la Dynamic Island
-  /// d'un iPhone, app à l'écran. Rend l'adresse à confier au serveur, qui le
-  /// fera avancer ; null quand il l'a déjà, ou quand l'iPhone n'en veut pas.
-  ///
-  /// [steps] : le nom de chaque étape et l'heure de celles qui sont passées.
-  /// [words] : ce qu'il faut écrire pour chaque [step], plus `arrival` et
-  /// `stale`. Le titre et l'affiche ne quittent pas le téléphone.
+  /// Suit les téléchargements de [account] sur l'écran verrouillé et dans la
+  /// Dynamic Island d'un iPhone, app à l'écran : une seule carte pour tous.
+  /// Rend l'adresse à confier au serveur, qui la fera avancer ; null quand il
+  /// l'a déjà, ou quand l'iPhone n'en veut pas.
   Future<String?> startLive({
     required String account,
-    required String thread,
-    required String title,
-    required String? poster,
-    required List<(String, String?)> steps,
-    required Map<String, String> words,
-    required int progress,
-    required String step,
+    required List<LiveDownload> downloads,
   }) => _channel.invokeMethod<String>('startLive', {
     'account': account,
-    'thread': thread,
-    'title': title,
-    'poster': poster,
-    'steps': [
-      for (final (label, at) in steps) {'label': label, 'at': at},
+    'downloads': [
+      for (final download in downloads)
+        {
+          'thread': download.thread,
+          'title': download.title,
+          'poster': download.poster,
+          'steps': [
+            for (final (label, at) in download.steps)
+              {'label': label, 'at': at},
+          ],
+          'progress': download.progress,
+          'step': download.step,
+        },
     ],
-    'words': words,
-    'progress': progress,
-    'step': step,
   });
 
-  /// Retire de l'écran verrouillé ce que [account] ne télécharge plus.
-  Future<void> keepLive(String account, Set<String> threads) =>
-      _channel.invokeMethod<void>('keepLive', {
-        'account': account,
-        'threads': threads.toList(),
-      });
+  /// Retire la carte de [account], dont plus rien ne se télécharge.
+  Future<void> clearLive(String account) =>
+      _channel.invokeMethod<void>('clearLive', {'account': account});
 
   /// Les demandes de [account] déjà annoncées par un message.
   Future<Set<int>> announced(String account) async =>

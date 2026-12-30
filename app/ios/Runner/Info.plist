@@ -94,6 +94,8 @@
 	</array>
 	<key>OnyxPushRelay</key>
 	<string>https://push.tsuky.ovh</string>
+	<key>OnyxAppGroup</key>
+	<string>group.com.tsuky.onyx</string>
 	<key>OnyxPushKeychainGroup</key>
 	<string>$(DEVELOPMENT_TEAM).com.tsuky.onyx.push</string>
 	<key>UIFileSharingEnabled</key>

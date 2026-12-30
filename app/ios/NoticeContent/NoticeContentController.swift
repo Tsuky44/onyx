@@ -112,8 +112,9 @@ final class NoticeContentController: UIViewController, UNNotificationContentExte
   }
 
   /// La pièce jointe appartient à iOS : elle ne se lit qu'entre ces deux appels.
+  /// La première est l'image du parcours, que la carte dessine elle-même.
   private static func poster(of content: UNNotificationContent) -> UIImage? {
-    guard let url = content.attachments.first?.url, url.startAccessingSecurityScopedResource()
+    guard let url = content.attachments.first(where: { $0.identifier == "poster" })?.url, url.startAccessingSecurityScopedResource()
     else { return nil }
     defer { url.stopAccessingSecurityScopedResource() }
     return (try? Data(contentsOf: url)).flatMap(UIImage.init(data:))

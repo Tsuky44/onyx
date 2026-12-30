@@ -25,6 +25,8 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>OnyxAppGroup</key>
+	<string>group.com.tsuky.onyx</string>
 	<key>OnyxPushKeychainGroup</key>
 	<string>$(DEVELOPMENT_TEAM).com.tsuky.onyx.push</string>
 </dict>

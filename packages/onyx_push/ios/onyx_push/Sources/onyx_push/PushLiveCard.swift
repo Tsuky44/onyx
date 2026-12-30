@@ -1,33 +1,21 @@
 import Foundation
 
-/// Ce qu'une activité en direct montre d'un téléchargement, en plus de son
-/// avancement. Ne quitte pas le téléphone en clair.
+/// Ce qu'une activité en direct montre d'une demande, en plus de son
+/// avancement. Ne quitte pas le téléphone en clair ([LiveShelf]).
 struct LiveCard: Codable, Hashable {
   struct Step: Codable, Hashable {
     let label: String
-    /// « 20:41 », pour les étapes passées au départ.
+    /// « 20:41 », pour les étapes déjà passées.
     let at: String?
   }
 
-  let account: String
-  let thread: String
   let title: String
-  /// Un JPEG de quelques Ko : iOS refuse une activité de plus de 4 Ko.
-  let poster: Data?
   let steps: [Step]
-  /// Les mots de chaque `step`, plus `arrival` (« Prêt vers ») et `stale`, dans
-  /// la langue de l'app.
-  let words: [String: String]
-
-  /// Quand le trousseau ne s'ouvre pas : compte retiré, ou téléphone pas encore
-  /// déverrouillé depuis son démarrage. La barre avance quand même.
-  static let unreadable = LiveCard(
-    account: "", thread: "", title: "Onyx", poster: nil, steps: [], words: [:])
 }
 
-/// La carte d'une activité que le serveur a lancée, telle qu'elle voyage :
-/// chiffrée pour l'appareil (`StartLive`, server/push). iOS ne laisse aucun code
-/// l'ouvrir en route : c'est l'extension qui dessine qui la déchiffre.
+/// La demande qui a fait naître une activité lancée par le serveur, telle
+/// qu'elle voyage : chiffrée pour l'appareil (`StartLive`, server/push). L'app,
+/// qu'iOS réveille, l'ouvre pour répondre au serveur et chercher l'affiche.
 struct SealedLiveCard: Codable, Hashable {
   /// L'abonnement, qui dit quel compte a la clé (`liveStart`, relay/src).
   let s: String
@@ -36,6 +24,8 @@ struct SealedLiveCard: Codable, Hashable {
 
   struct Opened {
     let account: PushAccount
+    /// Son nom dans [LiveShelf].
+    let id: String
     let card: LiveCard
     let posterURL: URL?
     /// Ce qui prouve au serveur que l'adresse qu'on lui donne est celle de cette
@@ -64,15 +54,13 @@ struct SealedLiveCard: Codable, Hashable {
     let opened = try JSONDecoder().decode(Message.self, from: account.keys.open(message))
     return Opened(
       account: account,
+      id: LiveShelf.id(thread: opened.thread, keys: account.keys),
       card: LiveCard(
-        account: account.id, thread: opened.thread, title: opened.title,
-        // Trop lourde pour voyager : l'app la pose quand iOS la réveille.
-        poster: store.livePoster(account: account.id, thread: opened.thread),
+        title: opened.title,
         steps: (opened.steps ?? []).map { step in
           LiveCard.Step(label: step.label, at: step.at.flatMap { $0.isEmpty ? nil : $0 })
-        },
-        words: store.liveWords()),
-      posterURL: PushNotice.posterURL(opened.poster_path, width: "w154"),
+        }),
+      posterURL: PushNotice.posterURL(opened.poster_path, width: "w500"),
       code: opened.code)
   }
 }

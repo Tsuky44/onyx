@@ -10,6 +10,8 @@ struct PushAnnouncement: Equatable {
   /// ni bandeau.
   let quiet: Bool
   let opened: OpenedNotice
+  /// La demande dont elle parle, sous son nom dans [LiveShelf]. Nil ailleurs.
+  let liveID: String?
 
   /// Les champs que le relais ajoute au message (`relay/src/apns.ts`).
   static let subscriptionField = "s"
@@ -39,6 +41,8 @@ struct PushAnnouncement: Equatable {
       body: notice.shownBody(pattern: account.bodyPattern),
       posterURL: notice.posterURL,
       quiet: notice.quiet || !account.shows(notice.kind),
-      opened: OpenedNotice(account: account.id, notice: notice))
+      opened: OpenedNotice(account: account.id, notice: notice),
+      liveID: notice.thread.hasPrefix("request:")
+        ? LiveShelf.id(thread: notice.thread, keys: account.keys) : nil)
   }
 }

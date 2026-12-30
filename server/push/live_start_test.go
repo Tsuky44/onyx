@@ -53,7 +53,7 @@ func iphone(t *testing.T, db *sql.DB) Subscription {
 	t.Helper()
 	start := relayBase + "start"
 	phone := device("a", 1, relayBase+"notices")
-	phone.LiveStart = &start
+	phone.LiveStart, phone.LiveDownloads = &start, true
 	save(t, db, phone)
 	return phone
 }
@@ -62,9 +62,21 @@ var liveCard = LiveCard{Thread: "request:movie:603", Title: "Les Marées noires"
 
 func startLive(t *testing.T, s *Sender, to Subscription, now time.Time) {
 	t.Helper()
-	if err := s.StartLive(context.Background(), to, liveCard, LiveState{Progress: 5, Step: "download"}, now); err != nil {
+	if _, err := s.StartLive(context.Background(), to, liveCard, now); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// follow fait avancer une demande du compte 1.
+func follow(t *testing.T, s *Sender, thread string, state LiveState, now time.Time) map[string]bool {
+	t.Helper()
+	shown, err := s.FollowLive(context.Background(), 1, LiveNews{
+		Thread: thread, State: state, Cards: map[string]LiveCard{"fr": liveCard}, Rings: true, Urgent: true,
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shown
 }
 
 func startAddress(t *testing.T, db *sql.DB) string {
@@ -76,8 +88,8 @@ func startAddress(t *testing.T, db *sql.DB) string {
 	return *found.LiveStart
 }
 
-// Balayée, une carte ne revient pas au relevé suivant ; une nouvelle demande du
-// même titre a la sienne.
+// Balayée, une carte ne revient pas au relevé suivant ; une fois tout fini, la
+// demande suivante a la sienne.
 func TestALiveCardStartsOncePerDownload(t *testing.T) {
 	db, now := openDB(t), time.Now()
 	sender, relay := liveSender(t, db)
@@ -87,7 +99,8 @@ func TestALiveCardStartsOncePerDownload(t *testing.T) {
 	if len(relay.bodies) != 1 {
 		t.Fatalf("%d lancements, attendu 1", len(relay.bodies))
 	}
-	if err := sender.SendLive(context.Background(), 1, liveCard.Thread, LiveState{Event: "end", Step: "ready"}, true); err != nil {
+	follow(t, sender, liveCard.Thread, LiveState{Event: "end", Step: "ready", Progress: 100}, now)
+	if err := sender.CloseLive(context.Background(), now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	startLive(t, sender, phone, now)
@@ -99,7 +112,9 @@ func TestALiveCardStartsOncePerDownload(t *testing.T) {
 func TestTheRelayNeverReadsTheTitleOfALiveCard(t *testing.T) {
 	db := openDB(t)
 	sender, relay := liveSender(t, db)
-	startLive(t, sender, iphone(t, db), time.Now())
+	phone := iphone(t, db)
+	follow(t, sender, liveCard.Thread, LiveState{Event: "update", Step: "download", Progress: 5}, time.Now())
+	startLive(t, sender, phone, time.Now())
 	sent, _ := json.Marshal(relay.bodies[0])
 	if strings.Contains(string(sent), "Mar") || strings.Contains(string(sent), "603") {
 		t.Errorf("le titre part en clair : %s", sent)
@@ -117,10 +132,19 @@ func TestAVeryLongCardStillFits(t *testing.T) {
 	db := openDB(t)
 	sender, relay := liveSender(t, db)
 	card := liveCard
+	card.Title = strings.Repeat("é", 300)
 	for range 40 {
 		card.Steps = append(card.Steps, Step{Label: strings.Repeat("é", 40), State: "todo"})
 	}
-	if err := sender.StartLive(context.Background(), iphone(t, db), card, LiveState{Step: "download"}, time.Now()); err != nil {
+	phone := iphone(t, db)
+	for i := range 9 {
+		news := LiveNews{Thread: liveCard.Thread + string(rune('a'+i)), Cards: map[string]LiveCard{"fr": card},
+			State: LiveState{Event: "update", Step: "download", Progress: 50}}
+		if _, err := sender.FollowLive(context.Background(), 1, news, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := sender.StartLive(context.Background(), phone, card, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	// Le relais refuse au-delà de 3 072 octets (MAX_MESSAGE).
@@ -134,12 +158,12 @@ func TestACardStartedByTheAppIsNotStartedAgain(t *testing.T) {
 	db, now := openDB(t), time.Now()
 	sender, relay := liveSender(t, db)
 	phone := iphone(t, db)
-	if err := SaveLive(db, "a", 1, liveCard.Thread, relayBase+"card", now); err != nil {
+	if err := SaveLive(db, "a", 1, Downloads, relayBase+"card", now); err != nil {
 		t.Fatal(err)
 	}
 	relay.status = http.StatusGone
-	if err := sender.SendLive(context.Background(), 1, liveCard.Thread, LiveState{Event: "update", Step: "download"}, false); err != nil {
-		t.Fatal(err)
+	if shown := follow(t, sender, liveCard.Thread, LiveState{Event: "update", Step: "download"}, now); len(shown) != 0 {
+		t.Error("une carte balayée passe pour lue")
 	}
 	relay.bodies = nil
 	startLive(t, sender, phone, now)
@@ -162,7 +186,7 @@ func TestOnlyARefusalForgetsTheStartAddress(t *testing.T) {
 			t.Errorf("HTTP %d : adresse gardée = %v, attendu %v", status, got, kept)
 		}
 		// Ce qui n'est pas parti n'a pas fait taire la notification.
-		if started, err := LiveStarted(db, "a", liveCard.Thread); err != nil || started {
+		if started, err := liveAwaited(db, "a", time.Now()); err != nil || started {
 			t.Errorf("HTTP %d : carte notée comme lancée (%v)", status, err)
 		}
 	}
@@ -176,19 +200,19 @@ func TestTheCodeOfACardGivesOnlyThatCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, code := range []string{"", "mauvais"} {
-		if err := ClaimLive(db, code, relayBase+"card", now); !errors.Is(err, ErrUnknownCode) {
+		if _, err := ClaimLive(db, code, relayBase+"card", now); !errors.Is(err, ErrUnknownCode) {
 			t.Errorf("code %q : %v", code, err)
 		}
 	}
-	if err := ClaimLive(db, "bon", "https://192.168.1.10/x", now); !errors.Is(err, ErrForeignHost) {
+	if _, err := ClaimLive(db, "bon", "https://192.168.1.10/x", now); !errors.Is(err, ErrForeignHost) {
 		t.Errorf("adresse du réseau local : %v", err)
 	}
-	if err := ClaimLive(db, "bon", relayBase+"card", now.Add(liveLife+time.Minute)); !errors.Is(err, ErrUnknownCode) {
+	if _, err := ClaimLive(db, "bon", relayBase+"card", now.Add(liveLife+time.Minute)); !errors.Is(err, ErrUnknownCode) {
 		t.Errorf("code périmé : %v", err)
 	}
 	// iOS peut changer l'adresse en route : le code vaut encore.
 	for _, address := range []string{relayBase + "card", relayBase + "card2"} {
-		if err := ClaimLive(db, "bon", address, now); err != nil {
+		if _, err := ClaimLive(db, "bon", address, now); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -19,9 +19,9 @@ type Center struct {
 	User func(userID int) (models.User, error)
 	// Send met un message en file pour un téléphone.
 	Send func(push.Subscription, push.Message)
-	// StartLive lance une activité en direct sur un iPhone qui n'en a pas pour ce
-	// fil, et ne fait rien ailleurs.
-	StartLive func(context.Context, push.Subscription, push.LiveCard, push.LiveState, time.Time) error
+	// StartLive lance la carte en direct sur un iPhone qui n'en a pas, et ne fait
+	// rien ailleurs. Rend vrai quand le téléphone vient de la recevoir.
+	StartLive func(context.Context, push.Subscription, push.LiveCard, time.Time) (bool, error)
 	// Watching dit si le compte regarde un film en ce moment.
 	Watching func(userID int) bool
 	// PushEnabled : l'administrateur peut couper les envois ; la cloche reste.
@@ -95,15 +95,9 @@ func (c *Center) post(n Notice) error {
 			continue
 		}
 		if wanted && !later && !device.Paused {
-			message := c.message(n, device.Language, settings)
-			if n.Kind == RequestProgress && !n.Quiet {
-				// La carte vient d'éclairer l'écran : la notification ne sonne pas
-				// une seconde fois pour la même chose.
-				if message.Quiet, err = push.LiveStarted(c.DB(), device.Session, n.Thread); err != nil {
-					return err
-				}
+			if !n.OnCard[device.Session] {
+				c.Send(device, c.message(n, device.Language, settings))
 			}
-			c.Send(device, message)
 			told = told || !n.Quiet
 		}
 	}
@@ -118,41 +112,63 @@ func (c *Center) hushed(userID int, s Settings, now time.Time) bool {
 	return s.Personal.quietAt(now) || (s.Personal.NotDuringFilm && c.Watching(userID))
 }
 
-// StartCards lance la carte d'un téléchargement sur les iPhone du compte qui en
-// recevraient la notification maintenant. À rappeler à chaque relevé : un
-// silence qui se termine laisse alors partir la carte.
-func (c *Center) StartCards(ctx context.Context, n Notice, state push.LiveState) error {
+// Rings dit si cette annonce ferait sonner un téléphone du compte maintenant.
+func (c *Center) Rings(n Notice) (bool, error) {
 	entry, ok := Find(n.Kind)
 	if !ok || !c.PushEnabled() {
-		return nil
+		return false, nil
 	}
 	settings, err := c.SettingsOf(n.UserID)
 	if err != nil {
-		return err
+		return false, err
 	}
-	now := c.Now()
-	if !settings.Receives(entry) || (!entry.Urgent && c.hushed(n.UserID, settings, now)) {
-		return nil
+	return settings.Receives(entry) && (entry.Urgent || !c.hushed(n.UserID, settings, c.Now())), nil
+}
+
+// StartCards lance la carte d'un téléchargement sur les iPhone du compte qui en
+// recevraient la notification maintenant. À rappeler à chaque relevé : un
+// silence qui se termine laisse alors partir la carte. Rend les sessions qui
+// viennent de la recevoir.
+func (c *Center) StartCards(ctx context.Context, n Notice) (map[string]bool, error) {
+	if rings, err := c.Rings(n); err != nil || !rings {
+		return nil, err
+	}
+	settings, err := c.SettingsOf(n.UserID)
+	if err != nil {
+		return nil, err
 	}
 	devices, err := push.DevicesOf(c.DB(), n.UserID)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	received := map[string]bool{}
 	for _, device := range devices {
 		if device.Paused || !device.FollowsAccount {
 			continue
 		}
-		message := n.Message(device.Language, settings.Personal.Zone())
-		title := message.MediaTitle
-		if title == "" {
-			title = message.Title
+		fresh, err := c.StartLive(ctx, device, n.liveCard(device.Language, settings.Personal.Zone()), c.Now())
+		if err != nil {
+			return received, err
 		}
-		card := push.LiveCard{Thread: n.Thread, Title: title, PosterPath: message.PosterPath, Steps: message.Steps}
-		if err := c.StartLive(ctx, device, card, state, now); err != nil {
-			return err
+		if fresh {
+			received[device.Session] = true
 		}
 	}
-	return nil
+	return received, nil
+}
+
+// LiveCards écrit la carte d'une demande dans chaque langue du serveur, avec les
+// heures du compte.
+func (c *Center) LiveCards(n Notice) (map[string]push.LiveCard, error) {
+	settings, err := c.SettingsOf(n.UserID)
+	if err != nil {
+		return nil, err
+	}
+	cards := map[string]push.LiveCard{}
+	for _, language := range i18n.Languages() {
+		cards[language] = n.liveCard(language, settings.Personal.Zone())
+	}
+	return cards, nil
 }
 
 // GoodMoment dit si une annonce que personne n'attend peut partir maintenant :

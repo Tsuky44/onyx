@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/push_offer.dart';
 import 'package:onyx/services/notifications/onyx_notifications.dart';
+import 'package:onyx/services/push/live_downloads.dart';
 
 /// Ce que le module natif des notifications instantanées partage avec le Dart
 /// (ADR 2026-12-24). Rien ne casse un build quand ça diverge : Android jette
@@ -188,6 +189,8 @@ void _iphone() {
         value(File('ios/NoticeContent/Info.plist').readAsStringSync(),
             'UNNotificationExtensionCategory'),
         category);
+    expect(File('../relay/src/apns.ts').readAsStringSync(),
+        contains('category: "$category"'));
   });
 
   test('la catégorie de l’appui long est déclarée dès le lancement', () {
@@ -214,6 +217,15 @@ void _iphone() {
         File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
     expect(
         '/* PushPoster.swift in Sources */,'.allMatches(project), hasLength(2));
+    // L'image du parcours est jointe en premier : la carte prend l'affiche.
+    expect(
+        File('ios/NotificationService/NotificationService.swift')
+            .readAsStringSync(),
+        contains('attachment("poster", poster'));
+    expect(
+        File('ios/NoticeContent/NoticeContentController.swift')
+            .readAsStringSync(),
+        contains(r'$0.identifier == "poster"'));
   });
 
   test('une étape met la notification à jour sans la retirer', () {
@@ -245,9 +257,20 @@ void _iphone() {
   test('l’activité en direct lit l’état que le relais laisse passer', () {
     final activity = File('$shared/OnyxLiveActivity.swift').readAsStringSync();
     final relay = File('../relay/src/apns.ts').readAsStringSync();
+    final state = File('../server/push/live.go').readAsStringSync();
     for (final field in ['progress', 'step', 'eta']) {
       expect(activity, contains('var $field: '));
       expect(relay, contains('$field: value.$field'));
+    }
+    final items = File('../server/push/live_board.go').readAsStringSync();
+    for (final field in ['id', 'progress', 'step', 'eta', 'card']) {
+      expect(items, matches(RegExp('json:"$field[,"]')));
+      expect(activity, contains('var $field: '));
+    }
+    for (final field in ['items', 'more']) {
+      expect(state, matches(RegExp('json:"$field[,"]')));
+      expect(activity, contains('var $field: '));
+      expect(relay, contains('$field?: '));
     }
     final server = File('../server/handlers/notices.go').readAsStringSync();
     for (final step in ['download', 'stalled', 'import', 'ready', 'failed']) {
@@ -278,10 +301,38 @@ void _iphone() {
         contains('"api/push/live"'));
     expect(File('../server/notice_routes.go').readAsStringSync(),
         contains('router.POST("/api/push/live"'));
-    // L'extension déchiffre avec le trousseau de l'app.
-    final live = File('ios/OnyxLive/Info.plist').readAsStringSync();
-    expect(value(live, 'OnyxPushKeychainGroup'),
-        value(info, 'OnyxPushKeychainGroup'));
+  });
+
+  test('l’extension qui dessine ouvre les titres sans le trousseau', () {
+    // iOS le lui refuse pendant qu'elle dessine : la carte n'affichait que
+    // « Onyx ». Tout passe par un dossier commun, app signée avec son groupe.
+    final group = value(info, 'OnyxAppGroup')!;
+    expect(group, startsWith('group.'));
+    for (final target in ['Runner', 'NotificationService', 'OnyxLive']) {
+      expect(
+          value(File('ios/$target/Info.plist').readAsStringSync(),
+              'OnyxAppGroup'),
+          group);
+      expect(File('ios/$target/$target.entitlements').readAsStringSync(),
+          contains('<string>$group</string>'));
+    }
+    for (final file in ['OnyxLiveWidget', 'LiveCardView']) {
+      expect(File('ios/OnyxLive/$file.swift').readAsStringSync(),
+          isNot(contains('PushKeychain')));
+    }
+    // Les deux tirent la même clé et le même nom de l'abonnement.
+    final shelf = File('$shared/LiveShelf.swift').readAsStringSync();
+    final board = File('../server/push/live_board.go').readAsStringSync();
+    final title = File('../server/push/live_title.go').readAsStringSync();
+    expect(shelf, contains('derived("live:" + request'));
+    expect(board, contains('[]byte("live:" + thread)'));
+    expect(shelf, contains('derived("live card"'));
+    expect(title, contains('[]byte("live card")'));
+    // Les mots de l'app et ceux de secours ont les mêmes noms.
+    final widget = File('ios/OnyxLive/OnyxLiveWidget.swift').readAsStringSync();
+    for (final word in LiveDownloads.words().keys) {
+      expect('"$word": '.allMatches(widget), hasLength(2), reason: word);
+    }
     expect(
         File('ios/OnyxLive/OnyxLive.entitlements').readAsStringSync(),
         File('ios/NotificationService/NotificationService.entitlements')
@@ -332,12 +383,16 @@ void _iphone() {
       'NoticeCard',
       'OnyxLiveWidget',
       'OnyxLiveActivity',
+      'LiveCardView',
+      'LivePictures',
+      'NoticePicture',
     ]) {
       expect(project, contains('/* $name.swift in Sources */,'));
     }
-    // Compilés aussi par OnyxLive, qui ouvre la carte.
+    // Compilés aussi par OnyxLive, qui dessine la carte.
     for (final (name, targets) in [
-      ('PushLiveCard', 1),
+      ('LiveShelf', 2),
+      ('PushLiveCard', 2),
       ('PushKeys', 2),
       ('PushStore', 2),
       ('PushKeychain', 2),
@@ -367,7 +422,7 @@ void _iphone() {
         .allMatches(File('../relay/src/apns.ts').readAsStringSync())
         .map((match) => match.group(1)!)
         .toSet();
-    expect(keys, hasLength(3));
+    expect(keys, hasLength(7));
     for (final language in ['fr', 'en']) {
       final strings = File('ios/Runner/$language.lproj/Localizable.strings')
           .readAsStringSync();

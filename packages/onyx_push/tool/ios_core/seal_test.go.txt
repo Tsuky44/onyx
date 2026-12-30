@@ -1,6 +1,10 @@
 package webpush
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"os"
@@ -20,6 +24,18 @@ func TestSealForTheBench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Un titre de la carte en direct, comme le ferme sealTitle (server/push).
+	mac := hmac.New(sha256.New, []byte(phone.Auth))
+	mac.Write([]byte("live card"))
+	block, err := aes.NewCipher(mac.Sum(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := cipher.NewGCMWithRandomNonce(block)
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := box.Seal(nil, nil, []byte(`{"t":"Les Marées noires","s":[["Demandée","20:41"],["Prête",""]]}`), nil)
 	payload := `{"v":1,"kind":"new_request","id":12,"title":"Nouvelle demande de Léa",` +
 		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg","name_server":true}`
 	sealed, err := encrypt(phone, []byte(payload))
@@ -28,6 +44,7 @@ func TestSealForTheBench(t *testing.T) {
 	}
 	out, err := json.Marshal(map[string]string{
 		"message": base64.StdEncoding.EncodeToString(sealed), "live": base64.RawURLEncoding.EncodeToString(live),
+		"title": base64.RawURLEncoding.EncodeToString(title),
 	})
 	if err != nil {
 		t.Fatal(err)

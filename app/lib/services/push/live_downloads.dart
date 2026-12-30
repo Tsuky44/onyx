@@ -10,9 +10,10 @@ import '../api_client.dart';
 import '../notices/server_bell_feed.dart';
 
 /// Les téléchargements suivis sur l'écran verrouillé et dans la Dynamic Island
-/// d'un iPhone (ADR 2026-12-25-fytroz-notifications-par-groupes).
+/// d'un iPhone : une seule carte pour tous (ADR
+/// 2026-12-30-fytroz-une-seule-carte-en-direct-pour-toutes-les-demandes).
 ///
-/// App ouverte, c'est elle qui lance l'activité dès que la cloche dit qu'une
+/// App ouverte, c'est elle qui lance la carte dès que la cloche dit qu'une
 /// demande se télécharge, puis donne son adresse au serveur, qui la fait avancer.
 /// App fermée, le serveur la lance lui-même et le natif s'en occupe
 /// (`LiveActivities.watch`, ADR
@@ -26,11 +27,10 @@ class LiveDownloads {
   final ServerBellFeed _feed;
   final OnyxPush _bridge;
 
-  /// iOS en montre deux à la fois ; au-delà, elles se cachent l'une l'autre.
-  static const int _max = 2;
+  /// Une demande vient de finir : sa carte dit « Disponible », et le serveur la
+  /// range lui-même.
+  static const Duration _farewell = Duration(minutes: 2);
 
-  String? _account;
-  Set<String> _threads = const {};
   bool _working = false;
   bool _again = false;
 
@@ -56,16 +56,17 @@ class LiveDownloads {
         _ => null,
       };
 
-  /// Ce qu'écrit la carte pour chaque étape. Le natif garde ces mots pour les
-  /// cartes que le serveur lance (`PushStore.saveLiveWords`).
+  /// Ce qu'écrit la carte pour chaque étape. Le natif garde ces mots pour
+  /// l'extension qui la dessine (`LiveShelf.saveWords`).
   static Map<String, String> words() => {
         'download': tr('Téléchargement en cours'),
         'stalled': tr('Téléchargement bloqué'),
         'import': tr('Rangement dans la bibliothèque'),
-        'ready': tr('Prêt à regarder'),
+        'ready': tr('Disponible'),
         'failed': tr('Le téléchargement a échoué'),
         'arrival': tr('Prêt vers'),
         'stale': tr('En attente de nouvelles du serveur'),
+        'more': tr('et {0} de plus', ['{0}']),
       };
 
   Future<void> sync() async {
@@ -93,33 +94,39 @@ class LiveDownloads {
   Future<void> _pass() async {
     final account = _api.accountId;
     if (account == null || !_feed.supported) return;
-    final running = [
+    final downloads = [
       for (final notice in _feed.items)
-        if (stepOf(notice) != null && notice.thread.isNotEmpty) notice,
-    ].take(_max).toList();
-    final threads = {for (final notice in running) notice.thread};
-    if (account != _account || !setEquals(threads, _threads)) {
-      await _bridge.keepLive(account, threads);
-      _account = account;
-      _threads = threads;
+        if (stepOf(notice) case final step? when notice.thread.isNotEmpty)
+          LiveDownload(
+            thread: notice.thread,
+            title:
+                notice.mediaTitle.isEmpty ? notice.title : notice.mediaTitle,
+            poster: notice.posterUrl,
+            steps: [
+              for (final step in notice.steps)
+                (step.label, step.at.isEmpty ? null : step.at),
+            ],
+            progress: notice.progress ?? (step == 'import' ? 100 : 0),
+            step: step,
+          ),
+    ];
+    if (downloads.isEmpty) {
+      if (!_justFinished()) await _bridge.clearLive(account);
+      return;
     }
-    for (final notice in running) {
-      final endpoint = await _bridge.startLive(
-        account: account,
-        thread: notice.thread,
-        title: notice.mediaTitle.isEmpty ? notice.title : notice.mediaTitle,
-        poster: notice.posterUrl,
-        steps: [
-          for (final step in notice.steps)
-            (step.label, step.at.isEmpty ? null : step.at),
-        ],
-        words: words(),
-        progress: notice.progress ?? (stepOf(notice) == 'import' ? 100 : 0),
-        step: stepOf(notice)!,
-      );
-      if (endpoint == null) continue;
-      await _api.saveLiveActivity(account,
-          thread: notice.thread, endpoint: endpoint);
-    }
+    // Un serveur d'avant suit chaque demande à part : il ne saurait pas faire
+    // avancer cette carte.
+    if (!await _api.supportsLiveDownloads()) return;
+    final endpoint =
+        await _bridge.startLive(account: account, downloads: downloads);
+    if (endpoint == null) return;
+    await _api.saveLiveActivity(account, endpoint: endpoint);
+  }
+
+  bool _justFinished() {
+    final since = DateTime.now().subtract(_farewell);
+    return _feed.items.any((notice) =>
+        const {'request_ready', 'request_failed'}.contains(notice.kind) &&
+        notice.at.isAfter(since));
   }
 }

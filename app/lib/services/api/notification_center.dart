@@ -14,6 +14,9 @@ mixin _NotificationCenterEndpoints {
   Future<bool> supportsNotificationKinds() =>
       _serverSupports(ServerCapabilities.notificationKinds);
 
+  Future<bool> supportsLiveDownloads() =>
+      _serverSupports(ServerCapabilities.liveDownloads);
+
   /// La cloche du compte. Avec [after], attend jusqu'à 25 secondes qu'elle
   /// change.
   Future<ServerBell> getServerBell({int? after, CancelToken? cancelToken}) async {
@@ -61,14 +64,13 @@ mixin _NotificationCenterEndpoints {
   Future<NoticeGroups> deleteNoticeGroup(int id) async =>
       _noticeGroups(await _dio.delete('/api/notification-groups/$id'));
 
-  /// Confie au serveur de [accountId] l'adresse d'une activité en direct de
-  /// l'iPhone, qu'il fera avancer avec la demande [thread].
-  Future<void> saveLiveActivity(String accountId,
-          {required String thread, required String endpoint}) =>
+  /// Confie au serveur de [accountId] l'adresse de la carte en direct de
+  /// l'iPhone, qu'il fera avancer avec toutes les demandes du compte.
+  Future<void> saveLiveActivity(String accountId, {required String endpoint}) =>
       _withAccount(
         accountId,
         (client) => client.put<void>('/api/me/push/live',
-            data: {'thread': thread, 'endpoint': endpoint}),
+            data: {'thread': 'downloads', 'endpoint': endpoint}),
       );
 
   static NotificationSettings _notificationSettings(Response<dynamic> r) =>

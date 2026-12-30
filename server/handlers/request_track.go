@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"project-player/server/calendar"
-	"project-player/server/config"
 	"project-player/server/database"
 	"project-player/server/i18n"
 	"project-player/server/mediahub"
@@ -89,6 +88,9 @@ func (t *requestTracker) run(ctx context.Context) {
 // check relève les comptes qui ont une demande en route. Rend vrai quand un
 // téléchargement est en cours.
 func (t *requestTracker) check(ctx context.Context, now time.Time) (bool, error) {
+	if err := pushSender.CloseLive(ctx, now); err != nil {
+		return false, err
+	}
 	if !mediaHubClient(mediaHubHTTPClient).Configured() {
 		return false, nil
 	}
@@ -144,8 +146,12 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 		return false, fmt.Errorf("requests of user %d: %w", userID, err)
 	}
 	downloading := false
+	var onCard []string
 	for _, lot := range lots {
 		title := titleOfLot(lot)
+		if kind, ok := stageOf(lot); ok && downloads(kind) {
+			onCard = append(onCard, title.Thread())
+		}
 		last, _, open, err := notices.Last(userID, title.Thread())
 		if err != nil {
 			return downloading, err
@@ -167,7 +173,7 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 		}
 		downloading = downloading || busy
 	}
-	return downloading, nil
+	return downloading, pushSender.KeepLive(ctx, userID, onCard)
 }
 
 // advance compare le lot à sa dernière notification, et en écrit une autre
@@ -208,15 +214,8 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
 	samePace := kind == notify.RequestProgress && last.Kind == kind && last.Progress != nil && n.Progress != nil &&
 		*n.Progress-*last.Progress < progressStep && *n.Progress >= *last.Progress
-	if state, ok := liveState(n, detail.ETA); ok && config.PushEnabled() {
-		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state, !samePace); err != nil {
-			return moving, err
-		}
-		if kind == notify.RequestProgress {
-			if err := notices.StartCards(ctx, n, state); err != nil {
-				return moving, err
-			}
-		}
+	if err := followLive(ctx, &n, detail.ETA, !samePace, now); err != nil {
+		return moving, err
 	}
 	if kind == notify.RequestProgress {
 		if samePace {

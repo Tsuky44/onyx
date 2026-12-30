@@ -85,6 +85,8 @@ type pushSubscriptionRequest struct {
 	// LiveStart lance une activité en direct sur l'iPhone. Vide : il n'en veut
 	// pas. Absent : l'app n'en dit rien.
 	LiveStart *string `json:"live_start"`
+	// LiveDownloads : sa carte montre toutes les demandes à la fois.
+	LiveDownloads bool `json:"live_downloads"`
 }
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
@@ -127,6 +129,7 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		PasswordReset:  body.PasswordReset,
 		Background:     body.CurrentAccount != nil && !*body.CurrentAccount,
 		LiveStart:      body.LiveStart,
+		LiveDownloads:  body.LiveDownloads,
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)

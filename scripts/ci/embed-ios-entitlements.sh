@@ -10,6 +10,10 @@
 # etape il n'en trouve aucun, l'envoi reussit, et l'iPhone ne recoit jamais de
 # notification. Une signature locale (« - ») suffit a les porter ; l'export la
 # remplace par celle du projet.
+#
+# WITHOUT_APP_GROUP=1 retire le dossier que l'app partage avec ses extensions :
+# pour un compte Apple ou il n'est pas encore cree. L'activite en direct
+# s'affiche alors sans titre ni affiche.
 # =============================================================================
 set -euo pipefail
 
@@ -35,6 +39,9 @@ sign() {
     # TestFlight et l'App Store passent par le service de production d'Apple.
     /usr/libexec/PlistBuddy -c "Set :aps-environment production" "$WORK/$name.plist"
   fi
+  if [[ -n "${WITHOUT_APP_GROUP:-}" ]]; then
+    /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$WORK/$name.plist"
+  fi
   /usr/bin/codesign --force --sign - --generate-entitlement-der \
     --entitlements "$WORK/$name.plist" "$bundle"
 }
@@ -46,7 +53,8 @@ done < <(find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.d
 # La carte de l'appui long ne demande aucun droit, mais l'app ne se signe pas tant
 # qu'elle ne l'est pas.
 /usr/bin/codesign --force --sign - "$APP/PlugIns/NoticeContent.appex"
-# Celles-ci ouvrent ce que le serveur a chiffre : il leur faut le trousseau.
+# Celles-ci ouvrent ce que le serveur a chiffre : il leur faut le trousseau, et
+# le dossier commun.
 for name in NotificationService OnyxLive; do
   sign "$APP/PlugIns/$name.appex" "$IOS/$name/$name.entitlements" "$name"
 done

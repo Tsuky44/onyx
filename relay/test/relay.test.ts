@@ -280,6 +280,55 @@ test("une activité en direct part en clair, et ne porte que des nombres", async
   assert.equal(aps.timestamp, NOW);
 });
 
+const ITEM = { id: "AbCdEfGhIj-_", progress: 40, step: "download", eta: NOW + 60, card: "Ab_-".repeat(30) };
+
+async function liveAps(state: object): Promise<Record<string, any>> {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  const before = sent.length;
+  assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(state)) })).status, 201);
+  return JSON.parse(await sent[before]!.text()).aps;
+}
+
+test("la carte commune porte chaque demande, sous un code", async () => {
+  const state = { event: "update", progress: 70, step: "download", eta: NOW + 60 };
+  const items = [ITEM, { ...ITEM, progress: 100, step: "ready", eta: null }];
+  const aps = await liveAps({ ...state, items: [{ ...items[0], title: "Les Marées noires" }, items[1]], more: 2 });
+  assert.deepEqual(aps["content-state"], { progress: 70, step: "download", eta: NOW + 60, at: NOW, items, more: 2 });
+  assert.equal(aps.alert, undefined);
+});
+
+test("une demande de travers ne passe pas", async () => {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  for (const items of [
+    [{ ...ITEM, id: "Les Marées noires" }],
+    [{ ...ITEM, id: "request:movie:603" }],
+    [{ ...ITEM, step: "Dune" }],
+    [{ ...ITEM, progress: 200 }],
+    [{ ...ITEM, eta: "hier" }],
+    [{ ...ITEM, card: "Les Marées noires, un film de quarante lettres et plus" }],
+    [{ ...ITEM, card: "a".repeat(601) }],
+    [null],
+    Array(5).fill(ITEM),
+    "non",
+  ]) {
+    const state = { event: "update", progress: 10, step: "download", eta: null, items };
+    assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(state)) })).status, 400);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test("une demande prête sonne sur la carte, qui s'en va ensuite", async () => {
+  const ready = { progress: 100, step: "ready", eta: null };
+  const aps = await liveAps({ event: "update", ...ready, alert: "ready" });
+  assert.equal(aps.alert.title["loc-key"], "LIVE_READY_TITLE");
+  assert.equal(aps.alert.sound, "default");
+  assert.equal((await liveAps({ event: "update", ...ready, alert: "Les Marées noires" })).alert, undefined);
+  assert.equal((await liveAps({ event: "end", ...ready }))["dismissal-date"], NOW + 900);
+  assert.equal((await liveAps({ event: "end", progress: 0, step: "none", eta: null }))["dismissal-date"], NOW);
+});
+
 test("une activité en direct refuse un titre, ou un pourcentage impossible", async () => {
   const relay = newRelay();
   const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
@@ -304,8 +353,8 @@ test("une activité se lance app fermée, sa carte restant chiffrée", async () 
   const relay = newRelay();
   const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
   // La plus grosse carte que le serveur envoie (maxLiveCard).
-  const sealed = sealedCard(1900 + 103);
-  const start = { event: "start", progress: 5, step: "download", eta: null, sealed, title: "Les Marées noires" };
+  const sealed = sealedCard(400 + 103);
+  const start = { event: "start", progress: 5, step: "download", eta: null, sealed, items: Array(4).fill(ITEM), title: "Les Marées noires" };
   assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(start)) })).status, 201);
   const text = await sent[0]!.text();
   assert.ok(!text.includes("Marées"));

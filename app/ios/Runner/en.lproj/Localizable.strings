@@ -1,3 +1,7 @@
 "PUSH_FALLBACK" = "Something new on your server.";
 "LIVE_STARTED_TITLE" = "Download in progress";
 "LIVE_STARTED_BODY" = "Follow it on the Lock Screen.";
+"LIVE_READY_TITLE" = "Request available";
+"LIVE_READY_BODY" = "It’s waiting for you in Onyx.";
+"LIVE_FAILED_TITLE" = "Download stopped";
+"LIVE_FAILED_BODY" = "The download failed.";

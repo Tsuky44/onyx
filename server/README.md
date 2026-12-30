@@ -258,7 +258,7 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     `current_account: false` : le téléphone suit ce compte mais en montre un autre ; il ne reçoit pas son idée
     du soir.
     `live_start` : l'adresse qui lance une activité en direct sur un iPhone ; `""` quand il n'en veut pas,
-    absente pour garder la précédente.
+    absente pour garder la précédente. `live_downloads: true` : l'app montre toutes les demandes sur une carte.
   * `DELETE /api/me/push` → `204`.
   * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur,
     `tonight_idea` tous les trois à six jours, entre 19 h et 22 h dans le fuseau du serveur (`TZ`) : la première
@@ -278,7 +278,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     groupes, leurs membres et `kinds`, la réponse de chaque sorte (`{"request_ready": true, …}`). Une sorte
     absente d'un `PUT` garde sa réponse. `name_server` (faux au départ) ajoute le nom du serveur aux
     notifications d'un téléphone qui en suit plusieurs.
-  * `PUT /api/me/push/live` — l'adresse d'une activité en direct de l'iPhone.
+  * `PUT /api/me/push/live` — `{ "thread", "endpoint" }`, l'adresse d'une activité en direct de l'iPhone.
+    `thread` vaut `downloads` pour la carte commune à toutes les demandes (capacité `live_downloads`, ADR
+    2026-12-30-fytroz-une-seule-carte-en-direct-pour-toutes-les-demandes), ou celui d'une demande. Un téléphone
+    qui montre la carte ne reçoit pas en plus la notification.
   * `POST /api/push/live` (sans session) — `{ "code", "endpoint" }` : la même chose pour une activité que le
     serveur a lancée, `code` étant celui de la carte chiffrée. `404` quand le téléchargement est fini. Voir
     l'ADR 2026-12-29-tsuky-lancer-le-direct-iphone-sans-ouvrir-l-app.

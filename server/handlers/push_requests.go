@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"project-player/server/config"
 	"project-player/server/mediahub"
 	"project-player/server/notify"
 	"project-player/server/ttlcache"
@@ -300,11 +299,11 @@ func (u requestUpdate) tell(userID int, now time.Time) error {
 	}
 	notice := notify.Request(kind, title, detail, before, now)
 	notice.UserID, notice.RequestIDs = userID, u.ids
+	// La carte d'abord : le téléphone qui la montre n'a pas à recevoir en plus la
+	// notification. Injoignable, elle ne prive personne de l'annonce.
+	err = followLive(context.Background(), &notice, nil, true, now)
 	notices.Post(notice)
-	if state, ok := liveState(notice, nil); ok && config.PushEnabled() {
-		return pushSender.SendLive(context.Background(), userID, notice.Thread, state, true)
-	}
-	return nil
+	return err
 }
 
 func shortened(text string, limit int) string {
