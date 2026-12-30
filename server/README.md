@@ -847,6 +847,9 @@ Authentifiées. On ne voit et on ne commande que les appareils de son compte (ca
     "recent_shows": [...]
   }
   ```
+* **Suite d'une saga :** `continue_watching` porte aussi, avec `next_in_saga: true` et une position à 0, le
+  film qui suit celui que le compte a terminé dans sa saga, pendant deux mois (ADR
+  `2026-12-30-fytroz-la-suite-d-une-saga-dans-reprendre`).
 
 #### ➡️ Suivre la progression en direct
 * **Route :** `GET /api/progress/revision?since=<jeton>`

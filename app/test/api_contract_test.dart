@@ -101,6 +101,7 @@ void main() {
     expect(item.episodeTitle, 'episode_title-value');
     expect(item.updatedAt, isNotNull);
     expect(item.hasNewEpisode, isTrue);
+    expect(item.nextInSaga, isTrue);
     expect(item.outroStart, greaterThan(0));
 
     expect(home.recentMovies.single.title, 'title-value');

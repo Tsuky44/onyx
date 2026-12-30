@@ -45,6 +45,7 @@
         "episode_title": "episode_title-value",
         "updated_at": "2026-01-02T03:04:05Z",
         "has_new_episode": true,
+        "next_in_saga": true,
         "label": "label-value"
       }
     ],
@@ -74,6 +75,7 @@
     "show_id": 36,
     "episode_title": "episode_title-value",
     "updated_at": "2026-01-02T03:04:05Z",
-    "has_new_episode": true
+    "has_new_episode": true,
+    "next_in_saga": true
   }
 }

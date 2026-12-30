@@ -336,6 +336,13 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard> {
       return parts.isEmpty ? null : parts.join(' · ');
     }
 
+    // Un film que personne n'a commencé : dire pourquoi il est là.
+    if (widget.item.nextInSaga) {
+      return [
+        tr('Suite de la saga'),
+        if (remainingStr != null) remainingStr,
+      ].join(' · ');
+    }
     return remainingStr;
   }
 }

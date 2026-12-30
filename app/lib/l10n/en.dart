@@ -4379,4 +4379,5 @@ const Map<String, String> kEnglish = <String, String>{
       'Remote sign-in is unavailable right now. Put the phone and the device on the same network, then try again.',
   'Votre serveur n’a pas répondu. Réessayez.':
       'Your server didn’t respond. Try again.',
+  'Suite de la saga': 'Next in the collection',
 };

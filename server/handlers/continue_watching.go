@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -275,10 +276,17 @@ func buildContinueWatching(userID int, limit int, child parental.Limit) ([]model
 		shows = nil
 	}
 
+	sagas, err := buildSagaContinueWatching(userID, hidden, child)
+	if err != nil {
+		// La suite d'une saga est un plus : la rangée se montre sans elle.
+		log.Printf("ContinueWatching: saga query failed for user %d: %v", userID, err)
+		sagas = nil
+	}
+
 	// Series with a freshly released episode lead the row: they are the reason
 	// someone opens the app on the day their show airs. Sorting before the
 	// limit is what keeps them from being cut off the end of a long list.
-	combined, err := onlyVisibleItems(child, append(movies, shows...))
+	combined, err := onlyVisibleItems(child, slices.Concat(movies, shows, sagas))
 	if err != nil {
 		return nil, err
 	}

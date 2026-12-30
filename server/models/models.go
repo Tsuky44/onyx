@@ -474,6 +474,9 @@ type HomeMediaItem struct {
 	// one — the weekly drop the user has not watched yet. Continue watching
 	// only.
 	HasNewEpisode bool `json:"has_new_episode,omitempty"`
+	// NextInSaga : le film suit, dans sa saga, celui que le compte vient de
+	// terminer. « Reprendre » seulement.
+	NextInSaga bool `json:"next_in_saga,omitempty"`
 }
 
 // MediaVersion keeps the concrete file handle and its own playback markers.

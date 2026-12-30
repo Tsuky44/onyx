@@ -326,6 +326,10 @@ class HomeMediaItem {
   /// n'a pas encore été vu. Renseigné par le serveur pour « À reprendre ».
   final bool hasNewEpisode;
 
+  /// Films uniquement : la suite, dans sa saga, du film que le compte vient de
+  /// terminer. Renseigné par le serveur pour « À reprendre ».
+  final bool nextInSaga;
+
   HomeMediaItem({
     required this.media,
     required this.currentPositionSeconds,
@@ -333,6 +337,7 @@ class HomeMediaItem {
     required this.isFinished,
     this.updatedAt,
     this.hasNewEpisode = false,
+    this.nextInSaga = false,
     this.introStart = 0,
     this.introEnd = 0,
     this.outroStart = 0,
@@ -373,6 +378,7 @@ class HomeMediaItem {
       showId: json['show_id'] as int?,
       episodeTitle: json['episode_title'] as String?,
       hasNewEpisode: json['has_new_episode'] == true,
+      nextInSaga: json['next_in_saga'] == true,
     );
   }
 
@@ -461,6 +467,7 @@ class HomeMediaItem {
       showId: showId,
       episodeTitle: episodeTitle,
       hasNewEpisode: hasNewEpisode,
+      nextInSaga: nextInSaga,
     );
   }
 }

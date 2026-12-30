@@ -48,6 +48,26 @@ void main() {
     'created_at': '2026-09-30T10:00:00Z',
   });
 
+  testWidgets('la suite d’une saga dit pourquoi elle est là', (tester) async {
+    await tester.pumpWidget(card(
+      HomeMediaItem.fromJson({
+        'id': 43,
+        'type': 'movie',
+        'title': 'Le film d’après',
+        'duration': 6000,
+        'current_position_seconds': 0,
+        'is_finished': false,
+        'next_in_saga': true,
+        'created_at': '2026-09-30T10:00:00Z',
+      }),
+      onPlay: () {},
+    ));
+    expect(find.textContaining('Suite de la saga · '), findsOneWidget);
+
+    await tester.pumpWidget(card(item, onPlay: () {}));
+    expect(find.textContaining('Suite de la saga'), findsNothing);
+  });
+
   testWidgets(
       "holding OK opens a menu that stays open and leads to the media's page",
       (tester) async {
