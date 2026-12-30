@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"hash/fnv"
 	"log"
 	"net/http"
 	"net/url"
@@ -54,6 +55,10 @@ type Message struct {
 	// NameServer demande au téléphone de dire de quel serveur il s'agit, s'il en
 	// suit plusieurs. Lui seul le sait, et connaît le nom qu'on lui a donné.
 	NameServer bool `json:"name_server,omitempty"`
+
+	// Passing : un pourcentage que le suivant remplace dans quelques secondes. Il
+	// part pour un téléphone allumé, sans réveiller les autres ni les attendre.
+	Passing bool `json:"-"`
 }
 
 // Step est une étape d'un parcours. At est l'heure, déjà écrite (« 21:17 »),
@@ -82,7 +87,7 @@ const MessageVersion = 1
 const (
 	attempts  = 3
 	workers   = 4
-	queueSize = 256
+	queueSize = 64 // par envoyeur
 )
 
 // retryDelay espace les essais ; il double à chaque fois.
@@ -94,6 +99,10 @@ type delivery struct {
 	life    time.Duration
 	topic   string
 	attempt int
+	// urgent réveille un téléphone en veille.
+	urgent bool
+	// once : pas de nouvel essai. Une étape rejouée arriverait après la suivante.
+	once bool
 }
 
 // Sender envoie les messages en tâche de fond : celui qui annonce n'attend
@@ -102,13 +111,19 @@ type Sender struct {
 	db     func() *sql.DB
 	key    func() (*webpush.Key, error)
 	client *http.Client
-	queue  chan delivery
+	// queues : une par envoyeur. Un appareil garde la sienne, ses messages
+	// partent donc dans l'ordre : « 99 % » ne double pas « disponible ».
+	queues [workers]chan delivery
 }
 
 // NewSender : db et key sont lus à chaque envoi, la base n'étant ouverte
 // qu'après la construction.
 func NewSender(db func() *sql.DB, key func() (*webpush.Key, error), client *http.Client) *Sender {
-	return &Sender{db: db, key: key, client: client, queue: make(chan delivery, queueSize)}
+	s := &Sender{db: db, key: key, client: client}
+	for i := range s.queues {
+		s.queues[i] = make(chan delivery, queueSize)
+	}
+	return s
 }
 
 // Send met un message en file pour un appareil.
@@ -119,7 +134,12 @@ func (s *Sender) Send(to Subscription, message Message) {
 		log.Printf("push: message illisible: %v", err)
 		return
 	}
-	s.enqueue(delivery{to: to, payload: payload, life: message.Kind.life(), topic: topicOf(to, message.Thread), attempt: 1})
+	d := delivery{to: to, payload: payload, life: message.Kind.life(), topic: topicOf(to, message.Thread),
+		attempt: 1, urgent: !message.Passing, once: message.Quiet}
+	if message.Passing {
+		d.life = 0
+	}
+	s.enqueue(d)
 }
 
 // topicOf nomme, pour Apple, la notification que ce message met à jour sur
@@ -140,8 +160,10 @@ func topicOf(to Subscription, thread string) string {
 }
 
 func (s *Sender) enqueue(d delivery) {
+	line := fnv.New32a()
+	_, _ = line.Write([]byte(d.to.Device.Endpoint))
 	select {
-	case s.queue <- d:
+	case s.queues[line.Sum32()%workers] <- d:
 	default:
 		// Le service de push ne répond plus depuis longtemps. Le relevé
 		// périodique de l'app rattrapera les nouvelles demandes.
@@ -152,13 +174,13 @@ func (s *Sender) enqueue(d delivery) {
 // Run envoie ce qui est en file jusqu'à l'arrêt du serveur.
 func (s *Sender) Run(ctx context.Context) {
 	var group sync.WaitGroup
-	for range workers {
+	for _, queue := range s.queues {
 		group.Go(func() {
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case d := <-s.queue:
+				case d := <-queue:
 					s.deliver(ctx, d)
 				}
 			}
@@ -173,7 +195,7 @@ func (s *Sender) deliver(ctx context.Context, d delivery) {
 		log.Printf("push: clé du serveur illisible: %v", err)
 		return
 	}
-	err = key.Send(ctx, s.client, d.to.Device, d.payload, d.life, d.topic)
+	err = key.Send(ctx, s.client, d.to.Device, d.payload, d.life, d.topic, d.urgent)
 	if err == nil || ctx.Err() != nil {
 		return
 	}
@@ -186,7 +208,7 @@ func (s *Sender) deliver(ctx context.Context, d delivery) {
 		if err := forget(s.db(), d.to.Device.Endpoint); err != nil {
 			log.Printf("push: abonnement mort non effacé: %v", err)
 		}
-	case isStatus && !refused.Temporary(), d.attempt >= attempts:
+	case isStatus && !refused.Temporary(), d.once, d.attempt >= attempts:
 		log.Printf("push: notification abandonnée après %d essai(s): %v", d.attempt, err)
 	default:
 		delay := retryDelay << (d.attempt - 1)

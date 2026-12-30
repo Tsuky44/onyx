@@ -4,11 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"project-player/server/calendar"
@@ -24,131 +23,45 @@ import (
 // Les évènements de MediaHub disent les décisions (push_requests.go) ; ce
 // relevé dit le reste : trouvée, pourcentage, blocage, rangement. Il ne
 // regarde que les demandes dont une notification est ouverte : sans demande en
-// route, il n'appelle personne.
+// route, il n'appelle personne. Sa cadence est dans request_pace.go.
 
 const (
-	requestTrackInterval = time.Minute
-	// requestLiveInterval : pendant un téléchargement, la minute ferait avancer
-	// la Dynamic Island par à-coups.
-	requestLiveInterval = 20 * time.Second
 	// requestAdoptWindow : au-delà, une demande sans notification est plus
 	// ancienne que les notifications elles-mêmes.
 	requestAdoptWindow = 10 * time.Minute
-	// progressStep : la cloche et le téléphone avancent par paliers.
-	progressStep = 5
+	// progressStep et progressStepEvery : la cloche, l'iPhone et un téléphone en
+	// veille avancent par paliers. Entre deux, seul un Android allumé suit
+	// (notify.Center.Tick).
+	progressStep      = 5
+	progressStepEvery = 20 * time.Second
 )
 
-type requestTracker struct {
-	// adopting reçoit les comptes qui viennent de demander quelque chose.
-	adopting chan int
-}
+// requestLines : le relevé et les évènements de MediaHub (push_requests.go)
+// écrivent la même notification. Sans lui, un relevé lu juste avant
+// « disponible » ramènerait « en cours » juste après, et la barre resterait là.
+var requestLines sync.Mutex
 
-var requestTrack = &requestTracker{adopting: make(chan int, 32)}
-
-// adopt ouvre la notification de la demande que ce compte vient de faire.
-func (t *requestTracker) adopt(userID int) {
-	select {
-	case t.adopting <- userID:
-	default:
-		// Le relevé est loin derrière ; les évènements ouvriront le fil.
-		log.Printf("requests: suivi en retard, demande du compte %d non suivie", userID)
-	}
-}
-
-func (t *requestTracker) run(ctx context.Context) {
-	for {
-		interval := requestTrackInterval
-		busy, err := t.check(ctx, time.Now())
-		if err != nil && ctx.Err() == nil {
-			log.Printf("requests: %v", err)
-		}
-		if busy {
-			interval = requestLiveInterval
-		}
-		timer := time.NewTimer(interval)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		case userID := <-t.adopting:
-			timer.Stop()
-			// MediaHub écrit une ligne par saison : les laisser toutes arriver.
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(requestSettle):
-			}
-			if _, err := t.follow(ctx, userID, time.Now()); err != nil {
-				log.Printf("requests: %v", err)
-			}
-		}
-	}
-}
-
-// check relève les comptes qui ont une demande en route. Rend vrai quand un
-// téléchargement est en cours.
-func (t *requestTracker) check(ctx context.Context, now time.Time) (bool, error) {
-	if !mediaHubClient(mediaHubHTTPClient).Configured() {
-		return false, nil
-	}
-	rows, err := database.DB.Query(`SELECT DISTINCT user_id FROM notification_inbox
-		WHERE thread LIKE 'request:%' AND kind NOT IN (?, ?)`, notify.RequestReady, notify.RequestDeclined)
-	if err != nil {
-		return false, fmt.Errorf("list open requests: %w", err)
-	}
-	var users []int
-	for rows.Next() {
-		var userID int
-		if err := rows.Scan(&userID); err != nil {
-			rows.Close()
-			return false, fmt.Errorf("scan open request: %w", err)
-		}
-		users = append(users, userID)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return false, fmt.Errorf("list open requests: %w", err)
-	}
-	busy := false
-	for _, userID := range users {
-		downloading, err := t.follow(ctx, userID, now)
-		var refused *mediahub.StatusError
-		if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
-			// Un compte que le compagnon refuse n'arrête pas le suivi des autres.
-			log.Printf("requests: %v", err)
-			continue
-		}
-		if err != nil {
-			// Le service en panne est annoncé à part (newRequestWatch) ; les
-			// autres comptes échoueraient de la même façon.
-			return busy, err
-		}
-		busy = busy || downloading
-	}
-	return busy, nil
-}
-
-// follow met à jour les notifications des demandes d'un compte.
-func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) (bool, error) {
+// follow met à jour les notifications des demandes d'un compte. Rend dans
+// combien de temps les relire, 0 quand plus rien n'est en route.
+func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) (time.Duration, error) {
 	account, err := mediaHubAccount(userID)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	hub := mediaHubClient(mediaHubHTTPClient)
 	if !hub.Configured() {
-		return false, nil
+		return 0, nil
 	}
 	lots, err := hub.Requests(ctx, account, mediahub.ScopeMine)
 	if err != nil {
-		return false, fmt.Errorf("requests of user %d: %w", userID, err)
+		return 0, fmt.Errorf("requests of user %d: %w", userID, err)
 	}
-	downloading := false
+	var next time.Duration
 	for _, lot := range lots {
 		title := titleOfLot(lot)
-		last, _, open, err := notices.Last(userID, title.Thread())
+		last, saidAt, open, err := notices.Last(userID, title.Thread())
 		if err != nil {
-			return downloading, err
+			return next, err
 		}
 		renewed := open && notify.Ended(last.Kind) && !overlaps(last.RequestIDs, lot.RequestIDs)
 		if (!open || renewed) && lot.InFlight() && justRequested(lot, now) {
@@ -156,45 +69,50 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 			last = notify.Request(notify.RequestSent, title, notify.RequestDetail{}, nil, now)
 			last.UserID, last.RequestIDs = userID, lot.RequestIDs
 			notices.Post(last)
-			open, renewed = true, false
+			open, renewed, saidAt = true, false, now
 		}
 		if !open || renewed || notify.Ended(last.Kind) {
 			continue
 		}
-		busy, err := t.advance(ctx, hub, account, lot, last, now)
+		pace, err := t.advance(ctx, hub, account, lot, last, saidAt, now)
 		if err != nil {
-			return downloading, err
+			return next, err
 		}
-		downloading = downloading || busy
+		next = sooner(next, pace)
 	}
-	return downloading, nil
+	return next, nil
 }
 
-// advance compare le lot à sa dernière notification, et en écrit une autre
-// quand il a avancé.
-func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, account mediahub.Account, lot mediahub.Lot, last notify.Notice, now time.Time) (bool, error) {
+// advance compare le lot à sa dernière notification, écrite à saidAt, et en
+// écrit une autre quand il a avancé. Rend dans combien de temps le relire.
+func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, account mediahub.Account, lot mediahub.Lot, last notify.Notice, saidAt, now time.Time) (time.Duration, error) {
 	kind, ok := stageOf(lot)
 	if !ok {
-		return false, nil
+		return requestTrackInterval, nil
 	}
-	// Un téléchargement dont personne n'a encore vu la version : elle s'annonce
-	// d'abord, le pourcentage au relevé suivant.
+	pace := requestPace(kind)
 	if kind == notify.RequestProgress && !last.Found() {
-		kind = notify.RequestFound
-	}
-	detail := notify.RequestDetail{}
-	moving := kind == notify.RequestProgress || kind == notify.RequestStalled || kind == notify.RequestFailed || kind == notify.RequestFound
-	if moving {
-		progress, err := hub.Progress(ctx, account, lot.TMDBID, lot.MediaType)
-		if err != nil && !errors.Is(err, mediahub.ErrUnsupported) {
-			return false, fmt.Errorf("progress of %s %d: %w", lot.MediaType, lot.TMDBID, err)
+		// La version s'annonce d'abord, le pourcentage au relevé suivant. Un
+		// groupe qui ne reçoit pas « trouvée » n'a pas à attendre pour elle.
+		told, err := notices.Receives(account.ID, notify.RequestFound)
+		if err != nil {
+			return pace, err
 		}
-		detail = progressDetail(lot, progress, now)
+		if told {
+			kind = notify.RequestFound
+		}
 	}
 	if kind == last.Kind && kind != notify.RequestProgress {
-		return moving, nil
+		return pace, nil
 	}
+	detail := notify.RequestDetail{}
 	switch kind {
+	case notify.RequestProgress, notify.RequestStalled, notify.RequestFailed, notify.RequestFound:
+		progress, err := hub.Progress(ctx, account, lot.TMDBID, lot.MediaType)
+		if err != nil && !errors.Is(err, mediahub.ErrUnsupported) {
+			return pace, fmt.Errorf("progress of %s %d: %w", lot.MediaType, lot.TMDBID, err)
+		}
+		detail = progressDetail(lot, progress, now)
 	case notify.RequestDeclined:
 		if lot.Note != nil {
 			detail.Reason = notify.Raw(shortened(strings.TrimSpace(*lot.Note), maxPushNote))
@@ -206,28 +124,76 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath, last.PosterPath)
 	n := notify.Request(kind, title, detail, last.Steps, now)
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
-	samePace := kind == notify.RequestProgress && last.Kind == kind && last.Progress != nil && n.Progress != nil &&
-		*n.Progress-*last.Progress < progressStep && *n.Progress >= *last.Progress
-	if state, ok := liveState(n, detail.ETA); ok && config.PushEnabled() {
-		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state, !samePace); err != nil {
-			return moving, err
-		}
-		if kind == notify.RequestProgress {
-			if err := notices.StartCards(ctx, n, state); err != nil {
-				return moving, err
-			}
-		}
+	// Lire le compagnon a pris du temps : un évènement a pu passer devant.
+	if stale, err := movedOn(last, n); err != nil || stale {
+		return pace, err
 	}
 	if kind == notify.RequestProgress {
-		if samePace {
-			return true, nil
-		}
-		// La première annonce sonne ; la suite, comme la reprise après un
-		// blocage, met à jour sans bruit.
-		n.Quiet = last.Kind == kind || last.Kind == notify.RequestStalled
+		return pace, t.sayProgress(ctx, n, last, detail.ETA, saidAt, now)
 	}
-	notices.Post(n)
-	return moving, nil
+	if state, ok := liveState(n, detail.ETA); ok && config.PushEnabled() {
+		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state, true); err != nil {
+			return pace, err
+		}
+	}
+	return pace, sayNext(last, n, notices.Post)
+}
+
+// sayProgress dit un pourcentage : un palier à tout le monde, et entre deux
+// paliers à qui sait le suivre.
+func (t *requestTracker) sayProgress(ctx context.Context, n, last notify.Notice, eta *time.Time, saidAt, now time.Time) error {
+	key := strconv.Itoa(n.UserID) + "|" + n.Thread
+	said, _ := t.downloads.Get(key)
+	step := true
+	if last.Kind == n.Kind && last.Progress != nil {
+		gained := *n.Progress - *last.Progress
+		step = (gained >= progressStep || gained < 0) && now.Sub(saidAt) >= progressStepEvery
+	}
+	if state, ok := liveState(n, eta); ok && config.PushEnabled() && (step || now.Sub(said.cardAt) >= progressStepEvery) {
+		// L'iPhone fait glisser sa barre seul d'ici là, et Apple freine qui le
+		// presse.
+		said.cardAt = now
+		if err := pushSender.SendLive(ctx, n.UserID, n.Thread, state, step); err != nil {
+			return err
+		}
+		if err := notices.StartCards(ctx, n, state); err != nil {
+			return err
+		}
+	}
+	moved := step || said.percent != *n.Progress
+	said.percent = *n.Progress
+	t.downloads.Put(key, said)
+	if !moved {
+		return nil
+	}
+	if !step {
+		return sayNext(last, n, notices.Tick)
+	}
+	// La première annonce sonne ; la suite, comme la reprise après un blocage,
+	// met à jour sans bruit.
+	n.Quiet = last.Kind == n.Kind || last.Kind == notify.RequestStalled
+	return sayNext(last, n, notices.Post)
+}
+
+// sayNext annonce n, la suite de last, si personne n'a fait avancer la demande
+// entre-temps.
+func sayNext(last, n notify.Notice, say func(notify.Notice)) error {
+	requestLines.Lock()
+	defer requestLines.Unlock()
+	if stale, err := movedOn(last, n); err != nil || stale {
+		return err
+	}
+	say(n)
+	return nil
+}
+
+// movedOn dit si la notification que n doit remplacer n'est plus last.
+func movedOn(last, n notify.Notice) (bool, error) {
+	current, _, open, err := notices.Last(n.UserID, n.Thread)
+	if err != nil {
+		return false, err
+	}
+	return !open || current.Kind != last.Kind || !slices.Equal(current.RequestIDs, last.RequestIDs), nil
 }
 
 // stageOf traduit l'état d'un lot. Rend faux quand il n'apprend rien : une

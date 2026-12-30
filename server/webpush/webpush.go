@@ -174,12 +174,12 @@ func decode(text string) ([]byte, error) {
 // Send chiffre payload pour l’appareil et le remet au service de push. ttl
 // est le temps qu’il le garde pour un appareil éteint.
 //
-// L’urgence est haute : c’est ce qui réveille un téléphone en veille, et ce
-// que Google n’admet que pour un message suivi d’une notification visible.
+// urgent réveille un téléphone en veille. Google ne l’admet que pour un message
+// suivi d’une notification visible.
 //
 // topic (RFC 8030, 5.4) nomme ce que le message remplace ; vide, il ne remplace
 // rien. 32 caractères base64url au plus, que le service de push lit.
-func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, payload []byte, ttl time.Duration, topic string) error {
+func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, payload []byte, ttl time.Duration, topic string, urgent bool) error {
 	if err := to.Check(); err != nil {
 		return err
 	}
@@ -187,7 +187,11 @@ func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, pa
 	if err != nil {
 		return err
 	}
-	return k.post(ctx, client, to.Endpoint, body, ttl, "high", "aes128gcm", topic)
+	urgency := "normal"
+	if urgent {
+		urgency = "high"
+	}
+	return k.post(ctx, client, to.Endpoint, body, ttl, urgency, "aes128gcm", topic)
 }
 
 // SendOpen remet un contenu en clair, que le relais iPhone lit : iOS ne laisse

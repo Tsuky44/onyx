@@ -85,6 +85,9 @@ type Subscription struct {
 	// vide quand il n'en veut pas. Nil à l'enregistrement : l'app n'a pas pu la
 	// demander, celle d'avant reste.
 	LiveStart *string
+	// LiveProgress : l'app montre chaque pourcentage sans ramener une notification
+	// qu'on a balayée. Une app d'avant la ramènerait à chacun.
+	LiveProgress bool
 }
 
 // Wants dit si l'appareil accepte cette sorte de notification.
@@ -149,10 +152,10 @@ func Save(db *sql.DB, s Subscription) error {
 		return fmt.Errorf("push: signed in again: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO push_subscriptions
-			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset, background, live_start)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset, background, live_start, live_progress)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.Session, s.UserID, s.Device.Endpoint, s.Device.P256DH, s.Device.Auth, s.Language,
-		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset, s.Background, liveStart); err != nil {
+		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset, s.Background, liveStart, s.LiveProgress); err != nil {
 		return fmt.Errorf("push: insert: %w", err)
 	}
 	return tx.Commit()
@@ -176,7 +179,7 @@ func forget(db *sql.DB, endpoint string) error {
 	return err
 }
 
-const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, background, live_start`
+const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, background, live_start, live_progress`
 
 func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error) {
 	rows, err := db.Query(`SELECT `+subscriptionColumns+` FROM push_subscriptions `+where+` ORDER BY user_id, session_token`, args...)
@@ -189,7 +192,7 @@ func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error
 		var s Subscription
 		var names, liveStart string
 		if err := rows.Scan(&s.Session, &s.UserID, &s.Device.Endpoint, &s.Device.P256DH, &s.Device.Auth,
-			&s.Language, &names, &s.FollowsAccount, &s.Paused, &s.Background, &liveStart); err != nil {
+			&s.Language, &names, &s.FollowsAccount, &s.Paused, &s.Background, &liveStart, &s.LiveProgress); err != nil {
 			return nil, fmt.Errorf("push: scan subscription: %w", err)
 		}
 		s.Kinds, s.LiveStart = KnownKinds(strings.Split(names, ",")), &liveStart

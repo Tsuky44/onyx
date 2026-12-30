@@ -42,14 +42,21 @@ class PushNotifier(private val context: Context) {
      */
     fun show(account: Account, notice: Notice) {
         val id = notificationId(account.id, notice)
+        val current = shown(id)
+        val store = PushStore(context)
+        if (wasSwept(notice, current != null, store.downloadShown(id))) return
+        store.rememberDownload(id, notice.progress != null)
         val body = shownBody(notice, account.bodyPattern)
-        val channel = channel(notice, id)
+        val channel = channel(notice, current)
+        // Android range par heure : redatée à chaque pourcentage, elle passerait
+        // sans cesse devant les autres.
+        val since = if (notice.quiet) current?.`when` else null
         val turn = turns.incrementAndGet()
         latest[id] = turn
         val posters = PosterCache(context)
         val url = posterUrl(notice.posterPath, "w780")
         val saved = url?.let(posters::saved)
-        manager.notify(id, build(account.id, id, notice, body, channel, saved, again = false))
+        manager.notify(id, build(account.id, id, notice, body, channel, since, saved, again = false))
         if (url == null || saved != null) return
         thread(name = "onyx-push-poster") {
             val poster = posters.load(url) ?: return@thread
@@ -58,7 +65,7 @@ class PushNotifier(private val context: Context) {
             if (latest[id] != turn) return@thread
             // Balayée entre-temps : la reposer la ferait revenir.
             if (shown(id) == null) return@thread
-            manager.notify(id, build(account.id, id, notice, body, channel, poster, again = true))
+            manager.notify(id, build(account.id, id, notice, body, channel, since, poster, again = true))
         }
     }
 
@@ -69,9 +76,9 @@ class PushNotifier(private val context: Context) {
      * Un pourcentage qui avance reste sur le canal de la notification affichée :
      * changer de canal la ferait quitter sa place pour les silencieuses.
      */
-    private fun channel(notice: Notice, id: Int): String {
+    private fun channel(notice: Notice, current: Notification?): String {
         if (notice.quiet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            shown(id)?.channelId?.let { return it }
+            current?.channelId?.let { return it }
         }
         return channel(notice)
     }
@@ -91,9 +98,13 @@ class PushNotifier(private val context: Context) {
         }
     }
 
-    /** [again] : la même étape, que son affiche vient compléter. */
+    /**
+     * [since] : l'heure à garder, null pour maintenant. [again] : la même étape,
+     * que son affiche vient compléter.
+     */
     private fun build(
-        account: String, id: Int, notice: Notice, body: String, channel: String, poster: Bitmap?, again: Boolean,
+        account: String, id: Int, notice: Notice, body: String, channel: String, since: Long?, poster: Bitmap?,
+        again: Boolean,
     ): Notification {
         val icon = context.resources.getIdentifier(SMALL_ICON, "drawable", context.packageName)
         @Suppress("DEPRECATION")
@@ -106,7 +117,8 @@ class PushNotifier(private val context: Context) {
             .setSmallIcon(icon)
             .setContentTitle(notice.title)
             .setContentText(body)
-            .setAutoCancel(true)
+            .setAutoCancel(leavesOnceOpened(notice))
+            .setWhen(since ?: System.currentTimeMillis())
             .setShowWhen(true)
             // Le même identifiant revient avec l'affiche, ou quand l'app relève la
             // même demande : une seule sonnerie.

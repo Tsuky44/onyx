@@ -140,6 +140,18 @@ void _android() {
     }
   });
 
+  // Un champ de travers, et la barre retombe à un palier toutes les vingt
+  // secondes sans que rien ne le dise.
+  test('le serveur sait qu’Android suit chaque pourcentage', () {
+    expect(File('../server/handlers/push.go').readAsStringSync(),
+        contains('`json:"live_progress"`'));
+    expect(File('lib/services/api/push.dart').readAsStringSync(),
+        contains("'live_progress': liveProgress"));
+    expect(File('lib/services/push/push_notifications.dart').readAsStringSync(),
+        contains('liveProgress: AppPlatform.isAndroid'));
+    expect(notifier, contains('if (wasSwept('));
+  });
+
   test('Android sait à qui remettre les messages', () {
     expect(File('$native/AndroidManifest.xml').readAsStringSync(),
         contains('org.unifiedpush.android.connector.PUSH_EVENT'));

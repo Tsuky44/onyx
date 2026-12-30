@@ -258,6 +258,8 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     du soir.
     `live_start` : l'adresse qui lance une activité en direct sur un iPhone ; `""` quand il n'en veut pas,
     absente pour garder la précédente.
+    `live_progress: true` : l'app montre chaque pourcentage d'un téléchargement sans ramener une notification
+    balayée (Android). Sans lui, l'appareil ne reçoit que les paliers de 5 %.
   * `DELETE /api/me/push` → `204`.
   * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur,
     `tonight_idea` tous les trois à six jours, entre 19 h et 22 h dans le fuseau du serveur (`TZ`) : la première

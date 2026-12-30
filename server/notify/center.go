@@ -122,26 +122,12 @@ func (c *Center) hushed(userID int, s Settings, now time.Time) bool {
 // recevraient la notification maintenant. À rappeler à chaque relevé : un
 // silence qui se termine laisse alors partir la carte.
 func (c *Center) StartCards(ctx context.Context, n Notice, state push.LiveState) error {
-	entry, ok := Find(n.Kind)
-	if !ok || !c.PushEnabled() {
-		return nil
-	}
-	settings, err := c.SettingsOf(n.UserID)
+	settings, devices, err := c.listening(n)
 	if err != nil {
 		return err
 	}
 	now := c.Now()
-	if !settings.Receives(entry) || (!entry.Urgent && c.hushed(n.UserID, settings, now)) {
-		return nil
-	}
-	devices, err := push.DevicesOf(c.DB(), n.UserID)
-	if err != nil {
-		return err
-	}
 	for _, device := range devices {
-		if device.Paused || !device.FollowsAccount {
-			continue
-		}
 		message := n.Message(device.Language, settings.Personal.Zone())
 		title := message.MediaTitle
 		if title == "" {
@@ -153,6 +139,55 @@ func (c *Center) StartCards(ctx context.Context, n Notice, state push.LiveState)
 		}
 	}
 	return nil
+}
+
+// Tick fait avancer la barre d'un téléchargement déjà annoncé, sur les
+// téléphones qui savent le suivre de si près. La cloche et les autres attendent
+// le palier suivant. Une erreur est journalisée, comme dans Post.
+func (c *Center) Tick(n Notice) {
+	settings, devices, err := c.listening(n)
+	if err != nil {
+		log.Printf("notify: %s non suivie pour le compte %d: %v", n.Kind, n.UserID, err)
+		return
+	}
+	n.Quiet = true
+	for _, device := range devices {
+		if device.LiveProgress {
+			message := c.message(n, device.Language, settings)
+			message.Passing = true
+			c.Send(device, message)
+		}
+	}
+}
+
+// listening rend les réglages d'un compte, et ses téléphones qui recevraient ce
+// Notice maintenant.
+func (c *Center) listening(n Notice) (Settings, []push.Subscription, error) {
+	entry, ok := Find(n.Kind)
+	if !ok || !c.PushEnabled() {
+		return Settings{}, nil, nil
+	}
+	settings, err := c.SettingsOf(n.UserID)
+	if err != nil {
+		return Settings{}, nil, err
+	}
+	if !settings.Receives(entry) || (!entry.Urgent && c.hushed(n.UserID, settings, c.Now())) {
+		return settings, nil, nil
+	}
+	devices, err := push.DevicesOf(c.DB(), n.UserID)
+	return settings, slices.DeleteFunc(devices, func(device push.Subscription) bool {
+		return device.Paused || !device.FollowsAccount
+	}), err
+}
+
+// Receives dit si cette sorte est dans le groupe du compte.
+func (c *Center) Receives(userID int, kind Kind) (bool, error) {
+	entry, ok := Find(kind)
+	if !ok {
+		return false, fmt.Errorf("notify: unknown kind %q", kind)
+	}
+	settings, err := c.SettingsOf(userID)
+	return err == nil && settings.Receives(entry), err
 }
 
 // GoodMoment dit si une annonce que personne n'attend peut partir maintenant :

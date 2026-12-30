@@ -32,7 +32,6 @@ internal object PushTap {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         intent.setAction(ACTION)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(NOTIFICATION, id)
             .putExtra(ACCOUNT, account)
             .putExtra(ROUTE, notice.route)
             .putExtra(BUTTON, button)
@@ -41,6 +40,7 @@ internal object PushTap {
             .putExtra(MEDIA_TYPE, notice.mediaType)
             .putExtra(TMDB_ID, notice.tmdbId)
             .putExtra(POSTER, notice.posterPath)
+        if (leavesOnceOpened(notice)) intent.putExtra(NOTIFICATION, id)
         // Android ne distingue pas deux intentions par leurs extras : un code par
         // notification et par bouton, sinon toutes ouvriraient la dernière.
         return PendingIntent.getActivity(
@@ -66,12 +66,14 @@ internal object PushTap {
 
     /**
      * Une fois lue, elle ne se relit pas quand l'écran tourne. La notification
-     * s'en va aussi : Android ne retire que celle qu'on touche, pas celle dont
-     * on touche un bouton.
+     * s'en va aussi, sauf un téléchargement : Android ne retire que celle qu'on
+     * touche, pas celle dont on touche un bouton.
      */
     fun clear(context: Context, intent: Intent) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.cancel(intent.getIntExtra(NOTIFICATION, 0))
+        if (intent.hasExtra(NOTIFICATION)) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(intent.getIntExtra(NOTIFICATION, 0))
+        }
         intent.removeExtra(ACCOUNT)
     }
 }

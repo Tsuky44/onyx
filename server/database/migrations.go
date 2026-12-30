@@ -1452,6 +1452,15 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_push_live_starts_user ON push_live_starts(user_id, thread);`,
 		},
 	},
+	{
+		id:   59,
+		name: "phones that follow every percent",
+		// Voir l'ADR 2026-12-30-tsuky-telechargement-suivi-en-direct-sur-android.
+		// 0 pour une app d'avant : elle garde les paliers de 5 %.
+		stmts: []string{
+			`ALTER TABLE push_subscriptions ADD COLUMN live_progress INTEGER NOT NULL DEFAULT 0;`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

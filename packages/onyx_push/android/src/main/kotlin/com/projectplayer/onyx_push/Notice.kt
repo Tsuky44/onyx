@@ -123,6 +123,21 @@ fun expandedText(notice: Notice, body: String): String {
 fun fitsUnderPicture(notice: Notice, body: String): Boolean =
     notice.kind == KIND_PROGRESS || !body.contains('\n')
 
+/**
+ * Un pourcentage qui avance met à jour la notification affichée. Balayée, il ne
+ * la ramène pas : elle reviendrait toutes les quatre secondes.
+ *
+ * [known] : ce téléchargement a déjà été montré. Sinon rien n'a été balayé : son
+ * annonce s'est fondue dans le résumé d'un silence, ou l'app vient d'arriver.
+ */
+fun wasSwept(notice: Notice, shown: Boolean, known: Boolean): Boolean = notice.quiet && !shown && known
+
+/**
+ * Dit si la notification s'en va quand on l'ouvre. Un téléchargement reste : sa
+ * barre avance encore, et [wasSwept] l'empêcherait de revenir.
+ */
+fun leavesOnceOpened(notice: Notice): Boolean = notice.progress == null
+
 internal fun fnv1a(text: String): Int {
     var hash = 0x811c9dc5.toInt()
     for (unit in text) hash = (hash xor unit.code) * 0x01000193

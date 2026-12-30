@@ -40,8 +40,9 @@ func followDownload(t *testing.T, before func()) ([]push.LiveCard, *sentMessages
 	if before != nil {
 		before()
 	}
+	tracker := newRequestTracker()
 	for range 3 { // demandée, trouvée, premier pourcentage
-		if _, err := requestTrack.follow(context.Background(), 1, now); err != nil {
+		if _, err := tracker.follow(context.Background(), 1, now); err != nil {
 			t.Fatal(err)
 		}
 	}

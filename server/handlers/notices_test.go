@@ -223,9 +223,10 @@ func TestARequestIsOneNoticeThatMovesForward(t *testing.T) {
 	})
 	sent := captureNotices(t)
 	subscribeNewApp(t)
+	at := now
 	follow := func() {
 		t.Helper()
-		if _, err := requestTrack.follow(context.Background(), 1, now); err != nil {
+		if _, err := newRequestTracker().follow(context.Background(), 1, at); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -241,6 +242,8 @@ func TestARequestIsOneNoticeThatMovesForward(t *testing.T) {
 	downloading(12)
 	follow() // deux points de plus ne se disent pas
 	downloading(40)
+	follow() // le palier est franchi, mais le précédent vient de partir
+	at = now.Add(progressStepEvery + time.Second)
 	follow()
 	lot = `"status":"available"`
 	follow()
@@ -325,7 +328,7 @@ func TestTheImportStepKeepsThePoster(t *testing.T) {
 	subscribeNewApp(t)
 	follow := func() {
 		t.Helper()
-		if _, err := requestTrack.follow(context.Background(), 1, now); err != nil {
+		if _, err := newRequestTracker().follow(context.Background(), 1, now); err != nil {
 			t.Fatal(err)
 		}
 	}

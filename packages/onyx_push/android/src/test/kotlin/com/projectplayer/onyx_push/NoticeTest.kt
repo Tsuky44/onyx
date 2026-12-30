@@ -53,6 +53,29 @@ class NoticeTest {
         assertFalse(fitsUnderPicture(notice("request_declined"), "Dragons · Film\nPas de place"))
     }
 
+    /** Un pourcentage arrive toutes les quatre secondes : balayée, elle ne revient pas. */
+    @Test
+    fun aSweptDownloadStaysAwayUntilTheNextStep() {
+        val tick = notice(KIND_PROGRESS).copy(quiet = true)
+        assertTrue(wasSwept(tick, shown = false, known = true))
+        assertFalse(wasSwept(tick, shown = true, known = true))
+        assertFalse(wasSwept(notice(KIND_PROGRESS), shown = false, known = true))
+        assertFalse(wasSwept(notice("request_ready"), shown = false, known = true))
+    }
+
+    /** Annoncé pendant la nuit, il s'est fondu dans le résumé : sa barre reste à montrer. */
+    @Test
+    fun aDownloadNeverShownIsNotTakenForASweptOne() {
+        assertFalse(wasSwept(notice(KIND_PROGRESS).copy(quiet = true), shown = false, known = false))
+    }
+
+    @Test
+    fun aDownloadStaysWhenItIsOpened() {
+        assertFalse(leavesOnceOpened(notice(KIND_PROGRESS).copy(progress = 42)))
+        assertFalse(leavesOnceOpened(notice("request_stalled").copy(progress = 42)))
+        assertTrue(leavesOnceOpened(notice("request_ready")))
+    }
+
     /** « — sur Chez Paul » ne s'ajoute que si le groupe l'a demandé. */
     @Test
     fun theServerIsNamedOnlyWhenAsked() {

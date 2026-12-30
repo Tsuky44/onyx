@@ -87,7 +87,7 @@ func RequestWatchListTitles(w http.ResponseWriter, r *http.Request, ps httproute
 	}
 	result := requestListTitles(r.Context(), hub, account, detail.Items,
 		req.Scope == listRequestMissing, i18n.FromWriter(w))
-	requestTrack.adopt(userID)
+	requestTrack.stir(userID)
 	writeWatchListJSON(w, http.StatusOK, result)
 }
 

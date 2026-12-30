@@ -83,11 +83,28 @@ class PushStore(context: Context) {
             .mapNotNull { it.substringAfterLast('|').toIntOrNull() }
     }
 
-    private fun readAnnounced(): List<String> = try {
-        val array = JSONArray(prefs.getString(ANNOUNCED, null) ?: "[]")
+    private fun readAnnounced(): List<String> = readList(ANNOUNCED)
+
+    /** Dit si la barre de cette notification a déjà été montrée ([wasSwept]). */
+    fun downloadShown(notification: Int): Boolean = synchronized(lock) {
+        "$notification" in readList(DOWNLOADS)
+    }
+
+    /** Retient cette notification tant qu'elle porte une barre ([running]). */
+    fun rememberDownload(notification: Int, running: Boolean) = synchronized(lock) {
+        val entry = "$notification"
+        val known = readList(DOWNLOADS)
+        if (running != entry in known) {
+            val kept = if (running) known.takeLast(MAX_DOWNLOADS - 1) + entry else known - entry
+            prefs.edit().putString(DOWNLOADS, JSONArray(kept).toString()).commit()
+        }
+    }
+
+    private fun readList(key: String): List<String> = try {
+        val array = JSONArray(prefs.getString(key, null) ?: "[]")
         List(array.length()) { array.getString(it) }
     } catch (_: JSONException) {
-        // Liste perdue : au pire, une demande est annoncée deux fois.
+        // Liste perdue : au pire, une notification revient une fois.
         emptyList()
     }
 
@@ -128,5 +145,7 @@ class PushStore(context: Context) {
         const val ACCOUNT = "account:"
         const val ANNOUNCED = "announced"
         const val MAX_ANNOUNCED = 200
+        const val DOWNLOADS = "downloads"
+        const val MAX_DOWNLOADS = 50
     }
 }

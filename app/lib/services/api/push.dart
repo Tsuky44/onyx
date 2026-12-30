@@ -26,7 +26,8 @@ mixin _PushEndpoints {
       );
 
   /// Confie à ce serveur l'adresse où joindre l'appareil. [liveStart] : voir
-  /// [PushAddress.liveStart].
+  /// [PushAddress.liveStart]. [liveProgress] : l'appareil montre chaque
+  /// pourcentage d'un téléchargement, et non un palier de temps en temps.
   Future<void> savePushSubscription(
     String accountId, {
     required String endpoint,
@@ -37,6 +38,7 @@ mixin _PushEndpoints {
     bool followsAccount = false,
     bool isCurrent = true,
     String? liveStart,
+    bool liveProgress = false,
   }) =>
       _withAccount(
         accountId,
@@ -50,6 +52,7 @@ mixin _PushEndpoints {
           'password_reset': true,
           'current_account': isCurrent,
           if (liveStart != null) 'live_start': liveStart,
+          'live_progress': liveProgress,
           if (followsAccount) ...{
             'follows_account': true,
             // L'heure de la personne : son silence de nuit se compte chez

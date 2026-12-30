@@ -275,36 +275,52 @@ var outcomeKinds = map[requestOutcome]notify.Kind{
 
 // tell écrit la suite de la notification de cette demande.
 func (u requestUpdate) tell(userID int, now time.Time) error {
-	kind, request := outcomeKinds[u.outcome], u.request
+	request := u.request
 	title := notify.Title{Name: request.Title, MediaType: request.MediaType, TMDBID: request.TMDBID, Seasons: u.seasons}
-	last, _, open, err := notices.Last(userID, title.Thread())
+	last, _, _, err := notices.Last(userID, title.Thread())
 	if err != nil {
 		return err
 	}
+	// L'évènement de MediaHub peut venir sans affiche : « disponible » perdrait
+	// celle que les étapes d'avant montraient. Avant requestLines : l'affiche peut
+	// se faire attendre.
+	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, request.PosterPath, last.PosterPath)
+	notice, told, err := u.say(userID, title, now)
+	if err != nil || !told {
+		return err
+	}
+	if state, ok := liveState(notice, nil); ok && config.PushEnabled() {
+		return pushSender.SendLive(context.Background(), userID, notice.Thread, state, true)
+	}
+	return nil
+}
+
+// say annonce l'issue, sauf si le relevé (request_track.go) l'a vue le premier.
+func (u requestUpdate) say(userID int, title notify.Title, now time.Time) (notify.Notice, bool, error) {
+	requestLines.Lock()
+	defer requestLines.Unlock()
+	kind := outcomeKinds[u.outcome]
+	last, _, open, err := notices.Last(userID, title.Thread())
+	if err != nil {
+		return notify.Notice{}, false, err
+	}
 	same := open && overlaps(last.RequestIDs, u.ids)
 	if same && last.Kind == kind {
-		// Le relevé (request_track.go) l'a vu le premier.
-		return nil
+		return last, false, nil
 	}
-	// L'évènement de MediaHub peut venir sans affiche : « disponible » perdrait
-	// celle que les étapes d'avant montraient.
-	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, request.PosterPath, last.PosterPath)
 	var before []notify.Step
 	// Une demande close puis refaite recommence son parcours.
 	if open && (same || !notify.Ended(last.Kind)) {
 		before = last.Steps
 	}
 	detail := notify.RequestDetail{}
-	if u.outcome == outcomeDeclined && request.Note != nil {
-		detail.Reason = notify.Raw(shortened(strings.TrimSpace(*request.Note), maxPushNote))
+	if u.outcome == outcomeDeclined && u.request.Note != nil {
+		detail.Reason = notify.Raw(shortened(strings.TrimSpace(*u.request.Note), maxPushNote))
 	}
 	notice := notify.Request(kind, title, detail, before, now)
 	notice.UserID, notice.RequestIDs = userID, u.ids
 	notices.Post(notice)
-	if state, ok := liveState(notice, nil); ok && config.PushEnabled() {
-		return pushSender.SendLive(context.Background(), userID, notice.Thread, state, true)
-	}
-	return nil
+	return notice, true, nil
 }
 
 func shortened(text string, limit int) string {

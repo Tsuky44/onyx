@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -183,6 +184,66 @@ func TestAPassingFailureIsRetriedAndKeepsTheDevice(t *testing.T) {
 	eventually(t, "a second attempt", func() bool { return calls.Load() == 2 })
 	if len(sessionsOf(t, db, KindNewRequest)) != 1 {
 		t.Error("a passing failure unsubscribed the device")
+	}
+}
+
+// Rejoué cinq secondes plus tard, « 95 % » arriverait après « disponible » et
+// resterait affiché.
+func TestAQuietStepIsNeverSentAgain(t *testing.T) {
+	db := openDB(t)
+	sender, calls, url := startSender(t, db, func(int32) int { return http.StatusServiceUnavailable })
+	sender.Send(device("a", 1, url+"/x"), Message{Title: "95 %", Quiet: true})
+	eventually(t, "the first attempt", func() bool { return calls.Load() == 1 })
+	time.Sleep(150 * time.Millisecond)
+	if calls.Load() != 1 {
+		t.Errorf("%d essais, attendu 1", calls.Load())
+	}
+}
+
+// Quatre envoyeurs se partagent les téléphones ; deux d'entre eux ne doivent pas
+// se partager les messages d'un même téléphone.
+func TestAPhoneGetsItsMessagesInOrder(t *testing.T) {
+	db := openDB(t)
+	var mu sync.Mutex
+	var lives, urgencies []string
+	service := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		first := len(lives) == 0
+		mu.Unlock()
+		if first {
+			time.Sleep(100 * time.Millisecond) // le suivant doit attendre celui-ci
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		lives = append(lives, r.Header.Get("TTL"))
+		urgencies = append(urgencies, r.Header.Get("Urgency"))
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer service.Close()
+	hosts := allowedHosts
+	allowedHosts = []string{strings.TrimPrefix(service.URL, "https://")}
+	defer func() { allowedHosts = hosts }()
+	key, err := webpush.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := NewSender(func() *sql.DB { return db }, func() (*webpush.Key, error) { return key, nil }, service.Client())
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { sender.Run(ctx); close(done) }()
+	defer func() { stop(); <-done }()
+
+	target := device("a", 1, service.URL+"/x")
+	sender.Send(target, Message{Title: "99 %", Quiet: true, Passing: true})
+	sender.Send(target, Message{Title: "Disponible"})
+	count := func() int { mu.Lock(); defer mu.Unlock(); return len(lives) }
+	eventually(t, "both messages", func() bool { return count() == 2 })
+	// Un pourcentage ne réveille pas un téléphone en veille et ne l'attend pas.
+	if want := []string{"0", "86400"}; !slices.Equal(lives, want) {
+		t.Errorf("durées de vie %v, attendu %v", lives, want)
+	}
+	if want := []string{"normal", "high"}; !slices.Equal(urgencies, want) {
+		t.Errorf("urgences %v, attendu %v", urgencies, want)
 	}
 }
 

@@ -98,20 +98,28 @@ func applyMediaHubEvent(event mediahub.Event) error {
 		switch event.Event {
 		case mediahub.EventCreated:
 			newRequestPush.nudge()
-			users, err := accountsNamed(data.Request.Requester)
-			if err != nil {
-				log.Printf("MediaHubEvents: %v", err)
-			}
-			for _, userID := range users {
-				requestTrack.adopt(userID)
-			}
+			stirRequester(data.Request.Requester)
 		case mediahub.EventStatusChanged:
 			requestUpdatePush.observe(data)
+			// Acceptée ou prise par le gestionnaire : le téléchargement suit de
+			// près, et lui n'a pas d'évènement.
+			stirRequester(data.Request.Requester)
 		}
 	case mediahub.EventTest:
 		log.Printf("MediaHubEvents: évènement de test reçu (%s)", event.ID)
 	}
 	return nil
+}
+
+// stirRequester relève sans attendre les demandes de ce compte.
+func stirRequester(username string) {
+	users, err := accountsNamed(username)
+	if err != nil {
+		log.Printf("MediaHubEvents: %v", err)
+	}
+	for _, userID := range users {
+		requestTrack.stir(userID)
+	}
 }
 
 // applyAnnouncedEpisodeOrder retient l'ordre d'épisodes que le gestionnaire
