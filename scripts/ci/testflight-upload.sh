@@ -73,6 +73,24 @@ explain() {
     sed -e 's/%/%25/g' -e 's/^/::error::Apple : /'
 }
 
+# L'archive demande-t-elle le dossier que l'app partage avec ses extensions ?
+has_group() {
+  local rights
+  rights="$(codesign -d --entitlements - --xml "$ARCHIVE"/Products/Applications/*.app 2>/dev/null || true)"
+  [[ "$rights" == *com.apple.security.application-groups* ]]
+}
+
+# La cle API ne peut pas creer un groupe d'apps ni le donner a un identifiant.
+# Apple ne le dit pas ainsi : « Authentication failed », puis « No profiles for »
+# les seules cibles qui le portent (build 247 ; NoticeContent, sans groupe, passait
+# avec la meme cle). Une cle vraiment refusee echouera aussi sans le groupe.
+refuses_group() {
+  has_group || return 1
+  grep -qiE "error:.*(application-groups|app groups?)" "$WORK/export.log" && return 0
+  grep -q "exportArchive Authentication failed" "$WORK/export.log" &&
+    grep -q "exportArchive No profiles for" "$WORK/export.log"
+}
+
 ATTEMPTS="${TESTFLIGHT_ATTEMPTS:-3}"
 PAUSE="${TESTFLIGHT_RETRY_PAUSE:-150}"
 
@@ -85,7 +103,7 @@ until xcodebuild -exportArchive \
   -authenticationKeyPath "$KEY_PATH" \
   -authenticationKeyID "$ASC_KEY_ID" \
   -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$WORK/export.log"; do
-  if grep -qiE "error:.*(application-groups|app groups?)" "$WORK/export.log"; then
+  if refuses_group; then
     explain | sed 's/^::error::/::warning::/'
     echo "::warning::Le compte Apple n'accepte pas le groupe d'apps de l'archive." >&2
     exit 3

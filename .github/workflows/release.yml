@@ -616,7 +616,9 @@ jobs:
           bash scripts/ci/testflight-upload.sh app/build/ios/archive/Runner.xcarchive || sent=$?
           if [ "$sent" -eq 3 ]; then
             # Mieux vaut une activite en direct sans titre que pas de build.
-            echo "::warning::Groupe group.com.tsuky.onyx a creer sur developer.apple.com : l'activite en direct sera sans titre ni affiche."
+            NOTE="Groupe group.com.tsuky.onyx a creer sur developer.apple.com, puis a cocher pour com.tsuky.onyx, com.tsuky.onyx.NotificationService et com.tsuky.onyx.OnyxLive : d'ici la, la carte en direct est sans titre ni affiche."
+            echo "::warning::$NOTE"
+            echo "TestFlight iOS : envoi sans le groupe d'apps. $NOTE" >> "$GITHUB_STEP_SUMMARY"
             WITHOUT_APP_GROUP=1 bash scripts/ci/embed-ios-entitlements.sh app/build/ios/archive/Runner.xcarchive
             sent=0
             bash scripts/ci/testflight-upload.sh app/build/ios/archive/Runner.xcarchive || sent=$?
