@@ -44,11 +44,17 @@ class TonightArt extends StatefulWidget {
   State<TonightArt> createState() => _TonightArtState();
 }
 
-typedef _Scene = ({String title, String? url});
+/// Les images d'un titre. L'adresse se choisit au moment de dessiner : une fenêtre
+/// agrandie demande une image plus fine.
+typedef _Scene = ({String title, String? backdrop, String? poster});
 
 class _TonightArtState extends State<TonightArt> {
   /// Passé ce délai, l'affiche fait l'affaire, ou l'image arrive en fondu.
   static const Duration _patience = Duration(seconds: 2);
+
+  /// Au-delà, `w1280` serait agrandi et se verrait flou : l'accordéon d'un grand
+  /// écran prend l'image d'origine, comme le fond d'une fiche.
+  static const double _sharpWidth = 1280;
 
   _Scene? _scene;
   int _turn = 0;
@@ -60,7 +66,7 @@ class _TonightArtState extends State<TonightArt> {
     super.initState();
     final known = MediaDetailsCache.peek(widget.media.id);
     if (known != null) {
-      _scene = (title: _title, url: _urlFrom(known.backdropUrl));
+      _scene = _sceneWith(known.backdropUrl);
     } else {
       unawaited(_change());
     }
@@ -75,10 +81,15 @@ class _TonightArtState extends State<TonightArt> {
     }
   }
 
-  String? _urlFrom(String? backdropUrl) {
+  _Scene _sceneWith(String? backdrop) =>
+      (title: _title, backdrop: backdrop, poster: widget.media.posterUrl);
+
+  String? _urlOf(_Scene scene) {
     final base = widget.apiClient.baseUrl;
-    return backdropImageUrl(backdropUrl, serverBaseUrl: base) ??
-        resolveHeroImageUrl(widget.media.posterUrl, serverBaseUrl: base);
+    final backdrop = widget.decodeWidth > _sharpWidth
+        ? detailBackdropUrl(scene.backdrop, serverBaseUrl: base)
+        : backdropImageUrl(scene.backdrop, serverBaseUrl: base);
+    return backdrop ?? resolveHeroImageUrl(scene.poster, serverBaseUrl: base);
   }
 
   Future<void> _change() async {
@@ -95,7 +106,8 @@ class _TonightArtState extends State<TonightArt> {
       }
       if (!mounted || turn != _turn) return;
     }
-    final url = _urlFrom(backdrop);
+    final scene = _sceneWith(backdrop);
+    final url = _urlOf(scene);
     if (url != null && _scene != null) {
       await AppNetworkImage.precache(
         url,
@@ -104,7 +116,7 @@ class _TonightArtState extends State<TonightArt> {
       ).timeout(_patience, onTimeout: () {});
       if (!mounted || turn != _turn) return;
     }
-    setState(() => _scene = (title: _title, url: url));
+    setState(() => _scene = scene);
   }
 
   @override
@@ -112,7 +124,7 @@ class _TonightArtState extends State<TonightArt> {
     final scene = _scene;
     if (scene == null) return const ColoredBox(color: AppColors.surface);
     final key = ValueKey(scene.title);
-    final url = scene.url;
+    final url = _urlOf(scene);
     return Stack(
       fit: StackFit.expand,
       children: [

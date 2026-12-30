@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/models.dart';
+import '../../../navigation/catalog_navigation.dart';
 import '../../../navigation/detail_flight.dart';
 import '../../../providers/library_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/collection_search.dart';
 import '../../../services/unavailable_titles_search.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
@@ -21,6 +23,7 @@ import '../../requests/request_detail_launch.dart';
 import '../../shell/phone_search.dart';
 import '../search_chips.dart';
 import '../search_layout.dart';
+import '../search_saga_cards.dart';
 import '../search_shelves.dart';
 import 'phone_search_row.dart';
 
@@ -59,6 +62,10 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
+  /// Les sagas de la recherche affichée, au-dessus des lignes.
+  late final CollectionSearch _sagas =
+      CollectionSearch(context.read<ApiClient>());
+
   TextEditingController get _controller => widget.session.controller;
 
   SearchFilter _filter = SearchFilter.all;
@@ -75,6 +82,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
     _controller.addListener(_onTyped);
     widget.session.addListener(_onSessionChanged);
     _catalog.addListener(_onCatalogAnswered);
+    _sagas.addListener(_onCatalogAnswered);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
     });
@@ -97,6 +105,8 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
     widget.session.removeListener(_onSessionChanged);
     _catalog.removeListener(_onCatalogAnswered);
     _catalog.dispose();
+    _sagas.removeListener(_onCatalogAnswered);
+    _sagas.dispose();
     super.dispose();
   }
 
@@ -167,6 +177,10 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
     // C'est ici que le catalogue de demandes apprend la recherche. L'appel ne
     // prévient personne sur le coup, la construction peut le faire.
     _catalog.search(query, enabled: canRequest);
+    _sagas.search(query);
+    final sagas = _filter == SearchFilter.all || _filter == SearchFilter.movies
+        ? _sagas.resultsFor(query)
+        : const <CollectionMatch>[];
     final padding = AppLayout.pagePadding(context);
     final layout = query.isEmpty
         ? null
@@ -210,7 +224,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
                       ),
                     ),
                   Expanded(
-                    child: layout.total == 0
+                    child: layout.total == 0 && sagas.isEmpty
                         ? EmptyStateView(
                             icon: AppIcons.search,
                             title: tr('Aucun résultat'),
@@ -218,7 +232,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
                                 'Aucun film ou série ne correspond à « {0} ».',
                                 [query]),
                           )
-                        : _results(layout, padding),
+                        : _results(layout, sagas, padding),
                   ),
                 ],
               ),
@@ -313,7 +327,14 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
     );
   }
 
-  Widget _results(SearchLayout layout, double padding) {
+  void _openSaga(CollectionMatch saga) {
+    widget.session.recents?.remember(_lastQuery);
+    _hideKeyboard();
+    openCollection(context, saga.info);
+  }
+
+  Widget _results(
+      SearchLayout layout, List<CollectionMatch> sagas, double padding) {
     final library = [for (final media in layout.library) LibraryHit(media)];
     final unavailable = [
       for (final item in layout.unavailable) UnavailableHit(item),
@@ -324,6 +345,13 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
       // cachait la moitié.
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        if (sagas.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(padding, 4, padding, 10),
+            sliver: SliverToBoxAdapter(
+              child: SearchSagaCards(sagas: sagas, onOpen: _openSaga),
+            ),
+          ),
         if (library.isNotEmpty) _rows(library, padding),
         if (unavailable.isNotEmpty) ...[
           SliverToBoxAdapter(

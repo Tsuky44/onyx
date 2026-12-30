@@ -174,6 +174,11 @@ const (
 	// envoie de quoi choisir un nouveau mot de passe (ADR
 	// 2026-12-26-fytroz-un-administrateur-relance-un-mot-de-passe).
 	CapabilityPasswordReset = "password_reset"
+	// GET /api/collections?query= existe : une recherche trouve aussi les sagas.
+	// POST /api/collection/:id/assistant existe aussi : l'assistant ajoute ce
+	// qui entoure une saga, aux comptes que GET /api/list-assistant accepte (ADR
+	// 2026-12-30-fytroz-la-saga-dans-la-recherche).
+	CapabilityCollections = "collections"
 	// GET /api/tonight et POST /api/tonight/next existent : un film proposé
 	// chaque soir (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
 	CapabilityTonight = "tonight"
@@ -240,6 +245,7 @@ func pingPayload() pingResponse {
 			CapabilityNotificationCenter,
 			CapabilityNotificationKinds,
 			CapabilityPasswordReset,
+			CapabilityCollections,
 		},
 	}
 	if config.PushEnabled() {

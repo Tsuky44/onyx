@@ -15,6 +15,7 @@ import 'package:onyx/screens/search/phone/phone_search_screen.dart';
 import 'package:onyx/screens/search/recent_searches.dart';
 import 'package:onyx/screens/search/search_chips.dart';
 import 'package:onyx/screens/search/search_layout.dart';
+import 'package:onyx/screens/search/search_saga_cards.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/download_manager.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +53,10 @@ SearchCatalogApi _server({int extraMovies = 0}) => SearchCatalogApi(
           libraryMovie(100 + i, 'Film $i', day: 1),
       ],
       shows: [libraryMedia(11, 'Dark', type: MediaType.show, day: 4)],
+      sagas: {
+        'dune': [sagaMatch(9, 'Dune - Saga', owned: 2)],
+        'arrakis': [sagaMatch(9, 'Dune - Saga', owned: 2)],
+      },
     );
 
 Future<void> _pump(WidgetTester tester, {int extraMovies = 0}) async {
@@ -135,6 +140,28 @@ void main() {
 
     expect(_rows(tester), ['Dark']);
     expect(find.text('2021  ·  Série'), findsOneWidget);
+  });
+
+  testWidgets('la saga de la recherche est en haut, au-dessus des lignes',
+      (tester) async {
+    await _pump(tester);
+    await _type(tester, 'dune');
+
+    expect(find.text('Dune - Saga'), findsOneWidget);
+    expect(find.text('2 films sur le serveur'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byType(SearchSagaCards)).dy,
+      lessThanOrEqualTo(
+          tester.getTopLeft(find.byType(PhoneSearchRow).first).dy),
+    );
+
+    // Une saga seule n'est pas « Aucun résultat ».
+    await _type(tester, 'arrakis');
+    expect(find.text('Dune - Saga'), findsOneWidget);
+    expect(find.text('Aucun résultat'), findsNothing);
+
+    await _type(tester, 'dark');
+    expect(find.byType(SearchSagaCards), findsNothing);
   });
 
   testWidgets('vider le champ garde la page ouverte', (tester) async {

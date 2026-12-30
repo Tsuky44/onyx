@@ -310,36 +310,6 @@ func GetPersonDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 	json.NewEncoder(w).Encode(person)
 }
 
-// GetCollectionDetails returns a movie saga with its ordered parts
-// (GET /api/collection/:id). The :id is a TMDB collection id.
-func GetCollectionDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
-	w.Header().Set("Content-Type", "application/json")
-
-	collectionID, err := strconv.Atoi(ps.ByName("id"))
-	if err != nil || collectionID <= 0 {
-		writeJSONError(w, http.StatusBadRequest, "Identifiant de collection invalide")
-		return
-	}
-
-	collection := indexer.FetchCollectionDetails(collectionID, languageOf(r).code)
-	if collection == nil {
-		writeJSONError(w, http.StatusNotFound, "Collection introuvable")
-		return
-	}
-
-	child, ok := childLimit(w, userID)
-	if !ok {
-		return
-	}
-	attachLocalIDs(collection.Parts)
-	if collection.Parts, err = onlyVisibleCatalogItems(child, collection.Parts); err != nil {
-		log.Printf("GetCollectionDetails: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
-		return
-	}
-	json.NewEncoder(w).Encode(collection)
-}
-
 // attachLocalIDs fills in the LocalID of catalog items that exist in the
 // library, matched by TMDB id + type. Items not owned keep LocalID == 0.
 func attachLocalIDs(items []models.CatalogItem) {

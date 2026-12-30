@@ -87,6 +87,7 @@ part 'api/retro.dart';
 part 'api/tonight.dart';
 part 'api/calendar.dart';
 part 'api/children.dart';
+part 'api/collections.dart';
 
 class ApiClient
     with
@@ -119,7 +120,8 @@ class ApiClient
         _RetroEndpoints,
         _TonightEndpoints,
         _CalendarEndpoints,
-        _ChildrenEndpoints {
+        _ChildrenEndpoints,
+        _CollectionEndpoints {
   static String get _defaultBaseUrl {
     // On web the Go server serves this very bundle, so the page origin is
     // already the API root. Hardcoding a host here would turn every call into a

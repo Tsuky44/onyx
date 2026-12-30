@@ -173,6 +173,14 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   requête, celle enregistrée ou `TMDB_API_KEY`) : le catalogue, les fiches et les épisodes des
   demandes viennent de TMDB pour MediaHub, Overseerr et Jellyseerr. Une configuration déjà en place
   n'est jamais bloquée (ADR-0164).
+* `GET /api/collection/:id` (numéro TMDB) — une saga : `parts`, ses films dans leur ordre de sortie
+  (ceux sans date à la fin), et `extras`, ce que l'assistant a ajouté autour :
+  `[{ "name", "titles" }]`. Contrat : `contract/collection.json`.
+* `GET /api/collections?query=` (capacité `collections`, ADR
+  `2026-12-30-fytroz-la-saga-dans-la-recherche`) — les sagas d'une recherche, 3 au plus :
+  `{ "collections": [{ "id", "name", "backdrop_url", "poster_url", "owned" }] }`, `owned` comptant
+  ses films que le serveur a. D'abord celles du serveur ; sans aucune, un compte `request_media`
+  reçoit la première que TMDB connaît sous ce nom. Vide sous deux lettres.
 * `GET /api/requests/catalog?query=&type=&page=` (`request_media`, ADR-0134) — tendances,
   découverte ou recherche TMDB. Une recherche reclasse ensemble les trois premières pages de TMDB
   (correspondance du titre traduit ou original, pondérée par la popularité et les votes), y ajoute
@@ -421,11 +429,12 @@ Toutes les routes sont en `RequireAuth`, sans droit : chacun ne lit que le sien.
 
 #### ➡️ Calendrier « À venir » (ADR 2026-11-27-tsuky-calendrier-sorties-serveur, capacité `calendar`)
 Les sorties qui concernent le compte, jamais toutes celles du monde : les séries dont il a
-lancé un épisode dans l'année (`watching`), celles qu'il suit à la main (`followed`), ses
-demandes au compagnon, séries et films, refus exclus (`request`), et les séries de la
-bibliothèque qui ont reçu un épisode ces six derniers mois (`server`). Une série retirée
-n'y revient pas d'elle-même. Dates TMDB, gardées 3 h (séries) et 6 h (films) en mémoire.
-Toutes les routes sont en `RequireAuth`.
+lancé un épisode dans l'année (`watching`), celles qu'il suit à la main (`followed`), et
+ses demandes au compagnon, séries et films, refus exclus (`request`). La bibliothèque n'y
+ajoute rien d'elle-même : un compte neuf part d'un calendrier vide (ADR
+2026-12-30-fytroz-calendrier-sans-series-d-office). Une série retirée n'y revient pas
+d'elle-même. Dates TMDB, gardées 3 h (séries) et 6 h (films) en mémoire. Toutes les routes
+sont en `RequireAuth`.
 * `GET /api/calendar?from=AAAA-MM-JJ&to=AAAA-MM-JJ&today=AAAA-MM-JJ` — par défaut
   aujourd'hui −31 j à +180 j, 400 j au plus. `today` est le jour de l'appareil.
   Réponse `{ from, to, today, entries, followed }`. `entries` triées par date : `id`
@@ -744,6 +753,12 @@ fois les titres cochés, qui écrit.
   recommandé. `server_only` dit que la réponse a été bornée au serveur : `titles` n'a alors que
   des titres qu'il a, et `not_on_server` compte ceux écartés pour cela. Mêmes comptes, même
   limite du jour et mêmes refus (`403`, `429`, `503`, `424`) que l'assistant de liste.
+* `POST /api/collection/:id/assistant` — l'assistant ajoute ce qui entoure une saga (capacité
+  `collections`, ADR `2026-12-30-fytroz-la-saga-dans-la-recherche`) : séries, films dérivés,
+  documentaires. Sans corps. Réponse : `{ "extras": [{ "name", "titles" }], "remaining" }`,
+  24 titres au plus. Le résultat est gardé pour tous les comptes et revient dans
+  `GET /api/collection/:id` ; une réponse vide laisse en place les ajouts précédents. Mêmes
+  comptes, même limite du jour et mêmes refus (`403`, `429`, `503`, `424`) que l'assistant de liste.
 * `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
   "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
   seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":

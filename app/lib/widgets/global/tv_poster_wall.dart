@@ -2,12 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_request.dart';
 import '../../models/models.dart';
+import '../../l10n/tr.dart';
+import '../../navigation/catalog_navigation.dart';
 import '../../screens/requests/widgets/request_media_card.dart';
+import '../../screens/search/search_saga_cards.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_type.dart';
+import '../../utils/poster_url.dart';
 import '../../utils/responsive.dart';
 import 'media_card.dart';
 import 'poster_card.dart';
+import 'poster_card_details.dart';
 import 'skeleton.dart';
 
 /// Une affiche du mur : un film avec sa progression, ou une série.
@@ -16,19 +22,28 @@ typedef PosterWallEntry = ({Media media, HomeMediaItem? movie});
 /// Un rayon du mur : ses affiches, sous un titre s'il y en a plusieurs.
 class PosterWallSection {
   const PosterWallSection({this.title, required this.entries})
-      : unavailable = const [];
+      : unavailable = const [],
+        sagas = const [];
 
   /// Un rayon de titres que le serveur n'a pas : leurs affiches sont voilées
   /// et portent la pastille « Indispo » (ADR-0129).
   const PosterWallSection.unavailable({this.title, required this.unavailable})
-      : entries = const [];
+      : entries = const [],
+        sagas = const [];
+
+  /// Un rayon de sagas : chaque affiche ouvre la page de la sienne (ADR
+  /// 2026-12-30-fytroz-la-saga-dans-la-recherche).
+  const PosterWallSection.sagas({this.title, required this.sagas})
+      : entries = const [],
+        unavailable = const [];
 
   /// Nul pour un mur d'un seul tenant (une bibliothèque).
   final String? title;
   final List<PosterWallEntry> entries;
   final List<RequestMediaItem> unavailable;
+  final List<CollectionMatch> sagas;
 
-  int get length => entries.length + unavailable.length;
+  int get length => entries.length + unavailable.length + sagas.length;
 }
 
 /// Le mur d'affiches d'un téléviseur : la grille qui défile à droite d'un
@@ -90,6 +105,9 @@ class TvPosterWall extends StatelessWidget {
   /// L'affiche d'un rayon : un titre de la bibliothèque, ou un titre que le
   /// serveur n'a pas, qui ouvre sa fiche de demande.
   Widget _card(PosterWallSection section, int index, double alignment) {
+    if (section.sagas.isNotEmpty) {
+      return _SagaPoster(saga: section.sagas[index], alignment: alignment);
+    }
     if (index < section.entries.length) {
       return _poster(section.entries[index], alignment);
     }
@@ -126,9 +144,12 @@ class TvPosterWall extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gap = AppLayout.mediaRowGap(context);
+    // Chaque rayon garde son rang d'origine : c'est sa clé. Un rayon qui
+    // arrive au-dessus des autres (une saga) ne détruit pas l'affiche
+    // focalisée.
     final shown = [
-      for (final section in sections)
-        if (section.length > 0) section,
+      for (final (rank, section) in sections.indexed)
+        if (section.length > 0) (rank, section),
     ];
 
     return LayoutBuilder(builder: (context, constraints) {
@@ -168,9 +189,10 @@ class TvPosterWall extends StatelessWidget {
               ),
             )
           else
-            for (final (position, section) in shown.indexed) ...[
+            for (final (position, (rank, section)) in shown.indexed) ...[
               if (section.title case final title?)
                 SliverToBoxAdapter(
+                  key: ValueKey(('title', rank)),
                   child: Padding(
                     padding: sides.copyWith(
                       top: position == 0 ? 0 : sectionGap,
@@ -196,6 +218,7 @@ class TvPosterWall extends StatelessWidget {
                   ),
                 ),
               SliverPadding(
+                key: ValueKey(('grid', rank)),
                 padding: sides,
                 sliver: SliverGrid(
                   gridDelegate: delegate,
@@ -215,4 +238,27 @@ class TvPosterWall extends StatelessWidget {
       );
     });
   }
+}
+
+/// L'affiche d'une saga, qui ouvre sa page.
+class _SagaPoster extends StatelessWidget {
+  const _SagaPoster({required this.saga, required this.alignment});
+
+  final CollectionMatch saga;
+  final double alignment;
+
+  @override
+  Widget build(BuildContext context) => PosterCard(
+        posterUrl: cardPosterUrl(saga.info.posterUrl),
+        title: saga.info.name,
+        showMeta: false,
+        placeholderIcon: AppIcons.collection,
+        scrollAlignment: alignment,
+        hoverDetails: PosterCardDetails(
+          title: saga.info.name,
+          typeLabel: tr('Saga'),
+          facts: sagaOwnedText(saga),
+        ),
+        onTap: () => openCollection(context, saga.info),
+      );
 }

@@ -36,6 +36,18 @@ class TonightAccordion extends StatefulWidget {
 class _TonightAccordionState extends State<TonightAccordion> {
   static const double _gap = 14;
 
+  /// Une image large est en 16:9 : plus étiré que cela, le panneau ouvert n'en
+  /// montrait qu'une tranche (7,6:1 sur une fenêtre de 3 800 px).
+  static const double _stretch = 2.8;
+
+  /// Une bande repliée reste nettement plus étroite que le panneau ouvert.
+  static const double _foldedShare = 0.6;
+
+  /// Jusqu'où l'accordéon monte. Un grand écran lui donne la hauteur du bandeau
+  /// du haut, pas beaucoup plus : la rangée suivante doit rester en vue.
+  static double _tallest(BuildContext context) =>
+      (MediaQuery.sizeOf(context).height * 0.4).clamp(440.0, 640.0);
+
   int _open = 0;
   double? _width;
 
@@ -104,12 +116,20 @@ class _TonightAccordionState extends State<TonightAccordion> {
 
     // La dernière idée a pu partir sans être remplacée.
     final open = math.min(_open, ideas.length - 1);
-    final folded = (width * 0.13).clamp(96.0, 190.0);
-    final wide = ideas.length == 1
+    final others = ideas.length - 1;
+    final shared = width - _gap * others;
+    final band = (width * 0.13).clamp(96.0, 190.0);
+    final tallest = _tallest(context);
+    // La place qu'un grand écran a de trop va aux bandes, pas au panneau ouvert.
+    final wide = others == 0
         ? math.min(width, TonightAccordion.soloWidth)
-        : width - (folded + _gap) * (ideas.length - 1);
+        : math.min(
+            shared - band * others,
+            math.max(_stretch * tallest, shared / (1 + _foldedShare * others)),
+          );
+    final folded = others == 0 ? band : (shared - wide) / others;
     final least = TonightPanel.stacksButtons(context, wide) ? 380.0 : 330.0;
-    final height = (wide * 9 / 16).clamp(least, 440.0) +
+    final height = (wide * 9 / 16).clamp(least, tallest) +
         TonightPanel.extraHeight(context);
 
     return SizedBox(
@@ -134,6 +154,7 @@ class _TonightAccordionState extends State<TonightAccordion> {
                 idea: idea,
                 tonight: widget.tonight,
                 size: Size(wide, height),
+                foldedWidth: folded,
                 isTv: widget.isTv,
                 onPlay: widget.onPlay,
                 onOpen: widget.onOpen,

@@ -35,6 +35,7 @@ class TonightPanel extends StatefulWidget {
     required this.onPlay,
     required this.onOpen,
     this.open = true,
+    this.foldedWidth = 0,
     this.onWake,
     this.onReach,
     this.playFocus,
@@ -51,6 +52,9 @@ class TonightPanel extends StatefulWidget {
   final void Function(Media title) onPlay;
   final void Function(Media title) onOpen;
   final bool open;
+
+  /// La largeur du panneau replié.
+  final double foldedWidth;
   final VoidCallback? onWake;
 
   /// La télécommande atteint le panneau replié.
@@ -88,6 +92,10 @@ class TonightPanel extends StatefulWidget {
 class _TonightPanelState extends State<TonightPanel> {
   static const double _faded = 0.4;
   static const double _driftRoom = 28;
+
+  /// Dès cette largeur, une bande repliée est une carte : son titre prend la
+  /// taille et la marge qui vont avec.
+  static const double _roomyBand = 320;
   static final BorderRadius _corners = BorderRadius.circular(22);
 
   TonightAsk? _asked;
@@ -154,7 +162,11 @@ class _TonightPanelState extends State<TonightPanel> {
               duration: AppMotion.fade(context, AppMotion.emphasis),
               child: const _SideVeil(),
             ),
-            _FoldedTitle(title: media.title, shown: !open),
+            _FoldedTitle(
+              title: media.title,
+              shown: !open,
+              roomy: widget.foldedWidth >= _roomyBand,
+            ),
           ],
           // Au-dessus du décor : son voile de survol et de focus s'y voit. Au
           // téléviseur, seuls les boutons prennent le focus : une surface large
@@ -435,10 +447,15 @@ class _SideVeil extends StatelessWidget {
 
 /// Le titre au bas d'un panneau replié.
 class _FoldedTitle extends StatelessWidget {
-  const _FoldedTitle({required this.title, required this.shown});
+  const _FoldedTitle({
+    required this.title,
+    required this.shown,
+    required this.roomy,
+  });
 
   final String title;
   final bool shown;
+  final bool roomy;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -449,14 +466,16 @@ class _FoldedTitle extends StatelessWidget {
             child: Align(
               alignment: Alignment.bottomLeft,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 12, 20),
+                padding: roomy
+                    ? EdgeInsets.all(TonightPanel._margin(true))
+                    : const EdgeInsets.fromLTRB(16, 16, 12, 20),
                 child: Text(
                   title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.textPrimary,
-                    fontSize: AppType.headline,
+                    fontSize: roomy ? AppType.title1 : AppType.headline,
                     fontWeight: FontWeight.w700,
                     height: 1.15,
                     letterSpacing: -0.2,

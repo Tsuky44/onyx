@@ -18,6 +18,9 @@ import 'support/tv_nav_harness.dart';
 
 class _FakeApiClient extends ApiClient {
   @override
+  Future<bool> supportsCollections() async => false;
+
+  @override
   String get baseUrl => 'http://localhost:8080';
 
   @override

@@ -40,7 +40,8 @@ var childReviewed = map[string]string{
 
 	"CreatePlaybackTicket": filters, "UpdatePlaybackTicket": filters,
 	"Home": filters, "GetTonight": filters, "NextTonight": filters, "SetMyTonight": filters, "GetMovies": filters, "GetShows": filters, "ListLibraries": filters,
-	"GetPersonDetails": filters, "GetCollectionDetails": filters,
+	"GetPersonDetails": filters, "GetCollectionDetails": filters, "SearchCollections": filters,
+	"CompleteCollection":  "listAssistantFor répond non à un profil enfant",
 	"GetLibraryTMDBIndex": filters, "GetLibraryShowEpisodes": filters, "ResolveMedia": filters,
 	"GetMediaIdentities": "numéros TMDB seuls : ni titre, ni affiche",
 	"GetCalendar":        filters, "FollowCalendarShow": noReturn, "UnfollowCalendarShow": noReturn,

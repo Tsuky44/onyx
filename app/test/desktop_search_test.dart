@@ -17,6 +17,7 @@ import 'package:onyx/screens/library/widgets/library_spotlight.dart';
 import 'package:onyx/screens/requests/request_detail_screen.dart';
 import 'package:onyx/screens/requests/widgets/request_media_card.dart';
 import 'package:onyx/screens/search/search_chips.dart';
+import 'package:onyx/screens/search/search_saga_cards.dart';
 import 'package:onyx/screens/search/desktop/desktop_search_hotkey.dart';
 import 'package:onyx/screens/search/desktop/desktop_search_sheet.dart';
 import 'package:onyx/utils/responsive.dart';
@@ -37,6 +38,9 @@ import 'support/search_catalog_fakes.dart';
 /// Demande de l'utilisateur : « que cette recherche soit mieux intégrée sur
 /// le PC », avec « l'idée d'avoir un Ctrl K ».
 SearchCatalogApi _server() => SearchCatalogApi(
+      sagas: {
+        'dunk': [sagaMatch(9, 'Dunkerque - Saga', owned: 1)],
+      },
       movies: [
         libraryMovie(1, 'Dune', tmdbId: 438631, day: 3),
         libraryMovie(3, 'Drive', day: 2),
@@ -230,6 +234,24 @@ void main() {
   });
 
   testWidgets(
+      'la saga de la recherche est au-dessus de la grille, et la frappe garde '
+      'le champ', (tester) async {
+    await _pump(tester);
+    await _type(tester, 'dunk');
+
+    expect(find.text('Dunkerque - Saga'), findsOneWidget);
+    expect(find.text('1 film sur le serveur'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byType(SearchSagaCards)).dy,
+      lessThan(tester.getTopLeft(find.byType(MediaCard).first).dy),
+    );
+    expect(_fieldHasFocus(tester), isTrue);
+
+    await _type(tester, 'dune');
+    expect(find.byType(SearchSagaCards), findsNothing);
+  });
+
+  testWidgets(
       'Bas fait entrer les flèches dans la grille, Haut depuis la première '
       'ligne rend la main au champ', (tester) async {
     await _pump(tester);
@@ -381,6 +403,42 @@ void main() {
 
     expect(tester.widget<TextField>(_field).controller!.text, 'Dune');
     expect(find.byType(MediaCard), findsOneWidget);
+  });
+
+  // Sous Windows, « Paramètres » choisi pendant une recherche ne s'ouvrait pas :
+  // le menu rendait le focus au champ, qui ramenait aux résultats.
+  testWidgets(
+      'une page ouverte depuis un menu de l’en-tête reste quand le champ '
+      'reprend le focus, et un clic dans le champ ramène aux résultats',
+      (tester) async {
+    await _pump(tester);
+    await _type(tester, 'Du');
+
+    final root = Navigator.of(tester.element(_field), rootNavigator: true);
+    final menu = showDialog<bool>(
+      context: tester.element(_field),
+      builder: (_) => const Text('Menu'),
+    ).then((_) {
+      shellNavigatorKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Paramètres')),
+      ));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Menu'), findsOneWidget);
+    root.pop(true);
+    await tester.pumpAndSettle();
+    await menu;
+    expect(find.text('Paramètres'), findsOneWidget);
+
+    tester.widget<TextField>(_field).focusNode!.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.text('Paramètres'), findsOneWidget);
+
+    await tester.tap(_field);
+    await tester.pumpAndSettle();
+    expect(find.text('Paramètres'), findsNothing);
+    expect(find.byType(MediaCard), findsNWidgets(2));
+    expect(_fieldHasFocus(tester), isTrue);
   });
 
   testWidgets(

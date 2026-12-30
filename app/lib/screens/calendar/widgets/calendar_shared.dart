@@ -176,7 +176,6 @@ abstract final class CalendarFormat {
       CalendarSource.watching => tr('Vous regardez'),
       CalendarSource.followed => tr('Vous suivez'),
       CalendarSource.request => tr('Votre demande'),
-      CalendarSource.server => tr('Dans la bibliothèque'),
     };
   }
 
@@ -190,9 +189,6 @@ abstract final class CalendarFormat {
         tr('Ajoutée d’office : vous avez regardé cette série cette année.'),
       CalendarSource.followed => tr('Vous avez choisi de suivre cette série.'),
       CalendarSource.request => tr('Vous avez demandé ce titre.'),
-      CalendarSource.server =>
-        tr('Ajoutée d’office : la série est dans la bibliothèque et reçoit '
-            'encore des épisodes.'),
     };
   }
 
@@ -200,7 +196,6 @@ abstract final class CalendarFormat {
         CalendarSource.watching => tr('Vous regardez'),
         CalendarSource.followed => tr('Suivie par vous'),
         CalendarSource.request => tr('Demandé par vous'),
-        CalendarSource.server => tr('Dans la bibliothèque'),
       };
 
   /// Le vert est réservé à « Prêt à regarder » : une série de la bibliothèque
@@ -211,7 +206,6 @@ abstract final class CalendarFormat {
       CalendarSource.request => AppColors.accentMuted,
       CalendarSource.watching => AppColors.textPrimary,
       CalendarSource.followed => AppColors.textSecondary,
-      CalendarSource.server => AppColors.textMuted,
     };
   }
 }
@@ -496,7 +490,7 @@ class CalendarSourceDot extends StatelessWidget {
 
 /// Pastille de statut / provenance d'une sortie (« Prêt à regarder », ou la
 /// raison de sa présence : « Vous regardez », « Vous suivez », « Votre
-/// demande », « Dans la bibliothèque »), expliquée en info-bulle.
+/// demande »), expliquée en info-bulle.
 class CalendarSourcePill extends StatelessWidget {
   const CalendarSourcePill({
     super.key,

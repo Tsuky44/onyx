@@ -144,7 +144,12 @@ class CollectionDetails {
   final String name;
   final String? overview;
   final String? backdropUrl;
+
+  /// Les films, dans leur ordre de sortie.
   final List<CatalogItem> parts;
+
+  /// Ce que l'assistant a ajouté autour de la saga, par catégories.
+  final List<CollectionGroup> extras;
 
   CollectionDetails({
     required this.id,
@@ -152,6 +157,7 @@ class CollectionDetails {
     this.overview,
     this.backdropUrl,
     this.parts = const [],
+    this.extras = const [],
   });
 
   factory CollectionDetails.fromJson(Map<String, dynamic> json) {
@@ -164,8 +170,65 @@ class CollectionDetails {
               ?.map((e) => CatalogItem.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
+      extras: CollectionGroup.listFromJson(json['extras']),
     );
   }
+}
+
+/// Une catégorie de titres autour d'une saga : séries, films dérivés… (ADR
+/// 2026-12-30-fytroz-la-saga-dans-la-recherche).
+class CollectionGroup {
+  const CollectionGroup({required this.name, required this.titles});
+
+  factory CollectionGroup.fromJson(Map<String, dynamic> json) =>
+      CollectionGroup(
+        name: json['name'] as String? ?? '',
+        titles: [
+          for (final title in json['titles'] as List<dynamic>? ?? const [])
+            CatalogItem.fromJson(Map<String, dynamic>.from(title as Map)),
+        ],
+      );
+
+  static List<CollectionGroup> listFromJson(Object? json) => [
+        for (final group in json as List<dynamic>? ?? const [])
+          CollectionGroup.fromJson(Map<String, dynamic>.from(group as Map)),
+      ];
+
+  final String name;
+  final List<CatalogItem> titles;
+}
+
+/// Une saga trouvée par une recherche (`GET /api/collections`).
+class CollectionMatch {
+  const CollectionMatch({required this.info, this.owned = 0});
+
+  factory CollectionMatch.fromJson(Map<String, dynamic> json) =>
+      CollectionMatch(
+        info: CollectionInfo.fromJson(json),
+        owned: (json['owned'] as num?)?.toInt() ?? 0,
+      );
+
+  final CollectionInfo info;
+
+  /// Ses films que le serveur a.
+  final int owned;
+}
+
+/// Ce que l'assistant vient d'ajouter autour d'une saga
+/// (`POST /api/collection/:id/assistant`).
+class CollectionExtras {
+  const CollectionExtras({required this.groups, this.remaining = 0});
+
+  factory CollectionExtras.fromJson(Map<String, dynamic> json) =>
+      CollectionExtras(
+        groups: CollectionGroup.listFromJson(json['extras']),
+        remaining: (json['remaining'] as num?)?.toInt() ?? 0,
+      );
+
+  final List<CollectionGroup> groups;
+
+  /// Les demandes à l'assistant qu'il reste au compte aujourd'hui.
+  final int remaining;
 }
 
 /// An actor/crew profile with filmography.

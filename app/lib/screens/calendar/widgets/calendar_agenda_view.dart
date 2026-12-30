@@ -44,7 +44,6 @@ class _CalendarAgendaViewState extends State<CalendarAgendaView> {
         CalendarSourceFilter.mine => entry.source == CalendarSource.watching ||
             entry.source == CalendarSource.followed,
         CalendarSourceFilter.request => entry.source == CalendarSource.request,
-        CalendarSourceFilter.server => entry.source == CalendarSource.server,
         CalendarSourceFilter.movie => entry.kind == CalendarEntryKind.movie,
       };
     }).toList(growable: false);
@@ -111,7 +110,6 @@ class _CalendarAgendaViewState extends State<CalendarAgendaView> {
                     (CalendarSourceFilter.all, tr('Tout')),
                     (CalendarSourceFilter.mine, tr('Mes séries')),
                     (CalendarSourceFilter.request, tr('Demandés')),
-                    (CalendarSourceFilter.server, tr('Sur le serveur')),
                     (CalendarSourceFilter.movie, tr('Films')),
                   ]) ...[
                     CalendarChip(

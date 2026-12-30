@@ -1,0 +1,38 @@
+{
+  "id": 1,
+  "name": "name-value",
+  "overview": "overview-value",
+  "backdrop_url": "backdrop_url-value",
+  "poster_url": "poster_url-value",
+  "parts": [
+    {
+      "tmdb_id": 2,
+      "local_id": 3,
+      "title": "title-value",
+      "poster_url": "poster_url-value",
+      "backdrop_url": "backdrop_url-value",
+      "year": "year-value",
+      "media_type": "movie",
+      "character": "character-value",
+      "rating": 4.5
+    }
+  ],
+  "extras": [
+    {
+      "name": "name-value",
+      "titles": [
+        {
+          "tmdb_id": 5,
+          "local_id": 6,
+          "title": "title-value",
+          "poster_url": "poster_url-value",
+          "backdrop_url": "backdrop_url-value",
+          "year": "year-value",
+          "media_type": "show",
+          "character": "character-value",
+          "rating": 7.5
+        }
+      ]
+    }
+  ]
+}

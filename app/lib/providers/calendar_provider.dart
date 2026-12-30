@@ -12,10 +12,10 @@ import '../services/client_log.dart';
 /// Le calendrier des sorties (« À venir ») du compte connecté.
 ///
 /// Le serveur décide qui y figure et pourquoi (ADR
-/// 2026-11-27-tsuky-calendrier-sorties-serveur) : séries regardées, suivies,
-/// demandées, et séries que la bibliothèque reçoit. Ce provider relit
-/// `GET /api/calendar`, le traduit pour les vues, et porte l'état des vues
-/// (mode, semaine, mois, jour choisi) et les demandes d'ouverture de l'onglet.
+/// 2026-11-27-tsuky-calendrier-sorties-serveur) : séries regardées, suivies
+/// ou demandées. Ce provider relit `GET /api/calendar`, le traduit pour les
+/// vues, et porte l'état des vues (mode, semaine, mois, jour choisi) et les
+/// demandes d'ouverture de l'onglet.
 ///
 /// « Suivre » et « Ne plus suivre » s'affichent tout de suite, puis la
 /// réponse du serveur fait foi : un échec remet l'état d'avant.
@@ -181,7 +181,7 @@ class CalendarProvider extends ChangeNotifier {
     ];
     _followedById = {
       for (final f in feed.followed)
-        if (f.tmdbId > 0) _showKey(f.tmdbId): _toFollowed(f),
+        if (_toFollowed(f) case final show?) show.id: show,
     };
     // Le serveur a répondu après l'envoi des choix : sa réponse les contient.
     _pendingChoices.clear();
@@ -211,11 +211,15 @@ class CalendarProvider extends ChangeNotifier {
 
   static String _showKey(int tmdbId) => 'tv:$tmdbId';
 
-  static CalendarSource _source(String raw) => switch (raw) {
+  /// `null` pour une raison que l'app ne montre pas : un serveur plus ancien
+  /// ajoute d'office (`server`) les séries que sa bibliothèque reçoit, et un
+  /// compte neuf les voyait toutes « suivies » (ADR
+  /// 2026-12-30-fytroz-calendrier-sans-series-d-office).
+  static CalendarSource? _source(String raw) => switch (raw) {
         'watching' => CalendarSource.watching,
         'followed' => CalendarSource.followed,
         'request' => CalendarSource.request,
-        _ => CalendarSource.server,
+        _ => null,
       };
 
   static double _hue(int tmdbId) => ((tmdbId * 47) % 360).toDouble();
@@ -243,7 +247,8 @@ class CalendarProvider extends ChangeNotifier {
 
   static CalendarEntry? _toEntry(CalendarFeedEntry e) {
     final date = DateTime.tryParse(e.airDate);
-    if (date == null || e.tmdbId <= 0) return null;
+    final source = _source(e.source);
+    if (date == null || source == null || e.tmdbId <= 0) return null;
     final movie = e.kind == 'movie';
     return CalendarEntry(
       id: e.id,
@@ -254,7 +259,7 @@ class CalendarProvider extends ChangeNotifier {
       subtitle: _subtitle(e),
       episodeName: e.episodeName.isEmpty ? null : e.episodeName,
       episodeType: e.episodeType.isEmpty ? null : e.episodeType,
-      source: _source(e.source),
+      source: source,
       hue: _hue(e.tmdbId),
       posterUrl: e.posterUrl.isEmpty ? null : e.posterUrl,
       backdropUrl: e.backdropUrl.isEmpty ? null : e.backdropUrl,
@@ -268,19 +273,21 @@ class CalendarProvider extends ChangeNotifier {
     );
   }
 
-  static CalendarFollowedShow _toFollowed(CalendarFeedShow f) =>
-      CalendarFollowedShow(
-        id: _showKey(f.tmdbId),
-        title: f.title,
-        source: _source(f.source),
-        hue: _hue(f.tmdbId),
-        posterUrl: f.posterUrl.isEmpty ? null : f.posterUrl,
-        nextSummary: f.nextSeason > 0
-            ? _episodeLabel(f.nextSeason, f.nextEpisode)
-            : null,
-        mediaId: f.mediaId > 0 ? f.mediaId : null,
-        tmdbId: f.tmdbId,
-      );
+  static CalendarFollowedShow? _toFollowed(CalendarFeedShow f) {
+    final source = _source(f.source);
+    if (source == null || f.tmdbId <= 0) return null;
+    return CalendarFollowedShow(
+      id: _showKey(f.tmdbId),
+      title: f.title,
+      source: source,
+      hue: _hue(f.tmdbId),
+      posterUrl: f.posterUrl.isEmpty ? null : f.posterUrl,
+      nextSummary:
+          f.nextSeason > 0 ? _episodeLabel(f.nextSeason, f.nextEpisode) : null,
+      mediaId: f.mediaId > 0 ? f.mediaId : null,
+      tmdbId: f.tmdbId,
+    );
+  }
 
   // ---------------------------------------------------------------------------
   // Lecture pour les vues
@@ -353,7 +360,7 @@ class CalendarProvider extends ChangeNotifier {
     return switch (found.source) {
       CalendarSource.watching => tr('Suivie car vous la regardez'),
       CalendarSource.request => tr('Suivie car vous l’avez demandée'),
-      CalendarSource.server || CalendarSource.followed => null,
+      CalendarSource.followed => null,
     };
   }
 

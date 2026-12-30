@@ -113,6 +113,9 @@ Widget _home() => Scaffold(
     );
 
 SearchCatalogApi _server({int moviesNamedDune = 0}) => SearchCatalogApi(
+      sagas: {
+        'blade': [sagaMatch(422837, 'Blade Runner - Saga', owned: 1)],
+      },
       movies: [
         libraryMovie(1, 'Dune',
             tmdbId: 438631,
@@ -292,6 +295,20 @@ void main() {
 
       expect(api.asked, isEmpty);
       expect(host.shelfTitles, ['Films · 1']);
+    });
+
+    testWidgets('la saga de la recherche est le premier rayon', (tester) async {
+      final (_, host) = await open(tester, canRequest: false);
+
+      await host.says('query', 'blade');
+      expect(host.shelfTitles, ['Films · 1']);
+      await catalogAnswers(tester);
+
+      expect(host.shelfTitles, ['Sagas · 1', 'Films · 1']);
+      final saga = host.poster('Blade Runner - Saga');
+      expect(saga['id'], 's422837');
+      expect(saga['subtitle'], '1 film sur le serveur');
+      expect(saga['dimmed'], isFalse);
     });
 
     testWidgets(

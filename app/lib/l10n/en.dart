@@ -3052,7 +3052,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Suivie': 'Following',
   'Suivie par vous': 'Followed by you',
   'Demandé par vous': 'Requested by you',
-  'Dans la bibliothèque': 'In the library',
   'Prêt à regarder': 'Ready to watch',
   'Vous suivez': 'Following',
   'Votre demande': 'Your request',
@@ -3062,10 +3061,6 @@ const Map<String, String> kEnglish = <String, String>{
       'Added automatically: you watched this series this year.',
   'Vous avez choisi de suivre cette série.': 'You chose to follow this series.',
   'Vous avez demandé ce titre.': 'You requested this title.',
-  'Ajoutée d’office : la série est dans la bibliothèque et reçoit '
-          'encore des épisodes.':
-      'Added automatically: the series is in the library and still gets new '
-          'episodes.',
   'Suivre': 'Follow',
   'Suivie car vous la regardez': 'Followed because you’re watching it',
   'Suivie car vous l’avez demandée': 'Followed because you requested it',
@@ -4351,4 +4346,19 @@ const Map<String, String> kEnglish = <String, String>{
       'Valid for 30 minutes, can be used once.',
   'Cet appareil ne connaît plus ce compte. Demandez un lien à l’administrateur.':
       'This device no longer knows this account. Ask the administrator for a link.',
+  'Les films de la saga': 'Movies in the collection',
+  'Autour de la saga': 'Around the collection',
+  'Sagas': 'Collections',
+  '{0} film sur le serveur': '{0} movie on the server',
+  '{0} films sur le serveur': '{0} movies on the server',
+  'Compléter la saga': 'Complete the collection',
+  'Compléter à nouveau': 'Complete again',
+  'L’assistant cherche ce qui entoure cette saga…':
+      'The assistant is looking for what surrounds this collection…',
+  'La demande part seule au bout du décompte.':
+      'The request sends itself when the countdown ends.',
+  'L’assistant n’a rien trouvé d’autre dans cet univers.':
+      'The assistant found nothing else in this universe.',
+  'L’assistant ajoute les séries, les films dérivés et les documentaires du même univers.':
+      'The assistant adds the shows, spin-off movies and documentaries from the same universe.',
 };

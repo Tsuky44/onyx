@@ -1,0 +1,21 @@
+{
+  "extras": [
+    {
+      "name": "name-value",
+      "titles": [
+        {
+          "tmdb_id": 1,
+          "local_id": 2,
+          "title": "title-value",
+          "poster_url": "poster_url-value",
+          "backdrop_url": "backdrop_url-value",
+          "year": "year-value",
+          "media_type": "show",
+          "character": "character-value",
+          "rating": 3.5
+        }
+      ]
+    }
+  ],
+  "remaining": 4
+}

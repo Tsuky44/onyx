@@ -526,6 +526,32 @@ void main() {
     expect(title.isOnServer, isTrue);
   });
 
+  test('sagas : capacité, recherche, page et ajouts de l’assistant', () {
+    expect(
+        ServerCapabilities.tryParse(_contract('ping'))!
+            .supports(ServerCapabilities.collections),
+        isTrue);
+
+    final match = CollectionMatch.fromJson(Map<String, dynamic>.from(
+        ((_contract('collections') as Map)['collections'] as List).single
+            as Map));
+    expect(match.info.id, isPositive);
+    expect(match.info.name, 'name-value');
+    expect(match.info.posterUrl, isNotNull);
+    expect(match.owned, isPositive);
+
+    final saga = CollectionDetails.fromJson(
+        Map<String, dynamic>.from(_contract('collection') as Map));
+    expect(saga.parts.single.mediaType, MediaType.movie);
+    expect(saga.extras.single.name, 'name-value');
+    expect(saga.extras.single.titles.single.mediaType, MediaType.show);
+
+    final extras = CollectionExtras.fromJson(
+        Map<String, dynamic>.from(_contract('collection_extras') as Map));
+    expect(extras.groups.single.titles.single.isOwned, isTrue);
+    expect(extras.remaining, isPositive);
+  });
+
   // Ces deux réponses sont lues à la main, sans modèle : la clé est tout le
   // contrat.
   test('progression et jeton de révision', () {
