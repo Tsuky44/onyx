@@ -47,6 +47,11 @@ void main() {
     expect(shown('harry p'), ['Harry Potter - Saga']);
     expect(shown('dune'), isEmpty);
     expect(shown(''), isEmpty);
+
+    // La réponse arrive : un test ne se termine pas sur une minuterie en cours.
+    await tester.pump(pause);
+    expect(api.askedSagas, ['harry', 'harry p']);
+    expect(shown('harry p'), ['Harry Potter - Saga']);
   });
 
   testWidgets('un serveur plus ancien n’est pas interrogé', (tester) async {
