@@ -975,8 +975,6 @@ const Map<String, String> kEnglish = <String, String>{
       'The device is signed in to your account.',
   'L’appareil n’a pas répondu. Vérifiez que le téléphone et lui sont sur le même réseau.':
       'The device did not answer. Check that the phone and the device are on the same network.',
-  'Le téléphone doit être sur le même réseau que cet appareil.':
-      'The phone must be on the same network as this device.',
   'Lecture': 'Play',
   'Lecture / pause': 'Play / pause',
   'Lecture auto.': 'Autoplay',
@@ -4361,4 +4359,24 @@ const Map<String, String> kEnglish = <String, String>{
       'The assistant found nothing else in this universe.',
   'L’assistant ajoute les séries, les films dérivés et les documentaires du même univers.':
       'The assistant adds the shows, spin-off movies and documentaries from the same universe.',
+
+  // Connexion par QR à distance (link-relay).
+  'Connecter': 'Connect',
+  'Connecter {0} ?': 'Connect {0}?',
+  'cet appareil': 'this device',
+  'Connexion envoyée': 'Sign-in sent',
+  'L’appareil s’ouvre sur votre compte dans quelques secondes.':
+      'The device will open on your account in a few seconds.',
+  'Il aura accès à votre compte. N’acceptez que si ce code s’affiche en ce moment sur un appareil devant vous, jamais s’il vous a été envoyé.':
+      'It will have access to your account. Only accept if this code is showing right now on a device in front of you, never if someone sent it to you.',
+  'Cette adresse ne marche que chez vous. Si l’appareil est ailleurs, indiquez l’adresse publique du serveur.':
+      'This address only works at home. If the device is somewhere else, enter the server’s public address.',
+  'Le serveur ne répond pas d’ici. Sur le téléphone, indiquez son adresse publique.':
+      'The server can’t be reached from here. On the phone, enter its public address.',
+  'Le téléphone peut être sur un autre réseau.':
+      'The phone can be on another network.',
+  'La connexion à distance est indisponible pour le moment. Mettez le téléphone et l’appareil sur le même réseau, puis réessayez.':
+      'Remote sign-in is unavailable right now. Put the phone and the device on the same network, then try again.',
+  'Votre serveur n’a pas répondu. Réessayez.':
+      'Your server didn’t respond. Try again.',
 };

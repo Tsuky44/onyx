@@ -7,6 +7,9 @@
   serveur, sans paquet à republier à chaque version, et elle parle à son
   propre domaine — ni CORS, ni CanvasKit à charger depuis file://.
 
+  Tant qu'aucun serveur n'est connu, il montre aussi un QR : un téléphone
+  connecté apporte l'adresse et une session, sans rien saisir (link.js).
+
   Écrit en ES5 : les téléviseurs de 2018 ont un Chromium 53.
 -->
 <html lang="fr">
@@ -39,6 +42,11 @@
     }
     h1 { font-size: 72px; font-weight: 600; letter-spacing: 2px; margin: 0 0 48px; }
     p { font-size: 32px; margin: 0 0 32px; color: var(--muted); }
+    #start { display: flex; align-items: center; justify-content: center; }
+    #phone { width: 420px; margin-left: 110px; text-align: center; }
+    #phone p { font-size: 26px; line-height: 1.4; margin: 28px 0 0; }
+    /* Du noir sur du vrai blanc : c'est un appareil photo qui le lit. */
+    #qr { background: #fff; border-radius: 16px; }
     form { display: flex; flex-direction: column; align-items: center; width: 900px; }
     label { font-size: 32px; margin-bottom: 20px; }
     /* Le cadre du champ porte le focus de la télécommande ; le champ
@@ -82,6 +90,7 @@
     <h1>Onyx</h1>
     <p id="status" role="status"></p>
     <button id="change" type="button" hidden></button>
+    <div id="start">
     <form id="form" hidden>
       <label id="label" for="address"></label>
       <div id="field" tabindex="-1">
@@ -91,7 +100,14 @@
       <button id="connect" type="submit"></button>
       <p id="error" role="alert"></p>
     </form>
+    <div id="phone" hidden>
+      <canvas id="qr" width="360" height="360"></canvas>
+      <p id="scan"></p>
+    </div>
+    </div>
   </main>
+  <script src="qr.js"></script>
+  <script src="link.js"></script>
   <script>
     (function () {
       var STORAGE_KEY = 'onyx.server';
@@ -111,7 +127,9 @@
         connect: 'Se connecter',
         checking: 'Vérification…',
         empty: 'Saisissez l’adresse du serveur.',
-        unreachable: 'Ce serveur ne répond pas, ou ce n’est pas un serveur Onyx.'
+        unreachable: 'Ce serveur ne répond pas, ou ce n’est pas un serveur Onyx.',
+        scan: 'Ou scannez ce code avec Onyx sur un téléphone déjà connecté : Compte, puis « Connecter un appareil ».',
+        outside: 'Le serveur ne répond pas d’ici. Sur le téléphone, indiquez son adresse publique.'
       } : {
         connecting: 'Connecting to ',
         change: 'Change server',
@@ -119,7 +137,9 @@
         connect: 'Connect',
         checking: 'Checking…',
         empty: 'Enter the server address.',
-        unreachable: 'This server does not answer, or it is not an Onyx server.'
+        unreachable: 'This server does not answer, or it is not an Onyx server.',
+        scan: 'Or scan this code with Onyx on a phone that is already signed in: Account, then “Connect a device”.',
+        outside: 'The server can’t be reached from here. On the phone, enter its public address.'
       };
 
       var $ = function (id) { return document.getElementById(id); };
@@ -129,6 +149,7 @@
       change.textContent = T.change;
       $('label').textContent = T.label;
       connect.textContent = T.connect;
+      $('scan').textContent = T.scan;
 
       function read() {
         try { return localStorage.getItem(STORAGE_KEY) || ''; } catch (e) { return ''; }
@@ -181,6 +202,46 @@
         input.value = prefill || '';
         error.textContent = message || '';
         field.focus();
+        offerPhone();
+      }
+
+      // Le passage n'est sollicité que devant ce formulaire : dès qu'un serveur
+      // est connu, le lanceur l'ouvre et c'est lui qui montre son QR.
+      var stopPhone = null;
+      function offerPhone() {
+        if (stopPhone || !window.onyxLink || !onyxLink.supported()) return;
+        stopPhone = onyxLink.wait('TV LG', function (address) {
+          if (draw(address)) $('phone').hidden = false;
+        }, function (letter) {
+          stopPhone = null;
+          var base = letter && typeof letter.server === 'string'
+            ? letter.server.replace(/\/+$/, '') : '';
+          error.textContent = T.checking;
+          function refuse() { error.textContent = T.outside; offerPhone(); }
+          if (!/^https?:\/\/[^\/]/i.test(base)) { refuse(); return; }
+          ping(base, function (ok) {
+            if (!ok) { refuse(); return; }
+            save(base);
+            location.replace(base + '/' + onyxLink.fragment(letter));
+          });
+        });
+      }
+
+      function draw(address) {
+        var rows = onyxQr(address);
+        if (!rows) return false;
+        // Quatre carrés de marge : sans elle, un appareil photo ne le voit pas.
+        var canvas = $('qr'), pen = canvas.getContext('2d');
+        var cell = canvas.width / (rows.length + 8);
+        pen.fillStyle = '#fff';
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.fillStyle = '#000';
+        for (var y = 0; y < rows.length; y++) {
+          for (var x = 0; x < rows.length; x++) {
+            if (rows[y][x]) pen.fillRect((x + 4) * cell, (y + 4) * cell, cell, cell);
+          }
+        }
+        return true;
       }
 
       // Un champ texte qui prend le focus ouvre le clavier virtuel de webOS,
@@ -211,6 +272,7 @@
         error.textContent = T.checking;
         ping(base, function (ok) {
           if (!ok) { error.textContent = T.unreachable; return; }
+          if (stopPhone) stopPhone();
           save(base);
           open(base);
         });

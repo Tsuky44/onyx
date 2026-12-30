@@ -12,9 +12,11 @@ import '../../models/otp.dart';
 import '../../models/server_account.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/link_relay/adopt_link.dart';
 import '../../services/notices/notices.dart';
 import '../../services/server_discovery.dart';
 import '../../theme/app_colors.dart';
+import '../../tv/launcher_link.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
 import '../../widgets/global/onyx_mark.dart';
@@ -118,6 +120,18 @@ class _LoginScreenState extends State<LoginScreen> {
     // de 26 mesurées), avec des zones que les flèches faisaient défiler seules.
     if (kIsWeb && !AppPlatform.isWebTv) {
       _webSemantics = SemanticsBinding.instance.ensureSemantics();
+    }
+    // Ici et pas plus tôt : cet écran ne s'affiche que sans session ouverte.
+    final launched = LauncherLink.take();
+    if (launched != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(adoptLink(
+          launched,
+          api: context.read<ApiClient>(),
+          auth: context.read<AuthProvider>(),
+        ));
+      });
     }
   }
 

@@ -5,7 +5,6 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import '../models/models.dart';
 import 'tv_link.dart';
 
 /// Native implementation of the television's link listener — see
@@ -162,32 +161,16 @@ class TvLinkHost implements TvLinkSession {
       return null;
     }
 
-    final serverUrl = (body['server'] as String?)?.trim();
-    final token = (body['token'] as String?)?.trim();
-    final rawUser = body['user'];
-    if (serverUrl == null ||
-        serverUrl.isEmpty ||
-        token == null ||
-        token.isEmpty ||
-        rawUser is! Map<String, dynamic>) {
+    final payload = TvLinkPayload.tryParse(body);
+    if (payload == null) {
       response.statusCode = HttpStatus.badRequest;
       response.write('{"error":"missing server, token or user"}');
       return null;
     }
 
-    User user;
-    try {
-      user = User.fromJson(rawUser);
-    } catch (_) {
-      response.statusCode = HttpStatus.badRequest;
-      response.write('{"error":"invalid user"}');
-      return null;
-    }
-
     response.statusCode = HttpStatus.ok;
     response.write('{"status":"ok"}');
-
-    return TvLinkPayload(serverUrl: serverUrl, token: token, user: user);
+    return payload;
   }
 
   /// Constant-time-ish comparison. The code is short-lived and single-use, so

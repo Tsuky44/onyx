@@ -103,6 +103,12 @@ dependencies:
   # fait qu'autoriser l'import.
   crypto: ^3.0.6
 
+  # AES-GCM en Dart pur : la session confiée au passage `link-relay` est
+  # chiffrée pour le seul écran qui a affiché le QR. En Dart pur, parce que
+  # l'app Samsung n'a pas de `crypto.subtle` garanti et que tvOS n'a pas les
+  # greffons des autres paquets.
+  pointycastle: ^4.0.0
+
   # Sélecteur de fichier natif : la photo de profil (ADR-0078).
   # 13 : `FilePicker.pickFile` (fichier unique) remplace `platform.pickFiles`.
   # Sous 13.4 : celle-ci déprécie `getDirectoryPath` pour `pickDirectory`, qui
@@ -256,6 +262,9 @@ dependency_overrides:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # L'horloge des tests : les attentes de la connexion par QR se comptent en
+  # minutes. flutter_test l'apporte déjà, et fixe sa version.
+  fake_async: ^1.3.0
   flutter_lints: ^6.0.0
 
   # Permet aux tests de pointer le stockage hors ligne vers un dossier

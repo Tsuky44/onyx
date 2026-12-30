@@ -1,15 +1,16 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/api_client.dart';
-import '../../services/tv_link_delivery.dart';
+import '../../services/link_relay/tv_link_courier.dart';
+import '../../services/tv_offer.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_platform.dart';
 import 'tv_pairing_screen.dart';
+import 'widgets/relay_confirmation.dart';
 import 'widgets/scanner_zoom.dart';
 import '../../l10n/tr.dart';
 
@@ -26,6 +27,9 @@ import '../../l10n/tr.dart';
 /// carries it across. Nothing goes through the server except the request that
 /// mints the session, which is why this works on a television that has never
 /// reached the server at all.
+///
+/// When nothing answers on the local network, the same delivery goes through
+/// the relay, sealed for that one screen and after a confirmation.
 class TvLinkScannerScreen extends StatefulWidget {
   const TvLinkScannerScreen({super.key});
 
@@ -33,7 +37,7 @@ class TvLinkScannerScreen extends StatefulWidget {
   State<TvLinkScannerScreen> createState() => _TvLinkScannerScreenState();
 }
 
-enum _LinkPhase { scanning, sending, done, failed }
+enum _LinkPhase { scanning, sending, confirming, done, failed }
 
 class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
   final MobileScannerController _controller = MobileScannerController(
@@ -53,9 +57,16 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
   _LinkPhase _phase = _LinkPhase.scanning;
   String? _error;
   String? _deviceName;
+  TvLinkCourier? _courier;
+
+  /// Le passage a pris la session, l'écran ne l'a peut-être pas encore.
+  bool _sentByRelay = false;
 
   @override
   void dispose() {
+    // Annuler ou revenir en arrière, c'est le même refus : la session déjà
+    // ouverte pour cet appareil ne servira pas.
+    if (_phase == _LinkPhase.confirming) unawaited(_courier?.discard());
     unawaited(_controller.dispose());
     super.dispose();
   }
@@ -98,75 +109,76 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
     }
   }
 
+  /// Le réseau local d'abord. Muet, et seulement alors, le passage (ADR du
+  /// 2026-12-28), une fois l'accord donné.
   Future<void> _deliver(TvOffer offer) async {
-    final apiClient = context.read<ApiClient>();
+    _courier?.close();
+    final courier = _courier =
+        TvLinkCourier(context.read<ApiClient>(), offer, alive: () => mounted);
+    final LocalDelivery local;
     try {
-      final session = await apiClient.createDeviceSession();
-
-      // A bare client: this request goes to the other device on the local
-      // network, not to the server, so none of the API client's base address,
-      // headers or auth interceptors apply to it.
-      final client = Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 5),
-          receiveTimeout: const Duration(seconds: 10),
-          // Read the device's own answer instead of throwing on it: a refused
-          // code is a message to show, not an exception.
-          validateStatus: (_) => true,
-        ),
-      );
-      final data = {
-        'code': offer.code,
-        'server': apiClient.baseUrl,
-        'token': session.token,
-        'user': session.user.toJson(),
-      };
-
-      // A computer offers every address it has, likeliest first. Only silence
-      // moves on to the next one: an answer, even a refusal, came from the
-      // device that showed the code.
-      final bool accepted;
-      try {
-        accepted = await TvLinkDelivery(
-          endpoints: offer.endpoints,
-          alive: () => mounted,
-          post: (endpoint) async =>
-              (await client.postUri<dynamic>(endpoint, data: data)).statusCode,
-        ).run();
-      } finally {
-        client.close();
-      }
-
-      if (!mounted) return;
-      if (!accepted) {
-        setState(() {
-          _phase = _LinkPhase.failed;
-          _error = tr('L’appareil a refusé la connexion. Affichez un nouveau '
-              'code sur son écran et réessayez.');
-        });
-        return;
-      }
-      setState(() => _phase = _LinkPhase.done);
-    } on DioException catch (error) {
-      if (!mounted) return;
-      final timedOut = error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.receiveTimeout;
-      setState(() {
-        _phase = _LinkPhase.failed;
-        _error = timedOut
-            ? tr('L’appareil n’a pas répondu. Vérifiez que le téléphone et '
-                'lui sont sur le même réseau.')
-            : tr('Connexion impossible. Vérifiez que le téléphone et '
-                'l’appareil sont sur le même réseau.');
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _phase = _LinkPhase.failed;
-        _error = tr('Connexion impossible. Vérifiez que le téléphone et '
-            'l’appareil sont sur le même réseau.');
-      });
+      local = await courier.deliverLocally();
+    } catch (error) {
+      // Le serveur du téléphone n'a pas ouvert de session.
+      debugPrint('TvLinkScannerScreen: $error');
+      _fail(tr('Votre serveur n’a pas répondu. Réessayez.'));
+      return;
     }
+    if (!mounted) return;
+    switch (local) {
+      case LocalDelivery.delivered:
+        setState(() => _phase = _LinkPhase.done);
+      case LocalDelivery.refused:
+        _fail(tr('L’appareil a refusé la connexion. Affichez un nouveau '
+            'code sur son écran et réessayez.'));
+      case LocalDelivery.timedOut || LocalDelivery.unreachable
+          when offer.box != null:
+        setState(() => _phase = _LinkPhase.confirming);
+      case LocalDelivery.timedOut:
+        _fail(tr('L’appareil n’a pas répondu. Vérifiez que le téléphone et '
+            'lui sont sur le même réseau.'));
+      case LocalDelivery.unreachable:
+        _fail(tr('Connexion impossible. Vérifiez que le téléphone et '
+            'l’appareil sont sur le même réseau.'));
+    }
+  }
+
+  Future<void> _deliverByRelay(String serverUrl) async {
+    final courier = _courier!;
+    setState(() => _phase = _LinkPhase.sending);
+    final RelayDelivery result;
+    try {
+      result = await courier.deliverByRelay(serverUrl);
+    } catch (error) {
+      debugPrint('TvLinkScannerScreen: $error');
+      _fail(tr('Votre serveur n’a pas répondu. Réessayez.'));
+      return;
+    }
+    switch (result) {
+      case RelayDelivery.delivered || RelayDelivery.waiting:
+        if (!mounted) return;
+        setState(() {
+          _phase = _LinkPhase.done;
+          _sentByRelay = true;
+        });
+      case RelayDelivery.used:
+        await courier.discard();
+        _fail(tr('L’appareil a refusé la connexion. Affichez un nouveau '
+            'code sur son écran et réessayez.'));
+      case RelayDelivery.unavailable:
+        await courier.discard();
+        _fail(tr('La connexion à distance est indisponible pour le moment. '
+            'Mettez le téléphone et l’appareil sur le même réseau, puis '
+            'réessayez.'));
+    }
+  }
+
+  void _fail(String message) {
+    if (!mounted) return;
+    setState(() {
+      _phase = _LinkPhase.failed;
+      _error = message;
+    });
   }
 
   /// Le cran vient de la caméra, pas du geste : le zoom automatique d'Android
@@ -205,6 +217,12 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
       body: switch (_phase) {
         _LinkPhase.scanning => _buildScanner(),
         _LinkPhase.sending => _buildBusy(),
+        _LinkPhase.confirming => RelayConfirmation(
+            deviceName: _deviceName,
+            serverUrl: context.read<ApiClient>().baseUrl,
+            onConfirm: _deliverByRelay,
+            onCancel: () => Navigator.of(context).pop(),
+          ),
         _LinkPhase.done => _buildDone(),
         _LinkPhase.failed => _buildFailed(),
       },
@@ -277,8 +295,10 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
   Widget _buildDone() {
     return _Message(
       icon: Icons.check_circle_outline_rounded,
-      title: tr('Appareil connecté'),
-      body: _deviceName == null
+      title: _sentByRelay ? tr('Connexion envoyée') : tr('Appareil connecté'),
+      body: _sentByRelay
+          ? tr('L’appareil s’ouvre sur votre compte dans quelques secondes.')
+          : _deviceName == null
           ? tr('L’appareil est connecté à votre compte.')
           : tr('{0} est connecté à votre compte.', [_deviceName]),
       action: FilledButton(
@@ -297,89 +317,6 @@ class _TvLinkScannerScreenState extends State<TvLinkScannerScreen> {
         onPressed: _retry,
         child: Text(tr('Réessayer')),
       ),
-    );
-  }
-}
-
-/// A server pairing link, as shown by the web and desktop sign-in screens:
-/// `<server>/?tv=CODE`.
-///
-/// Only the code is acted on, and only against the server this phone is
-/// signed in to — approving never sends anything to the address in the link.
-class PairingLink {
-  final String code;
-
-  /// The server that issued the code, for telling the user when it is not the
-  /// one this phone is on.
-  final String? origin;
-
-  const PairingLink({required this.code, this.origin});
-
-  static PairingLink? parse(String raw) {
-    final uri = Uri.tryParse(raw.trim());
-    if (uri == null) return null;
-    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
-    final code = (uri.queryParameters['tv'] ?? '')
-        .toUpperCase()
-        .replaceAll(RegExp('[^A-Z0-9]'), '');
-    if (code.length != 8) return null;
-    return PairingLink(
-      code: code,
-      origin: uri.host.isEmpty ? null : uri.origin,
-    );
-  }
-}
-
-/// A direct-linking offer, as read out of the QR code of a television or of a
-/// computer's sign-in screen.
-class TvOffer {
-  /// Where to deliver, in the order to try them: the address the QR points at,
-  /// then the other addresses the device listed for itself.
-  final List<Uri> endpoints;
-  final String code;
-  final String? deviceName;
-
-  const TvOffer({
-    required this.endpoints,
-    required this.code,
-    this.deviceName,
-  });
-
-  static final RegExp _ipv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
-
-  /// Reads `http://<device>:<port>/link?c=<code>&n=<name>[&a=<ip>,<ip>]`, and
-  /// rejects anything else — this screen posts a live session to whatever it is
-  /// given, so a QR that is not one of ours must not be followed.
-  static TvOffer? parse(String raw) {
-    final uri = Uri.tryParse(raw.trim());
-    if (uri == null) return null;
-    if (uri.scheme != 'http') return null;
-    if (uri.path != '/link') return null;
-    if (!uri.hasPort || uri.host.isEmpty) return null;
-
-    final code = uri.queryParameters['c'];
-    if (code == null || code.isEmpty) return null;
-
-    final name = uri.queryParameters['n'];
-    final endpoint = Uri(
-      scheme: 'http',
-      host: uri.host,
-      port: uri.port,
-      path: '/link',
-    );
-    // Bare IPv4 literals only, on the same port and path: the list widens where
-    // the session may be sent, so it gets no room to name anything else.
-    final alternates = (uri.queryParameters['a'] ?? '')
-        .split(',')
-        .where((address) => _ipv4.hasMatch(address) && address != uri.host)
-        .take(3);
-    return TvOffer(
-      endpoints: [
-        endpoint,
-        for (final address in alternates) endpoint.replace(host: address),
-      ],
-      code: code,
-      deviceName: (name != null && name.trim().isNotEmpty) ? name.trim() : null,
     );
   }
 }

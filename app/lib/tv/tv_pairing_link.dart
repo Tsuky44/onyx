@@ -1,3 +1,5 @@
+import 'launcher_link.dart';
+
 /// The `?tv=CODE` half of the QR flow.
 ///
 /// Scanning the code on the television opens the web app at the server's own
@@ -12,6 +14,7 @@ abstract final class TvPairingLink {
   /// Reads the launch URL. A no-op off the web, where [Uri.base] is a file
   /// path and carries no query string.
   static void capture() {
+    LauncherLink.capture();
     final code = Uri.base.queryParameters['tv'];
     if (code == null || code.trim().isEmpty) return;
 

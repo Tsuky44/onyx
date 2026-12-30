@@ -89,12 +89,17 @@ class ServerScheme {
     return activeId != null && nextActiveId != activeId;
   }
 
-  Future<bool> _speaksOnyx(String base) async {
+  /// Un serveur Onyx répond-il à [raw], vu d'ici ? Plus patient que le choix du
+  /// schéma : il s'agit de savoir s'il est là, pas s'il parle HTTPS.
+  Future<bool> answers(String raw) async =>
+      _speaksOnyx(await resolve(raw), const Duration(seconds: 8));
+
+  Future<bool> _speaksOnyx(String base, [Duration? patience]) async {
     final probe = _probe;
     if (probe != null) return probe(base);
     final dio = Dio(BaseOptions(
-      connectTimeout: timeout,
-      receiveTimeout: timeout,
+      connectTimeout: patience ?? timeout,
+      receiveTimeout: patience ?? timeout,
       responseType: ResponseType.json,
     ));
     try {

@@ -45,9 +45,38 @@ class TvLinkPayload {
   final String token;
   final User user;
 
+  /// Arrivé par le passage et non par le réseau local : l'écran n'est peut-être
+  /// pas chez la personne, et l'adresse du serveur peut ne rien y désigner.
+  final bool viaRelay;
+
   const TvLinkPayload({
     required this.serverUrl,
     required this.token,
     required this.user,
+    this.viaRelay = false,
   });
+
+  /// Lit ce qu'un téléphone a envoyé. Null quand il y manque quelque chose.
+  static TvLinkPayload? tryParse(
+    Map<String, dynamic> body, {
+    bool viaRelay = false,
+  }) {
+    final server = body['server'];
+    final token = body['token'];
+    final user = body['user'];
+    if (server is! String || server.trim().isEmpty) return null;
+    if (token is! String || token.trim().isEmpty) return null;
+    if (user is! Map<String, dynamic>) return null;
+    try {
+      return TvLinkPayload(
+        serverUrl: server.trim(),
+        token: token.trim(),
+        user: User.fromJson(user),
+        viaRelay: viaRelay,
+      );
+    } catch (_) {
+      // Un profil que cette version ne sait pas lire.
+      return null;
+    }
+  }
 }

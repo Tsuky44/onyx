@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "onyx-link-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // L'adresse écrite dans l'app (`LinkRelay.origin`) et dans le lanceur LG.
+  "routes": [{ "pattern": "link.tsuky.ovh", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "LinkBox" }] },
+  // SQLite : le seul stockage offert par le forfait gratuit.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LinkBox"] }],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // Ni adresse IP ni secret d'attente dans des journaux gardés par Cloudflare.
+  "observability": { "enabled": false }
+}

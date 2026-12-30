@@ -6,8 +6,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/link_relay/adopt_link.dart';
+import '../../services/link_relay/relayed_tv_link.dart';
 import '../../services/tv_link.dart';
-import '../../services/tv_link_host.dart';
 import '../../theme/app_colors.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/on_screen.dart';
@@ -32,6 +33,9 @@ import '../../l10n/tr.dart';
 /// is already signed in — scans it from inside the Onyx app and delivers both
 /// halves. The account that lands on the TV is the phone's account, and no
 /// credential is ever typed in the living room.
+///
+/// A phone that cannot reach this television, because it is on another network,
+/// leaves both halves with the relay instead (`RelayedTvLink`).
 ///
 /// The password form is still one button away: a household whose only device is
 /// the television has to be able to get in, and so does the very first account
@@ -100,7 +104,7 @@ class _TvLoginScreenState extends State<TvLoginScreen> {
       _offer = null;
     });
 
-    final session = (widget.createLinkSession ?? TvLinkHost.new)();
+    final session = (widget.createLinkSession ?? RelayedTvLink.new)();
     _session = session;
 
     TvLinkOffer? offer;
@@ -145,16 +149,20 @@ class _TvLoginScreenState extends State<TvLoginScreen> {
 
     setState(() => _phase = _LinkPhase.linked);
 
-    // The address first: everything the session is good for lives on that
-    // server, and adopting a session while the client still points somewhere
-    // else would authenticate against the wrong host.
-    final apiClient = context.read<ApiClient>();
-    await apiClient.setConnection(payload.serverUrl);
-    if (!mounted) return;
-    await context.read<AuthProvider>().adoptPairedSession(
-          token: payload.token,
-          user: payload.user,
-        );
+    final adopted = await adoptLink(
+      payload,
+      api: context.read<ApiClient>(),
+      auth: context.read<AuthProvider>(),
+    );
+    if (!adopted) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _phase = _LinkPhase.failed;
+        _error = tr('Le serveur ne répond pas d’ici. Sur le téléphone, '
+            'indiquez son adresse publique.');
+      });
+      return;
+    }
     if (widget.addingUser && mounted) Navigator.of(context).pop(true);
   }
 
@@ -464,8 +472,10 @@ class _TvLoginScreenState extends State<TvLoginScreen> {
           version: QrVersions.auto,
           backgroundColor: Colors.white,
           // Error correction high: the code is photographed off a glossy panel,
-          // often at an angle, with the room's lights in it.
-          errorCorrectionLevel: QrErrorCorrectLevel.H,
+          // often at an angle, with the room's lights in it. Q et non H depuis
+          // que le code porte aussi la boîte du passage : en H, ses carrés
+          // seraient trop petits pour être lus du canapé.
+          errorCorrectionLevel: QrErrorCorrectLevel.Q,
           eyeStyle: const QrEyeStyle(
             eyeShape: QrEyeShape.square,
             color: Colors.black,

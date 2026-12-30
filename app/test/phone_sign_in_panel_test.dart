@@ -11,9 +11,10 @@ import 'package:onyx/models/device_pairing.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/providers/auth_provider.dart';
 import 'package:onyx/screens/auth/phone_sign_in_panel.dart';
-import 'package:onyx/screens/settings/tv_link_scanner_screen.dart';
 import 'package:onyx/services/api_client.dart';
+import 'package:onyx/services/server_scheme.dart';
 import 'package:onyx/services/tv_link.dart';
+import 'package:onyx/services/tv_offer.dart';
 
 /// A server that hands out pairings and answers polls from a script.
 class _PairingServer extends ApiClient {
@@ -50,16 +51,22 @@ class _FakeLinkSession implements TvLinkSession {
 
   final Completer<TvLinkPayload> _completer = Completer<TvLinkPayload>();
 
+  int starts = 0;
+  bool stopped = false;
+
   _FakeLinkSession(this.offer);
 
   @override
-  Future<TvLinkOffer?> start({required String deviceName}) async => offer;
+  Future<TvLinkOffer?> start({required String deviceName}) async {
+    starts++;
+    return offer;
+  }
 
   @override
   Future<TvLinkPayload> get linked => _completer.future;
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => stopped = true;
 
   void deliver(TvLinkPayload payload) => _completer.complete(payload);
 }
@@ -87,6 +94,8 @@ void main() {
     ApiClient apiClient, {
     String? serverUrl = 'http://192.168.1.50:8080',
     TvLinkSession? linkSession,
+    bool? directUntilServer,
+    bool probing = false,
   }) async {
     final auth = AuthProvider(apiClient);
     await tester.pumpWidget(
@@ -99,6 +108,8 @@ void main() {
           home: Scaffold(
             body: PhoneSignInPanel(
               serverUrl: serverUrl,
+              probing: probing,
+              directUntilServer: directUntilServer,
               // Never the real listener: it binds a socket.
               directLink: linkSession != null,
               createLinkSession: linkSession == null ? null : () => linkSession,
@@ -200,7 +211,7 @@ void main() {
     expect(server.starts, 0);
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.textContaining('adresse du serveur'), findsNothing);
-    expect(find.textContaining('même réseau'), findsOneWidget);
+    expect(find.textContaining('autre réseau'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -222,6 +233,65 @@ void main() {
     expect(server.baseUrl, 'http://192.168.1.50:8080');
     expect(auth.isAuthenticated, isTrue);
     expect(auth.currentUser?.username, 'mathis');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('à distance, un serveur injoignable d’ici ne connecte personne',
+      (tester) async {
+    final scheme = ServerScheme.instance;
+    addTearDown(() => ServerScheme.instance = scheme);
+    ServerScheme.instance = ServerScheme(probe: (_) async => false);
+    final server = _PairingServer([]);
+    final session = _FakeLinkSession(_offer);
+    final auth =
+        await pumpPanel(tester, server, serverUrl: null, linkSession: session);
+
+    session.deliver(TvLinkPayload(
+      serverUrl: 'http://192.168.1.77:8080',
+      token: 'session-token',
+      user: User(id: 7, username: 'mathis'),
+      viaRelay: true,
+    ));
+    await settle(tester);
+
+    expect(auth.isAuthenticated, isFalse);
+    expect(server.baseUrl, isNot('http://192.168.1.77:8080'));
+    expect(find.textContaining('adresse publique'), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('une page web ne passe par le passage que sans serveur',
+      (tester) async {
+    final server = _PairingServer([]);
+    await server.setConnection('http://192.168.1.50:8080');
+    final session = _FakeLinkSession(_offer);
+    Future<void> show({String? serverUrl, bool probing = false}) async {
+      await pumpPanel(tester, server,
+          serverUrl: serverUrl,
+          probing: probing,
+          linkSession: session,
+          directUntilServer: true);
+      await settle(tester);
+    }
+
+    // L'adresse connue se vérifie d'abord : le passage n'est pas sollicité.
+    await show(probing: true);
+    expect(session.starts, 0);
+    // Rien de connu : le QR s'affiche quand même.
+    await show();
+    expect(session.starts, 1);
+    expect(find.byType(QrImageView), findsOneWidget);
+    // Une adresse saisie, tant qu'elle se vérifie, ne change rien.
+    await show(probing: true);
+    expect(server.starts, 0);
+    // Elle répond : le serveur prend la suite.
+    await show(serverUrl: 'http://192.168.1.50:8080');
+    expect(session.stopped, isTrue);
+    expect(server.starts, 1);
+    expect(find.text('Code : ABCD-EFG1'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

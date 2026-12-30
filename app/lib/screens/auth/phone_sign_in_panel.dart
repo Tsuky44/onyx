@@ -7,6 +7,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/device_pairing.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/link_relay/adopt_link.dart';
+import '../../services/link_relay/relayed_tv_link.dart';
 import '../../services/tv_link.dart';
 import '../../services/tv_link_host.dart';
 import '../../theme/app_colors.dart';
@@ -24,10 +26,15 @@ import '../../l10n/tr.dart';
 /// the server and a session on it — so the address field beside this panel can
 /// stay empty, exactly as it does not exist on the television (ADR-0007).
 ///
-/// A browser cannot: a tab has no socket to listen on. But it already knows its
+/// A browser cannot: a tab has no socket to listen on. But it usually knows its
 /// server, having been served by it, so it opens an ordinary server pairing,
 /// shows the code as a QR, and polls; the phone approves under its own account.
 /// An app with no usable network address falls back to the same thing.
+///
+/// A page that knows no server, such as a Samsung television's packaged app or
+/// a browser whose server does not answer, waits at the relay instead
+/// (`RelayedTvLink`). As soon as a server is known it pairs there: the relay
+/// only ever serves where nothing else can.
 class PhoneSignInPanel extends StatefulWidget {
   /// The server a pairing opens on. Null while no address is known to answer.
   /// Direct linking ignores it: the phone is what brings the address.
@@ -39,6 +46,10 @@ class PhoneSignInPanel extends StatefulWidget {
   /// Whether to offer direct linking rather than a server pairing. Null picks
   /// by platform; tests pass it because the real listener binds a socket.
   final bool? directLink;
+
+  /// Whether direct linking stands in for a server pairing only while no server
+  /// is known. Null picks by platform.
+  final bool? directUntilServer;
 
   /// Overrides the network listener. Only tests pass this.
   final TvLinkSession Function()? createLinkSession;
@@ -53,6 +64,7 @@ class PhoneSignInPanel extends StatefulWidget {
     required this.serverUrl,
     this.probing = false,
     this.directLink,
+    this.directUntilServer,
     this.createLinkSession,
     this.onSignedIn,
   });
@@ -81,6 +93,9 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
   /// True while this panel offers itself to the phone instead of opening a
   /// pairing on a server. Dropped for good once the offer cannot be opened.
   late bool _direct = widget.directLink ?? TvLinkHost.isSupported;
+  late final bool _directUntilServer =
+      widget.directUntilServer ?? AppPlatform.isWeb;
+  String? _error;
   TvLinkSession? _session;
   TvLinkOffer? _offer;
 
@@ -92,6 +107,9 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
   void initState() {
     super.initState();
     AppForeground.visible.addListener(_renewAfterSleep);
+    if (_directUntilServer) {
+      _direct = widget.serverUrl == null && !widget.probing;
+    }
     if (_direct) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openDirect());
     } else if (widget.serverUrl != null) {
@@ -102,6 +120,7 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
   @override
   void didUpdateWidget(PhoneSignInPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_directUntilServer && _followServer()) return;
     // The offer points at this device, whatever the address field says.
     if (_direct) return;
     if (oldWidget.serverUrl == widget.serverUrl) return;
@@ -117,6 +136,25 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
         _pairing = null;
       });
     }
+  }
+
+  /// Passe du passage au serveur dès qu'une adresse répond, et revient au
+  /// passage quand elle est effacée. Rien ne bouge pendant qu'on la vérifie :
+  /// le passage ne sert que si personne d'autre ne peut servir.
+  bool _followServer() {
+    final direct = widget.serverUrl == null && !widget.probing;
+    if (direct == _direct) return false;
+    if (_direct && widget.probing) return true;
+    _direct = direct;
+    if (direct) {
+      _cancelTimers();
+      unawaited(_openDirect());
+      return true;
+    }
+    unawaited(_session?.stop());
+    _session = null;
+    _offer = null;
+    return false;
   }
 
   /// Comme sur un téléviseur (`TvLoginScreen`) : un iPhone ou un iPad suspendu
@@ -148,10 +186,11 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
     unawaited(_session?.stop());
     setState(() {
       _phase = _Phase.opening;
+      _error = null;
       _offer = null;
     });
 
-    final session = (widget.createLinkSession ?? TvLinkHost.new)();
+    final session = (widget.createLinkSession ?? RelayedTvLink.new)();
     _session = session;
 
     TvLinkOffer? offer;
@@ -194,11 +233,20 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
 
     setState(() => _phase = _Phase.signingIn);
 
-    // The address first: the session is only good on the server it came from.
-    final apiClient = context.read<ApiClient>();
-    final auth = context.read<AuthProvider>();
-    await apiClient.setConnection(payload.serverUrl);
-    await auth.adoptPairedSession(token: payload.token, user: payload.user);
+    final adopted = await adoptLink(
+      payload,
+      api: context.read<ApiClient>(),
+      auth: context.read<AuthProvider>(),
+    );
+    if (!adopted) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _phase = _Phase.failed;
+        _error = tr('Le serveur ne répond pas d’ici. Sur le téléphone, '
+            'indiquez son adresse publique.');
+      });
+      return;
+    }
     if (mounted) widget.onSignedIn?.call();
   }
 
@@ -387,7 +435,9 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
           data: data,
           version: QrVersions.auto,
           backgroundColor: Colors.white,
-          errorCorrectionLevel: QrErrorCorrectLevel.M,
+          // Un écran net, lu de près : mieux vaut de gros carrés que de la
+          // correction, depuis que le code porte aussi la boîte du passage.
+          errorCorrectionLevel: QrErrorCorrectLevel.L,
           eyeStyle: const QrEyeStyle(
             eyeShape: QrEyeShape.square,
             color: Colors.black,
@@ -409,11 +459,19 @@ class _PhoneSignInPanelState extends State<PhoneSignInPanel> {
         style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
       );
     }
-    if (_direct && _phase == _Phase.waiting) {
-      // Nothing to type and nothing that expires: the one thing that can go
-      // wrong is the phone being on another network, so that is what is said.
+    final error = _error;
+    if (_direct && _phase == _Phase.failed && error != null) {
+      // Sous le cadre, où la phrase a la place de tenir.
       return Text(
-        tr('Le téléphone doit être sur le même réseau que cet appareil.'),
+        error,
+        textAlign: TextAlign.center,
+        style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+      );
+    }
+    if (_direct && _phase == _Phase.waiting) {
+      // Rien à saisir, rien qui expire.
+      return Text(
+        tr('Le téléphone peut être sur un autre réseau.'),
         textAlign: TextAlign.center,
         style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
       );

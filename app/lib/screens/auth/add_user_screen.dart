@@ -132,13 +132,11 @@ class _AddUserScreenState extends State<AddUserScreen> {
   /// retour de la télévision.
   Widget? _phonePanel(BuildContext context) {
     if (!PhoneSignInSplit.offeredOn(context)) return null;
-    // Sans écoute du réseau, le code s'ouvre sur le serveur que l'app a sous
-    // la main : il ne vaut que si c'est bien celui-ci.
+    // Une page web ouvre le code sur le serveur que l'app a sous la main, s'il
+    // est bien celui-ci ; sinon elle attend au passage (`RelayedTvLink`).
     final api = context.read<ApiClient>();
     final here = ServerAccount.normalizeUrl(api.baseUrl) ==
         ServerAccount.normalizeUrl(widget.server.url);
-    final direct = widget.createLinkSession != null || TvLinkHost.isSupported;
-    if (!direct && !here) return null;
     return PhoneSignInPanel(
       serverUrl: here ? api.baseUrl : null,
       directLink: widget.createLinkSession == null ? null : true,
