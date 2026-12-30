@@ -16,18 +16,15 @@ import (
 // (ADR 2026-11-27-tsuky-calendrier-sorties-serveur). Chaque source est
 // bornée : le calendrier ne doit jamais devenir « toutes les sorties du
 // monde », ni lancer des centaines d'appels TMDB pour une vieille série
-// regardée il y a des années.
+// regardée il y a des années. Et chacune part du compte : une série que la
+// bibliothèque reçoit ne suffit pas, sans quoi un compte neuf s'ouvrait sur
+// des dizaines de « séries suivies » (ADR
+// 2026-12-30-fytroz-calendrier-sans-series-d-office).
 const (
 	// calendarWatchingWindow : une série dont on n'a rien lancé depuis un an
 	// n'est plus « en cours ».
 	calendarWatchingWindow = 365 * 24 * time.Hour
 	calendarWatchingMax    = 100
-	// calendarServerWindow : une série de la bibliothèque qui a reçu un
-	// épisode ces six derniers mois est sans doute encore diffusée. Celles
-	// qui n'ont rien reçu depuis sont des séries terminées ou en pause
-	// longue ; leur reprise passera par un suivi ou une demande.
-	calendarServerWindow = 180 * 24 * time.Hour
-	calendarServerMax    = 60
 	// calendarRequestsBudget : le compagnon de demandes peut être lent ; le
 	// calendrier s'affiche sans lui plutôt que de l'attendre.
 	calendarRequestsBudget = 4 * time.Second
@@ -51,25 +48,6 @@ func calendarWatchingShows(userID int, now time.Time) ([]calendar.Interest, erro
 		return nil, fmt.Errorf("séries en cours: %w", err)
 	}
 	return scanCalendarShows(rows, calendar.SourceWatching)
-}
-
-// calendarServerShows : les séries de la bibliothèque qui ont reçu un
-// épisode récemment, la plus récente d'abord.
-func calendarServerShows(now time.Time) ([]calendar.Interest, error) {
-	cutoff := now.Add(-calendarServerWindow).UTC().Format("2006-01-02")
-	rows, err := database.DB.Query(`
-		SELECT show.id, show.tmdb_id, show.title, COALESCE(show.poster_url, '')
-		FROM medias show
-		JOIN medias season ON season.parent_id = show.id AND season.type = 'season'
-		JOIN medias ep ON ep.parent_id = season.id AND ep.type = 'episode'
-		WHERE show.type = 'show' AND COALESCE(show.tmdb_id, 0) > 0 AND ep.created_at >= ?
-		GROUP BY show.id
-		ORDER BY MAX(ep.created_at) DESC
-		LIMIT ?`, cutoff, calendarServerMax)
-	if err != nil {
-		return nil, fmt.Errorf("séries du serveur: %w", err)
-	}
-	return scanCalendarShows(rows, calendar.SourceServer)
 }
 
 type calendarRows interface {

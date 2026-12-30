@@ -13,7 +13,8 @@ class CalendarFeedEntry {
   /// `show` ou `movie`.
   final String kind;
 
-  /// `watching`, `followed`, `request` ou `server`.
+  /// `watching`, `followed` ou `request`. Un serveur plus ancien envoie aussi
+  /// `server`, que `CalendarProvider` écarte.
   final String source;
   final int tmdbId;
 

@@ -1,6 +1,7 @@
 # Calendrier des sorties : données du serveur et suivi des séries
 
-- **Statut :** accepté
+- **Statut :** accepté, sauf la source `server` du point 1, retirée par l'ADR
+  2026-12-30-fytroz-calendrier-sans-series-d-office
 - **Date :** 2026-11-27
 - **Portée :**
   - Serveur : `server/calendar/` (cœur pur), `handlers/calendar.go`, `handlers/calendar_sources.go`, `handlers/calendar_tmdb.go`, migration 35 `calendar_follows`, capacité `calendar` (`handlers/ping.go`), `contract/calendar.json`, `TMDBEpisodeSummary.Type`.

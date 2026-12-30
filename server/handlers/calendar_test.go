@@ -95,7 +95,7 @@ func primeCalendarShow(t *testing.T, tmdbID int, show calendar.Show) {
 	t.Cleanup(func() { calendarShowCache.Delete(key) })
 }
 
-func TestCalendarShowsWatchedAndRecentServerShowsButNotTheWholeLibrary(t *testing.T) {
+func TestCalendarShowsWatchedShowsButNothingTheLibraryAloneBrings(t *testing.T) {
 	fx := seedCalendar(t)
 	code, resp := getCalendar(t, "")
 	if code != http.StatusOK {
@@ -105,11 +105,27 @@ func TestCalendarShowsWatchedAndRecentServerShowsButNotTheWholeLibrary(t *testin
 	if f, ok := followed[100]; !ok || f.Source != calendar.SourceWatching || f.MediaID != fx.watchedShowID || f.PosterURL != "/p/veilleurs.jpg" {
 		t.Errorf("Les Veilleurs = %+v (présente : %v)", f, ok)
 	}
-	if f, ok := followed[300]; !ok || f.Source != calendar.SourceServer {
-		t.Errorf("La Ligue, qui vient de recevoir un épisode, doit y être : %+v", resp.Followed)
+	if len(followed) != 1 {
+		t.Errorf("une série que le compte ne regarde, ne suit ni ne demande n'a rien à faire dans le calendrier, même si elle vient de recevoir un épisode : %+v", resp.Followed)
 	}
-	if _, ok := followed[200]; ok {
-		t.Errorf("une série muette depuis deux ans et jamais regardée n'a rien à faire dans le calendrier")
+}
+
+func TestCalendarOfANewAccountIsEmpty(t *testing.T) {
+	seedCalendar(t)
+	if _, err := database.DB.Exec(`INSERT INTO users (id, username, password_hash) VALUES (2, 'nouveau', 'x')`); err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	today := time.Now().UTC().Format("2006-01-02")
+	primeCalendarShow(t, 300, calendar.Show{Name: "La Ligue", Episodes: []calendar.Episode{{Season: 5, Number: 2, AirDate: today}}})
+
+	rec := httptest.NewRecorder()
+	GetCalendar(rec, httptest.NewRequest(http.MethodGet, "/api/calendar?today="+today, nil), nil, 2)
+	var resp CalendarResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); rec.Code != http.StatusOK || err != nil {
+		t.Fatalf("status = %d, decode: %v", rec.Code, err)
+	}
+	if len(resp.Followed) != 0 || len(resp.Entries) != 0 {
+		t.Errorf("un compte qui n'a rien regardé, suivi ni demandé part d'un calendrier vide : %+v / %+v", resp.Followed, resp.Entries)
 	}
 }
 

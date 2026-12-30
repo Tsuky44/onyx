@@ -129,6 +129,28 @@ void main() {
         'Suivie car vous la regardez');
   });
 
+  test('les séries qu’un ancien serveur ajoute d’office ne sont ni suivies ni affichées',
+      () async {
+    final calendar = CalendarProvider(
+        _Server({
+          'entries': [
+            _episode(1, '2026-11-28', source: 'server'),
+            _episode(2, '2026-11-28', source: 'followed'),
+          ],
+          'followed': [
+            {'tmdb_id': 1, 'media_id': 51, 'title': 'Série 1', 'source': 'server'},
+            {'tmdb_id': 2, 'title': 'Série 2', 'source': 'followed'},
+          ],
+        }),
+        clock: today);
+    await calendar.load();
+
+    expect(calendar.entries.map((e) => e.tmdbId), [2]);
+    expect(calendar.followedShows.map((s) => s.tmdbId), [2]);
+    expect(calendar.isFollowingShow(_show(51, tmdbId: 1)), isFalse,
+        reason: 'le bouton de la fiche propose « Suivre »');
+  });
+
   test('un serveur sans calendrier laisse tout vide', () async {
     final calendar = CalendarProvider(_Server(null), clock: today);
     await calendar.load();

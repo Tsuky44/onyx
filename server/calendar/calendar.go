@@ -31,14 +31,12 @@ const (
 	SourceFollowed Source = "followed"
 	SourceWatching Source = "watching"
 	SourceRequest  Source = "request"
-	SourceServer   Source = "server"
 )
 
 var sourceRank = map[Source]int{
 	SourceFollowed: 0,
 	SourceWatching: 1,
 	SourceRequest:  2,
-	SourceServer:   3,
 }
 
 // Interest est un titre qui concerne le compte, et la raison pour laquelle.

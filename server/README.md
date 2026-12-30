@@ -421,11 +421,12 @@ Toutes les routes sont en `RequireAuth`, sans droit : chacun ne lit que le sien.
 
 #### ➡️ Calendrier « À venir » (ADR 2026-11-27-tsuky-calendrier-sorties-serveur, capacité `calendar`)
 Les sorties qui concernent le compte, jamais toutes celles du monde : les séries dont il a
-lancé un épisode dans l'année (`watching`), celles qu'il suit à la main (`followed`), ses
-demandes au compagnon, séries et films, refus exclus (`request`), et les séries de la
-bibliothèque qui ont reçu un épisode ces six derniers mois (`server`). Une série retirée
-n'y revient pas d'elle-même. Dates TMDB, gardées 3 h (séries) et 6 h (films) en mémoire.
-Toutes les routes sont en `RequireAuth`.
+lancé un épisode dans l'année (`watching`), celles qu'il suit à la main (`followed`), et
+ses demandes au compagnon, séries et films, refus exclus (`request`). La bibliothèque n'y
+ajoute rien d'elle-même : un compte neuf part d'un calendrier vide (ADR
+2026-12-30-fytroz-calendrier-sans-series-d-office). Une série retirée n'y revient pas
+d'elle-même. Dates TMDB, gardées 3 h (séries) et 6 h (films) en mémoire. Toutes les routes
+sont en `RequireAuth`.
 * `GET /api/calendar?from=AAAA-MM-JJ&to=AAAA-MM-JJ&today=AAAA-MM-JJ` — par défaut
   aujourd'hui −31 j à +180 j, 400 j au plus. `today` est le jour de l'appareil.
   Réponse `{ from, to, today, entries, followed }`. `entries` triées par date : `id`

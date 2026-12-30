@@ -3052,7 +3052,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Suivie': 'Following',
   'Suivie par vous': 'Followed by you',
   'Demandé par vous': 'Requested by you',
-  'Dans la bibliothèque': 'In the library',
   'Prêt à regarder': 'Ready to watch',
   'Vous suivez': 'Following',
   'Votre demande': 'Your request',
@@ -3062,10 +3061,6 @@ const Map<String, String> kEnglish = <String, String>{
       'Added automatically: you watched this series this year.',
   'Vous avez choisi de suivre cette série.': 'You chose to follow this series.',
   'Vous avez demandé ce titre.': 'You requested this title.',
-  'Ajoutée d’office : la série est dans la bibliothèque et reçoit '
-          'encore des épisodes.':
-      'Added automatically: the series is in the library and still gets new '
-          'episodes.',
   'Suivre': 'Follow',
   'Suivie car vous la regardez': 'Followed because you’re watching it',
   'Suivie car vous l’avez demandée': 'Followed because you requested it',

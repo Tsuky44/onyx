@@ -62,8 +62,8 @@ class _Server extends ApiClient {
           _episode('2026-11-29', 3, 'A3', 'request'),
           _episode('2026-12-05', 4, 'B1', 'watching'),
           _episode('2026-12-06', 5, 'B2', 'followed'),
-          _episode('2026-12-20', 6, 'C1', 'server'),
-          _episode('2026-12-21', 7, 'C2', 'server'),
+          _episode('2026-12-20', 6, 'C1', 'watching'),
+          _episode('2026-12-21', 7, 'C2', 'followed'),
         ],
         'followed': const <Object>[],
       });

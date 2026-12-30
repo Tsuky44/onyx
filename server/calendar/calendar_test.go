@@ -7,7 +7,7 @@ import (
 
 func TestMergeKeepsTheStrongestReasonPerTitle(t *testing.T) {
 	got := Merge([]Interest{
-		{Kind: KindShow, TMDBID: 1, Source: SourceServer, MediaID: 10, PosterURL: "/p/10"},
+		{Kind: KindShow, TMDBID: 1, Source: SourceRequest, MediaID: 10, PosterURL: "/p/10"},
 		{Kind: KindShow, TMDBID: 1, Source: SourceRequest, Title: "Cendres"},
 		{Kind: KindShow, TMDBID: 1, Source: SourceWatching},
 	}, nil)
@@ -63,7 +63,7 @@ func TestBuildKeepsOnlyTheWindowAndMarksWhatTheServerHolds(t *testing.T) {
 	interests := []Interest{
 		{Kind: KindShow, TMDBID: 1, Source: SourceWatching, MediaID: 100, Title: "Les Veilleurs"},
 		{Kind: KindMovie, TMDBID: 9, Source: SourceRequest},
-		{Kind: KindShow, TMDBID: 2, Source: SourceServer}, // programme inconnu : absent
+		{Kind: KindShow, TMDBID: 2, Source: SourceFollowed}, // programme inconnu : absent
 	}
 	shows := map[int]Show{1: {Name: "The Watchers", PosterPath: "/w.jpg", BackdropPath: "/w-bg.jpg", Episodes: []Episode{
 		{Season: 2, Number: 8, AirDate: "2026-11-20"},

@@ -127,16 +127,11 @@ func calendarInterests(r *http.Request, userID int, now time.Time) ([]calendar.I
 	if err != nil {
 		return nil, err
 	}
-	server, err := calendarServerShows(now)
-	if err != nil {
-		return nil, err
-	}
 	choices, err := calendarChoices(userID)
 	if err != nil {
 		return nil, err
 	}
 	candidates := append(watching, calendarRequested(r.Context(), userID)...)
-	candidates = append(candidates, server...)
 	return calendar.Merge(candidates, choices), nil
 }
 

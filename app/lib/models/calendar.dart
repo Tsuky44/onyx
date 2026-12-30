@@ -8,7 +8,7 @@ import '../l10n/tr.dart';
 enum CalendarEntryKind { show, movie }
 
 /// Raison pour laquelle une sortie apparaît dans le calendrier personnel.
-enum CalendarSource { watching, followed, request, server }
+enum CalendarSource { watching, followed, request }
 
 /// Mode d'affichage sur bureau et tablette.
 enum CalendarViewMode { program, month }
@@ -20,7 +20,7 @@ enum CalendarDesktopFilter { all, shows, movies, requested }
 enum CalendarKindFilter { all, shows }
 
 /// Filtre par origine de la sortie dans l'agenda mobile.
-enum CalendarSourceFilter { all, mine, request, server, movie }
+enum CalendarSourceFilter { all, mine, request, movie }
 
 /// Une sortie (épisode ou film) affichée dans le calendrier.
 class CalendarEntry {
