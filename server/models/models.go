@@ -298,6 +298,9 @@ type CollectionMatch struct {
 	CollectionInfo
 	// Owned compte ses films que le compte a sur le serveur.
 	Owned int `json:"owned"`
+	// Related : aucun de ses films n'est sur le serveur, mais un titre qui porte
+	// son nom y est, comme la série Harry Potter.
+	Related bool `json:"related"`
 }
 
 // CollectionSearch est la réponse de GET /api/collections, la plus proche de

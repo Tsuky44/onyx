@@ -99,6 +99,48 @@ func SearchCollections(client *http.Client, query, language string) ([]models.Co
 	return found, nil
 }
 
+// FilmMatch est un film que TMDB trouve pour une recherche.
+type FilmMatch struct {
+	ID            int    `json:"id"`
+	Title         string `json:"title"`
+	OriginalTitle string `json:"original_title"`
+	// Votes dit s'il est connu. La popularité de TMDB, elle, change chaque jour.
+	Votes int `json:"vote_count"`
+}
+
+// SearchFilms cherche des films par leur titre, dans l'ordre de TMDB.
+func SearchFilms(client *http.Client, query, language string) ([]FilmMatch, error) {
+	params := url.Values{}
+	params.Set("language", medialang.TMDBLocale(language))
+	params.Set("include_adult", "false")
+	params.Set("query", query)
+	var page struct {
+		Results []FilmMatch `json:"results"`
+	}
+	if err := getTMDBJSON(client, "/search/movie?"+params.Encode(), &page); err != nil {
+		return nil, fmt.Errorf("search films: %w", err)
+	}
+	return page.Results, nil
+}
+
+// FetchFilmCollection rend la saga d'un film, de numéro 0 quand il n'en a pas.
+func FetchFilmCollection(client *http.Client, filmID int, language string) (models.CollectionInfo, error) {
+	path := fmt.Sprintf("/movie/%d", filmID)
+	if locale := medialang.TMDBLocale(language); locale != "" {
+		path += "?language=" + locale
+	}
+	var film struct {
+		Collection *tmdbCollectionResponse `json:"belongs_to_collection"`
+	}
+	if err := getTMDBJSON(client, path, &film); err != nil {
+		return models.CollectionInfo{}, fmt.Errorf("collection of film %d: %w", filmID, err)
+	}
+	if film.Collection == nil {
+		return models.CollectionInfo{}, nil
+	}
+	return film.Collection.info(), nil
+}
+
 // FetchCollectionDetails rend une saga et ses films dans leur ordre de sortie,
 // ou nil.
 func FetchCollectionDetails(client *http.Client, collectionID int, language string) *models.CollectionDetails {

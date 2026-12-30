@@ -99,3 +99,36 @@ class SearchLayout {
         unavailableCount: 0,
       );
 }
+
+/// Où vont les sagas d'une recherche, pour une pastille : celles de la
+/// bibliothèque en tête, les autres avec les titres absents (ADR
+/// 2026-12-30-fytroz-la-saga-dans-la-recherche).
+class SagaLayout {
+  const SagaLayout._({required this.home, required this.away});
+
+  factory SagaLayout.of(
+    List<CollectionMatch> sagas, [
+    SearchFilter filter = SearchFilter.all,
+  ]) =>
+      SagaLayout._(
+        home: switch (filter) {
+          SearchFilter.all || SearchFilter.movies => [
+              for (final saga in sagas)
+                if (saga.isHome) saga,
+            ],
+          _ => const [],
+        },
+        away: switch (filter) {
+          SearchFilter.all || SearchFilter.unavailable => [
+              for (final saga in sagas)
+                if (!saga.isHome) saga,
+            ],
+          _ => const [],
+        },
+      );
+
+  final List<CollectionMatch> home;
+  final List<CollectionMatch> away;
+
+  bool get isEmpty => home.isEmpty && away.isEmpty;
+}

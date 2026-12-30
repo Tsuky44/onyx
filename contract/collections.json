@@ -5,7 +5,8 @@
       "name": "name-value",
       "backdrop_url": "backdrop_url-value",
       "poster_url": "poster_url-value",
-      "owned": 2
+      "owned": 2,
+      "related": true
     }
   ]
 }

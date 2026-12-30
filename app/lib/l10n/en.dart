@@ -4349,6 +4349,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Sagas': 'Collections',
   '{0} film sur le serveur': '{0} movie on the server',
   '{0} films sur le serveur': '{0} movies on the server',
+  'Aucun film sur le serveur': 'No movies on the server',
+  'Sagas à demander': 'Collections to request',
   'Compléter la saga': 'Complete the collection',
   'Compléter à nouveau': 'Complete again',
   'L’assistant cherche ce qui entoure cette saga…':

@@ -40,6 +40,11 @@ import 'support/search_catalog_fakes.dart';
 SearchCatalogApi _server() => SearchCatalogApi(
       sagas: {
         'dunk': [sagaMatch(9, 'Dunkerque - Saga', owned: 1)],
+        // La série est sur le serveur, l'autre saga n'y a rien.
+        'dar': [
+          sagaMatch(20, 'Dark - Saga', related: true),
+          sagaMatch(21, 'Dark Harbor - Saga'),
+        ],
       },
       movies: [
         libraryMovie(1, 'Dune', tmdbId: 438631, day: 3),
@@ -249,6 +254,24 @@ void main() {
 
     await _type(tester, 'dune');
     expect(find.byType(SearchSagaCards), findsNothing);
+  });
+
+  testWidgets(
+      'une saga absente du serveur va avec les titres absents, sous la '
+      'bibliothèque', (tester) async {
+    await _pump(tester, canRequest: true);
+    await _type(tester, 'dar');
+
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final poster = find.byType(MediaCard).first;
+    expect(top(find.text('Dark - Saga')), lessThan(top(poster)));
+    expect(find.text('Aucun film sur le serveur'), findsOneWidget);
+    expect(
+      top(find.text('Dark Harbor - Saga')),
+      greaterThan(top(find.text('Ouvrez un titre pour le demander'))),
+    );
+    expect(top(find.text('Ouvrez un titre pour le demander')),
+        greaterThan(top(poster)));
   });
 
   testWidgets(

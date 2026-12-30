@@ -178,9 +178,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   `[{ "name", "titles" }]`. Contrat : `contract/collection.json`.
 * `GET /api/collections?query=` (capacité `collections`, ADR
   `2026-12-30-fytroz-la-saga-dans-la-recherche`) — les sagas d'une recherche, 3 au plus :
-  `{ "collections": [{ "id", "name", "backdrop_url", "poster_url", "owned" }] }`, `owned` comptant
-  ses films que le serveur a. D'abord celles du serveur ; sans aucune, un compte `request_media`
-  reçoit la première que TMDB connaît sous ce nom. Vide sous deux lettres.
+  `{ "collections": [{ "id", "name", "backdrop_url", "poster_url", "owned", "related" }] }`,
+  `owned` comptant ses films que le serveur a. D'abord celles du serveur ; un compte `request_media`
+  reçoit ensuite celles qu'il n'a pas, la plus connue d'abord. `related` : le serveur n'en a aucun
+  film, mais un titre de ce nom (une série). Vide sous deux lettres.
 * `GET /api/requests/catalog?query=&type=&page=` (`request_media`, ADR-0134) — tendances,
   découverte ou recherche TMDB. Une recherche reclasse ensemble les trois premières pages de TMDB
   (correspondance du titre traduit ou original, pondérée par la popularité et les votes), y ajoute

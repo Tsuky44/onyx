@@ -115,6 +115,11 @@ Widget _home() => Scaffold(
 SearchCatalogApi _server({int moviesNamedDune = 0}) => SearchCatalogApi(
       sagas: {
         'blade': [sagaMatch(422837, 'Blade Runner - Saga', owned: 1)],
+        // La série est sur le serveur, l'autre saga n'y a rien.
+        'dar': [
+          sagaMatch(20, 'Dark - Saga', related: true),
+          sagaMatch(21, 'Dark Harbor - Saga'),
+        ],
       },
       movies: [
         libraryMovie(1, 'Dune',
@@ -295,6 +300,19 @@ void main() {
 
       expect(api.asked, isEmpty);
       expect(host.shelfTitles, ['Films · 1']);
+    });
+
+    testWidgets('une saga absente du serveur passe après la bibliothèque',
+        (tester) async {
+      final (_, host) = await open(tester, canRequest: false);
+
+      await host.says('query', 'dar');
+      await catalogAnswers(tester);
+
+      expect(host.shelfTitles,
+          ['Sagas · 1', 'Séries · 1', 'Sagas à demander · 1']);
+      expect(host.poster('Dark - Saga')['dimmed'], isFalse);
+      expect(host.poster('Dark Harbor - Saga')['dimmed'], isTrue);
     });
 
     testWidgets('la saga de la recherche est le premier rayon', (tester) async {
