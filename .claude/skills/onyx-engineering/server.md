@@ -43,14 +43,14 @@ Un handler reste **mince**. Dès que la logique dépasse « lire la requête →
 - Le `NULL` se gère en SQL avec `COALESCE` pour scanner dans des types Go simples (voir `episodeProgressQuery`). Les dates passent par `scanSQLiteTime`.
 - Pas de N+1 : charge par lots (`loadEpisodesWithProgressForShows` a supprimé un aller-retour par série sur `/api/home`). Un index accompagne toute nouvelle colonne filtrée ou jointe.
 - `defer rows.Close()`, puis vérifie `rows.Err()` après la boucle.
-- Plusieurs écritures qui doivent réussir ensemble passent par une transaction (`database.DB.Begin()`, `defer tx.Rollback()`, `tx.Commit()`).
+- Plusieurs écritures qui doivent réussir ensemble passent par une transaction (`database.DB.Begin()`, `defer tx.Rollback()`, `tx.Commit()`). `Begin` réserve l'écriture tout de suite : la transaction reste courte et sans appel réseau. Si elle ne fait que lire, `BeginTx(ctx, &sql.TxOptions{ReadOnly: true})`.
 - **Migrations** : ajoute une entrée à la fin de `database/migrations.go` avec l'id suivant. Une migration publiée ne se modifie jamais, puisque les installations existantes l'ont déjà jouée.
 
 ## Clients sortants, tâches de fond, processus
 
 - Appels sortants : `httpx.Fast`, `Standard`, `Catalog` ou `Long`, choisis selon l'échéance. Ils partagent un seul pool de connexions. Un nouveau client ne se crée que dans `httpx`.
 - TMDB : `tmdb.Get(client, "/tv/1399?language=fr-FR")`, jamais une URL écrite à la main. Le package pose la clé et la retire des erreurs (ADR-0050).
-- Goroutine : `go safego.Run(…)` pour une tâche qui a une fin, `go safego.Forever(…)` pour une boucle, ou `defer safego.Recover(…)` en première ligne d'une goroutine anonyme. Une goroutine nue qui panique arrête tout le serveur (ADR-0050).
+- Goroutine : `safego.Go(…)` pour une tâche qui a une fin (obligatoire dans `handlers` : `dbtest` attend ces tâches avant de fermer la base du test), `go safego.Forever(…)` pour une boucle, ou `defer safego.Recover(…)` en première ligne d'une goroutine anonyme. Une goroutine nue qui panique arrête tout le serveur (ADR-0050).
 - Cache en mémoire : `ttlcache.New(ttl, max)`, toujours avec un plafond.
 - Tâche de fond : une fonction `RunX(ctx context.Context)` lancée depuis `main.go` avec `playbackContext`, qui rend la main sur `ctx.Done()`. Les nettoyages périodiques suivent le modèle des *reapers* existants.
 - Un état partagé vit dans un petit store (struct + `sync.Mutex` + méthodes), avec un constructeur de test (`newTestWatchPartyStore`).

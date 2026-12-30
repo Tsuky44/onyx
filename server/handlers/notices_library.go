@@ -301,7 +301,7 @@ func noticeListChanged(actorID, listID int, titles []string, only *models.WatchL
 	if len(titles) == 0 {
 		return
 	}
-	go safego.Run("handlers.noticeListChanged", func() {
+	safego.Go("handlers.noticeListChanged", func() {
 		actor, name, readers, err := listReaders(actorID, listID)
 		if err != nil {
 			log.Printf("noticeListChanged: %v", err)

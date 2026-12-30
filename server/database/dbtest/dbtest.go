@@ -13,8 +13,10 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"project-player/server/database"
+	"project-player/server/safego"
 )
 
 // migrated est le contenu d'une base neuve passée par toutes les migrations,
@@ -46,6 +48,9 @@ var migrated = sync.OnceValues(func() ([]byte, error) {
 // Open pose database.DB sur une base neuve, propre au test, et la referme à la
 // fin : Windows refuse d'effacer le dossier d'une base ouverte.
 //
+// Avant de la refermer, elle attend les tâches de safego.Go. La release 244 est
+// tombée sur l'une d'elles, partie d'un test et finie dans la base du suivant.
+//
 // Pas de t.Parallel() dans un test qui l'appelle : database.DB est global.
 func Open(t testing.TB) {
 	t.Helper()
@@ -61,5 +66,10 @@ func Open(t testing.TB) {
 	if err != nil {
 		t.Fatalf("InitDB: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() {
+		if !safego.Wait(10 * time.Second) {
+			t.Error("une tâche de fond tourne encore : elle toucherait la base du test suivant")
+		}
+		_ = db.Close()
+	})
 }

@@ -107,11 +107,10 @@ func TriggerScan(w http.ResponseWriter, r *http.Request, _ httprouter.Params, _ 
 // TriggerShowDedupe merges duplicate TV show and movie rows (POST /api/indexer/dedupe).
 func TriggerShowDedupe(w http.ResponseWriter, r *http.Request, _ httprouter.Params, _ int) {
 	w.Header().Set("Content-Type", "application/json")
-	go func() {
-		defer safego.Recover("handlers/indexer_admin.go:112")
+	safego.Go("handlers.TriggerShowDedupe", func() {
 		indexer.DedupeDuplicateShows()
 		indexer.DedupeDuplicateMovies()
-	}()
+	})
 	w.Write([]byte(`{"status": "success", "message": "Deduplication started in background"}`))
 }
 

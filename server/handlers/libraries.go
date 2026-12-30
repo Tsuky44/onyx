@@ -193,7 +193,7 @@ func DeleteLibrary(w http.ResponseWriter, r *http.Request, ps httprouter.Params,
 // dossier qui n'est plus celui d'une bibliothèque. En tâche de fond : il attend
 // la fin d'une analyse en cours, qui peut durer.
 func forgetLibraryFolderAsync(path string) {
-	go safego.Run("handlers.forgetLibraryFolder", func() {
+	safego.Go("handlers.forgetLibraryFolder", func() {
 		if _, err := indexer.ForgetMediaUnder(path, libraries.Current()); err != nil {
 			log.Printf("forgetLibraryFolder: %v", err)
 		}

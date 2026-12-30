@@ -107,7 +107,7 @@ func postToAll(n notify.Notice, except int) {
 
 // announce fait le tour des comptes sans faire attendre la requête en cours.
 func announce(n notify.Notice, except int) {
-	go safego.Run("handlers.announce", func() { postToAll(n, except) })
+	safego.Go("handlers.announce", func() { postToAll(n, except) })
 }
 
 // noticeLogin annonce une session ouverte à son compte. La toute première

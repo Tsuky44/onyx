@@ -108,3 +108,18 @@ func TestEveryGoroutineIsGuarded(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWaitSeesATaskUntilItsEndEvenWhenItPanics(t *testing.T) {
+	release := make(chan struct{})
+	Go("test", func() {
+		<-release
+		panic("boom")
+	})
+	if Wait(20 * time.Millisecond) {
+		t.Error("Wait rend la main alors que la tâche tourne")
+	}
+	close(release)
+	if !Wait(5 * time.Second) {
+		t.Error("une tâche qui panique compte encore comme en cours")
+	}
+}

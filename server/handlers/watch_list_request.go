@@ -143,7 +143,7 @@ func requestListTitles(ctx context.Context, hub listTitleRequester, as mediahub.
 	var wg sync.WaitGroup
 	for n := 0; n < listRequestWorkers && n < len(toSend); n++ {
 		wg.Add(1)
-		go safego.Run("requestListTitles", func() {
+		safego.Go("requestListTitles", func() {
 			defer wg.Done()
 			for i := range jobs {
 				if reason := stop.Load(); reason != nil {

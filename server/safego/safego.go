@@ -10,6 +10,7 @@ package safego
 import (
 	"log"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 )
 
@@ -30,6 +31,31 @@ func Recover(name string) {
 func Run(name string, task func()) {
 	defer Recover(name)
 	task()
+}
+
+// running compte les tâches de Go qui n'ont pas fini.
+var running atomic.Int64
+
+// Go lance une tâche qui a une fin sans faire attendre l'appelant, sous la garde
+// de Recover. Wait sait qu'elle tourne.
+func Go(name string, task func()) {
+	running.Add(1)
+	go func() {
+		defer running.Add(-1)
+		Run(name, task)
+	}()
+}
+
+// Wait attend la fin des tâches lancées par Go, et dit si toutes ont fini à
+// temps. Un test s'en sert avant de rendre sa base : une annonce encore en route
+// écrirait dans celle du test suivant.
+func Wait(limit time.Duration) bool {
+	for deadline := time.Now().Add(limit); running.Load() != 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			return false
+		}
+	}
+	return true
 }
 
 // Forever exécute une boucle qui ne rend la main qu'à l'arrêt du serveur. Si

@@ -132,7 +132,7 @@ func loadStorageHub(parent context.Context, userID int) storageHub {
 	// La case du suivi a sa propre échéance : une longue liste de demandes ne
 	// doit pas la faire disparaître, la suppression arrêterait alors le suivi.
 	removals := make(chan mediahub.RemovalSupport, 1)
-	go safego.Run("admin storage removal support", func() {
+	safego.Go("admin storage removal support", func() {
 		defer close(removals)
 		ctx, cancel := context.WithTimeout(parent, adminStorageRequestsTimeout)
 		defer cancel()

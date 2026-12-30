@@ -466,12 +466,11 @@ func UnlinkEmby(w http.ResponseWriter, _ *http.Request, _ httprouter.Params, use
 			return
 		}
 		_, _ = database.DB.Exec(`DELETE FROM emby_baselines WHERE user_id = ?`, userID)
-		go func() {
-			defer safego.Recover("handlers/emby_sync.go:1066")
+		safego.Go("handlers.UnlinkEmby", func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			_ = link.call(ctx, http.MethodPost, "/Sessions/Logout", nil, nil, nil)
-		}()
+		})
 	}
 	writeEmbyStatus(w, userID)
 }

@@ -163,7 +163,7 @@ func GetMediaTracks(w http.ResponseWriter, r *http.Request, ps httprouter.Params
 			writeJSONError(w, http.StatusInternalServerError, "Impossible d’analyser les pistes du média")
 			return
 		}
-		go safego.Run("PersistProbeAfterLiveProbe", func() { indexer.PersistProbeAfterLiveProbe(mediaID, filePath, probe) })
+		safego.Go("PersistProbeAfterLiveProbe", func() { indexer.PersistProbeAfterLiveProbe(mediaID, filePath, probe) })
 	}
 
 	// Audio comes from the file (ffprobe). Subtitles merge ffprobe discovery

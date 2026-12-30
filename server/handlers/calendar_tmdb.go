@@ -69,7 +69,7 @@ func calendarSchedules(interests []calendar.Interest, lang mediaLanguage, today 
 			continue
 		}
 		wg.Add(1)
-		go safego.Run("calendar schedule", func() {
+		safego.Go("calendar schedule", func() {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
@@ -91,7 +91,7 @@ func calendarSchedules(interests []calendar.Interest, lang mediaLanguage, today 
 	}
 
 	done := make(chan struct{})
-	go safego.Run("calendar schedule wait", func() {
+	safego.Go("calendar schedule wait", func() {
 		wg.Wait()
 		close(done)
 	})

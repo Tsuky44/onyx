@@ -47,7 +47,7 @@ func InitDB(dbPath string) (*sql.DB, error) {
 
 	// Open connection
 	var err error
-	DB, err = sql.Open("sqlite", dbPath)
+	DB, err = sql.Open("sqlite", dbPath+writeLock)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open sqlite database: %w", err)
 	}
@@ -72,6 +72,17 @@ func InitDB(dbPath string) (*sql.DB, error) {
 
 	return DB, nil
 }
+
+// writeLock fait prendre à chaque transaction sa place d'écriture dès BEGIN.
+//
+// Sans lui, une transaction qui lit puis écrit commence en lecture seule. Si
+// une autre connexion écrit entre-temps, SQLite refuse la suite sur-le-champ
+// (« database is locked »), sans attendre busy_timeout : ce que la transaction a
+// lu n'est déjà plus vrai. Accepter une demande d'accès répondait alors 500.
+//
+// Une transaction qui ne fait que lire le dit (sql.TxOptions{ReadOnly: true}) :
+// elle ne prend pas la place, et n'attend personne.
+const writeLock = "?_txlock=immediate"
 
 // connectionPragmas are applied to every connection the pool opens.
 //

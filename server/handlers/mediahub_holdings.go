@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"log"
@@ -153,7 +154,7 @@ func distinctTMDBIDs(ids []int) ([]int, bool) {
 // et les totaux disent le même instant du catalogue.
 func loadMediaHubHoldings(movies, shows []int) (mediaHubHoldings, error) {
 	var out mediaHubHoldings
-	tx, err := database.DB.Begin()
+	tx, err := database.DB.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return out, err
 	}
