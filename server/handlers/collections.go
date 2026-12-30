@@ -53,18 +53,29 @@ var (
 // ce que l'assistant a ajouté autour (GET /api/collection/:id). :id est celui
 // de TMDB.
 func GetCollectionDetails(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
-	collectionID, ok := collectionIDParam(w, ps)
+	collection, ok := visibleCollection(w, r, ps, userID)
 	if !ok {
 		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(collection)
+}
+
+// visibleCollection lit la saga :id telle que le compte la voit, rattachée à la
+// bibliothèque. Faux : l'échec est déjà écrit.
+func visibleCollection(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) (*models.CollectionDetails, bool) {
+	collectionID, ok := collectionIDParam(w, ps)
+	if !ok {
+		return nil, false
 	}
 	collection := indexer.FetchCollectionDetails(collectionTMDBClient, collectionID, languageOf(r).code)
 	if collection == nil {
 		writeJSONError(w, http.StatusNotFound, "Collection introuvable")
-		return
+		return nil, false
 	}
 	child, ok := childLimit(w, userID)
 	if !ok {
-		return
+		return nil, false
 	}
 	extras, err := loadCollectionExtras(collectionID, collectionLanguage(r))
 	if err == nil {
@@ -75,12 +86,11 @@ func GetCollectionDetails(w http.ResponseWriter, r *http.Request, ps httprouter.
 		collection.Parts, err = onlyVisibleCatalogItems(child, collection.Parts)
 	}
 	if err != nil {
-		log.Printf("GetCollectionDetails: %v", err)
+		log.Printf("visibleCollection: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
-		return
+		return nil, false
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(collection)
+	return collection, true
 }
 
 func collectionIDParam(w http.ResponseWriter, ps httprouter.Params) (int, bool) {

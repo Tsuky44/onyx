@@ -356,6 +356,12 @@ class MediaRequestsProvider extends ChangeNotifier {
     if (_mineWatched) unawaited(refreshMine());
   }
 
+  /// Des demandes sont parties en lot, par le serveur (une liste, une saga).
+  void noteBatchSent() {
+    _noteSent();
+    notifyListeners();
+  }
+
   Future<void> request(RequestMediaItem item, {List<int>? seasons}) async {
     await apiClient.requestMedia(item, seasons: seasons);
     _noteSent();

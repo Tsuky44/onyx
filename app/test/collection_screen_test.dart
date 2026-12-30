@@ -15,6 +15,7 @@ import 'package:onyx/widgets/global/media_detail_widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/notice_bench.dart';
 import 'support/search_catalog_fakes.dart';
 
 /// La page d'une saga et ce que l'assistant ajoute autour (ADR
@@ -44,6 +45,34 @@ class _SagaApi extends SearchCatalogApi {
   CollectionExtras? answer =
       CollectionExtras(groups: [_spinOffs], remaining: 7);
   int completions = 0;
+
+  /// Les demandes groupées reçues.
+  final List<SagaRequestScope> asked = [];
+
+  @override
+  Future<WatchListRequestResult> requestCollection(
+      int collectionTmdbId, SagaRequestScope scope) async {
+    asked.add(scope);
+    final titles = [
+      _title(672, 'Harry Potter 2'),
+      if (scope == SagaRequestScope.all) ..._spinOffs.titles,
+    ];
+    return WatchListRequestResult(
+      requested: titles.length,
+      alreadyRequested: 0,
+      available: 0,
+      failed: 0,
+      items: [
+        for (final title in titles)
+          WatchListRequestOutcome(
+            itemId: 0,
+            title: title.title,
+            tmdbId: title.tmdbId,
+            outcome: WatchListRequestOutcomeKind.requested,
+          ),
+      ],
+    );
+  }
 
   @override
   Future<CollectionDetails> getCollectionDetails(int collectionTmdbId) async =>
@@ -78,8 +107,10 @@ class _SagaApi extends SearchCatalogApi {
 }
 
 Future<WatchListsProvider> _pump(WidgetTester tester, _SagaApi api,
-    {bool assistant = true, double width = 1400}) async {
-  final auth = FakeAuth(api, const Permissions());
+    {bool assistant = true,
+    double width = 1400,
+    Permissions permissions = const Permissions()}) async {
+  final auth = FakeAuth(api, permissions);
   addTearDown(auth.dispose);
   final lists = WatchListsProvider(api)..debugMarkSupported();
   if (assistant) lists.debugMarkAssistant();
@@ -215,5 +246,70 @@ void main() {
 
     expect(find.text('L’assistant n’a rien trouvé d’autre dans cet univers.'),
         findsOneWidget);
+  });
+
+  /// Demande de l'utilisateur : « met aussi un bouton pour tout dl d'un coup »
+  /// (ADR 2026-12-30-fytroz-demander-une-saga-d-un-coup).
+  group('« Tout demander »', () {
+    const canAsk = Permissions(requestMedia: true);
+    setUp(NoticeBench.reset);
+
+    testWidgets('demande les films absents, qui passent à « Demandé »',
+        (tester) async {
+      final api = _SagaApi();
+      await _pump(tester, api, assistant: false, permissions: canAsk);
+      expect(find.text('Indispo'), findsOneWidget);
+
+      await tester.tap(find.text('Tout demander'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 film de la saga'), findsOneWidget);
+      await tester.tap(find.text('Demander'));
+      await tester.pumpAndSettle();
+
+      expect(api.asked, [SagaRequestScope.films]);
+      expect(find.text('Demandes envoyées'), findsOneWidget,
+          reason: 'le récapitulatif survit au bouton');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demandé'), findsOneWidget);
+      expect(find.text('Tout demander'), findsNothing,
+          reason: 'plus rien à demander');
+    });
+
+    testWidgets('avec des ajouts, laisse le choix', (tester) async {
+      final api = _SagaApi(extras: [_spinOffs]);
+      await _pump(tester, api, assistant: false, permissions: canAsk);
+
+      await tester.tap(find.text('Tout demander'));
+      await tester.pumpAndSettle();
+      expect(find.text('Seulement les films'), findsOneWidget);
+      await tester.tap(find.text('Tout demander').last);
+      await tester.pumpAndSettle();
+
+      expect(api.asked, [SagaRequestScope.all]);
+    });
+
+    testWidgets('ne se montre qu’à qui peut demander, sur un serveur à jour',
+        (tester) async {
+      await _pump(tester, _SagaApi(), assistant: false);
+      expect(find.text('Tout demander'), findsNothing);
+
+      // La page se referme : la suivante repart de zéro.
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _SagaApi()..knowsCollections = false,
+          assistant: false, permissions: canAsk);
+      expect(find.text('Tout demander'), findsNothing);
+    });
+
+    testWidgets('ne se montre pas quand la saga est complète',
+        (tester) async {
+      await _pump(
+        tester,
+        _SagaApi(parts: [_title(671, 'Harry Potter 1', localId: 1)]),
+        assistant: false,
+        permissions: canAsk,
+      );
+      expect(find.text('Tout demander'), findsNothing);
+    });
   });
 }

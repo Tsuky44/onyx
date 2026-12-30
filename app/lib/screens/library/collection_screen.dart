@@ -5,8 +5,10 @@ import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
+import '../../providers/media_requests_provider.dart';
 import '../../providers/watch_lists_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_icons.dart';
 import '../../utils/poster_url.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/app_network_image.dart';
@@ -15,8 +17,12 @@ import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
+import '../player/widgets/onyx/onyx_capsule_button.dart';
+import '../requests/request_availability.dart';
 import 'saga_assistant.dart';
 import 'saga_journey.dart';
+import 'saga_request.dart';
+import 'saga_request_action.dart';
 import 'widgets/saga_assistant_bar.dart';
 import 'widgets/saga_groups_sliver.dart';
 import 'widgets/saga_progress_bar.dart';
@@ -46,28 +52,41 @@ class _CollectionScreenState extends State<CollectionScreen> {
   /// Ce que l'assistant ajoute autour de la saga.
   late final SagaAssistant _assistant;
 
+  /// Demander d'un coup ce que le serveur n'a pas.
+  late final SagaRequest _request;
+
   @override
   void initState() {
     super.initState();
     _assistant = SagaAssistant(
       collectionId: widget.collectionId,
       provider: context.read<WatchListsProvider>(),
-    )..addListener(_onAssistant);
+    )..addListener(_refresh);
+    _request = SagaRequest(
+      collectionId: widget.collectionId,
+      api: context.read<AuthProvider>().apiClient,
+    )..addListener(_refresh);
     _load();
     // Ce qui est vu se compte dans la bibliothèque.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
+      if (!mounted) return;
+      context.read<LibraryProvider>().ensureCatalogLoaded();
+      if (!context.read<AuthProvider>().permissions.requestMedia) return;
+      _request.start();
+      // Ce que le compte a déjà demandé n'est plus à demander.
+      context.read<MediaRequestsProvider>().refreshMine();
     });
   }
 
   @override
   void dispose() {
     _assistant.dispose();
+    _request.dispose();
     super.dispose();
   }
 
-  /// Il a ajouté des catégories : le parcours et les affiches les relisent.
-  void _onAssistant() {
+  /// Des catégories ajoutées, des titres demandés : la page les relit.
+  void _refresh() {
     if (mounted) setState(() {});
   }
 
@@ -162,6 +181,19 @@ class _CollectionScreenState extends State<CollectionScreen> {
       continueWatching: home.homeData?.continueWatching ?? const [],
     );
     final resume = journey.resume;
+    final mine = context.watch<MediaRequestsProvider>().mine;
+    bool isRequested(CatalogItem title) => _request.isAsked(title, mine);
+    bool toRequest(CatalogItem title) =>
+        !title.isOwned && title.tmdbId > 0 && !isRequested(title);
+    final films = collection.parts.where(toRequest).length;
+    final extras = {
+      for (final group in _assistant.groups)
+        for (final title in group.titles)
+          if (toRequest(title)) (title.mediaType, title.tmdbId),
+    }.length;
+    final canRequest = _request.supported &&
+        films + extras > 0 &&
+        canRequestMedia(context, listen: true);
     return [
       SliverPadding(
         padding: AppLayout.pageInsets(context),
@@ -175,7 +207,22 @@ class _CollectionScreenState extends State<CollectionScreen> {
               ],
               SagaAssistantBar(
                 assistant: _assistant,
-                lead: resume == null ? null : SagaResumeButton(film: resume),
+                leading: [
+                  if (resume != null) SagaResumeButton(film: resume),
+                  if (canRequest)
+                    OnyxCapsuleButton(
+                      label: tr('Tout demander'),
+                      icon: AppIcons.request,
+                      busy: _request.busy,
+                      onPressed: () => requestSaga(
+                        this.context,
+                        request: _request,
+                        name: collection.name,
+                        films: films,
+                        extras: extras,
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
@@ -186,6 +233,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
         journey: journey,
         library: library,
         extras: _assistant.groups,
+        isRequested: isRequested,
         // La barre de l'affichage apporte déjà l'air au-dessus.
         top: PosterGridDisplayMenu.availableIn(context) ? 0 : 28,
       ),

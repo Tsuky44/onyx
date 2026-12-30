@@ -470,6 +470,8 @@ void main() {
     expect(asked.failed, isPositive);
     final outcome = asked.items.single;
     expect(outcome.itemId, isPositive);
+    expect(outcome.tmdbId, isPositive);
+    expect(outcome.isShow, isTrue);
     expect(outcome.title, 'title-value');
     expect(outcome.outcome, WatchListRequestOutcomeKind.failed);
     expect(outcome.error, 'error-value');

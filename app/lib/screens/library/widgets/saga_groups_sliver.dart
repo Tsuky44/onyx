@@ -28,6 +28,7 @@ class SagaGroupsSliver extends StatefulWidget {
     required this.journey,
     required this.library,
     required this.extras,
+    required this.isRequested,
     required this.top,
   });
 
@@ -37,6 +38,9 @@ class SagaGroupsSliver extends StatefulWidget {
   /// De quoi dire ce qui est vu parmi les ajouts.
   final SagaLibrary library;
   final List<CollectionGroup> extras;
+
+  /// Ce titre absent est-il déjà en route ?
+  final bool Function(CatalogItem title) isRequested;
 
   /// L'air au-dessus de la première grille.
   final double top;
@@ -127,6 +131,7 @@ class _SagaGroupsSliverState extends State<SagaGroupsSliver> {
   Widget _film(SagaStep step) => CatalogPosterCard(
         item: step.item,
         seen: step.isWatched,
+        requested: widget.isRequested(step.item),
         progress: step.progress,
         overlays: [
           if (step.isCurrent) const Positioned.fill(child: _CurrentOutline()),
@@ -138,6 +143,7 @@ class _SagaGroupsSliverState extends State<SagaGroupsSliver> {
     return CatalogPosterCard(
       item: title,
       seen: watched,
+      requested: widget.isRequested(title),
       progress: widget.library.startedCopy(title)?.percentWatched,
       overlays: [
         if (watched)

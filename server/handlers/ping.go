@@ -183,6 +183,9 @@ const (
 	// qui entoure une saga, aux comptes que GET /api/list-assistant accepte (ADR
 	// 2026-12-30-fytroz-la-saga-dans-la-recherche).
 	CapabilityCollections = "collections"
+	// POST /api/collection/:id/request existe : demander d'un coup les titres
+	// absents d'une saga (ADR 2026-12-30-fytroz-demander-une-saga-d-un-coup).
+	CapabilityCollectionRequest = "collection_request"
 	// GET /api/tonight et POST /api/tonight/next existent : un film proposé
 	// chaque soir (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
 	CapabilityTonight = "tonight"
@@ -251,6 +254,7 @@ func pingPayload() pingResponse {
 			CapabilityPasswordReset,
 			CapabilityLiveDownloads,
 			CapabilityCollections,
+			CapabilityCollectionRequest,
 		},
 	}
 	if config.PushEnabled() {

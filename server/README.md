@@ -770,6 +770,10 @@ fois les titres cochés, qui écrit.
   24 titres au plus. Le résultat est gardé pour tous les comptes et revient dans
   `GET /api/collection/:id` ; une réponse vide laisse en place les ajouts précédents. Mêmes
   comptes, même limite du jour et mêmes refus (`403`, `429`, `503`, `424`) que l'assistant de liste.
+* `POST /api/collection/:id/request` (`request_media`, capacité `collection_request`, ADR
+  `2026-12-30-fytroz-demander-une-saga-d-un-coup`) — `{ "scope": "films"|"all" }` demande au
+  compagnon les titres de la saga que le serveur n'a pas : ses films, ou aussi les ajouts de
+  l'assistant. Même réponse et mêmes refus que `POST /api/lists/:id/request`.
 * `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
   "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
   seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":

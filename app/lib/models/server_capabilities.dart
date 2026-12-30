@@ -127,6 +127,10 @@ class ServerCapabilities {
   /// `POST /api/collection/:id/assistant` complète une saga avec l'assistant.
   static const collections = 'collections';
 
+  /// `POST /api/collection/:id/request` demande d'un coup les titres absents
+  /// d'une saga.
+  static const collectionRequest = 'collection_request';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

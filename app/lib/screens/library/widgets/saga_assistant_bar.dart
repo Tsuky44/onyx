@@ -10,39 +10,42 @@ import '../saga_assistant.dart';
 
 /// Le bouton de l'assistant sur la page d'une saga, et ce qu'il en advient :
 /// l'attente, l'échec, ou rien à ajouter. Rien quand il n'est pas ouvert au
-/// compte.
+/// compte, sauf les boutons qui le précèdent.
 class SagaAssistantBar extends StatelessWidget {
-  const SagaAssistantBar({super.key, required this.assistant, this.lead});
+  const SagaAssistantBar(
+      {super.key, required this.assistant, this.leading = const []});
 
   final SagaAssistant assistant;
 
-  /// Le bouton qui précède celui de l'assistant, sur la même ligne. Il reste
-  /// quand l'assistant n'est pas ouvert.
-  final Widget? lead;
+  /// Les boutons qui précèdent celui de l'assistant, sur la même ligne. Ils
+  /// restent quand l'assistant n'est pas ouvert.
+  final List<Widget> leading;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([assistant, assistant.provider]),
       builder: (context, _) {
-        if (!assistant.isOpen) return lead ?? const SizedBox.shrink();
+        final open = assistant.isOpen;
+        if (!open && leading.isEmpty) return const SizedBox.shrink();
         final waiting = assistant.wait.active;
-        final note = _note(waiting);
+        final note = open ? _note(waiting) : null;
         return Wrap(
           spacing: 14,
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (lead != null) lead!,
-            OnyxCapsuleButton(
-              label: assistant.groups.isEmpty
-                  ? tr('Compléter la saga')
-                  : tr('Compléter à nouveau'),
-              icon: AppIcons.isNew,
-              busy: assistant.busy,
-              onPressed: waiting ? null : assistant.complete,
-            ),
-            if (waiting) AssistantCountdownRing(wait: assistant.wait),
+            ...leading,
+            if (open)
+              OnyxCapsuleButton(
+                label: assistant.groups.isEmpty
+                    ? tr('Compléter la saga')
+                    : tr('Compléter à nouveau'),
+                icon: AppIcons.isNew,
+                busy: assistant.busy,
+                onPressed: waiting ? null : assistant.complete,
+              ),
+            if (open && waiting) AssistantCountdownRing(wait: assistant.wait),
             if (note != null)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),

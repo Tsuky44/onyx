@@ -15,6 +15,22 @@ enum WatchListRequestScope {
       };
 }
 
+/// Ce qu'une demande groupée des titres absents d'une saga fait partir
+/// (`POST /api/collection/:id/request`, ADR
+/// 2026-12-30-fytroz-demander-une-saga-d-un-coup).
+enum SagaRequestScope {
+  /// Les films de la saga.
+  films,
+
+  /// Les films, et ce que l'assistant a ajouté autour.
+  all;
+
+  String get wire => switch (this) {
+        SagaRequestScope.films => 'films',
+        SagaRequestScope.all => 'all',
+      };
+}
+
 /// L'issue d'un titre, telle que le serveur l'a tranchée.
 enum WatchListRequestOutcomeKind {
   requested,
@@ -32,12 +48,14 @@ enum WatchListRequestOutcomeKind {
       };
 }
 
-/// Un titre de la liste et ce que la demande en a fait.
+/// Un titre de la liste, ou de la saga, et ce que la demande en a fait.
 class WatchListRequestOutcome {
   const WatchListRequestOutcome({
     required this.itemId,
     required this.title,
     required this.outcome,
+    this.tmdbId = 0,
+    this.isShow = false,
     this.error,
   });
 
@@ -46,12 +64,16 @@ class WatchListRequestOutcome {
         itemId: (json['item_id'] as num?)?.toInt() ?? 0,
         title: json['title'] as String? ?? '',
         outcome: WatchListRequestOutcomeKind.parse(json['outcome']),
+        tmdbId: (json['tmdb_id'] as num?)?.toInt() ?? 0,
+        isShow: json['media_type'] == 'show',
         error: json['error'] as String?,
       );
 
   final int itemId;
   final String title;
   final WatchListRequestOutcomeKind outcome;
+  final int tmdbId;
+  final bool isShow;
 
   /// Pour un échec : pourquoi, tel que le compagnon ou le serveur l'a dit.
   final String? error;

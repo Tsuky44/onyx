@@ -156,6 +156,9 @@ class CatalogPosterCard extends StatelessWidget {
   /// Déjà vu : l'affiche s'éteint ([PosterCard.seen]).
   final bool seen;
 
+  /// Absent du serveur, mais déjà en route : la pastille dit « Demandé ».
+  final bool requested;
+
   /// Avancement entre 0 et 1 d'un film commencé.
   final double? progress;
 
@@ -167,6 +170,7 @@ class CatalogPosterCard extends StatelessWidget {
     required this.item,
     this.showMeta = false,
     this.seen = false,
+    this.requested = false,
     this.progress,
     this.overlays = const [],
   });
@@ -204,7 +208,8 @@ class CatalogPosterCard extends StatelessWidget {
       footerOverlay: progress == null ? null : ProgressPill(value: progress!),
       overlays: [
         if (!item.isOwned)
-          const Positioned(top: 8, right: 8, child: UnavailableBadge()),
+          Positioned(
+              top: 8, right: 8, child: UnavailableBadge(requested: requested)),
         ...overlays,
       ],
     );

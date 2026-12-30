@@ -504,6 +504,7 @@ func main() {
 	router.GET("/api/person/:id", handlers.RequireAuth(handlers.GetPersonDetails))
 	router.GET("/api/collection/:id", handlers.RequireAuth(handlers.GetCollectionDetails))
 	router.POST("/api/collection/:id/assistant", handlers.RequireAuth(handlers.CompleteCollection))
+	router.POST("/api/collection/:id/request", handlers.RequirePermission(models.PermRequestMedia, handlers.RequestCollectionTitles))
 	router.GET("/api/collections", handlers.RequireAuth(handlers.SearchCollections))
 	// Browsing the request catalog is part of request_media: an account that may
 	// not ask for a title has no use for the catalog either.

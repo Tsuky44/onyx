@@ -12,6 +12,28 @@ mixin _CollectionEndpoints {
     return info != null && info.supports(ServerCapabilities.collections);
   }
 
+  /// Le serveur actif sait-il demander d'un coup les titres d'une saga ?
+  Future<bool> supportsCollectionRequest() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null && info.supports(ServerCapabilities.collectionRequest);
+  }
+
+  /// Demande les titres de la saga que le serveur n'a pas. Même délai que
+  /// `requestWatchList` : le serveur parle au compagnon titre par titre.
+  Future<WatchListRequestResult> requestCollection(
+      int collectionTmdbId, SagaRequestScope scope) async {
+    final response = await _dio.post(
+      '/api/collection/$collectionTmdbId/request',
+      data: {'scope': scope.wire},
+      options: Options(extra: const {
+        ApiClient.receiveTimeoutKey: Duration(minutes: 5),
+      }),
+    );
+    return WatchListRequestResult.fromJson(
+        Map<String, dynamic>.from(response.data as Map));
+  }
+
   /// Une saga et tous ses films, dans leur ordre de sortie (identifiant TMDB).
   Future<CollectionDetails> getCollectionDetails(int collectionTmdbId) async {
     final response = await _dio.get('/api/collection/$collectionTmdbId');

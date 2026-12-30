@@ -4356,6 +4356,11 @@ const Map<String, String> kEnglish = <String, String>{
   'Compléter à nouveau': 'Complete again',
   'L’assistant cherche ce qui entoure cette saga…':
       'The assistant is looking for what surrounds this collection…',
+  '{0} film de la saga': '{0} movie in the collection',
+  '{0} films de la saga': '{0} movies in the collection',
+  '{0} titre ajouté par l’assistant': '{0} title added by the assistant',
+  '{0} titres ajoutés par l’assistant': '{0} titles added by the assistant',
+  'Seulement les films': 'Only the movies',
   'La demande part seule au bout du décompte.':
       'The request sends itself when the countdown ends.',
   'L’assistant n’a rien trouvé d’autre dans cet univers.':

@@ -50,6 +50,7 @@
     "password_reset",
     "live_downloads",
     "collections",
+    "collection_request",
     "push"
   ]
 }

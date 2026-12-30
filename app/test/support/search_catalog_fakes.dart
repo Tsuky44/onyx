@@ -34,6 +34,12 @@ class SearchCatalogApi extends TvDetailApi {
   Future<bool> supportsCollections() async => knowsCollections;
 
   @override
+  Future<bool> supportsCollectionRequest() async => knowsCollections;
+
+  @override
+  Future<List<MyRequest>> getMyRequests() async => const [];
+
+  @override
   Future<List<CollectionMatch>> searchCollections(String query) async {
     askedSagas.add(query);
     return sagas[query] ?? const [];
