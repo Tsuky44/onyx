@@ -1484,6 +1484,18 @@ var migrations = []migration{
 			`ALTER TABLE push_subscriptions ADD COLUMN live_progress INTEGER NOT NULL DEFAULT 0;`,
 		},
 	},
+	{
+		id:   61,
+		name: "one subscription per phone",
+		// Un iPhone reconnecté gardait l'inscription de son ancienne session, et
+		// recevait la notification en plus de la carte. La dernière vaut.
+		stmts: []string{
+			`DELETE FROM push_subscriptions WHERE EXISTS (
+				SELECT 1 FROM push_subscriptions AS newer
+				WHERE newer.user_id = push_subscriptions.user_id AND newer.p256dh = push_subscriptions.p256dh
+				  AND (newer.updated_at, newer.rowid) > (push_subscriptions.updated_at, push_subscriptions.rowid));`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

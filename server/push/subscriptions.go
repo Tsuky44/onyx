@@ -108,9 +108,12 @@ func KnownKinds(names []string) []Kind {
 	return known
 }
 
-// Save enregistre l'abonnement de la session, à la place du précédent. Une
-// adresse n'appartient qu'à une session : l'appareil qui se reconnecte la
-// reprend à l'ancienne, sinon il recevrait tout en double.
+// Save enregistre l'abonnement de la session, à la place du précédent. Un
+// téléphone n'en a qu'un par compte : celui qui se reconnecte reprend la place
+// de son ancienne session, sinon il recevrait tout en double. Son adresse ne
+// suffit pas à le reconnaître : le relais iPhone en rend une autre à chaque
+// demande. Sa clé, elle, reste dans son trousseau. Du même compte seulement :
+// personne ne doit pouvoir désabonner quelqu'un d'autre.
 func Save(db *sql.DB, s Subscription) error {
 	if err := s.Device.Check(); err != nil {
 		return err
@@ -145,8 +148,9 @@ func Save(db *sql.DB, s Subscription) error {
 	if s.LiveStart != nil {
 		liveStart = *s.LiveStart
 	}
-	if _, err := tx.Exec(`DELETE FROM push_subscriptions WHERE endpoint = ? OR session_token = ?`,
-		s.Device.Endpoint, s.Session); err != nil {
+	if _, err := tx.Exec(`DELETE FROM push_subscriptions
+		WHERE endpoint = ? OR session_token = ? OR (user_id = ? AND p256dh = ?)`,
+		s.Device.Endpoint, s.Session, s.UserID, s.Device.P256DH); err != nil {
 		return fmt.Errorf("push: replace: %w", err)
 	}
 	// Reconnecté : c'est le même téléphone, il n'a pas à figurer deux fois. Ses

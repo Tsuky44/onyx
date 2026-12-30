@@ -106,6 +106,20 @@ func TestADeviceIsSubscribedOnceAndOnlyToWhatItWants(t *testing.T) {
 	}
 }
 
+// Le relais iPhone rend une autre adresse à chaque demande : reconnecté, le
+// téléphone gardait l'inscription de son ancienne session, qui n'a pas la carte
+// en direct, et sonnait en plus d'elle.
+func TestAnIPhoneThatSignsInAgainIsNotToldTwice(t *testing.T) {
+	db := openDB(t)
+	save(t, db, device("a", 1, relayBase+"first", KindNewRequest))
+	// Le même téléphone suit aussi un autre compte.
+	save(t, db, device("c", 2, relayBase+"other", KindNewRequest))
+	save(t, db, device("b", 1, relayBase+"second", KindNewRequest))
+	if got := sessionsOf(t, db, KindNewRequest); !slices.Equal(got, []string{"b", "c"}) {
+		t.Errorf("told through %v, want the last session of each account", got)
+	}
+}
+
 func TestSigningOutEndsTheNotifications(t *testing.T) {
 	db := openDB(t)
 	save(t, db, device("a", 1, "https://fcm.googleapis.com/1", KindNewRequest))

@@ -33,7 +33,9 @@ ne déchiffre plus avec le trousseau, et la carte n'est plus une par demande. **
    noms de code.
 4. **La carte remplace la notification.** Le serveur l'envoie d'abord, et ne notifie pas le téléphone qui l'a
    reçue. La fin sonne sur la carte si la notification aurait sonné : groupe, silence, film en cours. Une carte
-   balayée ou injoignable rend les notifications.
+   balayée ou injoignable rend les notifications. Encore faut-il qu'un téléphone n'ait qu'une inscription par
+   compte : reconnecté, il gardait celle de son ancienne session, sans carte, qui sonnait en plus. Sa clé le
+   reconnaît, car le relais lui rend une autre adresse à chaque demande.
 5. **« Disponible » se lit, puis s'en va.** La dernière demande finie, la carte reste ouverte 25 secondes, car
    finir une activité la retire aussitôt de la Dynamic Island. Elle reste ensuite un quart d'heure sur l'écran
    verrouillé, ou jusqu'à l'ouverture de l'app.
