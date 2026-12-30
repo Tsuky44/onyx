@@ -64,6 +64,15 @@ EOF
 # trois secondes, et l'etape, qui ne bloque pas la release, laisse le job vert
 # sans que le build arrive sur TestFlight. Le traitement d'Apple dure quelques
 # minutes : on attend et on renvoie, trois essais en tout.
+# Le journal de l'etape demande un compte GitHub ; ses annotations, non. La raison
+# d'Apple y va donc aussi : sans elle, l'echec du build 247 ne disait que
+# « 3 essais ».
+explain() {
+  { grep -iE "error:|ITMS-|Validation failed" "$WORK/export.log" || true; } |
+    awk '!seen[$0]++' | head -n 6 | cut -c1-600 |
+    sed -e 's/%/%25/g' -e 's/^/::error::Apple : /'
+}
+
 ATTEMPTS="${TESTFLIGHT_ATTEMPTS:-3}"
 PAUSE="${TESTFLIGHT_RETRY_PAUSE:-150}"
 
@@ -77,10 +86,12 @@ until xcodebuild -exportArchive \
   -authenticationKeyID "$ASC_KEY_ID" \
   -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$WORK/export.log"; do
   if grep -qiE "error:.*(application-groups|app groups?)" "$WORK/export.log"; then
+    explain | sed 's/^::error::/::warning::/'
     echo "::warning::Le compte Apple n'accepte pas le groupe d'apps de l'archive." >&2
     exit 3
   fi
   if (( attempt >= ATTEMPTS )); then
+    explain
     echo "::error::Envoi TestFlight en echec apres $attempt essais." >&2
     exit 1
   fi
