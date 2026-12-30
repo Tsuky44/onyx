@@ -55,6 +55,9 @@ func Sample(kind Kind, titles SampleTitles, now time.Time) (Notice, bool) {
 	case RequestFailed:
 		n = Request(kind, film, RequestDetail{}, before[:3], now)
 	case RequestImporting:
+		copied := 52
+		detail.Import, detail.Size, detail.SizeLeft = &copied, 142*gigabyte/10, 68*gigabyte/10
+		detail.ETA = in(3)
 		n = Request(kind, film, detail, before[:3], now)
 	case RequestPartial:
 		n = Request(kind, show, RequestDetail{}, before, now)
@@ -93,6 +96,11 @@ func Sample(kind Kind, titles SampleTitles, now time.Time) (Notice, bool) {
 		n = ChildReport(0, "Sacha", 5*time.Hour+40*time.Minute, []string{show.Name, other.Name}, now)
 	case NewRequest:
 		n = ForAdmin("Camille", film, 0, nil, true)
+	case RequestsFollowed:
+		film.Requester = "Camille"
+		detail.Progress, detail.Size, detail.SizeLeft, detail.ETA = 64, 142*gigabyte/10, 51*gigabyte/10, in(9)
+		n = Request(RequestProgress, film, detail, before[:3], now)
+		n.Kind = kind
 	case RequestsWaiting:
 		n = Forgotten(3, []string{film.Name, show.Name, other.Name}, now)
 	case AccessRequest:

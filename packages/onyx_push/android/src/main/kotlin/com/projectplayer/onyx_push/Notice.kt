@@ -81,6 +81,7 @@ const val STEP_FAILED = "failed"
 const val EVERY_KIND = "*"
 const val KIND_NEW_REQUEST = "new_request"
 const val KIND_PROGRESS = "request_progress"
+const val KIND_IMPORTING = "request_importing"
 const val KIND_TONIGHT = "tonight_idea"
 const val KIND_PASSWORD_RESET = "password_reset"
 
@@ -118,10 +119,10 @@ fun expandedText(notice: Notice, body: String): String {
 /**
  * Dit si le message tient sur la ligne que l'image dépliée laisse au texte. Le
  * motif d'un refus ou d'un blocage passe avant l'affiche ; l'heure d'arrivée
- * d'un téléchargement s'écrit à la suite du titre.
+ * d'un téléchargement ou d'un rangement s'écrit à la suite du titre.
  */
 fun fitsUnderPicture(notice: Notice, body: String): Boolean =
-    notice.kind == KIND_PROGRESS || !body.contains('\n')
+    notice.kind == KIND_PROGRESS || notice.kind == KIND_IMPORTING || !body.contains('\n')
 
 /**
  * Un pourcentage qui avance met à jour la notification affichée. Balayée, il ne

@@ -37,5 +37,8 @@ func requestPosterFromTMDB(mediaType string, tmdbID int) (mediahub.TitleFacts, e
 	if row.PosterPath != nil {
 		facts.Poster = *row.PosterPath
 	}
+	if row.BackdropPath != nil {
+		facts.Backdrop = *row.BackdropPath
+	}
 	return facts, nil
 }

@@ -18,8 +18,8 @@ func downloads(kind notify.Kind) bool {
 // followLive montre l'étape d'une demande sur la carte en direct des iPhone du
 // compte, et la lance où il n'y en a pas. À appeler avant notices.Post : il
 // retient dans n les téléphones qui viennent de l'apprendre par la carte.
-func followLive(ctx context.Context, n *notify.Notice, eta *time.Time, urgent bool, now time.Time) error {
-	state, ok := liveState(*n, eta)
+func followLive(ctx context.Context, n *notify.Notice, when outlook, urgent bool, now time.Time) error {
+	state, ok := liveState(*n, when.ready)
 	if !ok || !config.PushEnabled() {
 		return nil
 	}
@@ -31,11 +31,18 @@ func followLive(ctx context.Context, n *notify.Notice, eta *time.Time, urgent bo
 	if err != nil {
 		return err
 	}
+	if when.stage != nil {
+		end := when.stage.Unix()
+		for language, card := range cards {
+			card.StageEnd = &end
+			cards[language] = card
+		}
+	}
 	news := push.LiveNews{Thread: n.Thread, State: state, Cards: cards, Rings: rings, Urgent: urgent}
 	if n.OnCard, err = pushSender.FollowLive(ctx, n.UserID, news, now); err != nil {
 		return err
 	}
-	if n.Kind != notify.RequestProgress {
+	if !downloads(n.Kind) || n.Kind == notify.RequestStalled {
 		return nil
 	}
 	fresh, err := notices.StartCards(ctx, *n)

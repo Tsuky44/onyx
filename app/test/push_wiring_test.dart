@@ -301,7 +301,14 @@ void _iphone() {
     expect(relay, contains('attributes: { sealed: { s: '));
     expect(File('$shared/OnyxLiveActivity.swift').readAsStringSync(),
         contains('var sealed: SealedLiveCard?'));
-    for (final field in ['thread', 'title', 'poster_path', 'steps', 'code']) {
+    for (final field in [
+      'thread',
+      'title',
+      'poster_path',
+      'backdrop_path',
+      'steps',
+      'code',
+    ]) {
       expect(server, matches(RegExp('json:"$field[,"]')));
       expect(card, contains('let $field: '));
     }

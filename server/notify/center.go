@@ -58,6 +58,13 @@ func (c *Center) post(n Notice) error {
 		return err
 	}
 	now := c.Now()
+	if n.Unsaid {
+		if err := c.put(n, delivery{silent: true}, now); err != nil {
+			return err
+		}
+		c.wake(n.UserID)
+		return nil
+	}
 	wanted := settings.Receives(entry)
 	later := !entry.Urgent && c.hushed(n.UserID, settings, now)
 	if err := c.put(n, delivery{

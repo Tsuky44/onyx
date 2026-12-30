@@ -35,7 +35,7 @@ func TestSealForTheBench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	title := box.Seal(nil, nil, []byte(`{"t":"Les Marées noires","s":[["Demandée","20:41"],["Prête",""]]}`), nil)
+	title := box.Seal(nil, nil, []byte(`{"t":"Les Marées noires","s":[["Demandée","20:41"],["Prête",""]],"e":1798663200}`), nil)
 	payload := `{"v":1,"kind":"new_request","id":12,"title":"Nouvelle demande de Léa",` +
 		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg","name_server":true}`
 	sealed, err := encrypt(phone, []byte(payload))

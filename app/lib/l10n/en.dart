@@ -4310,9 +4310,12 @@ const Map<String, String> kEnglish = <String, String>{
   'Non lu': 'Unread',
   'Motif du refus': 'Reason for declining',
   'Refuser avec ce motif': 'Decline with this reason',
-  'Rangement dans la bibliothèque': 'Adding to the library',
   'Le téléchargement a échoué': 'The download failed',
   'Prêt vers': 'Ready around',
+  'Rangement': 'Adding to library',
+  'Calcul de l’heure de fin': 'Working out the end time',
+  'Bloqué pour l’instant': 'Stuck for now',
+  'Presque prêt': 'Almost ready',
   'et {0} de plus': 'and {0} more',
   'En attente de nouvelles du serveur': 'Waiting for news from the server',
   'Mot de passe enregistré. Vous êtes connecté.':

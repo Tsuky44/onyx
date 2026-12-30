@@ -56,10 +56,10 @@ struct LiveShelf {
     if self.card(id) != card { try write(JSONEncoder().encode(card), to: id + ".json") }
   }
 
-  /// `banner` : le haut de l'affiche, large. `island` : la même, cadrée pour laisser
-  /// les visages sous la caméra. `thumb` : l'affiche entière, petite.
+  /// `wide` : l'image paysage du film, ou le haut de son affiche. `thumb` :
+  /// l'affiche entière, petite.
   enum Picture: String, CaseIterable {
-    case banner, island, thumb
+    case wide, thumb
   }
 
   func picture(_ kind: Picture, _ id: String) -> Data? {
@@ -99,6 +99,7 @@ struct LiveShelf {
   private struct Title: Decodable {
     let t: String
     let s: [[String]]?
+    let e: Int?
   }
 
   /// Ouvre la carte qu'a fermée `sealTitle` (server/push/live_title.go). Nil
@@ -114,7 +115,8 @@ struct LiveShelf {
         title: title.t,
         steps: (title.s ?? []).filter { !$0.isEmpty }.map { step in
           LiveCard.Step(label: step[0], at: step.dropFirst().first { !$0.isEmpty })
-        })
+        },
+        stageEnd: title.e)
     }
     return nil
   }

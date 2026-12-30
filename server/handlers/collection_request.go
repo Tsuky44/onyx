@@ -52,7 +52,7 @@ func RequestCollectionTitles(w http.ResponseWriter, r *http.Request, ps httprout
 	}
 	result := requestListTitles(r.Context(), hub, account,
 		collectionTitles(collection, req.Scope == collectionRequestAll), true, i18n.FromWriter(w))
-	requestTrack.stir(userID)
+	stirRequests(userID)
 	writeWatchListJSON(w, http.StatusOK, result)
 }
 

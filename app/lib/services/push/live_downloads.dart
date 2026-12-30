@@ -59,12 +59,17 @@ class LiveDownloads {
   /// Ce qu'écrit la carte pour chaque étape. Le natif garde ces mots pour
   /// l'extension qui la dessine (`LiveShelf.saveWords`).
   static Map<String, String> words() => {
-        'download': tr('Téléchargement en cours'),
-        'stalled': tr('Téléchargement bloqué'),
-        'import': tr('Rangement dans la bibliothèque'),
+        'download': tr('Téléchargement'),
+        'stalled': tr('Téléchargement'),
+        'import': tr('Rangement'),
         'ready': tr('Disponible'),
-        'failed': tr('Le téléchargement a échoué'),
+        'failed': tr('Échec'),
         'arrival': tr('Prêt vers'),
+        'estimate': tr('Calcul de l’heure de fin'),
+        'blocked': tr('Bloqué pour l’instant'),
+        'almost': tr('Presque prêt'),
+        'watch': tr('Prêt à regarder'),
+        'error': tr('Le téléchargement a échoué'),
         'stale': tr('En attente de nouvelles du serveur'),
         'more': tr('et {0} de plus', ['{0}']),
       };
@@ -102,6 +107,7 @@ class LiveDownloads {
             title:
                 notice.mediaTitle.isEmpty ? notice.title : notice.mediaTitle,
             poster: notice.posterUrl,
+            backdrop: notice.backdropUrl,
             steps: [
               for (final step in notice.steps)
                 (step.label, step.at.isEmpty ? null : step.at),

@@ -41,9 +41,12 @@ enum PushPoster {
     return data
   }
 
-  /// La même affiche, deux fois moins lourde, quand elle vient de TMDB.
+  /// La même image, moins lourde, quand elle vient de TMDB.
   private static func lighter(_ url: URL) -> URL {
-    URL(string: url.absoluteString.replacingOccurrences(of: "/t/p/w500/", with: "/t/p/w342/")) ?? url
+    let address = url.absoluteString
+      .replacingOccurrences(of: "/t/p/w500/", with: "/t/p/w342/")
+      .replacingOccurrences(of: "/t/p/w780/", with: "/t/p/w300/")
+    return URL(string: address) ?? url
   }
 
   /// Une page d'erreur serait gardée un mois.

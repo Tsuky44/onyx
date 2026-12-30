@@ -16,6 +16,7 @@ final class LiveActivities {
     let thread: String
     let card: LiveCard
     let posterURL: URL?
+    let backdropURL: URL?
     let progress: Int
     let step: String
   }
@@ -44,7 +45,8 @@ final class LiveActivities {
     if let shelf = LiveShelf() {
       for (download, id) in zip(downloads, ids) {
         try? shelf.save(download.card, id: id)
-        await Self.shelvePoster(download.posterURL, id: id, on: shelf)
+        await LivePictures.fetch(
+          poster: download.posterURL, backdrop: download.backdropURL, id: id, on: shelf)
       }
     }
     let activity: Live
@@ -203,15 +205,16 @@ final class LiveActivities {
     }
   }
 
-  /// Range ce que l'extension ne peut pas aller chercher : l'affiche, et la
+  /// Range ce que l'extension ne peut pas aller chercher : les images, et la
   /// demande sous le nom de l'activité, pour un relais d'avant.
   private func dress(_ activity: Live, _ opened: SealedLiveCard.Opened) async {
     await Self.clearNotices(ids: [opened.id], account: opened.account)
     guard let shelf = LiveShelf() else { return }
     try? shelf.save(opened.card, id: opened.id)
     try? shelf.save(opened.card, id: activity.id)
-    await Self.shelvePoster(opened.posterURL, id: opened.id, on: shelf)
-    // Le même état : l'extension redessine, et trouve l'affiche.
+    await LivePictures.fetch(
+      poster: opened.posterURL, backdrop: opened.backdropURL, id: opened.id, on: shelf)
+    // Le même état : l'extension redessine, et trouve les images.
     await activity.update(activity.content)
   }
 
@@ -248,12 +251,6 @@ final class LiveActivities {
         && ids.contains(LiveShelf.id(thread: opened.notice.thread, keys: account.keys))
     }
     center.removeDeliveredNotifications(withIdentifiers: old.map(\.request.identifier))
-  }
-
-  /// Sans réseau, la carte s'affiche sans elle.
-  private static func shelvePoster(_ url: URL?, id: String, on shelf: LiveShelf) async {
-    guard let url, !shelf.hasPictures(id), let poster = await PushPoster.load(url) else { return }
-    LivePictures.shelve(poster, id: id, on: shelf)
   }
 
   private struct NoToken: Error {}

@@ -8,6 +8,7 @@
   "media_title": "media_title-value",
   "tmdb_id": 3,
   "poster_path": "poster_path-value",
+  "backdrop_path": "backdrop_path-value",
   "category": "admin",
   "thread": "thread-value",
   "route": "title",

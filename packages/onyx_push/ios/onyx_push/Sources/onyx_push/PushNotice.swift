@@ -35,6 +35,8 @@ struct PushNotice: Codable, Equatable {
   let mediaTitle: String
   let tmdbId: Int
   let posterPath: String?
+  /// L'image paysage, que la carte en direct montre en fond.
+  let backdropPath: String?
   let category: String
   /// Ce qui n'a qu'une notification : une demande garde la sienne jusqu'au bout.
   let thread: String
@@ -59,6 +61,7 @@ struct PushNotice: Codable, Equatable {
     case mediaTitle = "media_title"
     case tmdbId = "tmdb_id"
     case posterPath = "poster_path"
+    case backdropPath = "backdrop_path"
     case category = "category"
     case thread = "thread"
     case route = "route"
@@ -81,6 +84,7 @@ struct PushNotice: Codable, Equatable {
     mediaTitle = try fields.decodeIfPresent(String.self, forKey: .mediaTitle) ?? ""
     tmdbId = try fields.decode(Int.self, forKey: .tmdbId)
     posterPath = try fields.decodeIfPresent(String.self, forKey: .posterPath)
+    backdropPath = try fields.decodeIfPresent(String.self, forKey: .backdropPath)
     category = try fields.decodeIfPresent(String.self, forKey: .category) ?? ""
     thread = try fields.decodeIfPresent(String.self, forKey: .thread) ?? ""
     route = try fields.decodeIfPresent(String.self, forKey: .route) ?? ""
@@ -101,6 +105,7 @@ struct PushNotice: Codable, Equatable {
   /// L'adresse de l'affiche, comme `tmdbImageUrl` du Dart. Assez large pour la
   /// grande image de l'appui long.
   var posterURL: URL? { Self.posterURL(posterPath, width: "w500") }
+  var backdropURL: URL? { Self.posterURL(backdropPath, width: "w780") }
 
   static func posterURL(_ posterPath: String?, width: String) -> URL? {
     let path = posterPath?.trimmingCharacters(in: .whitespaces) ?? ""

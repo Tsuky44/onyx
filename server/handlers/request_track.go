@@ -22,7 +22,9 @@ import (
 // Les évènements de MediaHub disent les décisions (push_requests.go) ; ce
 // relevé dit le reste : trouvée, pourcentage, blocage, rangement. Il ne
 // regarde que les demandes dont une notification est ouverte : sans demande en
-// route, il n'appelle personne. Sa cadence est dans request_pace.go.
+// route, il n'appelle personne, sinon une fois par minute pour les
+// administrateurs qui suivent celles des autres (request_followers.go). Sa
+// cadence est dans request_pace.go.
 
 const (
 	// requestAdoptWindow : au-delà, une demande sans notification est plus
@@ -51,7 +53,7 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 	if !hub.Configured() {
 		return 0, nil
 	}
-	lots, err := hub.Requests(ctx, account, mediahub.ScopeMine)
+	lots, err := lotsToFollow(ctx, hub, account)
 	if err != nil {
 		return 0, fmt.Errorf("requests of user %d: %w", userID, err)
 	}
@@ -59,6 +61,9 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 	var onCard []string
 	for _, lot := range lots {
 		title := titleOfLot(lot)
+		if byAnother(lot, account) {
+			title.Requester = lot.Requester
+		}
 		if kind, ok := stageOf(lot); ok && downloads(kind) {
 			onCard = append(onCard, title.Thread())
 		}
@@ -67,7 +72,13 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 			return next, err
 		}
 		renewed := open && notify.Ended(last.Kind) && !overlaps(last.RequestIDs, lot.RequestIDs)
-		if (!open || renewed) && lot.InFlight() && justRequested(lot, now) {
+		if (!open || renewed) && title.Requester != "" {
+			title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath)
+			if first, adopted := adopt(userID, lot, title, now); adopted {
+				last, open, renewed, saidAt = first, true, false, now
+			}
+		}
+		if (!open || renewed) && title.Requester == "" && lot.InFlight() && justRequested(lot, now) {
 			title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath)
 			last = notify.Request(notify.RequestSent, title, notify.RequestDetail{}, nil, now)
 			last.UserID, last.RequestIDs = userID, lot.RequestIDs
@@ -77,7 +88,7 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 		if !open || renewed || notify.Ended(last.Kind) {
 			continue
 		}
-		pace, err := t.advance(ctx, hub, account, lot, last, saidAt, now)
+		pace, err := t.advance(ctx, hub, account, lot, title, last, saidAt, now)
 		if err != nil {
 			return next, err
 		}
@@ -88,7 +99,7 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 
 // advance compare le lot à sa dernière notification, écrite à saidAt, et en
 // écrit une autre quand il a avancé. Rend dans combien de temps le relire.
-func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, account mediahub.Account, lot mediahub.Lot, last notify.Notice, saidAt, now time.Time) (time.Duration, error) {
+func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, account mediahub.Account, lot mediahub.Lot, title notify.Title, last notify.Notice, saidAt, now time.Time) (time.Duration, error) {
 	kind, ok := stageOf(lot)
 	if !ok {
 		return requestTrackInterval, nil
@@ -105,17 +116,20 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 			kind = notify.RequestFound
 		}
 	}
-	if kind == last.Kind && kind != notify.RequestProgress {
+	if kind == last.Kind && !measured(kind) {
 		return pace, nil
 	}
 	detail := notify.RequestDetail{}
 	switch kind {
-	case notify.RequestProgress, notify.RequestStalled, notify.RequestFailed, notify.RequestFound:
+	case notify.RequestProgress, notify.RequestImporting, notify.RequestStalled, notify.RequestFailed, notify.RequestFound:
 		progress, err := hub.Progress(ctx, account, lot.TMDBID, lot.MediaType)
 		if err != nil && !errors.Is(err, mediahub.ErrUnsupported) {
 			return pace, fmt.Errorf("progress of %s %d: %w", lot.MediaType, lot.TMDBID, err)
 		}
-		detail = progressDetail(lot, progress, now)
+		detail = progressDetail(kind, lot, progress, now)
+		if measured(kind) && detail.ETA == nil {
+			t.foresee(account.ID, kind, title, &detail, now)
+		}
 	case notify.RequestDeclined:
 		if lot.Note != nil {
 			detail.Reason = notify.Raw(shortened(strings.TrimSpace(*lot.Note), maxPushNote))
@@ -123,15 +137,19 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	case notify.RequestWaiting, notify.RequestNotFound:
 		detail = waitingDetail(lot, now)
 	}
-	title := titleOfLot(lot)
 	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath, last.PosterPath)
+	title.BackdropPath = requestPosters.WaitBackdrop(title.MediaType, title.TMDBID, last.BackdropPath)
 	n := notify.Request(kind, title, detail, last.Steps, now)
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
-	if kind == notify.RequestProgress {
-		return pace, t.sayProgress(ctx, n, last, detail.ETA, saidAt, now)
+	when := outlook{stage: detail.StageEnd, ready: detail.ETA}
+	if measured(kind) && n.Progress != nil {
+		return pace, t.sayProgress(ctx, n, last, when, saidAt, now)
+	}
+	if kind == last.Kind {
+		return pace, nil
 	}
 	return pace, sayNext(last, n, func(n notify.Notice) error {
-		if err := followLive(ctx, &n, detail.ETA, true, now); err != nil {
+		if err := followLive(ctx, &n, when, true, now); err != nil {
 			return err
 		}
 		notices.Post(n)
@@ -139,11 +157,39 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	})
 }
 
+// measured dit si cette étape avance en pourcentage.
+func measured(kind notify.Kind) bool {
+	return kind == notify.RequestProgress || kind == notify.RequestImporting
+}
+
+func saidKey(userID int, thread string) string { return strconv.Itoa(userID) + "|" + thread }
+
+// foresee prévoit la fin de l'étape à l'allure observée depuis qu'on la suit.
+func (t *requestTracker) foresee(userID int, kind notify.Kind, title notify.Title, detail *notify.RequestDetail, now time.Time) {
+	percent := detail.Progress
+	if kind == notify.RequestImporting {
+		if detail.Import == nil {
+			return
+		}
+		percent = *detail.Import
+	}
+	said, ok := t.downloads.Get(saidKey(userID, title.Thread()))
+	if !ok || said.kind != kind || percent <= said.from || !now.After(said.since) {
+		return
+	}
+	left := scaled(now.Sub(said.since), int64(100-percent), int64(percent-said.from))
+	when := outlookIn(left, 0, now)
+	detail.StageEnd, detail.ETA = when.stage, when.ready
+}
+
 // sayProgress dit un pourcentage : un palier à tout le monde, et entre deux
 // paliers à qui sait le suivre.
-func (t *requestTracker) sayProgress(ctx context.Context, n, last notify.Notice, eta *time.Time, saidAt, now time.Time) error {
-	key := strconv.Itoa(n.UserID) + "|" + n.Thread
+func (t *requestTracker) sayProgress(ctx context.Context, n, last notify.Notice, when outlook, saidAt, now time.Time) error {
+	key := saidKey(n.UserID, n.Thread)
 	said, _ := t.downloads.Get(key)
+	if said.kind != n.Kind {
+		said.kind, said.from, said.since = n.Kind, *n.Progress, now
+	}
 	step := true
 	if last.Kind == n.Kind && last.Progress != nil {
 		gained := *n.Progress - *last.Progress
@@ -165,7 +211,7 @@ func (t *requestTracker) sayProgress(ctx context.Context, n, last notify.Notice,
 	n.Quiet = last.Kind == n.Kind || last.Kind == notify.RequestStalled
 	return sayNext(last, n, func(n notify.Notice) error {
 		if card {
-			if err := followLive(ctx, &n, eta, step, now); err != nil {
+			if err := followLive(ctx, &n, when, step, now); err != nil {
 				return err
 			}
 		}
@@ -236,31 +282,42 @@ func stageOf(lot mediahub.Lot) (notify.Kind, bool) {
 	return notify.RequestApproved, true
 }
 
-func progressDetail(lot mediahub.Lot, progress mediahub.Progress, now time.Time) notify.RequestDetail {
+func progressDetail(kind notify.Kind, lot mediahub.Lot, progress mediahub.Progress, now time.Time) notify.RequestDetail {
 	detail := notify.RequestDetail{}
 	if lot.Transfer != nil {
 		detail.Progress = int(lot.Transfer.Progress)
 	} else if lot.Progress != nil {
 		detail.Progress = int(*lot.Progress)
 	}
-	longest := 0
+	rate := importRate()
+	learnImportRate(progress.Transfers, rate)
 	for _, transfer := range progress.Transfers {
-		detail.Size += transfer.Download.Size
-		detail.SizeLeft += transfer.Download.SizeLeft
-		detail.Speed += transfer.Download.Speed
+		switch run := transfer.Import; {
+		case kind != notify.RequestImporting:
+			detail.Size += transfer.Download.Size
+			detail.SizeLeft += transfer.Download.SizeLeft
+			detail.Speed += transfer.Download.Speed
+		case run != nil:
+			detail.Size += run.Bytes
+			detail.SizeLeft += run.Bytes - run.BytesDone
+			if run.Speed != nil {
+				detail.Speed += *run.Speed
+			}
+		}
 		if detail.Release == "" {
 			detail.Release = transfer.ReleaseName
-		}
-		if transfer.Download.ETASeconds != nil {
-			longest = max(longest, *transfer.Download.ETASeconds)
 		}
 		if transfer.Message != nil && (transfer.State == "failed" || transfer.State == "stuck") {
 			detail.Reason = notify.Raw(shortened(strings.TrimSpace(*transfer.Message), maxPushNote))
 		}
 	}
-	if longest > 0 {
-		eta := now.Add(time.Duration(longest) * time.Second)
-		detail.ETA = &eta
+	if kind == notify.RequestImporting && lot.Transfer != nil && len(progress.Transfers) > 0 {
+		percent := min(max(detail.Progress, 0), 100)
+		detail.Import = &percent
+	}
+	if measured(kind) {
+		when := outlookOf(kind, progress.Transfers, rate, now)
+		detail.StageEnd, detail.ETA = when.stage, when.ready
 	}
 	return detail
 }

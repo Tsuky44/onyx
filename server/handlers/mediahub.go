@@ -104,7 +104,7 @@ func MediaHubRequest(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 		return
 	}
 	newRequestPush.nudge()
-	requestTrack.stir(userID)
+	stirRequests(userID)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(answer)

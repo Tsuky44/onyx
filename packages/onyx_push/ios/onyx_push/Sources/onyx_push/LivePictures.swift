@@ -1,30 +1,43 @@
 import UIKit
 
-/// L'affiche d'une demande, taillée pour l'activité en direct.
+/// Les images d'une demande, taillées pour l'activité en direct.
 ///
 /// iOS peut refuser d'afficher une activité dont une image dépasse la place
-/// qu'elle occupe : les deux tailles restent en dessous de l'écran le plus petit.
+/// qu'elle occupe : la plus grande tient dans les 223 points de la Dynamic
+/// Island (`LiveCardView`).
 enum LivePictures {
-  private static let wide = CGSize(width: 720, height: 312)
+  private static let wide = CGSize(width: 660, height: 372)
   private static let small = CGSize(width: 120, height: 180)
 
-  /// Range l'affiche si elle ne l'est pas déjà.
-  static func shelve(_ poster: Data, id: String, on shelf: LiveShelf) {
-    guard !shelf.hasPictures(id), let image = UIImage(data: poster) else { return }
+  /// Va chercher et range ce qui manque. Une image paysage que le réseau n'a pas
+  /// rendue se redemande la fois suivante ; un titre qui n'en a pas prend le haut
+  /// de son affiche.
+  static func fetch(poster: URL?, backdrop: URL?, id: String, on shelf: LiveShelf) async {
+    if shelf.hasPictures(id) { return }
+    async let landscape = load(backdrop)
+    let portrait = await load(poster)
+    if let portrait { shelve(portrait, as: .thumb, id: id, on: shelf) }
+    if let wide = await landscape ?? (backdrop == nil ? portrait : nil) {
+      shelve(wide, as: .wide, id: id, on: shelf)
+    }
+  }
+
+  private static func load(_ url: URL?) async -> Data? {
+    guard let url else { return nil }
+    return await PushPoster.load(url)
+  }
+
+  private static func shelve(
+    _ data: Data, as kind: LiveShelf.Picture, id: String, on shelf: LiveShelf
+  ) {
+    guard shelf.picture(kind, id) == nil, let image = UIImage(data: data) else { return }
+    let picture = cut(image, to: kind == .wide ? wide : small, skipping: 0.18)
+    guard let jpeg = picture.jpegData(compressionQuality: 0.75) else { return }
     do {
-      for kind in LiveShelf.Picture.allCases {
-        let picture =
-          switch kind {
-          case .banner: cut(image, to: wide, skipping: 0.18)
-          case .island: cut(image, to: wide, skipping: 0)
-          case .thumb: cut(image, to: small, skipping: 0.18)
-          }
-        guard let data = picture.jpegData(compressionQuality: 0.75) else { return }
-        try shelf.save(data, as: kind, id: id)
-      }
+      try shelf.save(jpeg, as: kind, id: id)
     } catch {
       // La carte s'affiche sans elle.
-      NSLog("OnyxPush: affiche non rangée")
+      NSLog("OnyxPush: image non rangée")
     }
   }
 

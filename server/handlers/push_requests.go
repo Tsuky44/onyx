@@ -106,6 +106,12 @@ func (n *newRequestWatch) check(ctx context.Context, now time.Time) {
 			delete(n.cursors, userID)
 		}
 	}
+	fresh := false
+	defer func() {
+		if fresh {
+			stirRequests()
+		}
+	}()
 	for _, admin := range admins {
 		var after *int
 		if cursor, ok := n.cursors[admin.ID]; ok {
@@ -130,6 +136,7 @@ func (n *newRequestWatch) check(ctx context.Context, now time.Time) {
 			}, entry.ID, entry.RequestIDs, entry.Pending)
 			notice.UserID = admin.ID
 			notices.Post(notice)
+			fresh = true
 		}
 	}
 }
@@ -260,7 +267,19 @@ func (u *requestUpdateWatch) flush(key string) {
 		return
 	}
 	for _, userID := range users {
-		if err := update.tell(userID, time.Now()); err != nil {
+		if err := update.tell(userID, "", time.Now()); err != nil {
+			log.Printf("push: %v", err)
+		}
+	}
+	followers, err := requestFollowers()
+	if err != nil {
+		log.Printf("push: %v", err)
+	}
+	for _, userID := range followers {
+		if slices.Contains(users, userID) {
+			continue
+		}
+		if err := update.tell(userID, update.request.Requester, time.Now()); err != nil {
 			log.Printf("push: %v", err)
 		}
 	}
@@ -272,10 +291,11 @@ var outcomeKinds = map[requestOutcome]notify.Kind{
 	outcomeAvailable: notify.RequestReady,
 }
 
-// tell écrit la suite de la notification de cette demande.
-func (u requestUpdate) tell(userID int, now time.Time) error {
+// tell écrit la suite de la notification de cette demande. requester : qui l'a
+// faite, pour un administrateur qui la suit.
+func (u requestUpdate) tell(userID int, requester string, now time.Time) error {
 	request := u.request
-	title := notify.Title{Name: request.Title, MediaType: request.MediaType, TMDBID: request.TMDBID, Seasons: u.seasons}
+	title := notify.Title{Name: request.Title, MediaType: request.MediaType, TMDBID: request.TMDBID, Seasons: u.seasons, Requester: requester}
 	last, _, _, err := notices.Last(userID, title.Thread())
 	if err != nil {
 		return err
@@ -284,6 +304,7 @@ func (u requestUpdate) tell(userID int, now time.Time) error {
 	// celle que les étapes d'avant montraient. Avant requestLines : l'affiche peut
 	// se faire attendre.
 	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, request.PosterPath, last.PosterPath)
+	title.BackdropPath = requestPosters.WaitBackdrop(title.MediaType, title.TMDBID, last.BackdropPath)
 	return u.say(userID, title, now)
 }
 
@@ -300,6 +321,10 @@ func (u requestUpdate) say(userID int, title notify.Title, now time.Time) error 
 	if same && last.Kind == kind {
 		return nil
 	}
+	if open && !same && title.Requester != "" && last.Requester == "" && !notify.Ended(last.Kind) {
+		// Il a demandé le même titre : son fil reste celui de sa demande.
+		return nil
+	}
 	var before []notify.Step
 	// Une demande close puis refaite recommence son parcours.
 	if open && (same || !notify.Ended(last.Kind)) {
@@ -313,7 +338,7 @@ func (u requestUpdate) say(userID int, title notify.Title, now time.Time) error 
 	notice.UserID, notice.RequestIDs = userID, u.ids
 	// La carte d'abord : le téléphone qui la montre n'a pas à recevoir en plus la
 	// notification. Injoignable, elle ne prive personne de l'annonce.
-	err = followLive(context.Background(), &notice, nil, true, now)
+	err = followLive(context.Background(), &notice, outlook{}, true, now)
 	notices.Post(notice)
 	return err
 }

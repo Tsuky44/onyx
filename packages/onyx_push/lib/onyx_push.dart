@@ -31,6 +31,7 @@ class LiveDownload {
     required this.thread,
     required this.title,
     required this.poster,
+    required this.backdrop,
     required this.steps,
     required this.progress,
     required this.step,
@@ -39,8 +40,9 @@ class LiveDownload {
   final String thread;
   final String title;
 
-  /// L'adresse de l'affiche.
+  /// L'adresse de l'affiche, et celle de l'image paysage.
   final String? poster;
+  final String? backdrop;
 
   /// Le nom de chaque étape, et l'heure de celles qui sont passées.
   final List<(String, String?)> steps;
@@ -226,6 +228,7 @@ class OnyxPush {
           'thread': download.thread,
           'title': download.title,
           'poster': download.poster,
+          'backdrop': download.backdrop,
           'steps': [
             for (final (label, at) in download.steps)
               {'label': label, 'at': at},

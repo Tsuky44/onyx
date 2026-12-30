@@ -84,9 +84,13 @@ type Notice struct {
 	MediaTitle string  `json:"media_title,omitempty"`
 	TMDBID     int     `json:"tmdb_id,omitempty"`
 	PosterPath *string `json:"poster_path,omitempty"`
-	Route      string  `json:"route,omitempty"`
-	Steps      []Step  `json:"steps,omitempty"`
-	Facts      []Fact  `json:"facts,omitempty"`
+	// BackdropPath est l'image paysage, le fond de la carte en direct.
+	BackdropPath *string `json:"backdrop_path,omitempty"`
+	// Requester est le compte qui a demandé, quand ce n'est pas celui qui lit.
+	Requester string `json:"requester,omitempty"`
+	Route     string `json:"route,omitempty"`
+	Steps     []Step `json:"steps,omitempty"`
+	Facts     []Fact `json:"facts,omitempty"`
 	// Progress va de 0 à 100 ; nil hors d'un téléchargement.
 	Progress *int     `json:"progress,omitempty"`
 	Actions  []Action `json:"actions,omitempty"`
@@ -98,6 +102,9 @@ type Notice struct {
 	// ShownInApp : l'app ouverte montre déjà la chose à sa façon (l'invitation
 	// à une séance) ; l'ordinateur ne la redit pas.
 	ShownInApp bool `json:"-"`
+	// Unsaid fait avancer le fil sans rien annoncer ni ouvrir de ligne : la suite s'y
+	// ajoute.
+	Unsaid bool `json:"-"`
 	// OnCard : les sessions dont l'iPhone vient de le montrer sur sa carte en
 	// direct. Une notification le redirait.
 	OnCard map[string]bool `json:"-"`
@@ -106,24 +113,25 @@ type Notice struct {
 // View est un Notice écrit dans une langue, tel que l'app le reçoit dans la
 // cloche et dans l'aperçu des réglages.
 type View struct {
-	ID         int           `json:"id"`
-	Kind       Kind          `json:"kind"`
-	Category   Category      `json:"category"`
-	Thread     string        `json:"thread"`
-	Title      string        `json:"title"`
-	Body       string        `json:"body"`
-	MediaType  string        `json:"media_type"`
-	MediaTitle string        `json:"media_title"`
-	TMDBID     int           `json:"tmdb_id"`
-	PosterPath *string       `json:"poster_path"`
-	Route      string        `json:"route"`
-	Steps      []push.Step   `json:"steps"`
-	Facts      []push.Fact   `json:"facts"`
-	Progress   *int          `json:"progress"`
-	Actions    []push.Action `json:"actions"`
-	RequestIDs []int         `json:"request_ids"`
-	At         time.Time     `json:"at"`
-	Read       bool          `json:"read"`
+	ID           int           `json:"id"`
+	Kind         Kind          `json:"kind"`
+	Category     Category      `json:"category"`
+	Thread       string        `json:"thread"`
+	Title        string        `json:"title"`
+	Body         string        `json:"body"`
+	MediaType    string        `json:"media_type"`
+	MediaTitle   string        `json:"media_title"`
+	TMDBID       int           `json:"tmdb_id"`
+	PosterPath   *string       `json:"poster_path"`
+	BackdropPath *string       `json:"backdrop_path"`
+	Route        string        `json:"route"`
+	Steps        []push.Step   `json:"steps"`
+	Facts        []push.Fact   `json:"facts"`
+	Progress     *int          `json:"progress"`
+	Actions      []push.Action `json:"actions"`
+	RequestIDs   []int         `json:"request_ids"`
+	At           time.Time     `json:"at"`
+	Read         bool          `json:"read"`
 	// Alert : à annoncer aussi sur l'ordinateur, app ouverte.
 	Alert bool `json:"alert"`
 	Quiet bool `json:"quiet"`
@@ -135,7 +143,8 @@ func (n Notice) ViewIn(lang string, zone *time.Location) View {
 	view := View{
 		Kind: n.Kind, Category: entry.Category, Thread: n.Thread,
 		Title: n.Title.In(lang, zone), Body: n.Body.In(lang, zone),
-		MediaType: n.MediaType, MediaTitle: n.MediaTitle, TMDBID: n.TMDBID, PosterPath: n.PosterPath, Route: n.Route,
+		MediaType: n.MediaType, MediaTitle: n.MediaTitle, TMDBID: n.TMDBID, PosterPath: n.PosterPath,
+		BackdropPath: n.BackdropPath, Route: n.Route,
 		Steps: []push.Step{}, Facts: []push.Fact{}, Actions: []push.Action{},
 		Progress: n.Progress, RequestIDs: n.RequestIDs, Quiet: n.Quiet,
 	}
@@ -170,7 +179,8 @@ func (n Notice) Message(lang string, zone *time.Location) push.Message {
 	message := push.Message{
 		Kind: push.Kind(n.Kind), ID: n.FeedID, Title: view.Title, Body: view.Body,
 		MediaType: n.MediaType, MediaTitle: n.MediaTitle, TMDBID: n.TMDBID, PosterPath: n.PosterPath,
-		Category: string(view.Category), Thread: n.Thread, Route: n.Route,
+		BackdropPath: n.BackdropPath,
+		Category:     string(view.Category), Thread: n.Thread, Route: n.Route,
 		Steps: view.Steps, Facts: view.Facts, Actions: view.Actions,
 		Progress: n.Progress, Quiet: n.Quiet,
 	}
@@ -194,7 +204,7 @@ func (n Notice) liveCard(lang string, zone *time.Location) push.LiveCard {
 	if title == "" {
 		title = view.Title
 	}
-	return push.LiveCard{Thread: n.Thread, Title: title, PosterPath: n.PosterPath, Steps: view.Steps}
+	return push.LiveCard{Thread: n.Thread, Title: title, PosterPath: n.PosterPath, BackdropPath: n.BackdropPath, Steps: view.Steps}
 }
 
 func shortened(text string, limit int) string {

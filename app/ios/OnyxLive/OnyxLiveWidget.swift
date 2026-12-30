@@ -19,20 +19,18 @@ struct OnyxLiveWidget: Widget {
       // Déchiffré une fois pour tout l'îlot.
       let board = LiveBoard(context)
       return DynamicIsland {
-        // Rien à côté de la caméra : l'affiche y monte, et pourrait recouvrir ce
-        // qu'on y écrirait.
+        // Rien à côté de la caméra : l'image y monte.
         DynamicIslandExpandedRegion(.bottom) {
           LiveCardView(board: board, place: .island)
         }
       } compactLeading: {
         Thumbs(rows: board.rows, height: 24)
       } compactTrailing: {
-        Percent(step: board.state.step, percent: board.state.progress)
-          .font(.subheadline.monospacedDigit())
+        Trailing(state: board.state)
       } minimal: {
         Ring(step: board.state.step, percent: board.state.progress)
       }
-      // iOS impose un fond noir : l'affiche va jusqu'aux bords pour le couvrir.
+      // L'image va jusqu'au bord, où elle se fond dans le noir qu'impose iOS.
       .contentMargins(.all, 0, for: .expanded)
       .keylineTint(LiveStyle.color(of: board.state.step))
     }
@@ -52,8 +50,8 @@ struct LiveBoard {
 
   let state: OnyxLiveActivity.ContentState
   let rows: [Row]
-  /// L'affiche en fond, taillée pour chaque endroit.
-  let banners: [LiveShelf.Picture: Data]
+  /// L'image paysage de la demande, quand il n'y en a qu'une.
+  let backdrop: Data?
   let words: LiveWords
   let isStale: Bool
 
@@ -71,10 +69,8 @@ struct LiveBoard {
           ?? shelf?.card(item.id.isEmpty ? context.activityID : item.id),
         thumb: shelf?.picture(.thumb, item.id))
     }
-    banners = [LiveShelf.Picture.banner, .island].reduce(into: [:]) { banners, kind in
-      banners[kind] =
-        context.state.shown.lazy.compactMap { shelf?.picture(kind, $0.id) }.first
-    }
+    backdrop =
+      context.state.count == 1 ? shelf?.picture(.wide, context.state.shown[0].id) : nil
   }
 
   /// Les demandes qui n'ont pas leur ligne.
@@ -83,6 +79,12 @@ struct LiveBoard {
   }
 
   func title(of row: Row) -> String { row.card?.title ?? words[row.item.step] }
+
+  /// « Rangement · 52 % » : l'icône a pris la place du pourcentage.
+  func label(of item: OnyxLiveActivity.Item) -> String {
+    let word = words[item.step]
+    return item.step == "import" && item.hasPercent ? "\(word) · \(item.progress) %" : word
+  }
 
   func isWaiting(_ item: OnyxLiveActivity.Item) -> Bool { isStale && !item.isOver }
 }
@@ -104,14 +106,17 @@ struct LiveWords {
   }
 
   private static let french = [
-    "download": "Téléchargement en cours", "stalled": "Téléchargement bloqué",
-    "import": "Rangement dans la bibliothèque", "ready": "Disponible",
-    "failed": "Le téléchargement a échoué", "arrival": "Prêt vers",
+    "download": "Téléchargement", "stalled": "Téléchargement", "import": "Rangement",
+    "ready": "Disponible", "failed": "Échec", "arrival": "Prêt vers",
+    "estimate": "Calcul de l’heure de fin", "blocked": "Bloqué pour l’instant",
+    "almost": "Presque prêt", "watch": "Prêt à regarder", "error": "Le téléchargement a échoué",
     "stale": "En attente de nouvelles du serveur", "more": "et {0} de plus",
   ]
   private static let english = [
-    "download": "Downloading", "stalled": "Download stuck", "import": "Adding to the library",
-    "ready": "Available", "failed": "The download failed", "arrival": "Ready around",
+    "download": "Download", "stalled": "Download", "import": "Adding to library",
+    "ready": "Available", "failed": "Failed", "arrival": "Ready around",
+    "estimate": "Working out the end time", "blocked": "Stuck for now",
+    "almost": "Almost ready", "watch": "Ready to watch", "error": "The download failed",
     "stale": "Waiting for news from the server", "more": "and {0} more",
   ]
 }

@@ -142,6 +142,7 @@ final class PushCoreTests: XCTestCase {
     XCTAssertEqual(card.title, "Les Marées noires")
     XCTAssertEqual(card.steps.map(\.label), ["Demandée", "Prête"])
     XCTAssertEqual(card.steps.map(\.at), ["20:41", nil])
+    XCTAssertEqual(card.stageEnd, 1_798_663_200)
     XCTAssertNil(shelf.open("AAAA"))
     try shelf.saveKeys(of: [account("home", rfcKeys, kinds: ["password_reset"])])
     XCTAssertNil(shelf.open(sealed.title))

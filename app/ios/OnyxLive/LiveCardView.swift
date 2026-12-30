@@ -1,28 +1,27 @@
 import SwiftUI
 import UIKit
 
-/// Les couleurs de la carte de l'appui long (`NoticeContent/NoticeCard.swift`) :
-/// une demande a la même allure partout.
 enum LiveStyle {
-  static let background = Color(red: 0.082, green: 0.09, blue: 0.098)
+  static let background = Color(red: 0.059, green: 0.067, blue: 0.078)
+  static let blue = Color(red: 0.302, green: 0.639, blue: 1)
 
   static func color(of step: String) -> Color {
     switch step {
     case "ready": .green
     case "failed": .red
     case "stalled": .orange
-    default: .blue
+    default: blue
     }
   }
 }
 
-/// La carte : l'affiche en bannière, puis le titre, l'avancement et le parcours.
-/// À plusieurs demandes, une ligne chacune.
+/// La carte : l'image du film fondue dans le noir, son titre, où en est la
+/// demande et quand elle sera prête, puis une barre par étape. À plusieurs
+/// demandes, une ligne chacune.
 ///
 /// iOS coupe ce qui dépasse 160 points de haut, sans prévenir, et la Dynamic
-/// Island en garde déjà une quarantaine à hauteur de la caméra : elle montre donc
-/// une ligne de moins, et les textes ne grandissent pas avec le réglage du
-/// téléphone.
+/// Island en garde déjà [camera] à hauteur de la caméra. D'où des hauteurs
+/// fixes, et des textes qui ne grandissent pas avec le réglage du téléphone.
 struct LiveCardView: View {
   enum Place {
     case lockScreen, island
@@ -30,12 +29,13 @@ struct LiveCardView: View {
     /// Une de plus déborderait.
     var lines: Int { self == .lockScreen ? 3 : 2 }
 
-    var picture: LiveShelf.Picture { self == .lockScreen ? .banner : .island }
+    /// Dans la Dynamic Island, iOS masque 13 points tout autour, coins très ronds
+    /// compris : le texte s'en écarte.
+    var margin: CGFloat { self == .lockScreen ? 18 : 26 }
   }
 
-  /// La hauteur de la caméra, au-dessus de la carte : l'affiche la dépasse, et iOS
-  /// coupe le surplus à la forme de l'îlot.
-  private static let camera: CGFloat = 44
+  /// La hauteur de la caméra, au-dessus de la carte : l'image la dépasse.
+  private static let camera: CGFloat = 36.5
 
   let board: LiveBoard
   let place: Place
@@ -49,84 +49,104 @@ struct LiveCardView: View {
       }
     }
     .foregroundStyle(.white)
-    // Une affiche claire reste claire derrière le texte de l'îlot.
-    .shadow(color: .black.opacity(place == .lockScreen ? 0 : 0.7), radius: 2)
-    // Dans la Dynamic Island, le texte s'écarte des coins, très ronds.
-    .padding(.horizontal, place == .lockScreen ? 16 : 24)
-    .padding(.bottom, place == .lockScreen ? 12 : 14)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background { banner.padding(.top, place == .lockScreen ? 0 : -Self.camera) }
+    .padding(.horizontal, place.margin)
+    .frame(maxWidth: .infinity, alignment: .topLeading)
+    .background(alignment: .topTrailing) { backdrop }
     .dynamicTypeSize(.large)
     .environment(\.colorScheme, .dark)
   }
 
   private func single(_ row: LiveBoard.Row) -> some View {
-    VStack(alignment: .leading, spacing: place == .lockScreen ? 9 : 6) {
-      switch place {
-      case .lockScreen:
-        HStack(alignment: .center, spacing: 12) {
-          VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: board.title(of: row)).font(.headline).lineLimit(1)
-            Status(board: board, row: row).font(.subheadline)
-          }
-          Spacer(minLength: 0)
-          Percent(step: row.item.step, percent: row.item.progress)
-            .font(.title2.monospacedDigit())
-        }
-        Bar(board: board, item: row.item)
-      case .island:
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-          Text(verbatim: board.title(of: row)).font(.headline).lineLimit(1)
-          Spacer(minLength: 0)
-          Status(board: board, row: row).font(.footnote).layoutPriority(1)
-        }
-        HStack(spacing: 10) {
-          Bar(board: board, item: row.item)
-          Percent(step: row.item.step, percent: row.item.progress)
-            .font(.subheadline.monospacedDigit())
-        }
-      }
-      if let steps = row.card?.steps, !steps.isEmpty { Steps(steps: steps, step: row.item.step) }
+    let large = place == .lockScreen
+    return VStack(alignment: .leading, spacing: 0) {
+      Text(verbatim: board.title(of: row))
+        .font(.system(size: large ? 17 : 15, weight: .semibold))
+        .lineLimit(2)
+        .minimumScaleFactor(0.85)
+        .frame(maxWidth: large ? 230 : 212, alignment: .leading)
+        .shadow(color: .black.opacity(0.6), radius: 3)
+      Spacer(minLength: 4)
+      Headline(board: board, row: row, size: large ? 28 : 24)
+      Segments(board: board, row: row, height: large ? 5.5 : 5, gap: 4)
+        .padding(.top, large ? 9 : 11)
     }
-    .padding(.top, place == .lockScreen ? 24 : 4)
+    .padding(.top, large ? 16 : 3.5)
+    .padding(.bottom, large ? 14.5 : 26)
+    .frame(height: large ? 136 : 160 - Self.camera)
   }
 
   private var several: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      ForEach(board.rows.prefix(place.lines)) { Line(board: board, row: $0) }
-      if board.hidden(in: place) > 0 {
-        Text(verbatim: board.words.more(board.hidden(in: place))).font(.caption2)
-          .foregroundStyle(.white.opacity(0.7))
+    let rows = Array(board.rows.prefix(place.lines))
+    let dense = rows.count > 2
+    let hidden = board.hidden(in: place)
+    return VStack(alignment: .leading, spacing: dense ? 8 : (place == .lockScreen ? 12 : 11)) {
+      ForEach(rows) { row in
+        Line(
+          board: board, row: row, height: dense ? 36 : (place == .lockScreen ? 46 : 42),
+          dense: dense,
+          more: hidden > 0 && row.id == rows.last?.id ? board.words.more(hidden) : nil)
       }
     }
-    .padding(.top, place == .lockScreen ? 12 : 4)
+    .padding(.top, place == .lockScreen ? (dense ? 14 : 16) : 4.5)
+    .padding(.bottom, place == .lockScreen ? (dense ? 14 : 16) : 22)
   }
 
-  private var banner: some View {
-    LiveStyle.background
-      .overlay(alignment: .top) {
-        if let image = board.banners[place.picture].flatMap(UIImage.init(data:)) {
-          Image(uiImage: image).resizable().scaledToFill()
+  /// L'image se fond à gauche, sous le titre, et en bas, sous la barre. Dans la
+  /// Dynamic Island elle se fond aussi avant les bords, qu'iOS arrondit.
+  @ViewBuilder private var backdrop: some View {
+    if let image = board.backdrop.flatMap(UIImage.init(data:)) {
+      let island = place == .island
+      Image(uiImage: image).resizable().scaledToFill()
+        .frame(width: island ? 223 : 235, height: island ? 125 : 132)
+        .clipped()
+        .mask {
+          fade(
+            island ? [(0, 0), (1, 0.42), (1, 0.72), (0, 0.95)] : [(0, 0), (1, 0.55), (1, 1)],
+            from: .leading, to: .trailing)
         }
-      }
-      .clipped()
-      .overlay {
-        LinearGradient(
-          stops: veil.map {
-            Gradient.Stop(color: LiveStyle.background.opacity($0.0), location: $0.1)
-          },
-          startPoint: .top, endPoint: .bottom)
-      }
-      .accessibilityHidden(true)
+        .mask {
+          fade(
+            island ? [(0, 0), (1, 0.11), (1, 0.48), (0, 0.88)] : [(1, 0), (1, 0.45), (0, 1)],
+            from: .top, to: .bottom)
+        }
+        .offset(y: island ? 17 - Self.camera : 0)
+        .accessibilityHidden(true)
+    }
   }
 
-  /// Ce qui assombrit l'affiche sous le texte : opacité, hauteur. Plus léger dans
-  /// la Dynamic Island, où elle remplace le fond noir d'iOS.
-  private var veil: [(Double, CGFloat)] {
-    if place == .island { return [(0, 0), (0.42, 0.3), (0.62, 0.6), (0.75, 1)] }
-    // Claire là où est le titre d'une seule demande, sombre sous des lignes.
-    let top = board.state.count == 1 ? 0.3 : 0.65
-    return [(top, 0), (top + 0.2, 0.35), (0.94, 0.72), (1, 1)]
+  /// [stops] : l'opacité, et où.
+  private func fade(_ stops: [(Double, CGFloat)], from start: UnitPoint, to end: UnitPoint)
+    -> LinearGradient
+  {
+    LinearGradient(
+      stops: stops.map { Gradient.Stop(color: .black.opacity($0.0), location: $0.1) },
+      startPoint: start, endPoint: end)
+  }
+}
+
+/// « 15 % », et à côté « Téléchargement » sur « Prêt vers 20:26 ».
+private struct Headline: View {
+  let board: LiveBoard
+  let row: LiveBoard.Row
+  let size: CGFloat
+
+  var body: some View {
+    HStack(spacing: 10) {
+      if OnyxLiveActivity.Item.isDownload(row.item.step) {
+        Percent(step: row.item.step, percent: row.item.progress)
+          .font(.system(size: size, weight: .bold).monospacedDigit())
+      } else {
+        StepIcon(step: row.item.step).font(.system(size: size * 0.92, weight: .semibold))
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        Text(verbatim: board.label(of: row.item)).font(.system(size: 13, weight: .semibold))
+        Status(board: board, item: row.item).font(.system(size: 12))
+      }
+      .lineLimit(1)
+      Spacer(minLength: 0)
+    }
+    .frame(height: size + 6)
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -134,140 +154,207 @@ struct LiveCardView: View {
 private struct Line: View {
   let board: LiveBoard
   let row: LiveBoard.Row
+  let height: CGFloat
+  /// À trois, l'heure passe à droite du titre.
+  let dense: Bool
+  let more: String?
 
   var body: some View {
-    HStack(spacing: 10) {
-      Poster(data: row.thumb, step: row.item.step, height: 32)
-      VStack(alignment: .leading, spacing: 5) {
+    HStack(spacing: 11) {
+      Poster(data: row.thumb, step: row.item.step, height: height)
+      VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 8) {
-          Text(verbatim: board.title(of: row)).font(.subheadline.weight(.semibold)).lineLimit(1)
+          Text(verbatim: board.title(of: row)).font(.system(size: 15, weight: .semibold))
+            .lineLimit(1)
           Spacer(minLength: 0)
-          Percent(step: row.item.step, percent: row.item.progress)
-            .font(.subheadline.monospacedDigit())
+          if dense { status }
+          trailing
         }
-        if row.item.step == "download", !board.isWaiting(row.item) {
-          Bar(board: board, item: row.item)
-        } else {
-          Status(board: board, row: row).font(.caption2)
+        if !dense {
+          HStack(spacing: 8) {
+            status
+            Spacer(minLength: 0)
+            rest
+          }
+        } else if more != nil {
+          rest
         }
+        Spacer(minLength: 3)
+        Segments(board: board, row: row, height: 4.4, gap: 3)
       }
     }
+    .frame(height: height)
     .accessibilityElement(children: .combine)
+  }
+
+  private var status: some View {
+    Status(board: board, item: row.item, short: dense).font(.system(size: 12)).lineLimit(1)
+  }
+
+  @ViewBuilder private var rest: some View {
+    if let more {
+      Text(verbatim: more).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+        .lineLimit(1)
+    }
+  }
+
+  private var trailing: some View {
+    HStack(spacing: 5) {
+      if !OnyxLiveActivity.Item.isDownload(row.item.step) {
+        StepIcon(step: row.item.step)
+      }
+      if row.item.hasPercent { Percent(step: row.item.step, percent: row.item.progress) }
+    }
+    .font(.system(size: 14, weight: .semibold).monospacedDigit())
   }
 }
 
 /// « Prêt vers 21:17 », ou ce qui se passe quand l'heure ne se devine pas.
 private struct Status: View {
   let board: LiveBoard
-  let row: LiveBoard.Row
+  let item: OnyxLiveActivity.Item
+  /// L'heure seule.
+  var short = false
 
-  var body: some View {
-    text
-      .foregroundStyle(row.item.isOver ? LiveStyle.color(of: row.item.step) : .white.opacity(0.8))
-      .lineLimit(1)
-  }
+  var body: some View { text.foregroundStyle(.white.opacity(0.72)) }
 
   private var text: Text {
-    if board.isWaiting(row.item) { return Text(verbatim: board.words["stale"]) }
-    if row.item.step == "download", let arrival = row.item.arrival {
-      return Text(verbatim: board.words["arrival"] + " ") + Text(arrival, style: .time)
+    if board.isWaiting(item) { return Text(verbatim: board.words["stale"]) }
+    if item.isMoving, let arrival = item.arrival {
+      let time = Text(arrival, style: .time)
+      return short ? time : Text(verbatim: board.words["arrival"] + " ") + time
     }
-    // Sans son titre, la demande porte déjà ce mot-là.
-    return Text(verbatim: row.card == nil ? "" : board.words[row.item.step])
+    let key =
+      switch item.step {
+      case "ready": "watch"
+      case "failed": "error"
+      case "stalled": "blocked"
+      default: item.progress < 100 ? "estimate" : "almost"
+      }
+    return Text(verbatim: board.words[key])
   }
 }
 
-/// La barre, que le téléphone fait glisser seul jusqu'à l'heure prévue : chaque
-/// nouvelle du serveur la recale. Sans heure, ou sans nouvelle depuis longtemps,
-/// elle s'arrête au dernier pourcentage connu.
-private struct Bar: View {
+/// Le parcours : demandée, acceptée, trouvée, téléchargée, prête. L'étape en
+/// cours se remplit.
+private struct Segments: View {
+  private static let count = 5
+
   let board: LiveBoard
-  let item: OnyxLiveActivity.Item
+  let row: LiveBoard.Row
+  let height: CGFloat
+  let gap: CGFloat
+
+  private var item: OnyxLiveActivity.Item { row.item }
+
+  private var current: Int {
+    switch item.step {
+    case "ready": Self.count
+    case "import": Self.count - 1
+    default: Self.count - 2
+    }
+  }
 
   var body: some View {
-    Group {
-      if !board.isStale, let journey = item.journey(from: board.state.at),
-        journey.upperBound > .now
-      {
-        ProgressView(timerInterval: journey, countsDown: false) {
-          EmptyView()
-        } currentValueLabel: {
-          // iOS y écrirait un décompte, sous la barre.
-          EmptyView()
+    HStack(spacing: gap) {
+      ForEach(0..<Self.count, id: \.self) { index in
+        if index == current {
+          Bar(board: board, row: row, height: height)
+        } else {
+          Capsule().fill(index < current ? Color.green : Color.white.opacity(0.2))
         }
-      } else {
-        ProgressView(value: Double(min(max(item.progress, 0), 100)), total: 100)
       }
     }
-    .progressViewStyle(.linear)
-    .tint(LiveStyle.color(of: item.step))
+    .frame(height: height)
     .accessibilityHidden(true)
   }
 }
 
-/// Le parcours : un point par étape, son nom, son heure.
-private struct Steps: View {
-  let steps: [LiveCard.Step]
+/// La barre de l'étape, que le téléphone fait glisser seul jusqu'à l'heure prévue :
+/// chaque nouvelle du serveur la recale. Sans heure, ou sans nouvelle depuis
+/// longtemps, elle s'arrête au dernier pourcentage connu.
+private struct Bar: View {
+  let board: LiveBoard
+  let row: LiveBoard.Row
+  let height: CGFloat
+
+  private var color: Color { LiveStyle.color(of: row.item.step) }
+
+  var body: some View {
+    Capsule().fill(.white.opacity(0.2)).overlay {
+      if row.item.step == "failed" {
+        color
+      } else {
+        // Seul le style d'iOS avance de lui-même. Son épaisseur change d'une
+        // version à l'autre : agrandi, puis coupé à la nôtre.
+        progress
+          .progressViewStyle(.linear)
+          .tint(color)
+          .scaleEffect(x: 1, y: 3)
+      }
+    }
+    .frame(height: height)
+    .clipShape(Capsule())
+  }
+
+  @ViewBuilder private var progress: some View {
+    if !board.isStale,
+      let journey = row.item.journey(from: board.state.at, to: row.card?.stageEnd),
+      journey.upperBound > .now
+    {
+      ProgressView(timerInterval: journey, countsDown: false) {
+        EmptyView()
+      } currentValueLabel: {
+        // iOS y écrirait un décompte, sous la barre.
+        EmptyView()
+      }
+    } else {
+      ProgressView(value: Double(min(max(row.item.progress, 0), 100)), total: 100)
+    }
+  }
+}
+
+/// Ce qui remplace le pourcentage du téléchargement une fois celui-ci passé.
+struct StepIcon: View {
   let step: String
 
-  /// L'étape en cours, comptée depuis la fin : « Téléchargée » puis « Prête ».
-  private var current: Int {
+  private var name: String {
     switch step {
-    case "ready": steps.count
-    case "import": steps.count - 1
-    default: steps.count - 2
+    case "ready": "checkmark.circle.fill"
+    case "failed": "exclamationmark.triangle.fill"
+    default: "folder.fill"
     }
   }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 0) {
-      ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-        VStack(spacing: 2) {
-          HStack(spacing: 3) {
-            line(visible: index > 0, reached: index <= current)
-            Circle().fill(color(index)).frame(width: 8, height: 8)
-            line(visible: index < steps.count - 1, reached: index < current)
-          }
-          Text(verbatim: step.label)
-            .font(.system(size: 10, weight: index <= current ? .semibold : .regular))
-            .foregroundStyle(.white.opacity(index <= current ? 1 : 0.5))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-          Text(verbatim: step.at ?? " ").font(.system(size: 10).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.6))
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-      }
-    }
-  }
-
-  private func line(visible: Bool, reached: Bool) -> some View {
-    Capsule()
-      .fill(reached ? Color.green : Color.white.opacity(0.25))
-      .frame(height: 2)
-      .opacity(visible ? 1 : 0)
-  }
-
-  private func color(_ index: Int) -> Color {
-    if index < current { return .green }
-    return index == current ? LiveStyle.color(of: step) : .white.opacity(0.3)
+    Image(systemName: name).foregroundStyle(LiveStyle.color(of: step))
   }
 }
 
-/// « 42 % », puis une coche verte.
+/// « 42 % », de la couleur de l'étape quand ce n'est pas le téléchargement.
 struct Percent: View {
   let step: String
   let percent: Int
 
   var body: some View {
-    switch step {
-    case "ready": Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-    case "failed": Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-    default:
-      Text(verbatim: "\(percent) %").fontWeight(.bold).foregroundStyle(.white)
-        .lineLimit(1).fixedSize()
+    Text(verbatim: "\(percent) %")
+      .foregroundStyle(step == "download" ? .white : LiveStyle.color(of: step))
+      .lineLimit(1).fixedSize()
+  }
+}
+
+/// À droite de la caméra, îlot replié.
+struct Trailing: View {
+  let state: OnyxLiveActivity.ContentState
+
+  var body: some View {
+    HStack(spacing: 3) {
+      if !OnyxLiveActivity.Item.isDownload(state.step) { StepIcon(step: state.step) }
+      if OnyxLiveActivity.Item.hasPercent(state.step, state.progress) {
+        Percent(step: state.step, percent: state.progress)
+      }
     }
+    .font(.system(size: 14, weight: .semibold).monospacedDigit())
   }
 }
 
@@ -278,8 +365,8 @@ struct Ring: View {
   let percent: Int
 
   var body: some View {
-    if step == "ready" || step == "failed" {
-      Percent(step: step, percent: percent)
+    if !OnyxLiveActivity.Item.hasPercent(step, percent) {
+      StepIcon(step: step)
     } else {
       ProgressView(value: Double(min(max(percent, 0), 100)), total: 100) {
         EmptyView()

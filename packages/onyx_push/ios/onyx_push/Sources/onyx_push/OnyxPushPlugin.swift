@@ -164,6 +164,7 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
       return LiveActivities.Download(
         thread: thread, card: LiveCard(title: title, steps: steps),
         posterURL: (fields["poster"] as? String).flatMap(URL.init(string:)),
+        backdropURL: (fields["backdrop"] as? String).flatMap(URL.init(string:)),
         progress: progress, step: step)
     }
     return try await live.start(downloads, account: account, relay: relay)

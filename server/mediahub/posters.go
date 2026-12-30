@@ -51,9 +51,11 @@ func usablePoster(raw *string) *string {
 }
 
 // TitleFacts est ce que TMDB dit d'un titre pour une liste de demandes : son
-// affiche et sa date de sortie (AAAA-MM-JJ), "" pour ce qu'il n'a pas.
+// affiche, son image paysage et sa date de sortie (AAAA-MM-JJ), "" pour ce
+// qu'il n'a pas.
 type TitleFacts struct {
 	Poster      string
+	Backdrop    string
 	ReleaseDate string
 }
 
@@ -141,22 +143,39 @@ func (p *Posters) Wait(mediaType string, tmdbID int, known ...*string) *string {
 			return poster
 		}
 	}
+	if poster := p.wait(mediaType, tmdbID).Poster; poster != "" {
+		return &poster
+	}
+	return nil
+}
+
+// WaitBackdrop rend l'image paysage du titre, que la carte de l'iPhone montre ;
+// known, celle qu'on a déjà. Aucun compagnon ne la donne.
+func (p *Posters) WaitBackdrop(mediaType string, tmdbID int, known *string) *string {
+	if known != nil {
+		return known
+	}
+	if backdrop := p.wait(mediaType, tmdbID).Backdrop; backdrop != "" {
+		return &backdrop
+	}
+	return nil
+}
+
+// wait rend ce que TMDB dit du titre, en allant le lire s'il le faut.
+func (p *Posters) wait(mediaType string, tmdbID int) TitleFacts {
 	if p == nil || tmdbID <= 0 || (mediaType != "movie" && mediaType != "tv") {
-		return nil
+		return TitleFacts{}
 	}
 	title := posterTitle{mediaType, tmdbID}
 	facts, ok := p.found.Get(title.key())
 	if !ok {
 		if _, absent := p.absent.Get(title.key()); absent {
-			return nil
+			return TitleFacts{}
 		}
 		p.fill(title)
 		facts, _ = p.found.Get(title.key())
 	}
-	if facts.Poster == "" {
-		return nil
-	}
-	return &facts.Poster
+	return facts
 }
 
 // of rend ce qu'on sait déjà du titre et, quand needed le demande, met en
@@ -235,6 +254,9 @@ func (p *Posters) fill(title posterTitle) {
 	facts := TitleFacts{ReleaseDate: strings.TrimSpace(raw.ReleaseDate)}
 	if poster := usablePoster(&raw.Poster); poster != nil {
 		facts.Poster = *poster
+	}
+	if backdrop := usablePoster(&raw.Backdrop); backdrop != nil {
+		facts.Backdrop = *backdrop
 	}
 	if facts != (TitleFacts{}) {
 		found = true

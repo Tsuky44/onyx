@@ -23,7 +23,7 @@ import (
 
 const (
 	requestTrackInterval = time.Minute
-	// requestSlowInterval : acceptée, en file, bloquée ou en rangement, la suite
+	// requestSlowInterval : acceptée, en file ou bloquée, la suite
 	// peut arriver d'une minute à l'autre mais rien ne bouge à vue d'œil.
 	requestSlowInterval = 20 * time.Second
 	// requestLiveInterval : sorraa relit un téléchargement suivi toutes les cinq
@@ -54,6 +54,11 @@ type saidDownload struct {
 	percent int
 	// cardAt est l'heure du dernier envoi à la carte de l'iPhone.
 	cardAt time.Time
+	// kind est l'étape mesurée ; from et since, où et quand on l'a trouvée. De
+	// quoi prévoir sa fin quand le compagnon n'en dit rien.
+	kind  notify.Kind
+	from  int
+	since time.Time
 }
 
 func newRequestTracker() *requestTracker {
@@ -166,6 +171,13 @@ func (t *requestTracker) followed(now time.Time) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Ceux qui suivent les demandes des autres : une nouvelle peut naître sans que
+	// rien ne les prévienne.
+	followers, err := requestFollowers()
+	if err != nil {
+		return nil, err
+	}
+	users = append(users, followers...)
 	for userID, until := range t.near {
 		if now.Before(until) {
 			users = append(users, userID)
@@ -212,9 +224,9 @@ func requestPace(kind notify.Kind) time.Duration {
 	switch kind {
 	case notify.RequestReady, notify.RequestDeclined:
 		return 0
-	case notify.RequestProgress:
+	case notify.RequestProgress, notify.RequestImporting:
 		return requestLiveInterval
-	case notify.RequestApproved, notify.RequestFound, notify.RequestStalled, notify.RequestFailed, notify.RequestImporting:
+	case notify.RequestApproved, notify.RequestFound, notify.RequestStalled, notify.RequestFailed:
 		return requestSlowInterval
 	}
 	return requestTrackInterval

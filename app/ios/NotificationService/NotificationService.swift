@@ -43,10 +43,11 @@ final class NotificationService: UNNotificationServiceExtension {
     download = Task { @MainActor in
       if let url = announcement.posterURL, let poster = await PushPoster.load(url) {
         content.attachments = Self.attachments(poster, from: url, steps: opened.notice.steps)
-        // L'activité en direct n'a pas le réseau : son affiche l'attend.
-        if let id = announcement.liveID, let shelf = LiveShelf() {
-          LivePictures.shelve(poster, id: id, on: shelf)
-        }
+      }
+      // L'activité en direct n'a pas le réseau : ses images l'attendent.
+      if let id = announcement.liveID, let shelf = LiveShelf() {
+        await LivePictures.fetch(
+          poster: announcement.posterURL, backdrop: opened.notice.backdropURL, id: id, on: shelf)
       }
       await PushCategory.register()
       await Self.retire(replacedBy: opened, keeping: request.identifier)

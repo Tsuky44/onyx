@@ -16,6 +16,7 @@ class ServerNotice {
     this.mediaTitle = '',
     this.tmdbId = 0,
     this.posterPath,
+    this.backdropPath,
     this.route = '',
     this.steps = const [],
     this.facts = const [],
@@ -46,6 +47,9 @@ class ServerNotice {
   final int tmdbId;
   final String? posterPath;
 
+  /// L'image paysage, le fond de la carte en direct de l'iPhone.
+  final String? backdropPath;
+
   /// L'écran à ouvrir (voir `NoticeOpener`).
   final String route;
   final List<NoticeStep> steps;
@@ -66,6 +70,8 @@ class ServerNotice {
 
   String? get posterUrl => tmdbImageUrl(posterPath, 'w342');
 
+  String? get backdropUrl => tmdbImageUrl(backdropPath, 'w780');
+
   ServerNotice copyWith({bool? read}) => ServerNotice(
         id: id,
         kind: kind,
@@ -77,6 +83,7 @@ class ServerNotice {
         mediaTitle: mediaTitle,
         tmdbId: tmdbId,
         posterPath: posterPath,
+        backdropPath: backdropPath,
         route: route,
         steps: steps,
         facts: facts,
@@ -100,6 +107,7 @@ class ServerNotice {
         mediaTitle: json['media_title'] as String? ?? '',
         tmdbId: json['tmdb_id'] as int? ?? 0,
         posterPath: json['poster_path'] as String?,
+        backdropPath: json['backdrop_path'] as String?,
         route: json['route'] as String? ?? '',
         steps: _list(json['steps'], NoticeStep.fromJson),
         facts: _list(json['facts'], NoticeFact.fromJson),

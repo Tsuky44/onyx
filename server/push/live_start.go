@@ -29,11 +29,15 @@ import (
 // LiveCard est ce que l'iPhone dessine. Ni le relais ni Apple ne la lisent.
 // Voir PushLiveStart.swift.
 type LiveCard struct {
-	Version    int     `json:"v"`
-	Thread     string  `json:"thread"`
-	Title      string  `json:"title"`
-	PosterPath *string `json:"poster_path"`
-	Steps      []Step  `json:"steps,omitempty"`
+	Version      int     `json:"v"`
+	Thread       string  `json:"thread"`
+	Title        string  `json:"title"`
+	PosterPath   *string `json:"poster_path"`
+	BackdropPath *string `json:"backdrop_path,omitempty"`
+	Steps        []Step  `json:"steps,omitempty"`
+	// StageEnd est la fin de l'étape en cours, en secondes Unix : la barre s'y
+	// remplit, là où « Prêt vers » compte aussi la suite.
+	StageEnd *int64 `json:"-"`
 	// Code prouve au serveur que l'adresse qu'on lui donne est celle de cette
 	// carte : l'app réveillée n'a que lui, pas la session.
 	Code string `json:"code"`

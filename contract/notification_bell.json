@@ -12,6 +12,7 @@
       "media_title": "media_title-value",
       "tmdb_id": 2,
       "poster_path": "poster_path-value",
+      "backdrop_path": "backdrop_path-value",
       "route": "title",
       "steps": [
         {

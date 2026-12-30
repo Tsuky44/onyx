@@ -111,15 +111,14 @@ func applyMediaHubEvent(event mediahub.Event) error {
 	return nil
 }
 
-// stirRequester relève sans attendre les demandes de ce compte.
+// stirRequester relève sans attendre les demandes de ce compte, et ceux qui les
+// suivent.
 func stirRequester(username string) {
 	users, err := accountsNamed(username)
 	if err != nil {
 		log.Printf("MediaHubEvents: %v", err)
 	}
-	for _, userID := range users {
-		requestTrack.stir(userID)
-	}
+	stirRequests(users...)
 }
 
 // applyAnnouncedEpisodeOrder retient l'ordre d'épisodes que le gestionnaire

@@ -38,6 +38,7 @@ NoticeKindLook noticeKindLook(String kind) => switch (kind) {
       'child_time_up' => (icon: AppIcons.child, tone: NoticeTone.warning),
       'child_week' => (icon: AppIcons.child, tone: NoticeTone.info),
       'new_request' => (icon: AppIcons.send, tone: NoticeTone.info),
+      'requests_followed' => (icon: AppIcons.download, tone: NoticeTone.info),
       'requests_waiting' => (icon: AppIcons.send, tone: NoticeTone.warning),
       'access_request' => (icon: AppIcons.person, tone: NoticeTone.info),
       'disk_low' => (icon: AppIcons.server, tone: NoticeTone.warning),

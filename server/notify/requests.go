@@ -13,10 +13,13 @@ import (
 type Title struct {
 	Name string
 	// MediaType : "movie" ou "tv", comme les demandes.
-	MediaType  string
-	TMDBID     int
-	PosterPath *string
-	Seasons    []int
+	MediaType    string
+	TMDBID       int
+	PosterPath   *string
+	BackdropPath *string
+	Seasons      []int
+	// Requester : le compte qui a demandé, quand un autre suit sa demande.
+	Requester string
 }
 
 // Thread est le fil d'une demande de ce titre.
@@ -43,7 +46,7 @@ func (t Title) what() Text {
 func (t Title) Named() Text { return Join(" · ", Raw(t.Name), t.what()) }
 
 func (t Title) notice(kind Kind, thread, route string) Notice {
-	return Notice{Kind: kind, Thread: thread, Route: route, MediaType: t.MediaType, MediaTitle: t.Name, TMDBID: t.TMDBID, PosterPath: t.PosterPath}
+	return Notice{Kind: kind, Thread: thread, Route: route, MediaType: t.MediaType, MediaTitle: t.Name, TMDBID: t.TMDBID, PosterPath: t.PosterPath, BackdropPath: t.BackdropPath}
 }
 
 // RequestDetail est ce que le compagnon dit d'une demande. Tout est facultatif :
@@ -52,12 +55,15 @@ type RequestDetail struct {
 	// Reason : le motif d'un refus, d'une attente ou d'un échec.
 	Reason   Text
 	Progress int
+	// Import est l'avancement du rangement, de 0 à 100 ; nil quand rien ne le dit.
+	Import   *int
 	Size     int64
 	SizeLeft int64
 	// Speed, en octets par seconde.
-	Speed   int64
-	ETA     *time.Time
-	Release string
+	Speed int64
+	// ETA : quand tout sera là. StageEnd : la fin de l'étape en cours.
+	ETA, StageEnd *time.Time
+	Release       string
 	// NextTry est l'heure de la prochaine recherche.
 	NextTry *time.Time
 }
@@ -127,7 +133,12 @@ func journey(kind Kind, before []Step, now time.Time) []Step {
 func Request(kind Kind, title Title, detail RequestDetail, before []Step, now time.Time) Notice {
 	n := title.notice(kind, title.Thread(), RouteTitle)
 	n.Body = title.Named()
-	n.Steps = journey(kind, before, now)
+	n.Steps, n.Requester = journey(kind, before, now), title.Requester
+	if title.Requester != "" {
+		n.Facts = append(n.Facts, Fact{Say("Demandée par"), Raw(title.Requester)})
+		// « Nouvelle demande » vient de sonner, et c'est un administrateur qui accepte.
+		n.Unsaid = kind == RequestApproved
+	}
 	if quality := qualityOf(detail.Release); quality != "" {
 		n.Facts = append(n.Facts, Fact{Say("Qualité"), Raw(quality)})
 	}
@@ -177,6 +188,16 @@ func Request(kind Kind, title Title, detail RequestDetail, before []Step, now ti
 		n.Actions = []Action{open}
 	case RequestImporting:
 		n.Title = Say("Dernière étape : rangement dans la bibliothèque")
+		n.Progress = detail.Import
+		if detail.ETA != nil {
+			n.Body = Join("\n", title.Named(), Say("Prêt vers {0}", Clock(*detail.ETA)))
+		}
+		if detail.Size > 0 {
+			n.Facts = append(n.Facts, Fact{Say("Rangé"), Say("{0} sur {1}", Size(max(0, detail.Size-detail.SizeLeft)), Size(detail.Size))})
+		}
+		if detail.Speed > 0 {
+			n.Facts = append(n.Facts, Fact{Say("Vitesse"), Say("{0}/s", Size(detail.Speed))})
+		}
 	case RequestPartial:
 		n.Title = Say("Une partie est déjà disponible")
 		n.Actions = []Action{{ActionWatch, Say("Regarder")}, open}
@@ -187,7 +208,20 @@ func Request(kind Kind, title Title, detail RequestDetail, before []Step, now ti
 		}
 		n.Actions = []Action{{ActionWatch, Say("Regarder")}, open}
 	}
+	if theirs, ok := othersTitles[kind]; ok && title.Requester != "" {
+		n.Title = theirs
+	}
 	return n
+}
+
+// othersTitles : ce qui se dirait « votre demande », pour qui suit celle d'un
+// autre.
+var othersTitles = map[Kind]Text{
+	RequestSent:     Say("Demande envoyée"),
+	RequestApproved: Say("Demande acceptée"),
+	RequestDeclined: Say("Demande refusée"),
+	RequestFailed:   Say("Une demande a échoué"),
+	RequestReady:    Say("Demande disponible"),
 }
 
 // duration écrit une durée : « 2 h 05 », « 12 min », « 3 jours ».

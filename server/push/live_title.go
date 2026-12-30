@@ -28,6 +28,9 @@ type liveTitle struct {
 	Title string `json:"t"`
 	// Steps : le nom de chaque étape, et son heure quand elle est passée.
 	Steps [][2]string `json:"s,omitempty"`
+	// End : voir LiveCard.StageEnd. Ici et non à côté de l'heure d'arrivée : le
+	// relais ne laisse passer que les champs qu'il connaît.
+	End *int64 `json:"e,omitempty"`
 }
 
 func shortTitle(title string) string {
@@ -40,7 +43,7 @@ func shortTitle(title string) string {
 // sealTitle écrit la carte d'une demande pour ce téléphone. alone : elle est
 // seule, il y a la place de son parcours.
 func sealTitle(auth string, card LiveCard, alone bool) (string, error) {
-	title := liveTitle{Title: shortTitle(card.Title)}
+	title := liveTitle{Title: shortTitle(card.Title), End: card.StageEnd}
 	if alone {
 		for _, step := range card.Steps {
 			title.Steps = append(title.Steps, [2]string{step.Label, step.At})

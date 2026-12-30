@@ -51,15 +51,18 @@ const (
 	ChildTimeUp Kind = "child_time_up"
 	ChildWeek   Kind = "child_week"
 
-	NewRequest      Kind = "new_request"
-	RequestsWaiting Kind = "requests_waiting"
-	AccessRequest   Kind = "access_request"
-	DiskLow         Kind = "disk_low"
-	ServiceDown     Kind = "service_down"
-	ServiceUp       Kind = "service_up"
-	LoginAttempts   Kind = "login_attempts"
-	FilesToCheck    Kind = "files_to_check"
-	DaySummary      Kind = "day_summary"
+	NewRequest Kind = "new_request"
+	// RequestsFollowed ne s'annonce pas : elle fait suivre les demandes des autres
+	// étape par étape, comme les siennes.
+	RequestsFollowed Kind = "requests_followed"
+	RequestsWaiting  Kind = "requests_waiting"
+	AccessRequest    Kind = "access_request"
+	DiskLow          Kind = "disk_low"
+	ServiceDown      Kind = "service_down"
+	ServiceUp        Kind = "service_up"
+	LoginAttempts    Kind = "login_attempts"
+	FilesToCheck     Kind = "files_to_check"
+	DaySummary       Kind = "day_summary"
 )
 
 // Category range les sortes dans les réglages, et choisit le canal Android.
@@ -146,6 +149,7 @@ var catalog = []Entry{
 	{Kind: ChildWeek, Category: CategoryFamily, Label: i18n.Key("Bilan de la semaine"), audience: guardians},
 
 	{Kind: NewRequest, Category: CategoryAdmin, Label: i18n.Key("Nouvelle demande"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
+	{Kind: RequestsFollowed, Category: CategoryAdmin, Label: i18n.Key("Suivi des demandes des autres"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
 	{Kind: RequestsWaiting, Category: CategoryAdmin, Label: i18n.Key("Demandes oubliées"), Default: true, NeedsCompanion: true, audience: holding(models.PermManageSettings)},
 	{Kind: AccessRequest, Category: CategoryAdmin, Label: i18n.Key("Demande d’accès"), Default: true, audience: holding(models.PermManageUsers)},
 	{Kind: DiskLow, Category: CategoryAdmin, Label: i18n.Key("Disque presque plein"), Default: true, audience: holding(models.PermManageSettings)},

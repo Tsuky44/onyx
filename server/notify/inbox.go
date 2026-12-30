@@ -75,6 +75,24 @@ func (s Store) put(n Notice, d delivery, now time.Time) error {
 	return nil
 }
 
+// DropFollowed oublie les demandes des autres que ce compte ne suit plus : rien
+// ne les ferait plus avancer.
+func (s Store) DropFollowed(userID int) error {
+	const followed = `FROM notification_inbox WHERE user_id = ?1 AND thread LIKE 'request:%'
+		AND kind NOT IN (?2, ?3) AND COALESCE(json_extract(notice, '$.requester'), '') <> ''`
+	// Lu d'abord : un relevé passe toutes les quatre secondes, et une écriture à
+	// vide ferait attendre les autres.
+	var some bool
+	err := s.DB().QueryRow(`SELECT EXISTS (SELECT 1 `+followed+`)`, userID, RequestReady, RequestDeclined).Scan(&some)
+	if err == nil && some {
+		_, err = s.DB().Exec(`DELETE `+followed, userID, RequestReady, RequestDeclined)
+	}
+	if err != nil {
+		return fmt.Errorf("notify: drop followed requests: %w", err)
+	}
+	return nil
+}
+
 // noteTold retient que le téléphone du compte vient de sonner.
 func (s Store) noteTold(userID int, now time.Time) error {
 	if _, err := s.DB().Exec(`INSERT INTO notification_state (key, value) VALUES (?1, ?2)

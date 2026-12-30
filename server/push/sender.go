@@ -37,6 +37,8 @@ type Message struct {
 	MediaTitle string  `json:"media_title,omitempty"`
 	TMDBID     int     `json:"tmdb_id"`
 	PosterPath *string `json:"poster_path"`
+	// BackdropPath : l'image paysage, que l'iPhone range pour sa carte en direct.
+	BackdropPath *string `json:"backdrop_path,omitempty"`
 
 	// La suite ne sert qu'aux apps qui la lisent ; une app d'avant l'ignore.
 

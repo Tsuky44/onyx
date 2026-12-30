@@ -11,6 +11,9 @@ struct LiveCard: Codable, Hashable {
 
   let title: String
   let steps: [Step]
+  /// La fin de l'étape en cours, en secondes Unix : sa barre s'y remplit, quand
+  /// « Prêt vers » compte aussi le rangement.
+  var stageEnd: Int?
 }
 
 /// La demande qui a fait naître une activité lancée par le serveur, telle
@@ -28,6 +31,7 @@ struct SealedLiveCard: Codable, Hashable {
     let id: String
     let card: LiveCard
     let posterURL: URL?
+    let backdropURL: URL?
     /// Ce qui prouve au serveur que l'adresse qu'on lui donne est celle de cette
     /// activité.
     let code: String
@@ -42,6 +46,7 @@ struct SealedLiveCard: Codable, Hashable {
     let thread: String
     let title: String
     let poster_path: String?
+    let backdrop_path: String?
     let steps: [Step]?
     let code: String
   }
@@ -61,6 +66,7 @@ struct SealedLiveCard: Codable, Hashable {
           LiveCard.Step(label: step.label, at: step.at.flatMap { $0.isEmpty ? nil : $0 })
         }),
       posterURL: PushNotice.posterURL(opened.poster_path, width: "w500"),
+      backdropURL: PushNotice.posterURL(opened.backdrop_path, width: "w780"),
       code: opened.code)
   }
 }

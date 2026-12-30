@@ -197,7 +197,10 @@ func liveState(n notify.Notice, eta *time.Time) (push.LiveState, bool) {
 	case notify.RequestStalled:
 		state.Step = "stalled"
 	case notify.RequestImporting:
-		state.Step, state.Progress = "import", 100
+		state.Step = "import"
+		if n.Progress == nil {
+			state.Progress = 100
+		}
 	case notify.RequestReady:
 		state.Event, state.Step, state.Progress = "end", "ready", 100
 	case notify.RequestFailed:

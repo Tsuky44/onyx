@@ -45,9 +45,21 @@ struct OnyxLiveActivity: ActivityAttributes {
     var arrival: Date? { eta.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
     var isOver: Bool { step == "ready" || step == "failed" }
 
-    /// Ce que la barre parcourt seule. Nil quand elle n'avance pas.
-    func journey(from at: Int?) -> ClosedRange<Date>? {
-      step == "download" ? LivePace.journey(progress: progress, at: at, eta: eta) : nil
+    var isMoving: Bool { step == "download" || step == "import" }
+    var hasPercent: Bool { Self.hasPercent(step, progress) }
+
+    static func isDownload(_ step: String) -> Bool { step == "download" || step == "stalled" }
+
+    /// Un rangement à « 100 % » est celui d'un compagnon qui n'en dit pas
+    /// l'avancement, ou qui a tout copié : le nombre n'apprend rien.
+    static func hasPercent(_ step: String, _ progress: Int) -> Bool {
+      isDownload(step) || (step == "import" && progress < 100)
+    }
+
+    /// Ce que la barre de l'étape parcourt seule, jusqu'à [end] ou à défaut
+    /// jusqu'à l'arrivée. Nil quand elle n'avance pas.
+    func journey(from at: Int?, to end: Int?) -> ClosedRange<Date>? {
+      isMoving ? LivePace.journey(progress: progress, at: at, eta: end ?? eta) : nil
     }
   }
 
