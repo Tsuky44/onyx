@@ -60,7 +60,7 @@ Un handler reste **mince**. Dès que la logique dépasse « lire la requête →
 ## Tests
 
 - Le test vit à côté du code, dans le même package (`xxx_test.go`).
-- Les tests qui touchent la base créent une vraie base avec `database.InitDB(filepath.Join(t.TempDir(), "test.db"))` pour exercer les migrations, puis referment avec `t.Cleanup`. Pas de `t.Parallel()` là-dessus, car `database.DB` est global.
+- Les tests des handlers ouvrent une vraie base avec `dbtest.Open(t)` : une copie de celle que les migrations ont faite, refermée seule (`codeguard` le vérifie, car rejouer les migrations dans chaque test menait le paquet à la limite de dix minutes). Ailleurs, `database.InitDB(filepath.Join(t.TempDir(), "test.db"))` puis `t.Cleanup` convient encore. Pas de `t.Parallel()` là-dessus, car `database.DB` est global.
 - Les helpers de semis prennent `t.Helper()` et échouent avec `t.Fatalf("insert …: %v", err)`.
 - Pour tester un handler, appelle-le directement avec `httptest.NewRecorder()`, `httptest.NewRequest(…)`, `nil` et le `userID`, puis décode la réponse.
 - Les parseurs et règles pures (titres, SxxExx, qualité, plan) se testent en tables : une ligne par cas réel rencontré, et chaque bug corrigé ajoute sa ligne.

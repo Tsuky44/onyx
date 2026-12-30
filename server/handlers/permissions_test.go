@@ -4,25 +4,22 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/models"
 
 	"github.com/julienschmidt/httprouter"
 )
 
-// setupAuthDB gives the test a fresh SQLite file with the real schema, so the
-// migrations themselves are exercised rather than a hand-written table.
+// setupAuthDB gives the test a fresh SQLite file with the real schema: a copy
+// of one the migrations themselves built, rather than a hand-written table.
 func setupAuthDB(t *testing.T) {
 	t.Helper()
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
-	t.Cleanup(func() { database.DB.Close() })
+	dbtest.Open(t)
 	recordLibraryJobs(t)
 }
 

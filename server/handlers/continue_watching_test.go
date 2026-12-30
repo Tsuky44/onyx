@@ -1,23 +1,18 @@
 package handlers
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/models"
 	"project-player/server/parental"
 )
 
 func setupContinueWatchingTestDB(t *testing.T) (cleanup func()) {
 	t.Helper()
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-	if _, err := database.InitDB(dbPath); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 
 	_, err := database.DB.Exec(
 		"INSERT INTO users (id, username, password_hash) VALUES (1, 'test', 'hash')",
@@ -63,10 +58,7 @@ func setupContinueWatchingTestDB(t *testing.T) (cleanup func()) {
 		t.Fatalf("insert progression: %v", err)
 	}
 
-	return func() {
-		database.DB.Close()
-		_ = os.RemoveAll(dir)
-	}
+	return func() { database.DB.Close() }
 }
 
 func TestBuildShowContinueWatching_InProgressEpisode(t *testing.T) {

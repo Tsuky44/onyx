@@ -4,18 +4,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/models"
 )
 
 func TestLibraryTMDBIndexNamesTheOldestCopyOfEachTitle(t *testing.T) {
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "tmdb_index.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
-	t.Cleanup(func() { database.DB.Close() })
+	dbtest.Open(t)
 	createTestUser(t, "lea", false, models.DefaultPermissions())
 	insert := func(mediaType string, tmdbID int) int {
 		t.Helper()

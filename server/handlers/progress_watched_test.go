@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/models"
 )
 
@@ -17,11 +17,7 @@ import (
 // 1000 seconds each, and returns the season row id plus the episode ids.
 func setupWatchedBatchTestDB(t *testing.T, count int) (seasonID int, episodeIDs []int) {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "test.db")
-	if _, err := database.InitDB(dbPath); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
-	t.Cleanup(func() { database.DB.Close() })
+	dbtest.Open(t)
 
 	if _, err := database.DB.Exec(
 		"INSERT INTO users (id, username, password_hash) VALUES (1, 'test', 'hash')",

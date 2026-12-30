@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/httpx"
 	"project-player/server/i18n"
 	"project-player/server/mediahub"
@@ -121,9 +122,7 @@ func TestOnyxHubContractLibraryShowEpisodes(t *testing.T) {
 }
 
 func TestOnyxHubContractRequestIsRelayedAsSentWithTheAccount(t *testing.T) {
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "contract.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 	if _, err := database.DB.Exec(`INSERT INTO users (id, username, password_hash) VALUES (3, 'lea', 'x')`); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}
@@ -144,9 +143,7 @@ func TestOnyxHubContractRequestIsRelayedAsSentWithTheAccount(t *testing.T) {
 }
 
 func TestOnyxHubContractRequestFeedPassesTheCursorAndTheAnswerThrough(t *testing.T) {
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "contract.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 	if _, err := database.DB.Exec(`INSERT INTO users (id, username, password_hash) VALUES (1, 'admin', 'x')`); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}

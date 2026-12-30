@@ -17,6 +17,7 @@ import (
 	"github.com/julienschmidt/httprouter"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/episodeorder"
 	"project-player/server/httpx"
 	"project-player/server/mediahub"
@@ -64,9 +65,7 @@ func v1Stub(t *testing.T, routes map[string]http.HandlerFunc) {
 
 func seedRequestUser(t *testing.T, id int, name string) {
 	t.Helper()
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "mediahub.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 	if _, err := database.DB.Exec(`INSERT INTO users (id, username, password_hash) VALUES (?, ?, 'x')`, id, name); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}

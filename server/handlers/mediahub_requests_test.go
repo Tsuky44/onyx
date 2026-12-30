@@ -3,17 +3,15 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 )
 
 func TestMyRequestsAreReadAtOnyxHubInTheNameOfTheAccount(t *testing.T) {
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "my_requests.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 	if _, err := database.DB.Exec(`INSERT INTO users (id, username, password_hash) VALUES (3, 'lea', 'x')`); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}

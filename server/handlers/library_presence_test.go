@@ -1,19 +1,17 @@
 package handlers
 
 import (
-	"path/filepath"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/mediahub"
 	"project-player/server/models"
 )
 
 func seedLibraryPresence(t *testing.T) {
 	t.Helper()
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "presence.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 	exec := func(query string, args ...any) int {
 		t.Helper()
 		res, err := database.DB.Exec(query, args...)

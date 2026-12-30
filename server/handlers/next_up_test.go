@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"path/filepath"
 	"strconv"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/models"
 )
 
@@ -13,10 +13,7 @@ import (
 // show id plus the season row ids, keyed by season number.
 func setupSeasonsTestDB(t *testing.T, seasonNumbers ...int) (showID int, seasonIDs map[int]int) {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "test.db")
-	if _, err := database.InitDB(dbPath); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 
 	res, err := database.DB.Exec(
 		"INSERT INTO medias (type, title) VALUES (?, ?)", models.TypeShow, "Lioness",

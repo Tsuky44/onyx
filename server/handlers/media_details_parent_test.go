@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strconv"
 	"testing"
 
 	"project-player/server/database"
+	"project-player/server/database/dbtest"
 	"project-player/server/models"
 
 	"github.com/julienschmidt/httprouter"
@@ -18,9 +18,7 @@ import (
 // l'épisode, la saison. Sa fiche doit être celle de la série : sinon pas de
 // logo, et le titre de l'épisode s'affichait à la place du nom de la série.
 func TestDetailsOfASeasonOrEpisodeAreThoseOfItsShow(t *testing.T) {
-	if _, err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
-		t.Fatalf("InitDB: %v", err)
-	}
+	dbtest.Open(t)
 	createTestUser(t, "lea", false, models.DefaultPermissions())
 	t.Setenv("TMDB_API_KEY", "")
 	insert := func(q string, args ...interface{}) int {
