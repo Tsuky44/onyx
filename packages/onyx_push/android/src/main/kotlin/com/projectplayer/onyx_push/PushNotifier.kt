@@ -111,13 +111,15 @@ class PushNotifier(private val context: Context) {
             // Le même identifiant revient avec l'affiche, ou quand l'app relève la
             // même demande : une seule sonnerie.
             .setOnlyAlertOnce(notice.kind == KIND_NEW_REQUEST || notice.quiet || again)
-        if (poster != null) builder.setLargeIcon(poster)
+        val card = NoticeCard(context)
+        if (poster != null) builder.setLargeIcon(card.icon(poster))
+        // La seule barre : la carte dépliée n'en dessine pas une seconde.
         notice.progress?.let { builder.setProgress(100, it, false) }
         val expanded = expandedText(notice, body)
         if (poster == null || !fitsUnderPicture(notice, body)) {
             builder.setStyle(Notification.BigTextStyle().bigText(expanded))
         } else {
-            val style = Notification.BigPictureStyle().bigPicture(NoticeCard(context).draw(notice, poster))
+            val style = Notification.BigPictureStyle().bigPicture(card.draw(poster, notice))
                 .bigLargeIcon(null as Bitmap?).setBigContentTitle(notice.title).setSummaryText(body.replace("\n", " · "))
             // Ce que l'image écrit, un lecteur d'écran doit pouvoir le dire.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) style.setContentDescription(expanded)

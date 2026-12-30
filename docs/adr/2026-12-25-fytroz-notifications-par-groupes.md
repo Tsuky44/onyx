@@ -80,5 +80,8 @@ régler pour eux.
   l'ancienne notification comme elle le faisait.
 - L'essai d'une notification parle du dernier film ou de la dernière série du serveur, avec sa vraie
   affiche. Les titres inventés ne restent que pour une bibliothèque vide.
+- Sur Android, l'affiche se montre entière (2026-12-29) : dans un carré transparent repliée, à gauche du
+  parcours dépliée. En pleine largeur, il n'en restait qu'une bande, qu'Android rognait encore. La seule
+  barre d'avancement est celle du système, visible aussi repliée ; l'étape en cours porte le pourcentage.
 - Sans source pour les dire, trois idées des maquettes ne sont pas là : version française arrivée,
   meilleure qualité disponible, copie hors ligne terminée.

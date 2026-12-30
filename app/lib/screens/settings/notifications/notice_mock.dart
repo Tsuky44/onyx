@@ -9,6 +9,7 @@ import '../../../theme/app_type.dart';
 import '../../../widgets/global/app_network_image.dart';
 import '../../../widgets/global/notices/notice_details.dart';
 import '../../../widgets/global/notices/notice_style.dart';
+import 'notice_android_card.dart';
 import 'sample_poster.dart';
 
 /// Où l'on regarde l'exemple.
@@ -35,9 +36,8 @@ class NoticeMock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mock = switch (screen) {
-      NoticeScreen.iphone ||
-      NoticeScreen.android when expanded =>
-        _OpenCard(notice, android: screen == NoticeScreen.android),
+      NoticeScreen.iphone when expanded => _OpenCard(notice),
+      NoticeScreen.android when expanded => _AndroidOpen(notice),
       NoticeScreen.iphone => _IphoneBanner(notice),
       NoticeScreen.android => _AndroidRow(notice),
       NoticeScreen.desktop => _DesktopFlight(notice),
@@ -226,13 +226,70 @@ class _AndroidRow extends StatelessWidget {
   }
 }
 
-/// La notification ouverte : l'affiche en grand, le parcours et ses heures,
-/// les informations, les boutons.
-class _OpenCard extends StatelessWidget {
-  const _OpenCard(this.notice, {required this.android});
+/// La notification dépliée d'Android : son texte et sa barre à lui, puis notre
+/// image.
+class _AndroidOpen extends StatelessWidget {
+  const _AndroidOpen(this.notice);
 
   final ServerNotice notice;
-  final bool android;
+
+  @override
+  Widget build(BuildContext context) {
+    final poster = _posterOf(notice, width: 330);
+    final progress = notice.progress;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F2427),
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const _AppMark(size: 22),
+              const SizedBox(width: 8),
+              Text(tr('Onyx, maintenant'), style: _when),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(notice.title, style: _title),
+          if (progress != null) ...[
+            const SizedBox(height: 8),
+            NoticeProgressBar(percent: progress),
+            const SizedBox(height: 6),
+          ],
+          Text(notice.body, style: _body),
+          if (poster != null) ...[
+            const SizedBox(height: 10),
+            NoticeAndroidCard(notice: notice, poster: poster),
+          ] else ...[
+            if (notice.steps.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              NoticeTimeline(steps: notice.steps),
+            ],
+            if (notice.facts.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              NoticeFactRows(facts: notice.facts),
+            ],
+          ],
+          if (notice.actions.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            _MockActions(notice.actions, flat: true),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// La notification ouverte de l'iPhone : l'affiche en grand, le parcours et ses heures,
+/// les informations, les boutons.
+class _OpenCard extends StatelessWidget {
+  const _OpenCard(this.notice);
+
+  final ServerNotice notice;
 
   static const _background = Color(0xFF151719);
 
@@ -266,13 +323,13 @@ class _OpenCard extends StatelessWidget {
           ],
           if (notice.actions.isNotEmpty) ...[
             const SizedBox(height: 12),
-            _MockActions(notice.actions, flat: android),
+            _MockActions(notice.actions),
           ],
         ],
       ),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(android ? 26 : 30),
+      borderRadius: BorderRadius.circular(30),
       child: ColoredBox(
         color: _background,
         child: poster == null

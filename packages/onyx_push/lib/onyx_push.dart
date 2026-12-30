@@ -87,6 +87,23 @@ class OnyxPush {
     'silent': silent,
   });
 
+  /// Met une affiche en forme pour une notification que l'app affiche
+  /// elle-même, comme celles des messages reçus : entière dans la vignette
+  /// carrée et dans la grande image, qu'Android rognerait sinon. Null quand
+  /// l'image est illisible. Android seulement.
+  Future<({Uint8List icon, Uint8List picture})?> framePoster(
+    Uint8List poster,
+  ) async {
+    final raw = await _channel.invokeMapMethod<String, Uint8List>(
+      'framePoster',
+      {'poster': poster},
+    );
+    final icon = raw?['icon'];
+    final picture = raw?['picture'];
+    if (icon == null || picture == null) return null;
+    return (icon: icon, picture: picture);
+  }
+
   /// Abonne [account] pour la clé publique [vapid] de son serveur, et rend
   /// l'adresse à lui confier. À rejouer à chaque lancement : l'adresse peut
   /// changer.

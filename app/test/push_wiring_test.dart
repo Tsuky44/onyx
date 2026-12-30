@@ -107,6 +107,16 @@ void _android() {
         matches(RegExp('RequestProgress\\s+Kind = "$kind"')));
   });
 
+  // Android rend celle de `setProgress` repliée comme dépliée : une seconde,
+  // dessinée dans l'image, faisait doublon.
+  test('un téléchargement n’a qu’une barre, celle d’Android', () {
+    final card =
+        File('$native/kotlin/com/projectplayer/onyx_push/NoticeCard.kt')
+            .readAsStringSync();
+    expect(notifier, contains('setProgress('));
+    expect(card, isNot(contains('drawProgress')));
+  });
+
   test('l’icône est celle que le build release garde', () {
     final icon =
         RegExp(r'SMALL_ICON = "(\w+)"').firstMatch(notifier)!.group(1)!;

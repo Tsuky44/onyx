@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:onyx_push/onyx_push.dart';
 
 import '../../l10n/tr.dart';
 import '../../utils/app_platform.dart';
@@ -170,8 +171,7 @@ abstract final class OnyxNotifications {
     final title = alert.title;
     final body = alert.body;
     final poster = await NotificationPoster.load(alert.entry.posterUrl);
-    final picture =
-        poster == null ? null : ByteArrayAndroidBitmap(poster.bytes);
+    final framed = poster == null ? null : await _framed(poster);
     final posterFile = poster?.filePath;
     return _show(
       id: alert.notificationId,
@@ -185,11 +185,12 @@ abstract final class OnyxNotifications {
       android: AndroidNotificationDetails(
         // Repliée, l'affiche en vignette ; dépliée, en grand. La vignette se
         // cache alors pour ne pas montrer deux fois la même image.
-        largeIcon: picture,
-        styleInformation: picture == null
+        largeIcon:
+            framed == null ? null : ByteArrayAndroidBitmap(framed.icon),
+        styleInformation: framed == null
             ? null
             : BigPictureStyleInformation(
-                picture,
+                ByteArrayAndroidBitmap(framed.picture),
                 contentTitle: title,
                 summaryText: body,
                 hideExpandedLargeIcon: true,
@@ -205,6 +206,19 @@ abstract final class OnyxNotifications {
         priority: Priority.defaultPriority,
       ),
     );
+  }
+
+  /// Null hors d'Android, ou quand l'affiche ne se met pas en forme : la
+  /// notification part alors sans elle.
+  static Future<({Uint8List icon, Uint8List picture})?> _framed(
+      NotificationPoster poster) async {
+    if (!AppPlatform.isAndroid) return null;
+    try {
+      return await const OnyxPush().framePoster(poster.bytes);
+    } on Object catch (error) {
+      debugPrint('OnyxNotifications: affiche non mise en forme ($error)');
+      return null;
+    }
   }
 
   static Future<void> _show({

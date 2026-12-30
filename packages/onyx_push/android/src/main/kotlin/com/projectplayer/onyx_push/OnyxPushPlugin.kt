@@ -2,6 +2,8 @@ package com.projectplayer.onyx_push
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -11,6 +13,8 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import org.unifiedpush.android.connector.UnifiedPush
+import java.io.ByteArrayOutputStream
+import kotlin.concurrent.thread
 
 /**
  * Le canal `onyx/push` : abonner et désabonner les comptes de l'appareil, et
@@ -81,6 +85,7 @@ class OnyxPushPlugin :
                 )
                 result.success(null)
             }
+            "framePoster" -> framePoster(requireNotNull(call.argument<ByteArray>("poster")) { "poster" }, result)
             "subscribe" -> subscribe(call, result)
             "signOut" -> {
                 store.signOut(call.text("account"))
@@ -105,6 +110,23 @@ class OnyxPushPlugin :
             else -> result.notImplemented()
         }
     }
+
+    /** Les images d'une notification que le Dart affiche lui-même. Null : illisible. */
+    private fun framePoster(bytes: ByteArray, result: MethodChannel.Result) {
+        thread(name = "onyx-push-frame") {
+            val images = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { poster ->
+                val card = NoticeCard(context)
+                mapOf(
+                    "icon" to card.icon(poster).encoded(Bitmap.CompressFormat.PNG),
+                    "picture" to card.draw(poster).encoded(Bitmap.CompressFormat.JPEG),
+                )
+            }
+            handler.post { result.success(images) }
+        }
+    }
+
+    private fun Bitmap.encoded(format: Bitmap.CompressFormat): ByteArray =
+        ByteArrayOutputStream().also { compress(format, 90, it) }.toByteArray()
 
     /**
      * Le distributeur embarqué n'est annoncé que si les services Google sont là.
