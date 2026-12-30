@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"project-player/server/calendar"
-	"project-player/server/config"
 	"project-player/server/database"
 	"project-player/server/i18n"
 	"project-player/server/mediahub"
@@ -57,8 +56,12 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 		return 0, fmt.Errorf("requests of user %d: %w", userID, err)
 	}
 	var next time.Duration
+	var onCard []string
 	for _, lot := range lots {
 		title := titleOfLot(lot)
+		if kind, ok := stageOf(lot); ok && downloads(kind) {
+			onCard = append(onCard, title.Thread())
+		}
 		last, saidAt, open, err := notices.Last(userID, title.Thread())
 		if err != nil {
 			return next, err
@@ -80,7 +83,7 @@ func (t *requestTracker) follow(ctx context.Context, userID int, now time.Time) 
 		}
 		next = sooner(next, pace)
 	}
-	return next, nil
+	return next, pushSender.KeepLive(ctx, userID, onCard)
 }
 
 // advance compare le lot à sa dernière notification, écrite à saidAt, et en
@@ -124,19 +127,16 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath, last.PosterPath)
 	n := notify.Request(kind, title, detail, last.Steps, now)
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
-	// Lire le compagnon a pris du temps : un évènement a pu passer devant.
-	if stale, err := movedOn(last, n); err != nil || stale {
-		return pace, err
-	}
 	if kind == notify.RequestProgress {
 		return pace, t.sayProgress(ctx, n, last, detail.ETA, saidAt, now)
 	}
-	if state, ok := liveState(n, detail.ETA); ok && config.PushEnabled() {
-		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state, true); err != nil {
-			return pace, err
+	return pace, sayNext(last, n, func(n notify.Notice) error {
+		if err := followLive(ctx, &n, detail.ETA, true, now); err != nil {
+			return err
 		}
-	}
-	return pace, sayNext(last, n, notices.Post)
+		notices.Post(n)
+		return nil
+	})
 }
 
 // sayProgress dit un pourcentage : un palier à tout le monde, et entre deux
@@ -149,42 +149,45 @@ func (t *requestTracker) sayProgress(ctx context.Context, n, last notify.Notice,
 		gained := *n.Progress - *last.Progress
 		step = (gained >= progressStep || gained < 0) && now.Sub(saidAt) >= progressStepEvery
 	}
-	if state, ok := liveState(n, eta); ok && config.PushEnabled() && (step || now.Sub(said.cardAt) >= progressStepEvery) {
-		// L'iPhone fait glisser sa barre seul d'ici là, et Apple freine qui le
-		// presse.
+	// L'iPhone fait glisser sa barre seul d'ici là, et Apple freine qui le presse.
+	card := step || now.Sub(said.cardAt) >= progressStepEvery
+	if card {
 		said.cardAt = now
-		if err := pushSender.SendLive(ctx, n.UserID, n.Thread, state, step); err != nil {
-			return err
-		}
-		if err := notices.StartCards(ctx, n, state); err != nil {
-			return err
-		}
 	}
-	moved := step || said.percent != *n.Progress
+	moved := said.percent != *n.Progress
 	said.percent = *n.Progress
 	t.downloads.Put(key, said)
-	if !moved {
+	if !card && !moved {
 		return nil
-	}
-	if !step {
-		return sayNext(last, n, notices.Tick)
 	}
 	// La première annonce sonne ; la suite, comme la reprise après un blocage,
 	// met à jour sans bruit.
 	n.Quiet = last.Kind == n.Kind || last.Kind == notify.RequestStalled
-	return sayNext(last, n, notices.Post)
+	return sayNext(last, n, func(n notify.Notice) error {
+		if card {
+			if err := followLive(ctx, &n, eta, step, now); err != nil {
+				return err
+			}
+		}
+		if step {
+			notices.Post(n)
+		} else if moved {
+			notices.Tick(n)
+		}
+		return nil
+	})
 }
 
 // sayNext annonce n, la suite de last, si personne n'a fait avancer la demande
-// entre-temps.
-func sayNext(last, n notify.Notice, say func(notify.Notice)) error {
+// entre-temps : lire le compagnon a pris du temps. La carte de l'iPhone part sous
+// le même verrou, sinon elle aussi repasserait de « disponible » à « en cours ».
+func sayNext(last, n notify.Notice, say func(notify.Notice) error) error {
 	requestLines.Lock()
 	defer requestLines.Unlock()
 	if stale, err := movedOn(last, n); err != nil || stale {
 		return err
 	}
-	say(n)
-	return nil
+	return say(n)
 }
 
 // movedOn dit si la notification que n doit remplacer n'est plus last.

@@ -44,8 +44,6 @@ final class PushStore {
   private static let accountPrefix = "account:"
   private static let announcedName = "announced"
   private static let maxAnnounced = 200
-  private static let liveWordsName = "live_words"
-  private static let livePosterPrefix = "live_poster:"
 
   init(vault: PushVault) {
     self.vault = vault
@@ -110,48 +108,6 @@ final class PushStore {
 
   func remove(_ id: String) throws {
     try Self.lock.withLock { try vault.remove(Self.accountPrefix + id) }
-  }
-
-  // MARK: - Les activités en direct
-
-  /// Les mots d'une carte que le serveur lance : ils sont de l'app, dans sa
-  /// langue, et n'ont pas à voyager.
-  func saveLiveWords(_ words: [String: String]) throws {
-    try Self.lock.withLock { try vault.write(Self.liveWordsName, JSONEncoder().encode(words)) }
-  }
-
-  func liveWords() -> [String: String] {
-    // Sans eux, la barre et le pourcentage disent encore l'essentiel.
-    Self.lock.withLock {
-      (try? vault.read(Self.liveWordsName)).flatMap {
-        try? JSONDecoder().decode([String: String].self, from: $0)
-      } ?? [:]
-    }
-  }
-
-  /// Dans le trousseau, faute d'un dossier commun : l'extension qui dessine n'a
-  /// que lui en partage avec l'app. Deux kilo-octets, le temps du téléchargement.
-  func saveLivePoster(_ poster: Data, account: String, thread: String) throws {
-    try Self.lock.withLock { try vault.write(Self.posterName(account, thread), poster) }
-  }
-
-  func livePoster(account: String, thread: String) -> Data? {
-    Self.lock.withLock { try? vault.read(Self.posterName(account, thread)) }
-  }
-
-  /// Oublie les affiches de ce que le compte ne télécharge plus.
-  func keepLivePosters(_ threads: Set<String>, account: String) throws {
-    let kept = Set(threads.map { Self.posterName(account, $0) })
-    try Self.lock.withLock {
-      for name in try vault.names()
-      where name.hasPrefix(Self.posterName(account, "")) && !kept.contains(name) {
-        try vault.remove(name)
-      }
-    }
-  }
-
-  private static func posterName(_ account: String, _ thread: String) -> String {
-    livePosterPrefix + account + "|" + thread
   }
 
   /// Retient une demande annoncée, pour que l'app ne la redise pas en relevant

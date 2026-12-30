@@ -113,8 +113,17 @@ class SearchCatalogApi extends TvDetailApi {
       null;
 }
 
-CollectionMatch sagaMatch(int id, String name, {int owned = 0}) =>
-    CollectionMatch(info: CollectionInfo(id: id, name: name), owned: owned);
+CollectionMatch sagaMatch(
+  int id,
+  String name, {
+  int owned = 0,
+  bool related = false,
+}) =>
+    CollectionMatch(
+      info: CollectionInfo(id: id, name: name),
+      owned: owned,
+      related: related,
+    );
 
 /// Un compte qui a les droits donnés, sans passer par la connexion.
 class FakeAuth extends AuthProvider {

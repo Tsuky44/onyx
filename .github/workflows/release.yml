@@ -612,7 +612,16 @@ jobs:
           if ! bash scripts/ci/embed-ios-entitlements.sh app/build/ios/archive/Runner.xcarchive; then
             echo "::warning::Droits iOS non inscrits : ce build n'aura pas les notifications instantanees."
           fi
-          if bash scripts/ci/testflight-upload.sh app/build/ios/archive/Runner.xcarchive; then
+          sent=0
+          bash scripts/ci/testflight-upload.sh app/build/ios/archive/Runner.xcarchive || sent=$?
+          if [ "$sent" -eq 3 ]; then
+            # Mieux vaut une activite en direct sans titre que pas de build.
+            echo "::warning::Groupe group.com.tsuky.onyx a creer sur developer.apple.com : l'activite en direct sera sans titre ni affiche."
+            WITHOUT_APP_GROUP=1 bash scripts/ci/embed-ios-entitlements.sh app/build/ios/archive/Runner.xcarchive
+            sent=0
+            bash scripts/ci/testflight-upload.sh app/build/ios/archive/Runner.xcarchive || sent=$?
+          fi
+          if [ "$sent" -eq 0 ]; then
             echo "TestFlight iOS : build ${{ github.run_number }} envoye, disponible apres le traitement Apple (10 a 30 min)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::Envoi TestFlight iOS en echec, voir le log de l'etape."

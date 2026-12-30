@@ -16,6 +16,9 @@
 # la cle doit avoir le role Admin, le seul autorise a utiliser ces
 # certificats. La plateforme (iOS, tvOS) est deduite de l'archive, d'ou un
 # seul script pour les deux jobs de release.yml.
+#
+# Sort avec le code 3 quand le compte Apple n'accepte pas le groupe d'apps de
+# l'archive : reessayer n'y changerait rien, l'appelant peut s'en passer.
 # =============================================================================
 
 set -euo pipefail
@@ -72,7 +75,11 @@ until xcodebuild -exportArchive \
   -allowProvisioningUpdates \
   -authenticationKeyPath "$KEY_PATH" \
   -authenticationKeyID "$ASC_KEY_ID" \
-  -authenticationKeyIssuerID "$ASC_ISSUER_ID"; do
+  -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$WORK/export.log"; do
+  if grep -qiE "error:.*(application-groups|app groups?)" "$WORK/export.log"; then
+    echo "::warning::Le compte Apple n'accepte pas le groupe d'apps de l'archive." >&2
+    exit 3
+  fi
   if (( attempt >= ATTEMPTS )); then
     echo "::error::Envoi TestFlight en echec apres $attempt essais." >&2
     exit 1

@@ -93,7 +93,8 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
-  /// Les sagas de la recherche affichée, au-dessus de la grille.
+  /// Les sagas de la recherche affichée : celles du serveur au-dessus de la
+  /// grille, les autres avec les titres absents.
   late final CollectionSearch _sagas =
       CollectionSearch(context.read<ApiClient>());
 
@@ -366,9 +367,8 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
     required bool spotlight,
     double tileScale = 1,
   }) {
-    final sagas = filter == SearchFilter.all || filter == SearchFilter.movies
-        ? _sagas.resultsFor(query)
-        : const <CollectionMatch>[];
+    final sagas = SagaLayout.of(_sagas.resultsFor(query), filter);
+    void openSaga(CollectionMatch saga) => openCollection(context, saga.info);
     if (query.isNotEmpty && layout.total == 0 && sagas.isEmpty) {
       return EmptyStateView(
         icon: AppIcons.search,
@@ -414,16 +414,13 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
                       ),
               ),
             ),
-            if (sagas.isNotEmpty)
-              SliverPadding(
+            SliverToBoxAdapter(
+              child: SearchSagaHeader(
+                sagas: sagas.home,
+                onOpen: openSaga,
                 padding: EdgeInsets.fromLTRB(padding, 18, padding, 0),
-                sliver: SliverToBoxAdapter(
-                  child: SearchSagaCards(
-                    sagas: sagas,
-                    onOpen: (saga) => openCollection(context, saga.info),
-                  ),
-                ),
               ),
+            ),
             if (library.isNotEmpty)
               _grid(
                 padding: padding,
@@ -445,7 +442,7 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
                   );
                 },
               ),
-            if (unavailable.isNotEmpty) ...[
+            if (unavailable.isNotEmpty || sagas.away.isNotEmpty) ...[
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(padding, 28, padding, 0),
                 sliver: SliverToBoxAdapter(
@@ -455,6 +452,16 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
                   ),
                 ),
               ),
+              if (sagas.away.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(padding, 18, padding, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: SearchSagaCards(
+                      sagas: sagas.away,
+                      onOpen: openSaga,
+                    ),
+                  ),
+                ),
               _grid(
                 padding: padding,
                 tileScale: tileScale,

@@ -10,10 +10,13 @@ enum PushCategory {
   /// message, au cas où : la déclaration est asynchrone et ne dit pas quand elle
   /// est faite, et une notification rendue trop tôt gardait la vue d'iOS (vu le
   /// 2026-12-26, version 1.3.18).
+  ///
+  /// Toujours redite, même quand iOS dit la connaître : après une mise à jour de
+  /// l'app, l'appui long montrait sa vue à lui (vu le 2026-12-30).
   static func register() async {
     let center = UNUserNotificationCenter.current()
     let known = await center.notificationCategories()
-    if hasOurs(known) { return }
+      .filter { $0.identifier != OpenedNotice.category }
     center.setNotificationCategories(
       known.union([
         UNNotificationCategory(

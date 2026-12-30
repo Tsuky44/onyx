@@ -87,6 +87,8 @@ type pushSubscriptionRequest struct {
 	LiveStart *string `json:"live_start"`
 	// LiveProgress : l'app sait montrer chaque pourcentage d'un téléchargement.
 	LiveProgress bool `json:"live_progress"`
+	// LiveDownloads : sa carte montre toutes les demandes à la fois.
+	LiveDownloads bool `json:"live_downloads"`
 }
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
@@ -130,6 +132,7 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		Background:     body.CurrentAccount != nil && !*body.CurrentAccount,
 		LiveStart:      body.LiveStart,
 		LiveProgress:   body.LiveProgress,
+		LiveDownloads:  body.LiveDownloads,
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)

@@ -41,8 +41,12 @@ final class NotificationService: UNNotificationServiceExtension {
       NSLog("OnyxPush: détail non joint")
     }
     download = Task { @MainActor in
-      if let poster = announcement.posterURL, let attachment = await Self.attachment(from: poster) {
-        content.attachments = [attachment]
+      if let url = announcement.posterURL, let poster = await PushPoster.load(url) {
+        content.attachments = Self.attachments(poster, from: url, steps: opened.notice.steps)
+        // L'activité en direct n'a pas le réseau : son affiche l'attend.
+        if let id = announcement.liveID, let shelf = LiveShelf() {
+          LivePictures.shelve(poster, id: id, on: shelf)
+        }
       }
       await PushCategory.register()
       await Self.retire(replacedBy: opened, keeping: request.identifier)
@@ -97,16 +101,34 @@ final class NotificationService: UNNotificationServiceExtension {
     content.interruptionLevel = .passive
   }
 
-  private static func attachment(from url: URL) async -> UNNotificationAttachment? {
-    guard let poster = await PushPoster.load(url) else { return nil }
+  /// L'image du parcours d'abord : c'est la première qu'iOS montre quand il se
+  /// passe de notre carte. Celle-ci prend l'affiche, `poster`.
+  private static func attachments(_ poster: Data, from url: URL, steps: [PushNotice.Step])
+    -> [UNNotificationAttachment]
+  {
+    let type = url.pathExtension.isEmpty ? "jpg" : url.pathExtension
+    let clip = NoticePicture.thumbnail.dictionaryRepresentation
+    return [
+      NoticePicture.draw(poster: poster, steps: steps).flatMap {
+        attachment(
+          "steps", $0, type: "jpg",
+          options: [UNNotificationAttachmentOptionsThumbnailClippingRectKey: clip])
+      },
+      attachment("poster", poster, type: type),
+    ].compactMap { $0 }
+  }
+
+  private static func attachment(
+    _ name: String, _ data: Data, type: String, options: [AnyHashable: Any]? = nil
+  ) -> UNNotificationAttachment? {
     do {
       // iOS déplace le fichier chez lui, et reconnaît l'image à son extension :
       // une copie à part, à chaque message.
       let file = FileManager.default.temporaryDirectory
         .appendingPathComponent(UUID().uuidString)
-        .appendingPathExtension(url.pathExtension.isEmpty ? "jpg" : url.pathExtension)
-      try poster.write(to: file)
-      return try UNNotificationAttachment(identifier: "poster", url: file)
+        .appendingPathExtension(type)
+      try data.write(to: file)
+      return try UNNotificationAttachment(identifier: name, url: file, options: options)
     } catch {
       // L'annonce part sans affiche ; la carte ira la chercher.
       return nil

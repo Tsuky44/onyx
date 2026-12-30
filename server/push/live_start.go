@@ -42,47 +42,55 @@ type LiveCard struct {
 // ErrUnknownCode : la carte n'existe pas, ou son téléchargement est fini.
 var ErrUnknownCode = errors.New("push: unknown live code")
 
-// maxLiveCard : au-delà, le message chiffré ne tiendrait pas dans les 4 Ko
-// d'Apple une fois écrit en base64 à côté du reste.
-const maxLiveCard = 1900
-
 // liveStart est ce que le relais lit : l'état en clair, la carte fermée.
 type liveStart struct {
 	LiveState
 	Sealed string `json:"sealed"`
 }
 
-// StartLive lance la carte sur un iPhone qui n'en a pas encore pour ce fil. Ne
-// fait rien pour un autre appareil, ni une seconde fois : balayée, une carte ne
-// doit pas revenir au relevé suivant.
-func (s *Sender) StartLive(ctx context.Context, to Subscription, card LiveCard, state LiveState, now time.Time) error {
-	if to.LiveStart == nil || *to.LiveStart == "" {
-		return nil
+// StartLive lance la carte commune sur un iPhone qui n'en a pas encore, card
+// étant la demande qui la fait naître. Ne fait rien pour un autre appareil, ni
+// une seconde fois : balayée, une carte ne doit pas revenir au relevé suivant.
+//
+// Rend vrai tant que le téléphone vient de la recevoir et n'a pas encore dit où
+// envoyer la suite : la carte a sonné, une notification ferait double emploi.
+func (s *Sender) StartLive(ctx context.Context, to Subscription, card LiveCard, now time.Time) (bool, error) {
+	if !to.LiveDownloads || to.LiveStart == nil || *to.LiveStart == "" {
+		return false, nil
 	}
 	db := s.db()
 	if _, err := db.Exec(`DELETE FROM push_live_starts WHERE started_at < ?`, now.Add(-liveLife).Unix()); err != nil {
-		return fmt.Errorf("push: old live starts: %w", err)
+		return false, fmt.Errorf("push: old live starts: %w", err)
+	}
+	items, err := s.liveItems(to.UserID)
+	if err != nil {
+		return false, err
 	}
 	card.Version, card.Code = MessageVersion, rand.Text()
 	// Écrit avant l'envoi : le téléphone peut répondre avant le relais.
 	result, err := db.Exec(`INSERT OR IGNORE INTO push_live_starts (session_token, user_id, thread, code_hash, started_at)
-		VALUES (?, ?, ?, ?, ?)`, to.Session, to.UserID, card.Thread, codeHash(card.Code), now.Unix())
+		VALUES (?, ?, ?, ?, ?)`, to.Session, to.UserID, Downloads, codeHash(card.Code), now.Unix())
 	if err != nil {
-		return fmt.Errorf("push: note live start: %w", err)
+		return false, fmt.Errorf("push: note live start: %w", err)
 	}
-	if n, err := result.RowsAffected(); err != nil || n == 0 {
-		return err
+	if n, err := result.RowsAffected(); err != nil {
+		return false, fmt.Errorf("push: note live start: %w", err)
+	} else if n == 0 {
+		return liveAwaited(db, to.Session, now)
 	}
-	err = s.sendStart(ctx, to, card, state)
+	board, err := boardFor(items, to.Device.Auth, to.Language)
 	if err == nil {
-		return nil
+		err = s.sendStart(ctx, to, card, board)
+	}
+	if err == nil {
+		return true, nil
 	}
 	if _, dbErr := db.Exec(`DELETE FROM push_live_starts WHERE session_token = ? AND thread = ?`,
-		to.Session, card.Thread); dbErr != nil {
-		return fmt.Errorf("push: undo live start: %w", dbErr)
+		to.Session, Downloads); dbErr != nil {
+		return false, fmt.Errorf("push: undo live start: %w", dbErr)
 	}
 	if ctx.Err() != nil {
-		return nil
+		return false, nil
 	}
 	log.Printf("push: activité en direct non lancée: %v", err)
 	var refused *webpush.StatusError
@@ -93,10 +101,10 @@ func (s *Sender) StartLive(ctx context.Context, to Subscription, card LiveCard, 
 		// une adresse à son prochain lancement.
 		if _, err := db.Exec(`UPDATE push_subscriptions SET live_start = '' WHERE session_token = ? AND live_start = ?`,
 			to.Session, *to.LiveStart); err != nil {
-			return fmt.Errorf("push: forget live start: %w", err)
+			return false, fmt.Errorf("push: forget live start: %w", err)
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func (s *Sender) sendStart(ctx context.Context, to Subscription, card LiveCard, state LiveState) error {
@@ -104,12 +112,9 @@ func (s *Sender) sendStart(ctx context.Context, to Subscription, card LiveCard, 
 	if err != nil {
 		return err
 	}
+	// Le parcours est déjà dans l'état, demande par demande.
+	card.Steps, card.Title = nil, shortTitle(card.Title)
 	plain, err := json.Marshal(card)
-	if err == nil && len(plain) > maxLiveCard {
-		// Le titre et le code valent mieux que le parcours.
-		card.Steps = nil
-		plain, err = json.Marshal(card)
-	}
 	if err != nil {
 		return fmt.Errorf("push: encode live card: %w", err)
 	}
@@ -126,32 +131,34 @@ func (s *Sender) sendStart(ctx context.Context, to Subscription, card LiveCard, 
 	return key.SendOpen(ctx, s.client, *to.LiveStart, body, 15*time.Minute, true)
 }
 
-// LiveStarted dit si ce téléphone a, ou a eu, une carte pour ce fil.
-func LiveStarted(db *sql.DB, session, thread string) (bool, error) {
-	var started bool
-	err := db.QueryRow(`SELECT EXISTS (SELECT 1 FROM push_live_starts WHERE session_token = ? AND thread = ?)`,
-		session, thread).Scan(&started)
+// liveAwaited dit si ce téléphone vient de recevoir une carte.
+func liveAwaited(db *sql.DB, session string, now time.Time) (bool, error) {
+	var awaited bool
+	err := db.QueryRow(`SELECT EXISTS (SELECT 1 FROM push_live_starts
+		WHERE session_token = ? AND thread = ? AND started_at > ?)`,
+		session, Downloads, now.Add(-claimPatience).Unix()).Scan(&awaited)
 	if err != nil {
-		return false, fmt.Errorf("push: live started: %w", err)
+		return false, fmt.Errorf("push: awaited live card: %w", err)
 	}
-	return started, nil
+	return awaited, nil
 }
 
 // ClaimLive retient l'adresse d'une carte lancée à distance. Le même code sert
-// encore quand iOS change l'adresse, tant que le téléchargement dure.
-func ClaimLive(db *sql.DB, code, endpoint string, now time.Time) error {
+// encore quand iOS change l'adresse, tant que le téléchargement dure. Rend le
+// compte de la carte.
+func ClaimLive(db *sql.DB, code, endpoint string, now time.Time) (int, error) {
 	var session, thread string
 	var userID int
 	err := db.QueryRow(`SELECT session_token, user_id, thread FROM push_live_starts
 		WHERE code_hash = ? AND started_at >= ?`, codeHash(code), now.Add(-liveLife).Unix()).
 		Scan(&session, &userID, &thread)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrUnknownCode
+		return 0, ErrUnknownCode
 	}
 	if err != nil {
-		return fmt.Errorf("push: claim live: %w", err)
+		return 0, fmt.Errorf("push: claim live: %w", err)
 	}
-	return SaveLive(db, session, userID, thread, endpoint, now)
+	return userID, SaveLive(db, session, userID, thread, endpoint, now)
 }
 
 func codeHash(code string) string {

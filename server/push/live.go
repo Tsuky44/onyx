@@ -27,6 +27,14 @@ type LiveState struct {
 	Step string `json:"step"`
 	// ETA est l'arrivée prévue, en secondes Unix.
 	ETA *int64 `json:"eta"`
+
+	// La suite est à la carte commune (live_board.go).
+
+	// Items : chaque demande. More : celles qui n'y tiennent pas.
+	Items []LiveItem `json:"items,omitempty"`
+	More  int        `json:"more,omitempty"`
+	// Alert fait sonner le téléphone : "ready" ou "failed".
+	Alert string `json:"alert,omitempty"`
 }
 
 // liveLife : iOS arrête lui-même une activité au bout de huit heures.

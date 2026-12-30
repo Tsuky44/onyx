@@ -4,19 +4,53 @@ import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_type.dart';
 import '../../utils/poster_url.dart';
 import '../../widgets/global/app_network_image.dart';
 
-/// « 8 films sur le serveur », ou « Pas sur le serveur ».
+/// « 8 films sur le serveur », « Aucun film sur le serveur » quand il n'en a que
+/// la série, ou « Pas sur le serveur ».
 String sagaOwnedText(CollectionMatch saga) => saga.owned > 0
     ? trPlural(
         saga.owned, '{0} film sur le serveur', '{0} films sur le serveur')
-    : tr('Pas sur le serveur');
+    : saga.related
+        ? tr('Aucun film sur le serveur')
+        : tr('Pas sur le serveur');
 
-/// Les sagas d'une recherche, au-dessus de ses résultats : une carte chacune,
-/// qui ouvre la page de la saga (bureau et téléphone ; un téléviseur les range
-/// dans un rayon d'affiches).
+/// Les sagas de la bibliothèque, en tête des résultats. Leur place s'ouvre en
+/// douceur quand la réponse arrive : les affiches glissent au lieu de sauter.
+class SearchSagaHeader extends StatelessWidget {
+  const SearchSagaHeader({
+    super.key,
+    required this.sagas,
+    required this.onOpen,
+    required this.padding,
+  });
+
+  final List<CollectionMatch> sagas;
+  final ValueChanged<CollectionMatch> onOpen;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: AppMotion.move(context),
+      curve: AppMotion.curve,
+      alignment: Alignment.topCenter,
+      child: sagas.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: padding,
+              child: SearchSagaCards(sagas: sagas, onOpen: onOpen),
+            ),
+    );
+  }
+}
+
+/// Les sagas d'une recherche, une carte chacune. La carte ouvre la page de la
+/// saga (bureau et téléphone ; un téléviseur les range dans un rayon
+/// d'affiches).
 ///
 /// Côte à côte quand la place le permet, empilées sur un téléphone.
 class SearchSagaCards extends StatelessWidget {

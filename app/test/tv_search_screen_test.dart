@@ -36,6 +36,9 @@ class _Api extends ApiClient {
           CollectionMatch(
               info: CollectionInfo(id: 422837, name: 'Blade Runner - Saga'),
               owned: 1),
+        if (query == 'dar')
+          CollectionMatch(
+              info: CollectionInfo(id: 21, name: 'Dark Harbor - Saga')),
       ];
 
   @override
@@ -222,6 +225,18 @@ void main() {
       // Un rayon sans résultat n'est pas dessiné.
       expect(find.textContaining('Séries'), findsNothing);
       expect(_posters(tester), unorderedEquals(['Dune', 'Dunkerque']));
+    });
+
+    testWidgets('une saga absente du serveur passe après la bibliothèque',
+        (tester) async {
+      await open(tester);
+      await say(tester, 'dar');
+
+      expect(find.text('Sagas · 1'), findsNothing);
+      expect(
+        tester.getRect(find.text('Sagas à demander · 1')).top,
+        greaterThan(tester.getRect(find.text('Séries · 1')).top),
+      );
     });
 
     testWidgets('la saga de la recherche est le premier rayon', (tester) async {

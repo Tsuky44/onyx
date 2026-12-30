@@ -95,6 +95,7 @@ final class PushCoreTests: XCTestCase {
   private struct Sealed: Decodable {
     let message: String
     let live: String
+    let title: String
   }
 
   func testOpensTheCardOfALiveActivityTheServerStarted() throws {
@@ -104,39 +105,71 @@ final class PushCoreTests: XCTestCase {
       id: "home", subscription: "s1", vapid: "v", keys: rfcKeys, kinds: ["*"], bodyPattern: nil)
     account.server = "http://maison"
     vault.items["account:home"] = try JSONEncoder().encode(account)
-    try store.saveLiveWords(["arrival": "Prêt vers"])
     let travelling = SealedLiveCard(s: "s1", m: sealed.live)
 
     let opened = try XCTUnwrap(travelling.open(store))
     XCTAssertEqual(opened.card.title, "Les Marées noires")
-    XCTAssertEqual(opened.card.account, "home")
-    XCTAssertEqual(opened.card.thread, "request:movie:603")
+    XCTAssertEqual(opened.id, LiveShelf.id(thread: "request:movie:603", keys: rfcKeys))
     XCTAssertEqual(opened.card.steps.map(\.at), ["20:41", nil])
-    XCTAssertEqual(opened.card.words["arrival"], "Prêt vers")
-    XCTAssertNil(opened.card.poster)
-    XCTAssertEqual(opened.posterURL?.absoluteString, "https://image.tmdb.org/t/p/w154/m.jpg")
+    XCTAssertEqual(opened.posterURL?.absoluteString, "https://image.tmdb.org/t/p/w500/m.jpg")
     XCTAssertEqual(opened.code, "ABC")
     XCTAssertEqual(opened.account.server, "http://maison")
-
-    // L'affiche que l'app a posée entre-temps paraît au dessin suivant.
-    try store.saveLivePoster(Data([1, 2]), account: "home", thread: "request:movie:603")
-    XCTAssertEqual(try travelling.open(store)?.card.poster, Data([1, 2]))
 
     XCTAssertNil(try SealedLiveCard(s: "autre", m: sealed.live).open(store))
     try store.signOut("home")
     XCTAssertNil(try travelling.open(store))
   }
 
-  func testPostersOfFinishedDownloadsAreForgotten() throws {
-    for (account, thread) in [("a", "1"), ("a", "2"), ("ab", "1")] {
-      try store.saveLivePoster(Data([1]), account: account, thread: thread)
+  private func shelf() -> LiveShelf {
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+    return LiveShelf(folder: folder)
+  }
+
+  /// Le titre que `sealTitle` a fermé s'ouvre sans le trousseau, et seulement
+  /// pour un compte encore connecté.
+  func testTheShelfOpensTheTitlesOfTheServer() throws {
+    let sealed = try JSONDecoder().decode(
+      Sealed.self, from: Data(contentsOf: URL(fileURLWithPath: "sealed.json")))
+    let shelf = shelf()
+    XCTAssertNil(shelf.open(sealed.title))
+    func account(_ id: String, _ keys: PushKeys, kinds: Set<String> = ["*"]) -> PushAccount {
+      PushAccount(id: id, subscription: id, vapid: "v", keys: keys, kinds: kinds, bodyPattern: nil)
     }
-    _ = try store.configure(id: "a", vapid: "v", kinds: [], bodyPattern: nil)
-    try store.keepLivePosters(["2"], account: "a")
-    XCTAssertNil(store.livePoster(account: "a", thread: "1"))
-    XCTAssertNotNil(store.livePoster(account: "a", thread: "2"))
-    XCTAssertNotNil(store.livePoster(account: "ab", thread: "1"))
-    XCTAssertEqual(try store.accounts().count, 1)
+    try shelf.saveKeys(of: [account("autre", .random()), account("home", rfcKeys)])
+    let card = try XCTUnwrap(shelf.open(sealed.title))
+    XCTAssertEqual(card.title, "Les Marées noires")
+    XCTAssertEqual(card.steps.map(\.label), ["Demandée", "Prête"])
+    XCTAssertEqual(card.steps.map(\.at), ["20:41", nil])
+    XCTAssertNil(shelf.open("AAAA"))
+    try shelf.saveKeys(of: [account("home", rfcKeys, kinds: ["password_reset"])])
+    XCTAssertNil(shelf.open(sealed.title))
+  }
+
+  /// Le même code que `TestTheLiveIDIsTheOneThePhoneComputes` (server/push).
+  func testARequestHasTheNameTheServerGivesIt() {
+    let id = LiveShelf.id(thread: "request:movie:603", keys: rfcKeys)
+    XCTAssertEqual(id, "aw-wCZqqHxsr")
+    XCTAssertEqual(LiveShelf.id(thread: "request:movie:603|request_ready", keys: rfcKeys), id)
+    XCTAssertNotEqual(LiveShelf.id(thread: "request:movie:604", keys: rfcKeys), id)
+  }
+
+  func testTheShelfForgetsOldRequestsButNotItsSettings() throws {
+    let shelf = shelf()
+    let card = LiveCard(title: "Dune", steps: [])
+    try shelf.saveWords(["ready": "Disponible"])
+    try shelf.save(card, id: "a")
+    for kind in LiveShelf.Picture.allCases { try shelf.save(Data([1]), as: kind, id: "a") }
+    XCTAssertEqual(shelf.card("a"), card)
+    XCTAssertTrue(shelf.hasPictures("a"))
+    XCTAssertNil(shelf.card(""))
+    shelf.prune(before: Date(timeIntervalSinceNow: -60))
+    XCTAssertNotNil(shelf.card("a"))
+    shelf.prune(before: Date(timeIntervalSinceNow: 60))
+    XCTAssertNil(shelf.card("a"))
+    XCTAssertFalse(shelf.hasPictures("a"))
+    XCTAssertEqual(shelf.words(), ["ready": "Disponible"])
   }
 
   /// La barre passe par le vrai pourcentage à l'heure de la nouvelle, et arrive

@@ -17,7 +17,7 @@ import 'package:onyx/widgets/global/notices/notice_panel.dart';
 /// 2026-12-25-fytroz-notifications-par-groupes).
 class _Api extends ApiClient {
   final read = <List<int>>[];
-  final live = <(String, String, String)>[];
+  final live = <(String, String)>[];
   final _forever = Completer<ServerBell>();
 
   @override
@@ -25,6 +25,9 @@ class _Api extends ApiClient {
 
   @override
   Future<bool> supportsNotificationCenter() async => true;
+
+  @override
+  Future<bool> supportsLiveDownloads() async => true;
 
   @override
   Future<ServerBell> getServerBell({int? after, CancelToken? cancelToken}) =>
@@ -37,8 +40,8 @@ class _Api extends ApiClient {
 
   @override
   Future<void> saveLiveActivity(String accountId,
-          {required String thread, required String endpoint}) async =>
-      live.add((accountId, thread, endpoint));
+          {required String endpoint}) async =>
+      live.add((accountId, endpoint));
 }
 
 ServerNotice _notice(
@@ -221,7 +224,7 @@ void main() {
     expect(tester.getSize(find.text('Notifications')).height, lessThan(36));
   });
 
-  test('un téléchargement est suivi, confié au serveur, puis rangé', () async {
+  test('les téléchargements sont suivis sur une carte, puis rangés', () async {
     final calls = <MethodCall>[];
     const channel = MethodChannel('onyx/push');
     final messenger =
@@ -239,23 +242,30 @@ void main() {
     feed.receive(ServerBell(revision: 2, items: [
       _notice(1, 'request_progress', 'Prêt dans 9 min', progress: 64),
       _notice(2, 'request_ready', 'Déjà prêt'),
+      _notice(3, 'request_importing', 'Dernière étape'),
     ]));
     await pumpEventQueue();
     final start = calls.firstWhere((call) => call.method == 'startLive');
-    final arguments = start.arguments as Map;
-    expect(arguments['title'], 'Les Marées noires');
-    expect(arguments['progress'], 64);
-    expect(arguments['step'], 'download');
-    expect(api.live, [
-      ('maison', 'request:movie:1', 'https://push.test/v1/push/abc'),
-    ]);
+    final downloads = (start.arguments as Map)['downloads'] as List;
+    expect(downloads, hasLength(2));
+    expect((downloads.first as Map)['title'], 'Les Marées noires');
+    expect((downloads.first as Map)['progress'], 64);
+    expect((downloads.first as Map)['step'], 'download');
+    expect((downloads.last as Map)['step'], 'import');
+    expect(api.live, [('maison', 'https://push.test/v1/push/abc')]);
+
+    // « Disponible » reste sur la carte le temps d'être lu.
+    calls.clear();
+    feed.receive(ServerBell(revision: 3, items: [
+      _notice(1, 'request_ready', 'C’est prêt', minutesAgo: 0),
+    ]));
+    await pumpEventQueue();
+    expect(calls, isEmpty);
 
     feed.receive(ServerBell(
-        revision: 3, items: [_notice(1, 'request_ready', 'C’est prêt')]));
+        revision: 4, items: [_notice(1, 'request_ready', 'C’est prêt')]));
     await pumpEventQueue();
-    final kept = calls.last;
-    expect(kept.method, 'keepLive');
-    expect((kept.arguments as Map)['threads'], isEmpty);
+    expect(calls.last.method, 'clearLive');
     expect(api.live, hasLength(1));
   });
 }

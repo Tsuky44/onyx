@@ -87,6 +87,9 @@ export function applePayload(device: Device, message: Bytes): string {
       alert: { title: "Onyx", "loc-key": "PUSH_FALLBACK" },
       sound: "default",
       "mutable-content": 1,
+      // La carte de l'appui long (NoticeContent). L'extension la redit, mais
+      // iOS peut choisir sa vue d'après le message d'origine.
+      category: "onyx_notice",
     },
     s: toBase64Url(device.subscription),
     m: toBase64(message),
@@ -103,10 +106,51 @@ export interface LiveState {
   eta: number | null;
   /** L'heure de cet état : le téléphone fait avancer la barre à partir d'elle. */
   at: number;
+  /** Chaque demande de la carte, sous un code que seul le téléphone comprend. */
+  items?: LiveItem[];
+  /** Les demandes qui n'y tiennent pas. */
+  more?: number;
+}
+
+interface LiveItem {
+  id: string;
+  progress: number;
+  step: string;
+  eta: number | null;
+  /** Son titre, chiffré pour l'extension qui dessine (`sealTitle`, server/push). */
+  card?: string;
 }
 
 /** Une étape est un nom de code, jamais un texte : le relais ne porte pas de titre. */
 const STEP = /^[a-z_]{1,24}$/;
+/** 9 octets en base64url (`liveID`, server/push) : trop court pour un titre. */
+const ITEM = /^[A-Za-z0-9_-]{12}$/;
+const MAX_ITEMS = 4;
+/** Un titre `AES-GCM` en base64url. Une espace ou un accent le trahit en clair. */
+const CARD = /^[A-Za-z0-9_-]{40,600}$/;
+
+const isPercent = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100;
+const isStep = (value: unknown): value is string => typeof value === "string" && STEP.test(value);
+const isTime = (value: unknown): value is number | null => value === null || Number.isInteger(value);
+
+/** Les champs connus d'une demande, ou null. Un titre glissé là ne passe pas. */
+function liveItem(value: unknown): LiveItem | null {
+  const item = value as Partial<Record<keyof LiveItem, unknown>> | null;
+  if (typeof item?.id !== "string" || !ITEM.test(item.id)) return null;
+  if (!isPercent(item.progress) || !isStep(item.step)) return null;
+  const { eta = null, card } = item;
+  if (!isTime(eta) || (card !== undefined && (typeof card !== "string" || !CARD.test(card)))) return null;
+  return { id: item.id, progress: item.progress, step: item.step, eta, ...(card ? { card } : {}) };
+}
+
+/** Undefined quand le serveur n'en envoie pas ; null quand l'une est refusée. */
+function liveItems(value: unknown): LiveItem[] | undefined | null {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_ITEMS) return null;
+  const items = value.map(liveItem);
+  return items.every((item) => item !== null) ? items : null;
+}
 
 /** Le début d'un contenu `aes128gcm` : le sel, puis la taille de la clé. */
 const SEALED_KEY_LENGTH = 20;
@@ -121,14 +165,15 @@ function isSealed(value: unknown): value is string {
 
 /**
  * L'écran verrouillé et la Dynamic Island. iOS n'appelle aucun code de l'app :
- * ce contenu ne peut pas être fermé. Il se borne donc à des nombres, le titre
- * et l'affiche restant sur le téléphone. Null pour tout autre contenu.
+ * ce contenu ne peut pas être fermé. Il se borne donc à des nombres et à des
+ * titres chiffrés par le serveur. Null pour tout autre contenu.
  *
  * `start` lance l'activité app fermée. Sa carte est chiffrée pour l'appareil,
- * dont l'extension la déchiffre au moment de dessiner (OnyxLiveWidget.swift).
+ * et l'app, qu'iOS réveille, l'ouvre pour l'extension qui dessine
+ * (LiveActivities.swift).
  */
 export function livePayload(device: Device, message: Bytes, now: number): string | null {
-  let value: { event?: unknown; progress?: unknown; step?: unknown; eta?: unknown; sealed?: unknown } | null;
+  let value: Partial<Record<"event" | "progress" | "step" | "eta" | "sealed" | "items" | "more" | "alert", unknown>> | null;
   try {
     value = JSON.parse(new TextDecoder().decode(message));
   } catch {
@@ -136,11 +181,18 @@ export function livePayload(device: Device, message: Bytes, now: number): string
     return null;
   }
   if (value?.event !== "start" && value?.event !== "update" && value?.event !== "end") return null;
-  if (!Number.isInteger(value.progress) || (value.progress as number) < 0 || (value.progress as number) > 100) return null;
-  if (typeof value.step !== "string" || !STEP.test(value.step)) return null;
-  if (value.eta !== null && !Number.isInteger(value.eta)) return null;
+  if (!isPercent(value.progress) || !isStep(value.step) || !isTime(value.eta)) return null;
   if (value.event === "start" && !isSealed(value.sealed)) return null;
-  const state = { progress: value.progress, step: value.step, eta: value.eta, at: now } as LiveState;
+  const items = liveItems(value.items);
+  if (items === null) return null;
+  const state: LiveState = {
+    progress: value.progress,
+    step: value.step,
+    eta: value.eta,
+    at: now,
+    ...(items ? { items } : {}),
+    ...(Number.isInteger(value.more) && (value.more as number) > 0 ? { more: value.more as number } : {}),
+  };
   return JSON.stringify({
     aps: {
       timestamp: now,
@@ -148,10 +200,29 @@ export function livePayload(device: Device, message: Bytes, now: number): string
       "content-state": state,
       // Sans nouvelle au bout d'un quart d'heure, l'app le dit au lieu de
       // montrer un pourcentage qui n'avance plus.
-      ...(value.event === "end" ? { "dismissal-date": now + 30 * 60 } : { "stale-date": now + 15 * 60 }),
-      ...(value.event === "start" ? liveStart(device, value.sealed as string) : {}),
+      ...(value.event === "end" ? { "dismissal-date": now + farewell(value.step) } : { "stale-date": now + 15 * 60 }),
+      ...(value.event === "start" ? liveStart(device, value.sealed as string) : liveAlert(value.alert)),
     },
   });
+}
+
+/** Ce qu'une carte finie reste sur l'écran verrouillé. Annulée, elle part aussitôt. */
+function farewell(step: string): number {
+  return step === "ready" || step === "failed" ? 15 * 60 : 0;
+}
+
+/**
+ * La fin d'une demande fait sonner sa carte, à la place d'une notification.
+ * Textes neutres de l'app : le titre est sur la carte.
+ */
+function liveAlert(kind: unknown): object {
+  switch (kind) {
+    case "ready":
+      return { alert: { title: { "loc-key": "LIVE_READY_TITLE" }, body: { "loc-key": "LIVE_READY_BODY" }, sound: "default" } };
+    case "failed":
+      return { alert: { title: { "loc-key": "LIVE_FAILED_TITLE" }, body: { "loc-key": "LIVE_FAILED_BODY" }, sound: "default" } };
+  }
+  return {};
 }
 
 /** Ce qu'Apple demande de plus pour lancer une activité. */

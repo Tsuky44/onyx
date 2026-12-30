@@ -119,6 +119,10 @@ class ServerCapabilities {
   /// un nouveau mot de passe, sans le voir.
   static const passwordReset = 'password_reset';
 
+  /// Le serveur sait faire avancer une seule carte en direct de l'iPhone pour
+  /// toutes les demandes (`PUT /api/me/push/live`, fil `downloads`).
+  static const liveDownloads = 'live_downloads';
+
   /// `GET /api/collections?query=` trouve les sagas d'une recherche, et
   /// `POST /api/collection/:id/assistant` complète une saga avec l'assistant.
   static const collections = 'collections';

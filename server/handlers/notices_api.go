@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"project-player/server/models"
 	"project-player/server/notify"
 	"project-player/server/push"
+	"project-player/server/safego"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -305,8 +307,21 @@ func SaveLiveActivity(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 		log.Printf("SaveLiveActivity: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 	default:
+		catchUpLive(userID)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// catchUpLive montre sans attendre l'étape du moment sur la carte dont on vient
+// de recevoir l'adresse.
+func catchUpLive(userID int) {
+	safego.Go("live card catch-up", func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := pushSender.CatchUpLive(ctx, userID); err != nil {
+			log.Printf("catchUpLive: %v", err)
+		}
+	})
 }
 
 // ClaimLiveActivity confie au serveur l'adresse d'une activité qu'il a lancée
@@ -324,7 +339,8 @@ func ClaimLiveActivity(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
 		return
 	}
-	switch err := push.ClaimLive(database.DB, body.Code, body.Endpoint, time.Now()); {
+	userID, err := push.ClaimLive(database.DB, body.Code, body.Endpoint, time.Now())
+	switch {
 	case errors.Is(err, push.ErrUnknownCode):
 		writeJSONError(w, http.StatusNotFound, "Ce téléchargement n'est plus suivi")
 	case errors.Is(err, push.ErrForeignHost):
@@ -333,6 +349,7 @@ func ClaimLiveActivity(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		log.Printf("ClaimLiveActivity: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
 	default:
+		catchUpLive(userID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

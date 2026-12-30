@@ -17,6 +17,7 @@ import '../../utils/poster_url.dart';
 import '../../widgets/global/unavailable_badge.dart';
 import '../requests/request_availability.dart';
 import '../requests/request_detail_launch.dart';
+import 'search_layout.dart';
 import 'search_saga_cards.dart';
 import 'search_shelves.dart';
 import 'tv_search_screen.dart';
@@ -65,7 +66,8 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
-  /// Les sagas de la recherche tapée : le premier rayon.
+  /// Les sagas de la recherche tapée : le premier rayon pour celles du serveur,
+  /// un autre avant les titres absents pour le reste.
   late final CollectionSearch _sagas =
       CollectionSearch(context.read<ApiClient>());
 
@@ -268,6 +270,7 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
         title: saga.info.name,
         subtitle: sagaOwnedText(saga),
         posterUrl: poster(saga.info.posterUrl),
+        dimmed: !saga.isHome,
       );
     }
 
@@ -303,10 +306,12 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
         query,
         catalog: _catalog.resultsFor(query),
       );
+      final sagas = SagaLayout.of(_sagas.resultsFor(query));
       sections = [
-        shelf('sagas', tr('Sagas'), _sagas.resultsFor(query), collection),
+        shelf('sagas', tr('Sagas'), sagas.home, collection),
         shelf('movies', tr('Films'), shelves.movies, held),
         shelf('shows', tr('Séries'), shelves.shows, held),
+        shelf('awaySagas', tr('Sagas à demander'), sagas.away, collection),
         shelf(
           'unavailable',
           tr('Pas sur le serveur'),

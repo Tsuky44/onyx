@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"project-player/server/config"
 	"project-player/server/mediahub"
 	"project-player/server/notify"
 	"project-player/server/ttlcache"
@@ -285,28 +284,21 @@ func (u requestUpdate) tell(userID int, now time.Time) error {
 	// celle que les étapes d'avant montraient. Avant requestLines : l'affiche peut
 	// se faire attendre.
 	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, request.PosterPath, last.PosterPath)
-	notice, told, err := u.say(userID, title, now)
-	if err != nil || !told {
-		return err
-	}
-	if state, ok := liveState(notice, nil); ok && config.PushEnabled() {
-		return pushSender.SendLive(context.Background(), userID, notice.Thread, state, true)
-	}
-	return nil
+	return u.say(userID, title, now)
 }
 
 // say annonce l'issue, sauf si le relevé (request_track.go) l'a vue le premier.
-func (u requestUpdate) say(userID int, title notify.Title, now time.Time) (notify.Notice, bool, error) {
+func (u requestUpdate) say(userID int, title notify.Title, now time.Time) error {
 	requestLines.Lock()
 	defer requestLines.Unlock()
 	kind := outcomeKinds[u.outcome]
 	last, _, open, err := notices.Last(userID, title.Thread())
 	if err != nil {
-		return notify.Notice{}, false, err
+		return err
 	}
 	same := open && overlaps(last.RequestIDs, u.ids)
 	if same && last.Kind == kind {
-		return last, false, nil
+		return nil
 	}
 	var before []notify.Step
 	// Une demande close puis refaite recommence son parcours.
@@ -319,8 +311,11 @@ func (u requestUpdate) say(userID int, title notify.Title, now time.Time) (notif
 	}
 	notice := notify.Request(kind, title, detail, before, now)
 	notice.UserID, notice.RequestIDs = userID, u.ids
+	// La carte d'abord : le téléphone qui la montre n'a pas à recevoir en plus la
+	// notification. Injoignable, elle ne prive personne de l'annonce.
+	err = followLive(context.Background(), &notice, nil, true, now)
 	notices.Post(notice)
-	return notice, true, nil
+	return err
 }
 
 func shortened(text string, limit int) string {

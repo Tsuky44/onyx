@@ -56,6 +56,11 @@ SearchCatalogApi _server({int extraMovies = 0}) => SearchCatalogApi(
       sagas: {
         'dune': [sagaMatch(9, 'Dune - Saga', owned: 2)],
         'arrakis': [sagaMatch(9, 'Dune - Saga', owned: 2)],
+        // La série est sur le serveur, l'autre saga n'y a rien.
+        'dar': [
+          sagaMatch(20, 'Dark - Saga', related: true),
+          sagaMatch(21, 'Dark Harbor - Saga'),
+        ],
       },
     );
 
@@ -162,6 +167,18 @@ void main() {
 
     await _type(tester, 'dark');
     expect(find.byType(SearchSagaCards), findsNothing);
+  });
+
+  testWidgets(
+      'une saga absente du serveur va avec les titres absents, sous les '
+      'lignes', (tester) async {
+    await _pump(tester);
+    await _type(tester, 'dar');
+
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final row = find.byType(PhoneSearchRow).first;
+    expect(top(find.text('Dark - Saga')), lessThan(top(row)));
+    expect(top(find.text('Dark Harbor - Saga')), greaterThan(top(row)));
   });
 
   testWidgets('vider le champ garde la page ouverte', (tester) async {

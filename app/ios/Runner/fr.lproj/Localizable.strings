@@ -1,3 +1,7 @@
 "PUSH_FALLBACK" = "Du nouveau sur votre serveur.";
 "LIVE_STARTED_TITLE" = "Téléchargement en cours";
 "LIVE_STARTED_BODY" = "Suivez-le sur l’écran verrouillé.";
+"LIVE_READY_TITLE" = "Demande disponible";
+"LIVE_READY_BODY" = "Elle vous attend dans Onyx.";
+"LIVE_FAILED_TITLE" = "Téléchargement interrompu";
+"LIVE_FAILED_BODY" = "Le téléchargement a échoué.";

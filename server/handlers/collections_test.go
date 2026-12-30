@@ -35,6 +35,7 @@ func setupCollections(t *testing.T, tmdbAnswers map[string]string) {
 	previous := collectionTMDBClient
 	collectionInfos = ttlcache.New[models.CollectionInfo](time.Hour, 16)
 	collectionSearches = ttlcache.New[[]models.CollectionInfo](time.Hour, 16)
+	collectionKnown = ttlcache.New[[]models.CollectionInfo](time.Hour, 16)
 	t.Cleanup(func() { collectionTMDBClient = previous })
 	collectionTMDBClient = &http.Client{Transport: tmdbRoundTrip(func(r *http.Request) (*http.Response, error) {
 		key := r.URL.Path[strings.Index(r.URL.Path, "/3")+2:]

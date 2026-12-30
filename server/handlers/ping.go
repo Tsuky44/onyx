@@ -174,6 +174,10 @@ const (
 	// envoie de quoi choisir un nouveau mot de passe (ADR
 	// 2026-12-26-fytroz-un-administrateur-relance-un-mot-de-passe).
 	CapabilityPasswordReset = "password_reset"
+	// PUT /api/me/push/live accepte le fil « downloads » : une seule carte en
+	// direct sur l'iPhone, avec toutes les demandes (ADR
+	// 2026-12-30-fytroz-une-seule-carte-en-direct-pour-toutes-les-demandes).
+	CapabilityLiveDownloads = "live_downloads"
 	// GET /api/collections?query= existe : une recherche trouve aussi les sagas.
 	// POST /api/collection/:id/assistant existe aussi : l'assistant ajoute ce
 	// qui entoure une saga, aux comptes que GET /api/list-assistant accepte (ADR
@@ -245,6 +249,7 @@ func pingPayload() pingResponse {
 			CapabilityNotificationCenter,
 			CapabilityNotificationKinds,
 			CapabilityPasswordReset,
+			CapabilityLiveDownloads,
 			CapabilityCollections,
 		},
 	}

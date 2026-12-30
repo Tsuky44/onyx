@@ -27,6 +27,8 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
   /// n'inscrit alors aucun plugin.
   @MainActor
   public static func watchLiveActivities() {
+    shared.shelveKeys()
+    LiveShelf()?.prune(before: .now - 30 * 24 * 3600)
     shared.live.watch()
   }
 
@@ -78,18 +80,19 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
       return nil
     case "signOut":
       try store().signOut(text("account"))
+      shelveKeys()
       return nil
     case "unsubscribe":
       try store().remove(text("account"))
+      shelveKeys()
       return nil
     case "takeTap":
       defer { tap = nil }
       return tap
     case "startLive":
       return try await startLive(arguments)
-    case "keepLive":
-      await live.keep(
-        Set(arguments["threads"] as? [String] ?? []), account: try text("account"))
+    case "clearLive":
+      await live.clear(account: try text("account"))
       return nil
     case "accounts":
       return try store().accounts().map(\.id)
@@ -103,6 +106,15 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
   private func store() throws -> PushStore {
     guard let vault = PushKeychain() else { throw NotConfigured() }
     return PushStore(vault: vault)
+  }
+
+  /// De quoi ouvrir les titres de la carte en direct. Sans, elle les tait.
+  private func shelveKeys() {
+    do {
+      try LiveShelf()?.saveKeys(of: store().accounts())
+    } catch {
+      NSLog("OnyxPush: clés des cartes non rangées")
+    }
   }
 
   private func isAvailable() async -> Bool {
@@ -122,7 +134,8 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     let appleToken = try await token.get()
     let account = try store().configure(
       id: id, vapid: vapid, kinds: kinds, bodyPattern: bodyPattern, server: server)
-    try store().saveLiveWords(liveWords)
+    try? LiveShelf()?.saveWords(liveWords)
+    shelveKeys()
     var address = [
       "url": try await relay.endpoint(token: appleToken, account: account),
       "p256dh": try account.keys.publicKey().base64URL,
@@ -135,25 +148,25 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
 
   @MainActor
   private func startLive(_ arguments: [String: Any]) async throws -> String? {
-    guard let id = arguments["account"] as? String, let thread = arguments["thread"] as? String,
-      let title = arguments["title"] as? String, let progress = arguments["progress"] as? Int,
-      let step = arguments["step"] as? String
+    guard let id = arguments["account"] as? String,
+      let raw = arguments["downloads"] as? [[String: Any]]
     else { throw MissingArgument() }
     guard let relay = PushRelay() else { throw NotConfigured() }
     // Sans abonnement, le serveur n'a pas de quoi signer ses envois au relais.
     guard let account = try store().account(id: id) else { return nil }
-    let steps = (arguments["steps"] as? [[String: Any]] ?? []).compactMap { step in
-      (step["label"] as? String).map {
-        LiveCard.Step(label: $0, at: step["at"] as? String)
+    let downloads = try raw.map { fields in
+      guard let thread = fields["thread"] as? String, let title = fields["title"] as? String,
+        let progress = fields["progress"] as? Int, let step = fields["step"] as? String
+      else { throw MissingArgument() }
+      let steps = (fields["steps"] as? [[String: Any]] ?? []).compactMap { step in
+        (step["label"] as? String).map { LiveCard.Step(label: $0, at: step["at"] as? String) }
       }
+      return LiveActivities.Download(
+        thread: thread, card: LiveCard(title: title, steps: steps),
+        posterURL: (fields["poster"] as? String).flatMap(URL.init(string:)),
+        progress: progress, step: step)
     }
-    return try await live.start(
-      LiveActivities.Start(
-        account: account, thread: thread, title: title,
-        posterURL: (arguments["poster"] as? String).flatMap(URL.init(string:)),
-        steps: steps, words: arguments["words"] as? [String: String] ?? [:],
-        state: .init(progress: progress, step: step, eta: nil, at: nil)),
-      relay: relay)
+    return try await live.start(downloads, account: account, relay: relay)
   }
 
   // MARK: - Ce qu'iOS dit à l'app

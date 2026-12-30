@@ -115,6 +115,9 @@ func (t *requestTracker) approach(userID int, now time.Time) {
 // check relève les comptes dont c'est le tour. Rend le temps à attendre avant
 // le relevé suivant.
 func (t *requestTracker) check(ctx context.Context, now time.Time) time.Duration {
+	if err := pushSender.CloseLive(ctx, now); err != nil {
+		log.Printf("requests: %v", err)
+	}
 	if !mediaHubClient(mediaHubHTTPClient).Configured() {
 		return requestTrackInterval
 	}

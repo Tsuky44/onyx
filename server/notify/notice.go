@@ -98,6 +98,9 @@ type Notice struct {
 	// ShownInApp : l'app ouverte montre déjà la chose à sa façon (l'invitation
 	// à une séance) ; l'ordinateur ne la redit pas.
 	ShownInApp bool `json:"-"`
+	// OnCard : les sessions dont l'iPhone vient de le montrer sur sa carte en
+	// direct. Une notification le redirait.
+	OnCard map[string]bool `json:"-"`
 }
 
 // View est un Notice écrit dans une langue, tel que l'app le reçoit dans la
@@ -183,6 +186,15 @@ func (n Notice) Message(lang string, zone *time.Location) push.Message {
 		drop()
 	}
 	return message
+}
+
+func (n Notice) liveCard(lang string, zone *time.Location) push.LiveCard {
+	view := n.ViewIn(lang, zone)
+	title := n.MediaTitle
+	if title == "" {
+		title = view.Title
+	}
+	return push.LiveCard{Thread: n.Thread, Title: title, PosterPath: n.PosterPath, Steps: view.Steps}
 }
 
 func shortened(text string, limit int) string {

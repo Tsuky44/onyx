@@ -540,6 +540,7 @@ void main() {
     expect(match.info.name, 'name-value');
     expect(match.info.posterUrl, isNotNull);
     expect(match.owned, isPositive);
+    expect(match.related, isTrue);
 
     final saga = CollectionDetails.fromJson(
         Map<String, dynamic>.from(_contract('collection') as Map));

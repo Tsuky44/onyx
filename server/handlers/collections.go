@@ -95,8 +95,8 @@ func collectionIDParam(w http.ResponseWriter, ps httprouter.Params) (int, bool) 
 // SearchCollections trouve les sagas d'une recherche
 // (GET /api/collections?query=harry) : celles dont un film du serveur répond à
 // la recherche, puis celles que leur nom désigne et dont le serveur a un film.
-// Sans aucune, un compte qui peut demander un titre reçoit la première saga
-// que TMDB connaît sous ce nom.
+// Un compte qui peut demander un titre reçoit ensuite celles que le serveur n'a
+// pas (awayCollections).
 func SearchCollections(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	answer := models.CollectionSearch{Collections: []models.CollectionMatch{}}
 	query := titleindex.Fold(r.URL.Query().Get("query"))
@@ -121,18 +121,32 @@ func SearchCollections(w http.ResponseWriter, r *http.Request, _ httprouter.Para
 		return
 	}
 	language := languageOf(r).code
+	// Les deux recherches partent ensemble : l'écran attend la plus longue, pas
+	// leur somme.
+	var known []models.CollectionInfo
+	var wg sync.WaitGroup
+	canRequest := !child.Restricted() && user.Permissions.Has(models.PermRequestMedia)
+	if canRequest {
+		wg.Add(1)
+		go func() {
+			defer safego.Recover("handlers/collections.go:knownCollections")
+			defer wg.Done()
+			known = knownCollections(query, language)
+		}()
+	}
 	named := namedCollections(query, language)
+	wg.Wait()
 
 	candidates := matchCollections(query, held, named)
 	answer.Collections = append(answer.Collections, withCollectionInfo(candidates, language)...)
-	if len(answer.Collections) == 0 && !child.Restricted() && user.Permissions.Has(models.PermRequestMedia) {
-		for _, info := range named {
-			rank, ok := titleindex.MatchRank(titleindex.Fold(info.Name), query)
-			if ok && rank < looseTitleRank && info.PosterURL != "" {
-				answer.Collections = append(answer.Collections, models.CollectionMatch{CollectionInfo: info})
-				break
-			}
+	if room := maxCollectionMatches - len(answer.Collections); canRequest && room > 0 {
+		away, err := markRelated(awayCollections(query, held, known, named, room))
+		if err != nil {
+			log.Printf("SearchCollections: %v", err)
+			writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+			return
 		}
+		answer.Collections = append(answer.Collections, away...)
 	}
 	writeWatchListJSON(w, http.StatusOK, answer)
 }

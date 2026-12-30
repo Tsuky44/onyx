@@ -16,6 +16,7 @@ import '../../widgets/global/empty_state.dart';
 import '../../widgets/global/glass_chrome.dart';
 import '../../widgets/global/tv_poster_wall.dart';
 import '../requests/request_availability.dart';
+import 'search_layout.dart';
 import 'search_shelves.dart';
 
 /// La recherche d'un téléviseur : le champ en tête, qui ouvre le clavier du
@@ -83,7 +84,8 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
-  /// Les sagas de la recherche tapée : le premier rayon.
+  /// Les sagas de la recherche tapée : le premier rayon pour celles du serveur,
+  /// un autre avant les titres absents pour le reste.
   late final CollectionSearch _sagas =
       CollectionSearch(context.read<ApiClient>());
 
@@ -176,11 +178,11 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
     );
     final movies = shelves.movies;
     final shows = shelves.shows;
-    final sagas = _sagas.resultsFor(query);
+    final sagas = SagaLayout.of(_sagas.resultsFor(query));
     return [
       PosterWallSection.sagas(
-        title: '${tr('Sagas')} · ${sagas.length}',
-        sagas: sagas,
+        title: '${tr('Sagas')} · ${sagas.home.length}',
+        sagas: sagas.home,
       ),
       PosterWallSection(
         title: '${tr('Films')} · ${movies.length}',
@@ -189,6 +191,10 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
       PosterWallSection(
         title: '${tr('Séries')} · ${shows.length}',
         entries: [for (final media in shows) entry(media)],
+      ),
+      PosterWallSection.sagas(
+        title: '${tr('Sagas à demander')} · ${sagas.away.length}',
+        sagas: sagas.away,
       ),
       PosterWallSection.unavailable(
         title: '${tr('Pas sur le serveur')} · '

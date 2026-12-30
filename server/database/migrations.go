@@ -1454,6 +1454,29 @@ var migrations = []migration{
 	},
 	{
 		id:   59,
+		name: "one live card for every download",
+		// Voir l'ADR 2026-12-30-fytroz-une-seule-carte-en-direct-pour-toutes-les-demandes.
+		// push_live_items : ce que montre la carte d'un compte, le temps qu'elle
+		// dure. En base, pour qu'un redémarrage ne la laisse pas allumée.
+		stmts: []string{
+			`ALTER TABLE push_subscriptions ADD COLUMN live_downloads INTEGER NOT NULL DEFAULT 0;`,
+			`CREATE TABLE IF NOT EXISTS push_live_items (
+				user_id INTEGER NOT NULL,
+				thread TEXT NOT NULL,
+				progress INTEGER NOT NULL,
+				step TEXT NOT NULL,
+				eta INTEGER,
+				cards TEXT NOT NULL,
+				done_at INTEGER,
+				created_at INTEGER NOT NULL,
+				updated_at INTEGER NOT NULL,
+				PRIMARY KEY (user_id, thread),
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+		},
+	},
+	{
+		id:   60,
 		name: "phones that follow every percent",
 		// Voir l'ADR 2026-12-30-tsuky-telechargement-suivi-en-direct-sur-android.
 		// 0 pour une app d'avant : elle garde les paliers de 5 %.

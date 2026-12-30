@@ -53,6 +53,8 @@ mixin _PushEndpoints {
           'current_account': isCurrent,
           if (liveStart != null) 'live_start': liveStart,
           'live_progress': liveProgress,
+          // Une seule carte sur l'iPhone, avec toutes les demandes.
+          'live_downloads': true,
           if (followsAccount) ...{
             'follows_account': true,
             // L'heure de la personne : son silence de nuit se compte chez

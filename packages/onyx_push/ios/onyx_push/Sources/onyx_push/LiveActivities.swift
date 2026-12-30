@@ -1,7 +1,8 @@
 import ActivityKit
 import UIKit
+import UserNotifications
 
-/// Lance, suit et range les activités en direct.
+/// Lance, suit et range l'activité en direct de chaque compte.
 ///
 /// L'app lance la sienne quand elle est à l'écran ; sinon c'est le serveur, par
 /// le relais, et iOS réveille l'app pour qu'elle dise où l'envoyer ensuite
@@ -10,14 +11,13 @@ import UIKit
 final class LiveActivities {
   typealias Live = Activity<OnyxLiveActivity>
 
-  struct Start {
-    let account: PushAccount
+  /// Une demande que l'app sait en cours.
+  struct Download {
     let thread: String
-    let title: String
+    let card: LiveCard
     let posterURL: URL?
-    let steps: [LiveCard.Step]
-    let words: [String: String]
-    let state: OnyxLiveActivity.ContentState
+    let progress: Int
+    let step: String
   }
 
   /// Celles dont le serveur a déjà l'adresse, depuis l'ouverture de l'app.
@@ -29,37 +29,42 @@ final class LiveActivities {
   /// Un relais d'avant : chaque essai allumerait puis éteindrait l'activité.
   private var refused = false
 
-  /// Lance ou rafraîchit l'activité, et rend l'adresse à confier au serveur.
-  /// Nil quand il l'a déjà, ou quand la personne a coupé les activités en direct.
-  func start(_ start: Start, relay: PushRelay) async throws -> String? {
-    guard !refused, ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-    let key = "\(start.account.id)|\(start.thread)"
-    guard starting.insert(key).inserted else { return nil }
-    defer { starting.remove(key) }
+  /// Lance l'activité du compte ou retrouve la sienne, et rend l'adresse à
+  /// confier au serveur. Nil quand il l'a déjà, ou quand la personne a coupé les
+  /// activités en direct.
+  func start(_ downloads: [Download], account: PushAccount, relay: PushRelay) async throws
+    -> String?
+  {
+    guard !downloads.isEmpty, !refused, ActivityAuthorizationInfo().areActivitiesEnabled,
+      starting.insert(account.id).inserted
+    else { return nil }
+    defer { starting.remove(account.id) }
 
+    let ids = downloads.map { LiveShelf.id(thread: $0.thread, keys: account.keys) }
+    if let shelf = LiveShelf() {
+      for (download, id) in zip(downloads, ids) {
+        try? shelf.save(download.card, id: id)
+        await Self.shelvePoster(download.posterURL, id: id, on: shelf)
+      }
+    }
     let activity: Live
-    if let running = Self.running(start) {
+    // Le serveur a pu lancer la sienne pendant que les affiches arrivaient.
+    if let running = running(account.id).first {
       activity = running
     } else {
-      let poster = await Self.thumbnail(start.posterURL)
-      // Le serveur a pu lancer la sienne pendant que l'affiche arrivait.
-      if let running = Self.running(start) {
-        activity = running
-      } else {
-        activity = try Activity.request(
-          attributes: OnyxLiveActivity(
-            card: LiveCard(
-              account: start.account.id, thread: start.thread, title: start.title,
-              poster: poster, steps: start.steps, words: start.words)),
-          content: ActivityContent(state: start.state, staleDate: .now + 15 * 60),
-          pushType: .token)
-      }
+      await clearFinished(account.id)
+      activity = try Activity.request(
+        attributes: OnyxLiveActivity(account: account.id),
+        content: ActivityContent(
+          state: Self.state(downloads, ids), staleDate: .now + 15 * 60),
+        pushType: .token)
     }
     if announced.contains(activity.id) { return nil }
     do {
       let endpoint = try await relay.endpoint(
-        token: try await Self.token(of: activity), account: start.account, live: true)
+        token: try await Self.token(of: activity), account: account, live: true)
       announced.insert(activity.id)
+      await Self.clearNotices(ids: Set(ids), account: account)
       return endpoint
     } catch {
       // Sans adresse, elle resterait figée à son premier pourcentage.
@@ -69,15 +74,36 @@ final class LiveActivities {
     }
   }
 
-  /// Retire celles d'un compte dont le téléchargement n'est plus en cours : la
-  /// fin envoyée par le serveur a pu se perdre.
-  func keep(_ threads: Set<String>, account: String) async {
-    for (activity, card) in Self.running(account: account) where !threads.contains(card.thread) {
+  /// L'état de départ, que le serveur remplace dès qu'il a l'adresse.
+  private static func state(_ downloads: [Download], _ ids: [String])
+    -> OnyxLiveActivity.ContentState
+  {
+    let most = 4
+    return OnyxLiveActivity.ContentState(
+      progress: downloads.map(\.progress).reduce(0, +) / downloads.count,
+      step: downloads[0].step,
+      items: zip(downloads, ids).prefix(most).map { download, id in
+        OnyxLiveActivity.Item(id: id, progress: download.progress, step: download.step)
+      },
+      more: downloads.count > most ? downloads.count - most : nil)
+  }
+
+  /// Retire celle d'un compte dont plus rien ne se télécharge : la fin envoyée
+  /// par le serveur a pu se perdre, et l'app ouverte montre déjà le résultat.
+  func clear(account: String) async {
+    for activity in Live.activities where owner(of: activity) == account {
       // À peine lancée par le serveur, sa ligne n'est pas encore dans la cloche.
       if let seen = adopted[activity.id], seen.timeIntervalSinceNow > -60 { continue }
       await activity.end(nil, dismissalPolicy: .immediate)
     }
-    try? store()?.keepLivePosters(threads, account: account)
+  }
+
+  /// La précédente, finie, reste un quart d'heure sur l'écran verrouillé : elle
+  /// cède la place à la suivante.
+  private func clearFinished(_ account: String) async {
+    for activity in Live.activities where !Self.isRunning(activity) && owner(of: activity) == account {
+      await activity.end(nil, dismissalPolicy: .immediate)
+    }
   }
 
   // MARK: - Celles que le serveur lance
@@ -116,20 +142,18 @@ final class LiveActivities {
   }
 
   private func follow(_ activity: Live, _ time: BackgroundTime) async {
-    guard let opened = activity.attributes.opened(), let relay = PushRelay() else {
+    guard let opened = opened(activity), let relay = PushRelay() else {
       time.end()
       return
     }
-    let thread = opened.card.thread
-    let twin = Self.running(account: opened.account.id).contains {
-      $0.0.id != activity.id && $0.1.thread == thread
-    }
-    if twin || starting.contains("\(opened.account.id)|\(thread)") {
+    let account = opened.account
+    if starting.contains(account.id) || running(account.id).contains(where: { $0.id != activity.id }) {
       // L'app, à l'écran, a lancé la sienne au même moment.
       await activity.end(nil, dismissalPolicy: .immediate)
       time.end()
       return
     }
+    await clearFinished(account.id)
     async let dressed: Void = dress(activity, opened)
     if let token = try? await Self.token(of: activity) {
       await claim(activity, token, opened, relay)
@@ -179,22 +203,27 @@ final class LiveActivities {
     }
   }
 
-  /// Pose l'affiche, trop lourde pour voyager avec la carte.
+  /// Range ce que l'extension ne peut pas aller chercher : l'affiche, et la
+  /// demande sous le nom de l'activité, pour un relais d'avant.
   private func dress(_ activity: Live, _ opened: SealedLiveCard.Opened) async {
-    guard opened.card.poster == nil, let poster = await Self.thumbnail(opened.posterURL) else {
-      return
-    }
-    do {
-      try store()?.saveLivePoster(
-        poster, account: opened.account.id, thread: opened.card.thread)
-      // Le même état : l'extension redessine, et trouve l'affiche.
-      await activity.update(activity.content)
-    } catch {
-      NSLog("OnyxPush: affiche non gardée")
-    }
+    await Self.clearNotices(ids: [opened.id], account: opened.account)
+    guard let shelf = LiveShelf() else { return }
+    try? shelf.save(opened.card, id: opened.id)
+    try? shelf.save(opened.card, id: activity.id)
+    await Self.shelvePoster(opened.posterURL, id: opened.id, on: shelf)
+    // Le même état : l'extension redessine, et trouve l'affiche.
+    await activity.update(activity.content)
   }
 
-  private func store() -> PushStore? { PushKeychain().map(PushStore.init(vault:)) }
+  private func opened(_ activity: Live) -> SealedLiveCard.Opened? {
+    guard let sealed = activity.attributes.sealed, let vault = PushKeychain() else { return nil }
+    do {
+      return try sealed.open(PushStore(vault: vault))
+    } catch {
+      NSLog("OnyxPush: activité illisible (%@)", String(describing: type(of: error)))
+      return nil
+    }
+  }
 
   // MARK: - Ce qui est en cours
 
@@ -202,13 +231,29 @@ final class LiveActivities {
     activity.activityState == .active || activity.activityState == .stale
   }
 
-  private static func running(account: String) -> [(Live, LiveCard)] {
-    Live.activities.filter(isRunning).map { ($0, $0.attributes.shown) }
-      .filter { $0.1.account == account }
+  private func running(_ account: String) -> [Live] {
+    Live.activities.filter { Self.isRunning($0) && owner(of: $0) == account }
   }
 
-  private static func running(_ start: Start) -> Live? {
-    running(account: start.account.id).first { $0.1.thread == start.thread }?.0
+  private func owner(of activity: Live) -> String? {
+    activity.attributes.account ?? opened(activity)?.account.id
+  }
+
+  /// Les notifications des demandes que la carte montre maintenant.
+  private static func clearNotices(ids: Set<String>, account: PushAccount) async {
+    let center = UNUserNotificationCenter.current()
+    let old = await center.deliveredNotifications().filter {
+      guard let opened = OpenedNotice.read($0.request.content.userInfo) else { return false }
+      return opened.account == account.id && !opened.notice.thread.isEmpty
+        && ids.contains(LiveShelf.id(thread: opened.notice.thread, keys: account.keys))
+    }
+    center.removeDeliveredNotifications(withIdentifiers: old.map(\.request.identifier))
+  }
+
+  /// Sans réseau, la carte s'affiche sans elle.
+  private static func shelvePoster(_ url: URL?, id: String, on shelf: LiveShelf) async {
+    guard let url, !shelf.hasPictures(id), let poster = await PushPoster.load(url) else { return }
+    LivePictures.shelve(poster, id: id, on: shelf)
   }
 
   private struct NoToken: Error {}
@@ -234,25 +279,6 @@ final class LiveActivities {
       guard let token = try await group.next() else { throw NoToken() }
       return token
     }
-  }
-
-  /// L'affiche réduite à ce qu'une activité peut porter. Nil sans réseau :
-  /// l'activité s'affiche sans elle.
-  private static func thumbnail(_ url: URL?) async -> Data? {
-    guard let url, let (bytes, _) = try? await URLSession.shared.data(from: url),
-      let image = UIImage(data: bytes)
-    else { return nil }
-    let size = CGSize(width: 68, height: 102)
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = 1
-    let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-      image.draw(in: CGRect(origin: .zero, size: size))
-    }
-    // Encodée en base64 dans 4 Ko, avec le titre et les étapes.
-    for quality in [0.5, 0.35, 0.2] {
-      if let data = small.jpegData(compressionQuality: quality), data.count <= 1_900 { return data }
-    }
-    return nil
   }
 }
 

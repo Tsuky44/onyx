@@ -178,9 +178,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   `[{ "name", "titles" }]`. Contrat : `contract/collection.json`.
 * `GET /api/collections?query=` (capacité `collections`, ADR
   `2026-12-30-fytroz-la-saga-dans-la-recherche`) — les sagas d'une recherche, 3 au plus :
-  `{ "collections": [{ "id", "name", "backdrop_url", "poster_url", "owned" }] }`, `owned` comptant
-  ses films que le serveur a. D'abord celles du serveur ; sans aucune, un compte `request_media`
-  reçoit la première que TMDB connaît sous ce nom. Vide sous deux lettres.
+  `{ "collections": [{ "id", "name", "backdrop_url", "poster_url", "owned", "related" }] }`,
+  `owned` comptant ses films que le serveur a. D'abord celles du serveur ; un compte `request_media`
+  reçoit ensuite celles qu'il n'a pas, la plus connue d'abord. `related` : le serveur n'en a aucun
+  film, mais un titre de ce nom (une série). Vide sous deux lettres.
 * `GET /api/requests/catalog?query=&type=&page=` (`request_media`, ADR-0134) — tendances,
   découverte ou recherche TMDB. Une recherche reclasse ensemble les trois premières pages de TMDB
   (correspondance du titre traduit ou original, pondérée par la popularité et les votes), y ajoute
@@ -257,7 +258,7 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     `current_account: false` : le téléphone suit ce compte mais en montre un autre ; il ne reçoit pas son idée
     du soir.
     `live_start` : l'adresse qui lance une activité en direct sur un iPhone ; `""` quand il n'en veut pas,
-    absente pour garder la précédente.
+    absente pour garder la précédente. `live_downloads: true` : l'app montre toutes les demandes sur une carte.
     `live_progress: true` : l'app montre chaque pourcentage d'un téléchargement sans ramener une notification
     balayée (Android). Sans lui, l'appareil ne reçoit que les paliers de 5 %.
   * `DELETE /api/me/push` → `204`.
@@ -279,7 +280,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     groupes, leurs membres et `kinds`, la réponse de chaque sorte (`{"request_ready": true, …}`). Une sorte
     absente d'un `PUT` garde sa réponse. `name_server` (faux au départ) ajoute le nom du serveur aux
     notifications d'un téléphone qui en suit plusieurs.
-  * `PUT /api/me/push/live` — l'adresse d'une activité en direct de l'iPhone.
+  * `PUT /api/me/push/live` — `{ "thread", "endpoint" }`, l'adresse d'une activité en direct de l'iPhone.
+    `thread` vaut `downloads` pour la carte commune à toutes les demandes (capacité `live_downloads`, ADR
+    2026-12-30-fytroz-une-seule-carte-en-direct-pour-toutes-les-demandes), ou celui d'une demande. Un téléphone
+    qui montre la carte ne reçoit pas en plus la notification.
   * `POST /api/push/live` (sans session) — `{ "code", "endpoint" }` : la même chose pour une activité que le
     serveur a lancée, `code` étant celui de la carte chiffrée. `404` quand le téléchargement est fini. Voir
     l'ADR 2026-12-29-tsuky-lancer-le-direct-iphone-sans-ouvrir-l-app.

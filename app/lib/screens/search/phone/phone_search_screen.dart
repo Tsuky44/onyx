@@ -62,7 +62,8 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
-  /// Les sagas de la recherche affichée, au-dessus des lignes.
+  /// Les sagas de la recherche affichée : celles du serveur au-dessus des
+  /// lignes, les autres avec les titres absents.
   late final CollectionSearch _sagas =
       CollectionSearch(context.read<ApiClient>());
 
@@ -178,9 +179,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
     // prévient personne sur le coup, la construction peut le faire.
     _catalog.search(query, enabled: canRequest);
     _sagas.search(query);
-    final sagas = _filter == SearchFilter.all || _filter == SearchFilter.movies
-        ? _sagas.resultsFor(query)
-        : const <CollectionMatch>[];
+    final sagas = SagaLayout.of(_sagas.resultsFor(query), _filter);
     final padding = AppLayout.pagePadding(context);
     final layout = query.isEmpty
         ? null
@@ -333,8 +332,7 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
     openCollection(context, saga.info);
   }
 
-  Widget _results(
-      SearchLayout layout, List<CollectionMatch> sagas, double padding) {
+  Widget _results(SearchLayout layout, SagaLayout sagas, double padding) {
     final library = [for (final media in layout.library) LibraryHit(media)];
     final unavailable = [
       for (final item in layout.unavailable) UnavailableHit(item),
@@ -345,15 +343,15 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
       // cachait la moitié.
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        if (sagas.isNotEmpty)
-          SliverPadding(
+        SliverToBoxAdapter(
+          child: SearchSagaHeader(
+            sagas: sagas.home,
+            onOpen: _openSaga,
             padding: EdgeInsets.fromLTRB(padding, 4, padding, 10),
-            sliver: SliverToBoxAdapter(
-              child: SearchSagaCards(sagas: sagas, onOpen: _openSaga),
-            ),
           ),
+        ),
         if (library.isNotEmpty) _rows(library, padding),
-        if (unavailable.isNotEmpty) ...[
+        if (unavailable.isNotEmpty || sagas.away.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.only(top: library.isEmpty ? 0 : 16),
@@ -364,6 +362,13 @@ class _PhoneSearchScreenState extends State<PhoneSearchScreen> {
               ),
             ),
           ),
+          if (sagas.away.isNotEmpty)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(padding, 4, padding, 10),
+              sliver: SliverToBoxAdapter(
+                child: SearchSagaCards(sagas: sagas.away, onOpen: _openSaga),
+              ),
+            ),
           _rows(unavailable, padding),
         ],
         // La dernière ligne passe au-dessus de la bulle et du clavier.

@@ -200,18 +200,31 @@ class CollectionGroup {
 
 /// Une saga trouvée par une recherche (`GET /api/collections`).
 class CollectionMatch {
-  const CollectionMatch({required this.info, this.owned = 0});
+  const CollectionMatch({
+    required this.info,
+    this.owned = 0,
+    this.related = false,
+  });
 
   factory CollectionMatch.fromJson(Map<String, dynamic> json) =>
       CollectionMatch(
         info: CollectionInfo.fromJson(json),
         owned: (json['owned'] as num?)?.toInt() ?? 0,
+        related: json['related'] == true,
       );
 
   final CollectionInfo info;
 
   /// Ses films que le serveur a.
   final int owned;
+
+  /// Le serveur n'a aucun de ses films, mais un titre qui porte son nom : la
+  /// série Harry Potter, pour la saga Harry Potter.
+  final bool related;
+
+  /// Vrai quand la saga se montre avec la bibliothèque, faux quand elle va avec
+  /// les titres absents.
+  bool get isHome => owned > 0 || related;
 }
 
 /// Ce que l'assistant vient d'ajouter autour d'une saga
