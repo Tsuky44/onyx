@@ -47,12 +47,12 @@ class _SagaApi extends SearchCatalogApi {
   int completions = 0;
 
   /// Les demandes groupées reçues.
-  final List<SagaRequestScope> asked = [];
+  final List<SagaRequestScope> askedScopes = [];
 
   @override
   Future<WatchListRequestResult> requestCollection(
       int collectionTmdbId, SagaRequestScope scope) async {
-    asked.add(scope);
+    askedScopes.add(scope);
     final titles = [
       _title(672, 'Harry Potter 2'),
       if (scope == SagaRequestScope.all) ..._spinOffs.titles,
@@ -266,7 +266,7 @@ void main() {
       await tester.tap(find.text('Demander'));
       await tester.pumpAndSettle();
 
-      expect(api.asked, [SagaRequestScope.films]);
+      expect(api.askedScopes, [SagaRequestScope.films]);
       expect(find.text('Demandes envoyées'), findsOneWidget,
           reason: 'le récapitulatif survit au bouton');
       await tester.tap(find.text('OK'));
@@ -286,7 +286,7 @@ void main() {
       await tester.tap(find.text('Tout demander').last);
       await tester.pumpAndSettle();
 
-      expect(api.asked, [SagaRequestScope.all]);
+      expect(api.askedScopes, [SagaRequestScope.all]);
     });
 
     testWidgets('ne se montre qu’à qui peut demander, sur un serveur à jour',
