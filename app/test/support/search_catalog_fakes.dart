@@ -18,7 +18,26 @@ class SearchCatalogApi extends TvDetailApi {
     this.movies = const [],
     this.shows = const [],
     Map<String, List<RequestMediaItem>>? catalog,
+    this.sagas = const {},
   }) : catalog = catalog ?? {};
+
+  /// Les sagas que le serveur rend à chaque recherche ; aucune pour les autres.
+  final Map<String, List<CollectionMatch>> sagas;
+
+  /// Les recherches de sagas reçues, dans l'ordre.
+  final List<String> askedSagas = <String>[];
+
+  /// Faux pour un serveur d'avant les sagas dans la recherche.
+  bool knowsCollections = true;
+
+  @override
+  Future<bool> supportsCollections() async => knowsCollections;
+
+  @override
+  Future<List<CollectionMatch>> searchCollections(String query) async {
+    askedSagas.add(query);
+    return sagas[query] ?? const [];
+  }
 
   final List<HomeMediaItem> movies;
   final List<Media> shows;
@@ -93,6 +112,9 @@ class SearchCatalogApi extends TvDetailApi {
   ) async =>
       null;
 }
+
+CollectionMatch sagaMatch(int id, String name, {int owned = 0}) =>
+    CollectionMatch(info: CollectionInfo(id: id, name: name), owned: owned);
 
 /// Un compte qui a les droits donnés, sans passer par la connexion.
 class FakeAuth extends AuthProvider {

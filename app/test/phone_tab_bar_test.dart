@@ -20,6 +20,9 @@ import 'package:provider/provider.dart';
 /// défile vers le bas.
 class _FakeApiClient extends ApiClient {
   @override
+  Future<bool> supportsCollections() async => false;
+
+  @override
   String get baseUrl => 'http://localhost:8080';
 
   @override

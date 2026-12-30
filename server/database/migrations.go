@@ -1415,6 +1415,22 @@ var migrations = []migration{
 			`ALTER TABLE users ADD COLUMN tonight_off TEXT NOT NULL DEFAULT '';`,
 		},
 	},
+	{
+		id:   57,
+		name: "collection extras",
+		// Ce que l'assistant a ajouté autour d'une saga, gardé pour tout le
+		// serveur (ADR 2026-12-30-fytroz-la-saga-dans-la-recherche). extras : les
+		// catégories en JSON ; language : la langue de l'app et celle des titres.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS collection_extras (
+				collection_id INTEGER NOT NULL,
+				language TEXT NOT NULL,
+				extras TEXT NOT NULL,
+				created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (collection_id, language)
+			);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

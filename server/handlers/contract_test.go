@@ -259,6 +259,11 @@ func TestAPIContract(t *testing.T) {
 	assistantAnswer.Sections[0].Titles[0].MediaType = "movie"
 	recommendations := filled[models.RecommendationAnswer]()
 	recommendations.Titles[0].MediaType = "movie"
+	collection := filled[models.CollectionDetails]()
+	collection.Parts[0].MediaType = "movie"
+	collection.Extras[0].Titles[0].MediaType = "show"
+	collectionExtras := filled[models.CollectionExtras]()
+	collectionExtras.Extras[0].Titles[0].MediaType = "show"
 	assistantTest := filled[listAssistantTestResult]()
 	assistantTest.Reason = assistantReasonOK
 
@@ -295,6 +300,9 @@ func TestAPIContract(t *testing.T) {
 		"list_assistant_test":   assistantTest,
 		"list_assistant_status": filled[models.ListAssistantStatus](),
 		"recommendations":       recommendations,
+		"collection":            collection,
+		"collections":           filled[models.CollectionSearch](),
+		"collection_extras":     collectionExtras,
 		"requests_mine":         myRequests,
 		"requests_progress":     requestProgress,
 		"requests_feed":         requestFeed,

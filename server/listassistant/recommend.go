@@ -130,19 +130,7 @@ func (c Client) Recommend(ctx context.Context, brief RecommendBrief, history []M
 	if err != nil {
 		return Draft{}, err
 	}
-	left := MaxRecommendations
-	for i := range draft.Sections {
-		titles := draft.Sections[i].Titles
-		for j := range titles {
-			// Une recommandation est un titre entier.
-			titles[j].Season = 0
-		}
-		if len(titles) > left {
-			titles = titles[:left]
-		}
-		left -= len(titles)
-		draft.Sections[i].Titles = titles
-	}
+	draft.wholeTitles(MaxRecommendations)
 	return draft, nil
 }
 

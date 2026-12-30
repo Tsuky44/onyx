@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:onyx/services/collection_search.dart';
+
+import 'support/search_catalog_fakes.dart';
+
+/// Les sagas d'une recherche (ADR
+/// 2026-12-30-fytroz-la-saga-dans-la-recherche) : quand le serveur est
+/// interrogé, et ce que l'écran en montre en attendant sa réponse.
+void main() {
+  const pause = Duration(milliseconds: 350);
+
+  late SearchCatalogApi api;
+  late CollectionSearch search;
+
+  setUp(() {
+    final potter = sagaMatch(1241, 'Harry Potter - Saga', owned: 8);
+    api = SearchCatalogApi(sagas: {
+      'harry': [potter, sagaMatch(5, 'L’inspecteur Harry - Saga', owned: 1)],
+      'harry p': [potter],
+    });
+    search = CollectionSearch(api, debounce: pause);
+  });
+  tearDown(() => search.dispose());
+
+  List<String> shown(String query) =>
+      [for (final saga in search.resultsFor(query)) saga.info.name];
+
+  testWidgets('une seule requête, à la pause dans la frappe', (tester) async {
+    search.search('h');
+    await tester.pump(pause * 2);
+    search.search('har');
+    await tester.pump(pause ~/ 2);
+    search.search('harry');
+    await tester.pump(pause);
+
+    expect(api.askedSagas, ['harry']);
+    expect(shown('harry'), hasLength(2));
+  });
+
+  testWidgets(
+      'en attendant la suite, la saga qui répond encore reste à l’écran',
+      (tester) async {
+    search.search('harry');
+    await tester.pump(pause);
+    search.search('harry p');
+
+    expect(shown('harry p'), ['Harry Potter - Saga']);
+    expect(shown('dune'), isEmpty);
+    expect(shown(''), isEmpty);
+  });
+
+  testWidgets('un serveur plus ancien n’est pas interrogé', (tester) async {
+    api.knowsCollections = false;
+    search.search('harry');
+    await tester.pump(pause);
+
+    expect(api.askedSagas, isEmpty);
+    expect(shown('harry'), isEmpty);
+  });
+}

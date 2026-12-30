@@ -276,11 +276,41 @@ type CollectionInfo struct {
 
 // CollectionDetails is the full saga payload (GET /api/collection/:id).
 type CollectionDetails struct {
-	ID          int           `json:"id"`
-	Name        string        `json:"name"`
-	Overview    string        `json:"overview,omitempty"`
-	BackdropURL string        `json:"backdrop_url,omitempty"`
-	Parts       []CatalogItem `json:"parts"`
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Overview    string `json:"overview,omitempty"`
+	BackdropURL string `json:"backdrop_url,omitempty"`
+	PosterURL   string `json:"poster_url,omitempty"`
+	// Parts : les films de la saga, du plus ancien au plus récent.
+	Parts []CatalogItem `json:"parts"`
+	// Extras : ce que l'assistant a ajouté autour d'elle, par catégories.
+	Extras []CollectionGroup `json:"extras,omitempty"`
+}
+
+// CollectionGroup est une catégorie de titres autour d'une saga.
+type CollectionGroup struct {
+	Name   string        `json:"name"`
+	Titles []CatalogItem `json:"titles"`
+}
+
+// CollectionMatch est une saga trouvée par une recherche (GET /api/collections).
+type CollectionMatch struct {
+	CollectionInfo
+	// Owned compte ses films que le compte a sur le serveur.
+	Owned int `json:"owned"`
+}
+
+// CollectionSearch est la réponse de GET /api/collections, la plus proche de
+// la recherche d'abord.
+type CollectionSearch struct {
+	Collections []CollectionMatch `json:"collections"`
+}
+
+// CollectionExtras est la réponse de POST /api/collection/:id/assistant.
+type CollectionExtras struct {
+	Extras []CollectionGroup `json:"extras"`
+	// Remaining : les demandes à l'assistant qu'il reste au compte aujourd'hui.
+	Remaining int `json:"remaining"`
 }
 
 // PersonDetails is the actor/crew profile payload (GET /api/person/:id).

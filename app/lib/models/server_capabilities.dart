@@ -119,6 +119,10 @@ class ServerCapabilities {
   /// un nouveau mot de passe, sans le voir.
   static const passwordReset = 'password_reset';
 
+  /// `GET /api/collections?query=` trouve les sagas d'une recherche, et
+  /// `POST /api/collection/:id/assistant` complète une saga avec l'assistant.
+  static const collections = 'collections';
+
   /// `GET /api/calendar` et `PUT`/`DELETE /api/calendar/follows/:tmdbId` :
   /// le calendrier « À venir ».
   static const calendar = 'calendar';

@@ -3,16 +3,20 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/library_provider.dart';
+import '../../providers/watch_lists_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/poster_url.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/global/app_network_image.dart';
-import '../../widgets/global/media_detail_widgets.dart';
 import '../../widgets/global/overlay_back_button.dart';
 import '../../widgets/global/poster_grid_zoom_region.dart';
 import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
+import 'saga_assistant.dart';
+import 'widgets/saga_assistant_bar.dart';
+import 'widgets/saga_groups_sliver.dart';
 
 class CollectionScreen extends StatefulWidget {
   final int collectionId;
@@ -35,10 +39,27 @@ class _CollectionScreenState extends State<CollectionScreen> {
   bool _loading = true;
   bool _failed = false;
 
+  /// Ce que l'assistant ajoute autour de la saga.
+  late final SagaAssistant _assistant;
+
   @override
   void initState() {
     super.initState();
+    _assistant = SagaAssistant(
+      collectionId: widget.collectionId,
+      provider: context.read<WatchListsProvider>(),
+    );
     _load();
+    // Ce qui est vu se compte dans la bibliothèque.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
+    });
+  }
+
+  @override
+  void dispose() {
+    _assistant.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -50,7 +71,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
         _collection = collection;
         _loading = false;
       });
-    } catch (_) {
+      await _assistant.start(collection.extras);
+    } catch (error) {
+      debugPrint('CollectionScreen: collection unavailable: $error');
       if (!mounted) return;
       setState(() {
         _failed = true;
@@ -102,30 +125,23 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 ),
               )
             else ...[
-              const SliverPosterGridDisplayBar(),
               SliverPadding(
-                // La barre de l'affichage apporte déjà l'air au-dessus de la grille.
-                padding: AppLayout.pageInsets(context,
-                    top: PosterGridDisplayMenu.availableIn(context) ? 0 : 28,
-                    bottom: 48),
-                sliver: SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    return SliverGrid(
-                      gridDelegate: AppLayout.posterGridDelegate(
-                        context,
-                        constraints.crossAxisExtent,
-                        compact: AppLayout.isCompact(context),
-                        withMeta: false,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) =>
-                            CatalogPosterCard(item: collection.parts[index]),
-                        childCount: collection.parts.length,
-                      ),
-                    );
-                  },
+                padding: AppLayout.pageInsets(context),
+                sliver: SliverToBoxAdapter(
+                  child: SagaAssistantBar(assistant: _assistant),
                 ),
               ),
+              const SliverPosterGridDisplayBar(),
+              ListenableBuilder(
+                listenable: _assistant,
+                builder: (context, _) => SagaGroupsSliver(
+                  parts: collection.parts,
+                  extras: _assistant.groups,
+                  // La barre de l'affichage apporte déjà l'air au-dessus.
+                  top: PosterGridDisplayMenu.availableIn(context) ? 0 : 28,
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 20)),
             ],
           ],
         ),
@@ -198,9 +214,9 @@ class _CollectionHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'SAGA',
-                  style: TextStyle(
+                Text(
+                  tr('Saga').toUpperCase(),
+                  style: const TextStyle(
                     color: AppColors.accent,
                     fontWeight: FontWeight.w700,
                     fontSize: AppType.footnote,

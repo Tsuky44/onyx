@@ -5,6 +5,7 @@ import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/collection_search.dart';
 import '../../services/unavailable_titles_search.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -82,11 +83,16 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
+  /// Les sagas de la recherche tapée : le premier rayon.
+  late final CollectionSearch _sagas =
+      CollectionSearch(context.read<ApiClient>());
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onQueryChanged);
     _catalog.addListener(_onCatalogAnswered);
+    _sagas.addListener(_onCatalogAnswered);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LibraryProvider>().ensureCatalogLoaded();
     });
@@ -110,6 +116,8 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
     _controller.removeListener(_onQueryChanged);
     _catalog.removeListener(_onCatalogAnswered);
     _catalog.dispose();
+    _sagas.removeListener(_onCatalogAnswered);
+    _sagas.dispose();
     _controller.dispose();
     _fieldNode.dispose();
     _results.dispose();
@@ -118,6 +126,7 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
 
   void _onQueryChanged() {
     _catalog.search(_controller.text, enabled: canRequestMedia(context));
+    _sagas.search(_controller.text);
     setState(() {});
   }
 
@@ -167,7 +176,12 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
     );
     final movies = shelves.movies;
     final shows = shelves.shows;
+    final sagas = _sagas.resultsFor(query);
     return [
+      PosterWallSection.sagas(
+        title: '${tr('Sagas')} · ${sagas.length}',
+        sagas: sagas,
+      ),
       PosterWallSection(
         title: '${tr('Films')} · ${movies.length}',
         entries: [for (final media in movies) entry(media)],

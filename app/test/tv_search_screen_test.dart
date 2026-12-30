@@ -9,6 +9,7 @@ import 'package:onyx/providers/search_provider.dart';
 import 'package:onyx/screens/search/tv_search_screen.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/tv/nav/tv_region.dart';
+import 'package:onyx/widgets/global/poster_card.dart';
 import 'package:onyx/widgets/global/glass_catalog_search.dart';
 import 'package:onyx/widgets/global/media_card.dart';
 import 'package:onyx/widgets/global/tv_tab_bar.dart';
@@ -26,6 +27,17 @@ import 'support/tv_nav_harness.dart';
 /// à la taille d'une page de téléviseur.
 
 class _Api extends ApiClient {
+  @override
+  Future<bool> supportsCollections() async => true;
+
+  @override
+  Future<List<CollectionMatch>> searchCollections(String query) async => [
+        if (query == 'blade')
+          CollectionMatch(
+              info: CollectionInfo(id: 422837, name: 'Blade Runner - Saga'),
+              owned: 1),
+      ];
+
   @override
   String get baseUrl => 'http://localhost:8080';
 
@@ -137,9 +149,11 @@ void main() {
       return nav;
     }
 
-    /// Ce que le clavier du système rend : tapé ou dicté.
+    /// Ce que le clavier du système rend : tapé ou dicté. La pause dans la
+    /// frappe cherche aussi les sagas.
     Future<void> say(WidgetTester tester, String text) async {
       await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
     }
 
@@ -208,6 +222,22 @@ void main() {
       // Un rayon sans résultat n'est pas dessiné.
       expect(find.textContaining('Séries'), findsNothing);
       expect(_posters(tester), unorderedEquals(['Dune', 'Dunkerque']));
+    });
+
+    testWidgets('la saga de la recherche est le premier rayon', (tester) async {
+      await open(tester);
+      await say(tester, 'blade');
+
+      expect(find.text('Films · 1'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Sagas · 1')).top,
+        lessThan(tester.getRect(find.text('Films · 1')).top),
+      );
+      expect(
+        find.byWidgetPredicate(
+            (w) => w is PosterCard && w.title == 'Blade Runner - Saga'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(

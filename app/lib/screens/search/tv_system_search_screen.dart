@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import '../../l10n/tr.dart';
 import '../../models/media_request.dart';
 import '../../models/models.dart';
+import '../../navigation/catalog_navigation.dart';
 import '../../navigation/detail_flight.dart';
 import '../../providers/library_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/collection_search.dart';
 import '../../services/tv_system_search.dart';
 import '../../services/unavailable_titles_search.dart';
 import '../../theme/app_colors.dart';
@@ -15,6 +17,7 @@ import '../../utils/poster_url.dart';
 import '../../widgets/global/unavailable_badge.dart';
 import '../requests/request_availability.dart';
 import '../requests/request_detail_launch.dart';
+import 'search_saga_cards.dart';
 import 'search_shelves.dart';
 import 'tv_search_screen.dart';
 
@@ -62,8 +65,13 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
+  /// Les sagas de la recherche tapée : le premier rayon.
+  late final CollectionSearch _sagas =
+      CollectionSearch(context.read<ApiClient>());
+
   /// Ce qu'ouvre chaque affiche envoyée à l'écran : un titre de la
-  /// bibliothèque ([Media]) ou un titre à demander ([RequestMediaItem]).
+  /// bibliothèque ([Media]), un titre à demander ([RequestMediaItem]) ou une
+  /// saga ([CollectionMatch]).
   final Map<String, Object> _targets = <String, Object>{};
 
   String _query = '';
@@ -83,6 +91,7 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
     super.initState();
     _library.addListener(_send);
     _catalog.addListener(_send);
+    _sagas.addListener(_send);
     TvSystemSearch.listen(TvSystemSearchEvents(
       onQuery: _onQuery,
       onSelect: _onSelect,
@@ -122,6 +131,8 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
     _library.removeListener(_send);
     _catalog.removeListener(_send);
     _catalog.dispose();
+    _sagas.removeListener(_send);
+    _sagas.dispose();
     super.dispose();
   }
 
@@ -157,6 +168,7 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
     if (!mounted) return;
     _query = query;
     _catalog.search(query, enabled: canRequestMedia(context));
+    _sagas.search(query);
     _send();
   }
 
@@ -175,6 +187,8 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
       );
     } else if (target is RequestMediaItem) {
       openRequestDetail(context, target, measureCard: false);
+    } else if (target is CollectionMatch) {
+      openCollection(context, target.info);
     }
   }
 
@@ -246,6 +260,17 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
       );
     }
 
+    SystemSearchItem collection(CollectionMatch saga) {
+      final id = 's${saga.info.id}';
+      _targets[id] = saga;
+      return SystemSearchItem(
+        id: id,
+        title: saga.info.name,
+        subtitle: sagaOwnedText(saga),
+        posterUrl: poster(saga.info.posterUrl),
+      );
+    }
+
     SystemSearchSection shelf<T>(
       String id,
       String title,
@@ -279,6 +304,7 @@ class _TvSystemSearchScreenState extends State<TvSystemSearchScreen> {
         catalog: _catalog.resultsFor(query),
       );
       sections = [
+        shelf('sagas', tr('Sagas'), _sagas.resultsFor(query), collection),
         shelf('movies', tr('Films'), shelves.movies, held),
         shelf('shows', tr('Séries'), shelves.shows, held),
         shelf(

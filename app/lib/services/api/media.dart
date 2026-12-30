@@ -229,12 +229,6 @@ mixin _MediaEndpoints {
     return PersonDetails.fromJson(response.data as Map<String, dynamic>);
   }
 
-  /// Fetches a movie saga/collection with all its films (TMDB collection id).
-  Future<CollectionDetails> getCollectionDetails(int collectionTmdbId) async {
-    final response = await _dio.get("/api/collection/$collectionTmdbId");
-    return CollectionDetails.fromJson(response.data as Map<String, dynamic>);
-  }
-
   Future<MediaTracks> getMediaTracks(int mediaId) async {
     return MediaTracks.fromJson(await getMediaTracksJson(mediaId));
   }

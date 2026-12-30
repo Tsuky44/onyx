@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/models.dart';
+import '../../../navigation/catalog_navigation.dart';
 import '../../../navigation/detail_flight.dart';
 import '../../../navigation/playback_launcher.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/search_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/collection_search.dart';
 import '../../../services/unavailable_titles_search.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
@@ -35,6 +37,7 @@ import '../search_chips.dart';
 import 'desktop_search_chips.dart';
 import 'desktop_search_controller.dart';
 import '../search_layout.dart';
+import '../search_saga_cards.dart';
 import 'desktop_search_spotlight.dart';
 import '../../library/widgets/spotlight_scale.dart';
 import '../recent_searches.dart';
@@ -90,6 +93,10 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
   late final UnavailableTitlesSearch _catalog =
       UnavailableTitlesSearch(context.read<ApiClient>());
 
+  /// Les sagas de la recherche affichée, au-dessus de la grille.
+  late final CollectionSearch _sagas =
+      CollectionSearch(context.read<ApiClient>());
+
   final ScrollController _scroll = ScrollController();
 
   /// La carte sélectionnée, telle qu'elle s'est construite : Entrée en fait
@@ -108,6 +115,7 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalogAnswered);
+    _sagas.addListener(_onCatalogAnswered);
     widget.controller.attach(_activate);
     widget.controller.addListener(_onSelectionChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -138,6 +146,8 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
     widget.controller.detach(_activate);
     _catalog.removeListener(_onCatalogAnswered);
     _catalog.dispose();
+    _sagas.removeListener(_onCatalogAnswered);
+    _sagas.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -255,7 +265,12 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
     final canRequest = canRequestMedia(context, listen: true);
     _catalog.search(query, enabled: canRequest);
 
-    if (context.select<SearchProvider, bool>((s) => s.isAssistant)) {
+    final assistant =
+        context.select<SearchProvider, bool>((s) => s.isAssistant);
+    // À l'assistant, la frappe est une demande : elle ne cherche rien.
+    _sagas.search(assistant ? '' : query);
+
+    if (assistant) {
       // La conversation se lit sur un fond plein : sous le voile, la page
       // d'avant (le carrousel de l'accueil) continuait de défiler et de
       // changer de couleurs derrière le texte.
@@ -351,7 +366,10 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
     required bool spotlight,
     double tileScale = 1,
   }) {
-    if (query.isNotEmpty && layout.total == 0) {
+    final sagas = filter == SearchFilter.all || filter == SearchFilter.movies
+        ? _sagas.resultsFor(query)
+        : const <CollectionMatch>[];
+    if (query.isNotEmpty && layout.total == 0 && sagas.isEmpty) {
       return EmptyStateView(
         icon: AppIcons.search,
         title: tr('Aucun résultat'),
@@ -396,6 +414,16 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
                       ),
               ),
             ),
+            if (sagas.isNotEmpty)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(padding, 18, padding, 0),
+                sliver: SliverToBoxAdapter(
+                  child: SearchSagaCards(
+                    sagas: sagas,
+                    onOpen: (saga) => openCollection(context, saga.info),
+                  ),
+                ),
+              ),
             if (library.isNotEmpty)
               _grid(
                 padding: padding,

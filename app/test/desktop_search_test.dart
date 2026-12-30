@@ -17,6 +17,7 @@ import 'package:onyx/screens/library/widgets/library_spotlight.dart';
 import 'package:onyx/screens/requests/request_detail_screen.dart';
 import 'package:onyx/screens/requests/widgets/request_media_card.dart';
 import 'package:onyx/screens/search/search_chips.dart';
+import 'package:onyx/screens/search/search_saga_cards.dart';
 import 'package:onyx/screens/search/desktop/desktop_search_hotkey.dart';
 import 'package:onyx/screens/search/desktop/desktop_search_sheet.dart';
 import 'package:onyx/utils/responsive.dart';
@@ -37,6 +38,9 @@ import 'support/search_catalog_fakes.dart';
 /// Demande de l'utilisateur : « que cette recherche soit mieux intégrée sur
 /// le PC », avec « l'idée d'avoir un Ctrl K ».
 SearchCatalogApi _server() => SearchCatalogApi(
+      sagas: {
+        'dunk': [sagaMatch(9, 'Dunkerque - Saga', owned: 1)],
+      },
       movies: [
         libraryMovie(1, 'Dune', tmdbId: 438631, day: 3),
         libraryMovie(3, 'Drive', day: 2),
@@ -227,6 +231,24 @@ void main() {
     );
     expect(_highlightOf(tester, 'Dune'), PosterHighlight.lifted);
     expect(_highlightOf(tester, 'Dunkerque'), PosterHighlight.none);
+  });
+
+  testWidgets(
+      'la saga de la recherche est au-dessus de la grille, et la frappe garde '
+      'le champ', (tester) async {
+    await _pump(tester);
+    await _type(tester, 'dunk');
+
+    expect(find.text('Dunkerque - Saga'), findsOneWidget);
+    expect(find.text('1 film sur le serveur'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byType(SearchSagaCards)).dy,
+      lessThan(tester.getTopLeft(find.byType(MediaCard).first).dy),
+    );
+    expect(_fieldHasFocus(tester), isTrue);
+
+    await _type(tester, 'dune');
+    expect(find.byType(SearchSagaCards), findsNothing);
   });
 
   testWidgets(

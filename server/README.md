@@ -173,6 +173,14 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   requête, celle enregistrée ou `TMDB_API_KEY`) : le catalogue, les fiches et les épisodes des
   demandes viennent de TMDB pour MediaHub, Overseerr et Jellyseerr. Une configuration déjà en place
   n'est jamais bloquée (ADR-0164).
+* `GET /api/collection/:id` (numéro TMDB) — une saga : `parts`, ses films dans leur ordre de sortie
+  (ceux sans date à la fin), et `extras`, ce que l'assistant a ajouté autour :
+  `[{ "name", "titles" }]`. Contrat : `contract/collection.json`.
+* `GET /api/collections?query=` (capacité `collections`, ADR
+  `2026-12-30-fytroz-la-saga-dans-la-recherche`) — les sagas d'une recherche, 3 au plus :
+  `{ "collections": [{ "id", "name", "backdrop_url", "poster_url", "owned" }] }`, `owned` comptant
+  ses films que le serveur a. D'abord celles du serveur ; sans aucune, un compte `request_media`
+  reçoit la première que TMDB connaît sous ce nom. Vide sous deux lettres.
 * `GET /api/requests/catalog?query=&type=&page=` (`request_media`, ADR-0134) — tendances,
   découverte ou recherche TMDB. Une recherche reclasse ensemble les trois premières pages de TMDB
   (correspondance du titre traduit ou original, pondérée par la popularité et les votes), y ajoute
@@ -745,6 +753,12 @@ fois les titres cochés, qui écrit.
   recommandé. `server_only` dit que la réponse a été bornée au serveur : `titles` n'a alors que
   des titres qu'il a, et `not_on_server` compte ceux écartés pour cela. Mêmes comptes, même
   limite du jour et mêmes refus (`403`, `429`, `503`, `424`) que l'assistant de liste.
+* `POST /api/collection/:id/assistant` — l'assistant ajoute ce qui entoure une saga (capacité
+  `collections`, ADR `2026-12-30-fytroz-la-saga-dans-la-recherche`) : séries, films dérivés,
+  documentaires. Sans corps. Réponse : `{ "extras": [{ "name", "titles" }], "remaining" }`,
+  24 titres au plus. Le résultat est gardé pour tous les comptes et revient dans
+  `GET /api/collection/:id` ; une réponse vide laisse en place les ajouts précédents. Mêmes
+  comptes, même limite du jour et mêmes refus (`403`, `429`, `503`, `424`) que l'assistant de liste.
 * `POST /api/settings/list-assistant/test` (`manage_settings`) — `{ "provider": "groq", "api_key":
   "…", "model": "…" }`, tous facultatifs : sans `api_key`, la clé enregistrée est essayée, et
   seulement chez le service pour lequel elle a été enregistrée. Réponse `{ "ok", "reason":
