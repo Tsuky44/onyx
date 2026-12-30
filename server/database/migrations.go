@@ -1431,6 +1431,27 @@ var migrations = []migration{
 			);`,
 		},
 	},
+	{
+		id:   58,
+		name: "live activities start without the app",
+		// Voir l'ADR 2026-12-29-tsuky-lancer-le-direct-iphone-sans-ouvrir-l-app.
+		// push_live_starts : les cartes déjà lancées, une par téléphone et par
+		// demande. code_hash est NULL quand l'app l'a lancée elle-même.
+		stmts: []string{
+			`ALTER TABLE push_subscriptions ADD COLUMN live_start TEXT NOT NULL DEFAULT '';`,
+			`CREATE TABLE IF NOT EXISTS push_live_starts (
+				session_token TEXT NOT NULL,
+				user_id INTEGER NOT NULL,
+				thread TEXT NOT NULL,
+				code_hash TEXT UNIQUE,
+				started_at INTEGER NOT NULL,
+				PRIMARY KEY (session_token, thread),
+				FOREIGN KEY (session_token) REFERENCES sessions(token) ON DELETE CASCADE,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_push_live_starts_user ON push_live_starts(user_id, thread);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

@@ -92,7 +92,68 @@ final class PushCoreTests: XCTestCase {
     XCTAssertTrue(PushAnnouncement.isPush(fields))
     return try PushAnnouncement.read(fields, store: store)
   }
-  private struct Sealed: Decodable { let message: String }
+  private struct Sealed: Decodable {
+    let message: String
+    let live: String
+  }
+
+  func testOpensTheCardOfALiveActivityTheServerStarted() throws {
+    let sealed = try JSONDecoder().decode(
+      Sealed.self, from: Data(contentsOf: URL(fileURLWithPath: "sealed.json")))
+    var account = PushAccount(
+      id: "home", subscription: "s1", vapid: "v", keys: rfcKeys, kinds: ["*"], bodyPattern: nil)
+    account.server = "http://maison"
+    vault.items["account:home"] = try JSONEncoder().encode(account)
+    try store.saveLiveWords(["arrival": "Prêt vers"])
+    let travelling = SealedLiveCard(s: "s1", m: sealed.live)
+
+    let opened = try XCTUnwrap(travelling.open(store))
+    XCTAssertEqual(opened.card.title, "Les Marées noires")
+    XCTAssertEqual(opened.card.account, "home")
+    XCTAssertEqual(opened.card.thread, "request:movie:603")
+    XCTAssertEqual(opened.card.steps.map(\.at), ["20:41", nil])
+    XCTAssertEqual(opened.card.words["arrival"], "Prêt vers")
+    XCTAssertNil(opened.card.poster)
+    XCTAssertEqual(opened.posterURL?.absoluteString, "https://image.tmdb.org/t/p/w154/m.jpg")
+    XCTAssertEqual(opened.code, "ABC")
+    XCTAssertEqual(opened.account.server, "http://maison")
+
+    // L'affiche que l'app a posée entre-temps paraît au dessin suivant.
+    try store.saveLivePoster(Data([1, 2]), account: "home", thread: "request:movie:603")
+    XCTAssertEqual(try travelling.open(store)?.card.poster, Data([1, 2]))
+
+    XCTAssertNil(try SealedLiveCard(s: "autre", m: sealed.live).open(store))
+    try store.signOut("home")
+    XCTAssertNil(try travelling.open(store))
+  }
+
+  func testPostersOfFinishedDownloadsAreForgotten() throws {
+    for (account, thread) in [("a", "1"), ("a", "2"), ("ab", "1")] {
+      try store.saveLivePoster(Data([1]), account: account, thread: thread)
+    }
+    _ = try store.configure(id: "a", vapid: "v", kinds: [], bodyPattern: nil)
+    try store.keepLivePosters(["2"], account: "a")
+    XCTAssertNil(store.livePoster(account: "a", thread: "1"))
+    XCTAssertNotNil(store.livePoster(account: "a", thread: "2"))
+    XCTAssertNotNil(store.livePoster(account: "ab", thread: "1"))
+    XCTAssertEqual(try store.accounts().count, 1)
+  }
+
+  /// La barre passe par le vrai pourcentage à l'heure de la nouvelle, et arrive
+  /// à l'heure prévue.
+  func testTheBarGlidesFromTheRealPercentToTheArrival() throws {
+    for (progress, at, eta) in [(0, 1000, 1600), (25, 1000, 1300), (99, 1000, 1001)] {
+      let journey = try XCTUnwrap(LivePace.journey(progress: progress, at: at, eta: eta))
+      let start = journey.lowerBound.timeIntervalSince1970
+      let end = journey.upperBound.timeIntervalSince1970
+      XCTAssertEqual(end, Double(eta))
+      XCTAssertEqual((Double(at) - start) / (end - start), Double(progress) / 100, accuracy: 0.0001)
+    }
+    XCTAssertNil(LivePace.journey(progress: 25, at: nil, eta: 1300))
+    XCTAssertNil(LivePace.journey(progress: 25, at: 1000, eta: nil))
+    XCTAssertNil(LivePace.journey(progress: 25, at: 1000, eta: 1000))
+    XCTAssertNil(LivePace.journey(progress: 100, at: 1000, eta: 1300))
+  }
 
   func testReadsWhatTheServerSends() throws {
     let shown = try announcement(kinds: ["new_request"], pattern: "{0} — sur Chez Paul")

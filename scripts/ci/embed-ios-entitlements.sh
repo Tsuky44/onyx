@@ -17,12 +17,13 @@ ARCHIVE="${1:?Usage: $0 <chemin/vers/.xcarchive>}"
 TEAM="${TEAM_ID:-J399YTMT5R}"
 IOS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../app/ios" && pwd)"
 APP="$ARCHIVE/Products/Applications/Runner.app"
-EXTENSION="$APP/PlugIns/NotificationService.appex"
 
-if [[ ! -d "$EXTENSION" ]]; then
-  echo "::error::Extension de notification absente de l'archive : $EXTENSION" >&2
-  exit 1
-fi
+for name in NotificationService NoticeContent OnyxLive; do
+  if [[ ! -d "$APP/PlugIns/$name.appex" ]]; then
+    echo "::error::Extension absente de l'archive : $name.appex" >&2
+    exit 1
+  fi
+done
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -42,16 +43,13 @@ sign() {
 while IFS= read -r -d '' nested; do
   /usr/bin/codesign --force --sign - "$nested"
 done < <(find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0)
-# Celles qui ne demandent aucun droit : la carte de l'appui long et l'activite
-# en direct. L'app ne se signe pas tant qu'elles ne le sont pas.
-for name in NoticeContent OnyxLive; do
-  if [[ ! -d "$APP/PlugIns/$name.appex" ]]; then
-    echo "::error::Extension absente de l'archive : $name.appex" >&2
-    exit 1
-  fi
-  /usr/bin/codesign --force --sign - "$APP/PlugIns/$name.appex"
+# La carte de l'appui long ne demande aucun droit, mais l'app ne se signe pas tant
+# qu'elle ne l'est pas.
+/usr/bin/codesign --force --sign - "$APP/PlugIns/NoticeContent.appex"
+# Celles-ci ouvrent ce que le serveur a chiffre : il leur faut le trousseau.
+for name in NotificationService OnyxLive; do
+  sign "$APP/PlugIns/$name.appex" "$IOS/$name/$name.entitlements" "$name"
 done
-sign "$EXTENSION" "$IOS/NotificationService/NotificationService.entitlements" extension
 sign "$APP" "$IOS/Runner/Runner.entitlements" app
 
 /usr/bin/codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "aps-environment"

@@ -100,11 +100,13 @@ struct PushNotice: Codable, Equatable {
 
   /// L'adresse de l'affiche, comme `tmdbImageUrl` du Dart. Assez large pour la
   /// grande image de l'appui long.
-  var posterURL: URL? {
+  var posterURL: URL? { Self.posterURL(posterPath, width: "w500") }
+
+  static func posterURL(_ posterPath: String?, width: String) -> URL? {
     let path = posterPath?.trimmingCharacters(in: .whitespaces) ?? ""
     if path.isEmpty { return nil }
     if path.hasPrefix("https://") || path.hasPrefix("http://") { return URL(string: path) }
-    return URL(string: "https://image.tmdb.org/t/p/w500" + path)
+    return URL(string: "https://image.tmdb.org/t/p/" + width + path)
   }
 }
 

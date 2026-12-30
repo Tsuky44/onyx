@@ -22,6 +22,14 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
   /// La notification touchée que l'app n'a pas encore lue.
   private var tap: [String: Any]?
 
+  /// À appeler pendant `didFinishLaunching` : iOS réveille l'app pour une
+  /// activité que le serveur vient de lancer sans ouvrir d'écran, et Flutter
+  /// n'inscrit alors aucun plugin.
+  @MainActor
+  public static func watchLiveActivities() {
+    shared.live.watch()
+  }
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "onyx/push", binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(shared, channel: channel)
@@ -62,7 +70,9 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     case "subscribe":
       return try await subscribe(
         account: text("account"), vapid: text("vapid"), kinds: kinds,
-        bodyPattern: arguments["bodyPattern"] as? String)
+        bodyPattern: arguments["bodyPattern"] as? String,
+        server: arguments["server"] as? String,
+        liveWords: arguments["liveWords"] as? [String: String] ?? [:])
     case "setKinds":
       try store().setKinds(kinds)
       return nil
@@ -104,18 +114,23 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
   }
 
   @MainActor
-  private func subscribe(account id: String, vapid: String, kinds: Set<String>, bodyPattern: String?)
-    async throws -> [String: String]
-  {
+  private func subscribe(
+    account id: String, vapid: String, kinds: Set<String>, bodyPattern: String?, server: String?,
+    liveWords: [String: String]
+  ) async throws -> [String: String] {
     guard let relay = PushRelay() else { throw NotConfigured() }
     let appleToken = try await token.get()
     let account = try store().configure(
-      id: id, vapid: vapid, kinds: kinds, bodyPattern: bodyPattern)
-    return [
+      id: id, vapid: vapid, kinds: kinds, bodyPattern: bodyPattern, server: server)
+    try store().saveLiveWords(liveWords)
+    var address = [
       "url": try await relay.endpoint(token: appleToken, account: account),
       "p256dh": try account.keys.publicKey().base64URL,
       "auth": account.keys.auth.base64URL,
     ]
+    // Absente : le serveur garde celle d'avant.
+    address["liveStart"] = await live.startAddress(account: account, relay: relay)
+    return address
   }
 
   @MainActor
@@ -129,7 +144,7 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     guard let account = try store().account(id: id) else { return nil }
     let steps = (arguments["steps"] as? [[String: Any]] ?? []).compactMap { step in
       (step["label"] as? String).map {
-        OnyxLiveActivity.Step(label: $0, at: step["at"] as? String)
+        LiveCard.Step(label: $0, at: step["at"] as? String)
       }
     }
     return try await live.start(
@@ -137,7 +152,7 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
         account: account, thread: thread, title: title,
         posterURL: (arguments["poster"] as? String).flatMap(URL.init(string:)),
         steps: steps, words: arguments["words"] as? [String: String] ?? [:],
-        state: .init(progress: progress, step: step, eta: nil)),
+        state: .init(progress: progress, step: step, eta: nil, at: nil)),
       relay: relay)
   }
 

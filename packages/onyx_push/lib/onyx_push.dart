@@ -11,11 +11,17 @@ class PushAddress {
     required this.url,
     required this.p256dh,
     required this.auth,
+    this.liveStart,
   });
 
   final String url;
   final String p256dh;
   final String auth;
+
+  /// Par où le serveur lance une activité en direct sur l'iPhone, app fermée.
+  /// Vide quand la personne n'en veut pas ; null quand l'appareil n'en a pas, ou
+  /// n'a pas su la dire : le serveur garde alors celle d'avant.
+  final String? liveStart;
 }
 
 /// Une notification que la personne vient de toucher, ou l'un de ses boutons.
@@ -87,13 +93,17 @@ class OnyxPush {
   ///
   /// Seules les sortes [kinds] s'affichent. [bodyPattern] habille le texte
   /// (« {0} — sur Chez Paul ») des messages dont le serveur demande qu'on le
-  /// nomme (`name_server`). Lève une [PlatformException] quand Google,
-  /// Apple ou le relais ne répond pas.
+  /// nomme (`name_server`). [server] et [liveWords] servent aux activités en
+  /// direct que le serveur lance sur un iPhone, app fermée : où lui répondre, et
+  /// les mots de la carte (ceux de [startLive]). Lève une [PlatformException]
+  /// quand Google, Apple ou le relais ne répond pas.
   Future<PushAddress> subscribe({
     required String account,
     required String vapid,
     required Set<String> kinds,
     String? bodyPattern,
+    String? server,
+    Map<String, String> liveWords = const {},
   }) async {
     final raw =
         await _channel.invokeMapMethod<String, String>('subscribe', {
@@ -101,12 +111,15 @@ class OnyxPush {
           'vapid': vapid,
           'kinds': kinds.toList(),
           'bodyPattern': bodyPattern,
+          'server': server,
+          'liveWords': liveWords,
         }) ??
         const {};
     return PushAddress(
       url: raw['url'] ?? '',
       p256dh: raw['p256dh'] ?? '',
       auth: raw['auth'] ?? '',
+      liveStart: raw['liveStart'],
     );
   }
 

@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/url"
-	"strings"
 	"time"
 
 	"project-player/server/webpush"
@@ -36,12 +34,8 @@ const liveLife = 8 * time.Hour
 
 // SaveLive retient l'adresse d'une activité de la session, pour ce fil.
 func SaveLive(db *sql.DB, session string, userID int, thread, endpoint string, now time.Time) error {
-	address, err := url.Parse(endpoint)
-	if err != nil {
-		return fmt.Errorf("push: live endpoint: %w", err)
-	}
-	if address.Scheme != "https" || !strings.EqualFold(address.Host, RelayHost) {
-		return ErrForeignHost
+	if err := checkRelay(endpoint); err != nil {
+		return err
 	}
 	if _, err := db.Exec(`DELETE FROM push_live_activities WHERE created_at < ? OR (session_token = ? AND thread = ?)`,
 		now.Add(-liveLife).Unix(), session, thread); err != nil {
@@ -51,13 +45,31 @@ func SaveLive(db *sql.DB, session string, userID int, thread, endpoint string, n
 		VALUES (?, ?, ?, ?, ?)`, endpoint, session, userID, thread, now.Unix()); err != nil {
 		return fmt.Errorf("push: save live: %w", err)
 	}
+	// Une carte lancée par l'app compte aussi : le serveur n'en lance pas une
+	// seconde, même après qu'on l'a balayée.
+	if _, err := db.Exec(`INSERT OR IGNORE INTO push_live_starts (session_token, user_id, thread, code_hash, started_at)
+		VALUES (?, ?, ?, NULL, ?)`, session, userID, thread, now.Unix()); err != nil {
+		return fmt.Errorf("push: note live: %w", err)
+	}
 	return nil
 }
 
 // SendLive fait avancer les activités qui suivent ce fil. Les envois sont
 // directs, sans file ni nouvel essai : le pourcentage suivant remplace celui
 // qui s'est perdu.
-func (s *Sender) SendLive(ctx context.Context, userID int, thread string, state LiveState) error {
+//
+// urgent : à montrer tout de suite. Apple compte ces envois-là et freine qui en
+// abuse ; un simple pourcentage passe donc sans, le téléphone faisant avancer la
+// barre seul d'ici là.
+func (s *Sender) SendLive(ctx context.Context, userID int, thread string, state LiveState, urgent bool) error {
+	if state.Event == "end" {
+		// Une nouvelle demande du même titre aura droit à sa carte.
+		defer func() {
+			if _, err := s.db().Exec(`DELETE FROM push_live_starts WHERE user_id = ? AND thread = ?`, userID, thread); err != nil {
+				log.Printf("push: fin d'une activité en direct non notée: %v", err)
+			}
+		}()
+	}
 	rows, err := s.db().Query(`SELECT endpoint FROM push_live_activities WHERE user_id = ? AND thread = ?`, userID, thread)
 	if err != nil {
 		return fmt.Errorf("push: live of user %d: %w", userID, err)
@@ -84,7 +96,7 @@ func (s *Sender) SendLive(ctx context.Context, userID int, thread string, state 
 		return fmt.Errorf("push: encode live: %w", err)
 	}
 	for _, endpoint := range endpoints {
-		err := key.SendOpen(ctx, s.client, endpoint, body, time.Hour)
+		err := key.SendOpen(ctx, s.client, endpoint, body, time.Hour, urgent)
 		if errors.Is(err, webpush.ErrGone) || (err == nil && state.Event == "end") {
 			if _, err := s.db().Exec(`DELETE FROM push_live_activities WHERE endpoint = ?`, endpoint); err != nil {
 				return fmt.Errorf("push: forget live: %w", err)

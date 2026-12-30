@@ -27,8 +27,10 @@ void main() {
       ('$android/Notice.kt', 'KIND_PASSWORD_RESET = "password_reset"'),
       ('$iphone/OnyxPushPlugin.swift', 'case "signOut":'),
       ('$iphone/PushNotice.swift', 'passwordReset = "password_reset"'),
-      ('../server/push/subscriptions.go',
-          'KindPasswordReset Kind = "password_reset"'),
+      (
+        '../server/push/subscriptions.go',
+        'KindPasswordReset Kind = "password_reset"'
+      ),
     ]) {
       expect(File(file).readAsStringSync(), contains(needle), reason: file);
     }
@@ -85,8 +87,7 @@ void _android() {
       for (final (id, _, _) in OnyxNotifications.pushChannels()) id,
       OnyxNotifications.progressChannelId,
     };
-    for (final used
-        in RegExp(r'CHANNEL_\w+ = "(\w+)"').allMatches(notifier)) {
+    for (final used in RegExp(r'CHANNEL_\w+ = "(\w+)"').allMatches(notifier)) {
       expect(created, contains(used.group(1)));
     }
   });
@@ -99,9 +100,8 @@ void _android() {
 
   test('le téléchargement porte le nom que le serveur lui donne', () {
     final kind = RegExp(r'KIND_PROGRESS = "(\w+)"')
-        .firstMatch(
-            File('$native/kotlin/com/projectplayer/onyx_push/Notice.kt')
-                .readAsStringSync())!
+        .firstMatch(File('$native/kotlin/com/projectplayer/onyx_push/Notice.kt')
+            .readAsStringSync())!
         .group(1)!;
     expect(File('../server/notify/catalog.go').readAsStringSync(),
         matches(RegExp('RequestProgress\\s+Kind = "$kind"')));
@@ -202,8 +202,8 @@ void _iphone() {
     }
     final project =
         File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
-    expect('/* PushPoster.swift in Sources */,'.allMatches(project),
-        hasLength(2));
+    expect(
+        '/* PushPoster.swift in Sources */,'.allMatches(project), hasLength(2));
   });
 
   test('une étape met la notification à jour sans la retirer', () {
@@ -215,7 +215,8 @@ void _iphone() {
         contains('keeping: request.identifier'));
   });
 
-  test('l’extension de l’appui long garde son lien vers UserNotificationsUI', () {
+  test('l’extension de l’appui long garde son lien vers UserNotificationsUI',
+      () {
     // Swift ne le garde pas seul : sans lui, iOS arrête l'extension au
     // lancement et l'appui long ne montre qu'un cadre noir.
     final project =
@@ -244,6 +245,37 @@ void _iphone() {
       expect(activity, contains('`$step`'));
     }
     expect(info, contains('<key>NSSupportsLiveActivities</key>'));
+  });
+
+  test('le serveur lance une activité que l’extension sait ouvrir', () {
+    final relay = File('../relay/src/apns.ts').readAsStringSync();
+    final card = File('$shared/PushLiveCard.swift').readAsStringSync();
+    final server = File('../server/push/live_start.go').readAsStringSync();
+    // Un nom ou un champ de travers, et iOS jette le lancement sans rien dire.
+    expect(relay, contains('"attributes-type": "OnyxLiveActivity"'));
+    expect(relay, contains('attributes: { sealed: { s: '));
+    expect(File('$shared/OnyxLiveActivity.swift').readAsStringSync(),
+        contains('var sealed: SealedLiveCard?'));
+    for (final field in ['thread', 'title', 'poster_path', 'steps', 'code']) {
+      expect(server, matches(RegExp('json:"$field[,"]')));
+      expect(card, contains('let $field: '));
+    }
+    // iOS réveille l'app sans moteur Flutter : le guet part du natif, et la
+    // réponse va à une route sans session.
+    expect(File('ios/Runner/AppDelegate.swift').readAsStringSync(),
+        contains('OnyxPushPlugin.watchLiveActivities()'));
+    expect(File('$shared/LiveActivities.swift').readAsStringSync(),
+        contains('"api/push/live"'));
+    expect(File('../server/notice_routes.go').readAsStringSync(),
+        contains('router.POST("/api/push/live"'));
+    // L'extension déchiffre avec le trousseau de l'app.
+    final live = File('ios/OnyxLive/Info.plist').readAsStringSync();
+    expect(value(live, 'OnyxPushKeychainGroup'),
+        value(info, 'OnyxPushKeychainGroup'));
+    expect(
+        File('ios/OnyxLive/OnyxLive.entitlements').readAsStringSync(),
+        File('ios/NotificationService/NotificationService.entitlements')
+            .readAsStringSync());
   });
 
   test('l’extension lit ce que le relais ajoute', () {
@@ -293,7 +325,18 @@ void _iphone() {
     ]) {
       expect(project, contains('/* $name.swift in Sources */,'));
     }
-    for (final target in ['Runner', 'NotificationService']) {
+    // Compilés aussi par OnyxLive, qui ouvre la carte.
+    for (final (name, targets) in [
+      ('PushLiveCard', 1),
+      ('PushKeys', 2),
+      ('PushStore', 2),
+      ('PushKeychain', 2),
+      ('PushNotice', 3),
+    ]) {
+      expect('/* $name.swift in Sources */,'.allMatches(project),
+          hasLength(targets));
+    }
+    for (final target in ['Runner', 'NotificationService', 'OnyxLive']) {
       expect(
           'CODE_SIGN_ENTITLEMENTS = $target/$target.entitlements;'
               .allMatches(project),
@@ -309,15 +352,18 @@ void _iphone() {
     }
   });
 
-  test('le texte neutre du relais existe dans les deux langues', () {
-    final key = RegExp(r'"loc-key": "(\w+)"')
-        .firstMatch(File('../relay/src/apns.ts').readAsStringSync())!
-        .group(1)!;
+  test('les textes neutres du relais existent dans les deux langues', () {
+    final keys = RegExp(r'"loc-key": "(\w+)"')
+        .allMatches(File('../relay/src/apns.ts').readAsStringSync())
+        .map((match) => match.group(1)!)
+        .toSet();
+    expect(keys, hasLength(3));
     for (final language in ['fr', 'en']) {
-      expect(
-          File('ios/Runner/$language.lproj/Localizable.strings')
-              .readAsStringSync(),
-          matches(RegExp('"$key" = ".+";')));
+      final strings = File('ios/Runner/$language.lproj/Localizable.strings')
+          .readAsStringSync();
+      for (final key in keys) {
+        expect(strings, matches(RegExp('"$key" = ".+";')));
+      }
     }
   });
 

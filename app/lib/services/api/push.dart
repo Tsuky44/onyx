@@ -25,7 +25,8 @@ mixin _PushEndpoints {
         },
       );
 
-  /// Confie à ce serveur l'adresse où joindre l'appareil.
+  /// Confie à ce serveur l'adresse où joindre l'appareil. [liveStart] : voir
+  /// [PushAddress.liveStart].
   Future<void> savePushSubscription(
     String accountId, {
     required String endpoint,
@@ -35,6 +36,7 @@ mixin _PushEndpoints {
     required Set<String> kinds,
     bool followsAccount = false,
     bool isCurrent = true,
+    String? liveStart,
   }) =>
       _withAccount(
         accountId,
@@ -47,6 +49,7 @@ mixin _PushEndpoints {
           // Cette app sait ouvrir « Nouveau mot de passe », même déconnectée.
           'password_reset': true,
           'current_account': isCurrent,
+          if (liveStart != null) 'live_start': liveStart,
           if (followsAccount) ...{
             'follows_account': true,
             // L'heure de la personne : son silence de nuit se compte chez

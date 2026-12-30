@@ -12,29 +12,31 @@ struct OnyxLiveBundle: WidgetBundle {
 struct OnyxLiveWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: OnyxLiveActivity.self) { context in
-      LockScreen(context: context)
+      LockScreen(context: context, card: context.attributes.shown)
         .activityBackgroundTint(Color.black.opacity(0.75))
         .activitySystemActionForegroundColor(.white)
     } dynamicIsland: { context in
-      DynamicIsland {
+      // Déchiffrée une fois pour tout l'îlot.
+      let card = context.attributes.shown
+      return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Poster(data: context.attributes.poster, width: 44)
+          Poster(data: card.poster, width: 44)
         }
         DynamicIslandExpandedRegion(.trailing) {
           Remaining(context: context).font(.title3.weight(.semibold)).padding(.trailing, 4)
         }
         DynamicIslandExpandedRegion(.center) {
           VStack(alignment: .leading, spacing: 2) {
-            Text(context.attributes.title).font(.headline).lineLimit(1)
-            Status(context: context).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: card.title).font(.headline).lineLimit(1)
+            Status(context: context, words: card.words).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          Bar(state: context.state).padding(.top, 6)
+          Bar(context: context).padding(.top, 6)
         }
       } compactLeading: {
-        Poster(data: context.attributes.poster, width: 16)
+        Poster(data: card.poster, width: 16)
       } compactTrailing: {
         Percent(state: context.state)
       } minimal: {
@@ -48,21 +50,22 @@ private typealias Context = ActivityViewContext<OnyxLiveActivity>
 
 private struct LockScreen: View {
   let context: Context
+  let card: LiveCard
 
   var body: some View {
     VStack(spacing: 12) {
       HStack(spacing: 12) {
-        Poster(data: context.attributes.poster, width: 46)
+        Poster(data: card.poster, width: 46)
         VStack(alignment: .leading, spacing: 3) {
-          Text(context.attributes.title).font(.headline).lineLimit(1)
-          Status(context: context).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+          Text(verbatim: card.title).font(.headline).lineLimit(1)
+          Status(context: context, words: card.words).font(.subheadline).foregroundStyle(.white.opacity(0.7))
             .lineLimit(1)
         }
         Spacer(minLength: 8)
         Remaining(context: context).font(.title2.weight(.semibold))
       }
-      if !context.attributes.steps.isEmpty { Steps(context: context) }
-      Bar(state: context.state)
+      if !card.steps.isEmpty { Steps(steps: card.steps, step: context.state.step) }
+      Bar(context: context)
     }
     .foregroundStyle(.white)
     .padding(16)
@@ -72,9 +75,9 @@ private struct LockScreen: View {
 /// « Prêt vers 21:17 », ou ce qui se passe quand l'heure ne se devine pas.
 private struct Status: View {
   let context: Context
+  let words: [String: String]
 
   var body: some View {
-    let words = context.attributes.words
     if context.isStale, !context.state.isOver, let stale = words["stale"] {
       Text(verbatim: stale)
     } else if context.state.step == "download", let arrival = context.state.arrival,
@@ -119,12 +122,27 @@ private struct Percent: View {
   }
 }
 
+/// La barre, que le téléphone fait glisser seul jusqu'à l'heure prévue : chaque
+/// nouvelle du serveur la recale. Sans heure, ou sans nouvelle depuis longtemps,
+/// elle s'arrête au dernier pourcentage connu.
 private struct Bar: View {
-  let state: OnyxLiveActivity.ContentState
+  let context: Context
 
   var body: some View {
-    ProgressView(value: Double(state.progress), total: 100)
-      .tint(state.step == "ready" ? .green : state.step == "failed" ? .red : .blue)
+    let state = context.state
+    if !context.isStale, let journey = state.journey, journey.upperBound > .now {
+      ProgressView(timerInterval: journey, countsDown: false) {
+        EmptyView()
+      } currentValueLabel: {
+        // Le décompte est déjà écrit à droite du titre.
+        EmptyView()
+      }
+      .progressViewStyle(.linear)
+      .tint(.blue)
+    } else {
+      ProgressView(value: Double(state.progress), total: 100)
+        .tint(state.step == "ready" ? .green : state.step == "failed" ? .red : .blue)
+    }
   }
 }
 
@@ -150,12 +168,13 @@ private struct Poster: View {
 /// Le parcours de la demande : les heures déjà connues au départ, puis l'étape
 /// du moment.
 private struct Steps: View {
-  let context: Context
+  let steps: [LiveCard.Step]
+  let step: String
 
   /// L'étape en cours, comptée depuis la fin : « Téléchargée » puis « Prête ».
   private var current: Int {
-    let last = context.attributes.steps.count - 1
-    return switch context.state.step {
+    let last = steps.count - 1
+    return switch step {
     case "ready": last + 1
     case "import": last
     default: last - 1
@@ -164,7 +183,7 @@ private struct Steps: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: 0) {
-      ForEach(Array(context.attributes.steps.enumerated()), id: \.offset) { index, step in
+      ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
         VStack(spacing: 4) {
           Circle().fill(color(index)).frame(width: 9, height: 9)
           Text(verbatim: step.label)
@@ -185,6 +204,6 @@ private struct Steps: View {
   private func color(_ index: Int) -> Color {
     if index < current { return .green }
     if index > current { return .white.opacity(0.3) }
-    return context.state.step == "failed" ? .red : .blue
+    return step == "failed" ? .red : .blue
   }
 }

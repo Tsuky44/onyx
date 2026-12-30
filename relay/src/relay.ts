@@ -76,7 +76,7 @@ export class Relay {
     const message = await readAtMost(request, MAX_MESSAGE);
     if (!message) return refuse(413, "message_too_long");
     if (message.length === 0) return refuse(400, "empty_message");
-    const payload = device.live ? livePayload(message, now) : applePayload(device, message);
+    const payload = device.live ? livePayload(device, message, now) : applePayload(device, message);
     if (payload === null) return refuse(400, "invalid_live_state");
     if (payload.length > MAX_PAYLOAD) return refuse(413, "message_too_long");
     return this.#deliver(request, device, payload, now);

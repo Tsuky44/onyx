@@ -4,6 +4,7 @@ import 'package:onyx_push/onyx_push.dart';
 import '../../l10n/tr.dart';
 import '../../models/push_offer.dart';
 import '../../models/server_account.dart';
+import 'live_downloads.dart';
 
 /// Ce qu'un passage a donné.
 class PushSyncResult {
@@ -123,6 +124,8 @@ class PushSync {
       kinds: follows ? const {OnyxPush.everyKind} : kinds,
       bodyPattern:
           nameServer ? tr('{0} — sur {1}', ['{0}', account.displayName]) : null,
+      server: account.url,
+      liveWords: LiveDownloads.words(),
     );
     await save(
       account,

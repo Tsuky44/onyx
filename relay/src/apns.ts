@@ -101,29 +101,46 @@ export interface LiveState {
   step: string;
   /** L'arrivée prévue, en secondes Unix ; null quand rien ne la dit. */
   eta: number | null;
+  /** L'heure de cet état : le téléphone fait avancer la barre à partir d'elle. */
+  at: number;
 }
 
 /** Une étape est un nom de code, jamais un texte : le relais ne porte pas de titre. */
 const STEP = /^[a-z_]{1,24}$/;
 
+/** Le début d'un contenu `aes128gcm` : le sel, puis la taille de la clé. */
+const SEALED_KEY_LENGTH = 20;
+const SEALED_MIN = 21 + 65 + 16;
+
+/** Vrai pour une carte chiffrée ; un titre laissé en clair ne passe pas. */
+function isSealed(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const bytes = fromBase64(value);
+  return bytes !== null && bytes.length > SEALED_MIN && bytes[SEALED_KEY_LENGTH] === 65;
+}
+
 /**
  * L'écran verrouillé et la Dynamic Island. iOS n'appelle aucun code de l'app :
  * ce contenu ne peut pas être fermé. Il se borne donc à des nombres, le titre
  * et l'affiche restant sur le téléphone. Null pour tout autre contenu.
+ *
+ * `start` lance l'activité app fermée. Sa carte est chiffrée pour l'appareil,
+ * dont l'extension la déchiffre au moment de dessiner (OnyxLiveWidget.swift).
  */
-export function livePayload(message: Bytes, now: number): string | null {
-  let value: { event?: unknown; progress?: unknown; step?: unknown; eta?: unknown } | null;
+export function livePayload(device: Device, message: Bytes, now: number): string | null {
+  let value: { event?: unknown; progress?: unknown; step?: unknown; eta?: unknown; sealed?: unknown } | null;
   try {
     value = JSON.parse(new TextDecoder().decode(message));
   } catch {
     // L'appelant répond 400.
     return null;
   }
-  if (value?.event !== "update" && value?.event !== "end") return null;
+  if (value?.event !== "start" && value?.event !== "update" && value?.event !== "end") return null;
   if (!Number.isInteger(value.progress) || (value.progress as number) < 0 || (value.progress as number) > 100) return null;
   if (typeof value.step !== "string" || !STEP.test(value.step)) return null;
   if (value.eta !== null && !Number.isInteger(value.eta)) return null;
-  const state = { progress: value.progress, step: value.step, eta: value.eta } as LiveState;
+  if (value.event === "start" && !isSealed(value.sealed)) return null;
+  const state = { progress: value.progress, step: value.step, eta: value.eta, at: now } as LiveState;
   return JSON.stringify({
     aps: {
       timestamp: now,
@@ -131,9 +148,22 @@ export function livePayload(message: Bytes, now: number): string | null {
       "content-state": state,
       // Sans nouvelle au bout d'un quart d'heure, l'app le dit au lieu de
       // montrer un pourcentage qui n'avance plus.
-      ...(value.event === "update" ? { "stale-date": now + 15 * 60 } : { "dismissal-date": now + 30 * 60 }),
+      ...(value.event === "end" ? { "dismissal-date": now + 30 * 60 } : { "stale-date": now + 15 * 60 }),
+      ...(value.event === "start" ? liveStart(device, value.sealed as string) : {}),
     },
   });
+}
+
+/** Ce qu'Apple demande de plus pour lancer une activité. */
+function liveStart(device: Device, sealed: string): object {
+  return {
+    "attributes-type": "OnyxLiveActivity",
+    attributes: { sealed: { s: toBase64Url(device.subscription), m: sealed } },
+    // iOS 18 : l'app reçoit l'adresse qui fera avancer l'activité.
+    "input-push-token": 1,
+    // Apple l'exige. Un texte neutre de l'app : le titre est dans la carte.
+    alert: { title: { "loc-key": "LIVE_STARTED_TITLE" }, body: { "loc-key": "LIVE_STARTED_BODY" }, sound: "default" },
+  };
 }
 
 export function appleRequest(

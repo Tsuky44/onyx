@@ -309,6 +309,34 @@ func SaveLiveActivity(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 	}
 }
 
+// ClaimLiveActivity confie au serveur l'adresse d'une activité qu'il a lancée
+// lui-même (POST /api/push/live). Sans session : iOS réveille l'app sans son
+// moteur Flutter, et le code reçu, chiffré, ne vaut que pour cette carte.
+func ClaimLiveActivity(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
+	if refusePushWhenOff(w) {
+		return
+	}
+	var body struct {
+		Endpoint string `json:"endpoint"`
+		Code     string `json:"code"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPushSubscription)).Decode(&body); err != nil || body.Code == "" {
+		writeJSONError(w, http.StatusBadRequest, "Corps de requête invalide")
+		return
+	}
+	switch err := push.ClaimLive(database.DB, body.Code, body.Endpoint, time.Now()); {
+	case errors.Is(err, push.ErrUnknownCode):
+		writeJSONError(w, http.StatusNotFound, "Ce téléchargement n'est plus suivi")
+	case errors.Is(err, push.ErrForeignHost):
+		writeJSONError(w, http.StatusBadRequest, "Ce service de notifications n'est pas accepté par le serveur")
+	case err != nil:
+		log.Printf("ClaimLiveActivity: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // noticeGroups est l'écran « Groupes de notifications » de l'administration.
 type noticeGroups struct {
 	Groups []notify.Group      `json:"groups"`

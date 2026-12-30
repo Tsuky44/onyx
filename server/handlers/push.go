@@ -82,6 +82,9 @@ type pushSubscriptionRequest struct {
 	// CurrentAccount : le compte ouvert dans l'app. Absent d'une app d'avant, qui
 	// ne le dit pas : il compte alors comme ouvert.
 	CurrentAccount *bool `json:"current_account"`
+	// LiveStart lance une activité en direct sur l'iPhone. Vide : il n'en veut
+	// pas. Absent : l'app n'en dit rien.
+	LiveStart *string `json:"live_start"`
 }
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
@@ -123,6 +126,7 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		FollowsAccount: body.FollowsAccount,
 		PasswordReset:  body.PasswordReset,
 		Background:     body.CurrentAccount != nil && !*body.CurrentAccount,
+		LiveStart:      body.LiveStart,
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)

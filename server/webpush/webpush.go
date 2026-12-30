@@ -187,17 +187,26 @@ func (k *Key) Send(ctx context.Context, client *http.Client, to Subscription, pa
 	if err != nil {
 		return err
 	}
-	return k.post(ctx, client, to.Endpoint, body, ttl, "aes128gcm", topic)
+	return k.post(ctx, client, to.Endpoint, body, ttl, "high", "aes128gcm", topic)
 }
 
 // SendOpen remet un contenu en clair, que le relais iPhone lit : iOS ne laisse
 // aucune app déchiffrer l’état d’une activité en direct. N’y mettre que ce que
-// tout le monde peut lire.
-func (k *Key) SendOpen(ctx context.Context, client *http.Client, endpoint string, body []byte, ttl time.Duration) error {
-	return k.post(ctx, client, endpoint, body, ttl, "", "")
+// tout le monde peut lire, ou un contenu fermé par Seal.
+//
+// urgent : à remettre tout de suite, quitte à réveiller le téléphone.
+func (k *Key) SendOpen(ctx context.Context, client *http.Client, endpoint string, body []byte, ttl time.Duration, urgent bool) error {
+	urgency := "low"
+	if urgent {
+		urgency = "high"
+	}
+	return k.post(ctx, client, endpoint, body, ttl, urgency, "", "")
 }
 
-func (k *Key) post(ctx context.Context, client *http.Client, address string, body []byte, ttl time.Duration, encoding, topic string) error {
+// Seal ferme un contenu pour l’appareil seul, à glisser dans un envoi ouvert.
+func Seal(to Subscription, payload []byte) ([]byte, error) { return encrypt(to, payload) }
+
+func (k *Key) post(ctx context.Context, client *http.Client, address string, body []byte, ttl time.Duration, urgency, encoding, topic string) error {
 	endpoint, err := url.Parse(address)
 	if err != nil {
 		return fmt.Errorf("webpush: endpoint: %w", err)
@@ -217,7 +226,7 @@ func (k *Key) post(ctx context.Context, client *http.Client, address string, bod
 		req.Header.Set("Content-Type", "application/octet-stream")
 	}
 	req.Header.Set("TTL", strconv.Itoa(int(ttl.Seconds())))
-	req.Header.Set("Urgency", "high")
+	req.Header.Set("Urgency", urgency)
 	if topic != "" {
 		req.Header.Set("Topic", topic)
 	}

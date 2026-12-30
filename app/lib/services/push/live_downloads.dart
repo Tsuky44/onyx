@@ -12,9 +12,12 @@ import '../notices/server_bell_feed.dart';
 /// Les téléchargements suivis sur l'écran verrouillé et dans la Dynamic Island
 /// d'un iPhone (ADR 2026-12-25-fytroz-notifications-par-groupes).
 ///
-/// iOS n'en laisse lancer que par une app à l'écran : dès que la cloche dit
-/// qu'une demande se télécharge, l'app lance l'activité et donne son adresse au
-/// serveur, qui la fait avancer app fermée.
+/// App ouverte, c'est elle qui lance l'activité dès que la cloche dit qu'une
+/// demande se télécharge, puis donne son adresse au serveur, qui la fait avancer.
+/// App fermée, le serveur la lance lui-même et le natif s'en occupe
+/// (`LiveActivities.watch`, ADR
+/// 2026-12-29-tsuky-lancer-le-direct-iphone-sans-ouvrir-l-app) ; à l'ouverture,
+/// on retrouve la même.
 class LiveDownloads {
   LiveDownloads(this._api, this._feed, {OnyxPush bridge = const OnyxPush()})
       : _bridge = bridge;
@@ -51,6 +54,18 @@ class LiveDownloads {
         'request_stalled' => 'stalled',
         'request_importing' => 'import',
         _ => null,
+      };
+
+  /// Ce qu'écrit la carte pour chaque étape. Le natif garde ces mots pour les
+  /// cartes que le serveur lance (`PushStore.saveLiveWords`).
+  static Map<String, String> words() => {
+        'download': tr('Téléchargement en cours'),
+        'stalled': tr('Téléchargement bloqué'),
+        'import': tr('Rangement dans la bibliothèque'),
+        'ready': tr('Prêt à regarder'),
+        'failed': tr('Le téléchargement a échoué'),
+        'arrival': tr('Prêt vers'),
+        'stale': tr('En attente de nouvelles du serveur'),
       };
 
   Future<void> sync() async {
@@ -98,15 +113,7 @@ class LiveDownloads {
           for (final step in notice.steps)
             (step.label, step.at.isEmpty ? null : step.at),
         ],
-        words: {
-          'download': tr('Téléchargement en cours'),
-          'stalled': tr('Téléchargement bloqué'),
-          'import': tr('Rangement dans la bibliothèque'),
-          'ready': tr('Prêt à regarder'),
-          'failed': tr('Le téléchargement a échoué'),
-          'arrival': tr('Prêt vers'),
-          'stale': tr('En attente de nouvelles du serveur'),
-        },
+        words: words(),
         progress: notice.progress ?? (stepOf(notice) == 'import' ? 100 : 0),
         step: stepOf(notice)!,
       );

@@ -11,6 +11,9 @@ import (
 // cloche, et les groupes de l'administration.
 func registerNoticeRoutes(router *httprouter.Router) {
 	router.PUT("/api/me/push/live", handlers.RequireAuth(handlers.SaveLiveActivity))
+	// Publique : l'app réveillée par iOS n'a pas sa session. Elle ne parle qu'en
+	// code aléatoire de 128 bits, reçu chiffré, et ne rend rien.
+	router.POST("/api/push/live", handlers.RateLimited(handlers.PollLimiter, handlers.ClaimLiveActivity))
 	router.GET("/api/me/notifications", handlers.RequireAuth(handlers.GetNoticeBell))
 	router.POST("/api/me/notifications/read", handlers.RequireAuth(handlers.MarkNoticesRead))
 	router.POST("/api/me/notifications/sample", handlers.RequireAuth(handlers.SendNoticeSample))

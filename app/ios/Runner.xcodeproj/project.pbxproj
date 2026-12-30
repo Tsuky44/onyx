@@ -37,6 +37,11 @@
 		AAF400000000000000000011 /* OnyxLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000001 /* OnyxLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AAF400000000000000000013 /* OnyxLiveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000003 /* OnyxLiveWidget.swift */; };
 		AAF400000000000000000014 /* OnyxLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000004 /* OnyxLiveActivity.swift */; };
+		AAF400000000000000000015 /* PushLiveCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000005 /* PushLiveCard.swift */; };
+		AAF400000000000000000016 /* PushStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000006 /* PushStore.swift */; };
+		AAF400000000000000000017 /* PushKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000007 /* PushKeys.swift */; };
+		AAF400000000000000000018 /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000008 /* PushKeychain.swift */; };
+		AAF400000000000000000019 /* PushNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF400000000000000000009 /* PushNotice.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -148,6 +153,12 @@
 		AAF400000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AAF400000000000000000003 /* OnyxLiveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnyxLiveWidget.swift; sourceTree = "<group>"; };
 		AAF400000000000000000004 /* OnyxLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnyxLiveActivity.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/OnyxLiveActivity.swift; sourceTree = SOURCE_ROOT; };
+		AAF400000000000000000005 /* PushLiveCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushLiveCard.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushLiveCard.swift; sourceTree = SOURCE_ROOT; };
+		AAF400000000000000000006 /* PushStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushStore.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushStore.swift; sourceTree = SOURCE_ROOT; };
+		AAF400000000000000000007 /* PushKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushKeys.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushKeys.swift; sourceTree = SOURCE_ROOT; };
+		AAF400000000000000000008 /* PushKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushKeychain.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushKeychain.swift; sourceTree = SOURCE_ROOT; };
+		AAF400000000000000000009 /* PushNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PushNotice.swift; path = ../../packages/onyx_push/ios/onyx_push/Sources/onyx_push/PushNotice.swift; sourceTree = SOURCE_ROOT; };
+		AAF40000000000000000000A /* OnyxLive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OnyxLive.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -315,7 +326,13 @@
 			children = (
 				AAF400000000000000000003 /* OnyxLiveWidget.swift */,
 				AAF400000000000000000004 /* OnyxLiveActivity.swift */,
+				AAF400000000000000000005 /* PushLiveCard.swift */,
+				AAF400000000000000000006 /* PushStore.swift */,
+				AAF400000000000000000007 /* PushKeys.swift */,
+				AAF400000000000000000008 /* PushKeychain.swift */,
+				AAF400000000000000000009 /* PushNotice.swift */,
 				AAF400000000000000000002 /* Info.plist */,
+				AAF40000000000000000000A /* OnyxLive.entitlements */,
 			);
 			path = OnyxLive;
 			sourceTree = "<group>";
@@ -643,6 +660,11 @@
 			files = (
 				AAF400000000000000000013 /* OnyxLiveWidget.swift in Sources */,
 				AAF400000000000000000014 /* OnyxLiveActivity.swift in Sources */,
+				AAF400000000000000000015 /* PushLiveCard.swift in Sources */,
+				AAF400000000000000000016 /* PushStore.swift in Sources */,
+				AAF400000000000000000017 /* PushKeys.swift in Sources */,
+				AAF400000000000000000018 /* PushKeychain.swift in Sources */,
+				AAF400000000000000000019 /* PushNotice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1162,6 +1184,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = OnyxLive/OnyxLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = J399YTMT5R;
@@ -1186,6 +1209,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = OnyxLive/OnyxLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = J399YTMT5R;
@@ -1209,6 +1233,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = OnyxLive/OnyxLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = J399YTMT5R;

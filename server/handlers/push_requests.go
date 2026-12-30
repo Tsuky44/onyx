@@ -302,7 +302,7 @@ func (u requestUpdate) tell(userID int, now time.Time) error {
 	notice.UserID, notice.RequestIDs = userID, u.ids
 	notices.Post(notice)
 	if state, ok := liveState(notice, nil); ok && config.PushEnabled() {
-		return pushSender.SendLive(context.Background(), userID, notice.Thread, state)
+		return pushSender.SendLive(context.Background(), userID, notice.Thread, state, true)
 	}
 	return nil
 }

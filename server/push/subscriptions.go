@@ -81,6 +81,10 @@ type Subscription struct {
 	PasswordReset bool
 	// Background : le téléphone suit ce compte, mais en montre un autre.
 	Background bool
+	// LiveStart est l'adresse qui lance une activité en direct sur cet iPhone ;
+	// vide quand il n'en veut pas. Nil à l'enregistrement : l'app n'a pas pu la
+	// demander, celle d'avant reste.
+	LiveStart *string
 }
 
 // Wants dit si l'appareil accepte cette sorte de notification.
@@ -112,6 +116,11 @@ func Save(db *sql.DB, s Subscription) error {
 	if !slices.Contains(allowedHosts, strings.ToLower(endpoint.Host)) {
 		return ErrForeignHost
 	}
+	if s.LiveStart != nil && *s.LiveStart != "" {
+		if err := checkRelay(*s.LiveStart); err != nil {
+			return err
+		}
+	}
 	names := make([]string, len(s.Kinds))
 	for i, kind := range s.Kinds {
 		names[i] = string(kind)
@@ -122,9 +131,13 @@ func Save(db *sql.DB, s Subscription) error {
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet une fois validé
 	// L'app rejoue son abonnement à chaque lancement : un appareil coupé le reste.
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(paused), 0) FROM push_subscriptions WHERE session_token = ?`,
-		s.Session).Scan(&s.Paused); err != nil {
+	var liveStart string
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(paused), 0), COALESCE(MAX(live_start), '') FROM push_subscriptions
+		WHERE session_token = ?`, s.Session).Scan(&s.Paused, &liveStart); err != nil {
 		return fmt.Errorf("push: read paused: %w", err)
+	}
+	if s.LiveStart != nil {
+		liveStart = *s.LiveStart
 	}
 	if _, err := tx.Exec(`DELETE FROM push_subscriptions WHERE endpoint = ? OR session_token = ?`,
 		s.Device.Endpoint, s.Session); err != nil {
@@ -136,10 +149,10 @@ func Save(db *sql.DB, s Subscription) error {
 		return fmt.Errorf("push: signed in again: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO push_subscriptions
-			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset, background)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			(session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, password_reset, background, live_start)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.Session, s.UserID, s.Device.Endpoint, s.Device.P256DH, s.Device.Auth, s.Language,
-		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset, s.Background); err != nil {
+		strings.Join(names, ","), s.FollowsAccount, s.Paused, s.PasswordReset, s.Background, liveStart); err != nil {
 		return fmt.Errorf("push: insert: %w", err)
 	}
 	return tx.Commit()
@@ -163,7 +176,7 @@ func forget(db *sql.DB, endpoint string) error {
 	return err
 }
 
-const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, background`
+const subscriptionColumns = `session_token, user_id, endpoint, p256dh, auth, language, kinds, follows_account, paused, background, live_start`
 
 func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error) {
 	rows, err := db.Query(`SELECT `+subscriptionColumns+` FROM push_subscriptions `+where+` ORDER BY user_id, session_token`, args...)
@@ -174,12 +187,12 @@ func subscriptions(db *sql.DB, where string, args ...any) ([]Subscription, error
 	var out []Subscription
 	for rows.Next() {
 		var s Subscription
-		var names string
+		var names, liveStart string
 		if err := rows.Scan(&s.Session, &s.UserID, &s.Device.Endpoint, &s.Device.P256DH, &s.Device.Auth,
-			&s.Language, &names, &s.FollowsAccount, &s.Paused, &s.Background); err != nil {
+			&s.Language, &names, &s.FollowsAccount, &s.Paused, &s.Background, &liveStart); err != nil {
 			return nil, fmt.Errorf("push: scan subscription: %w", err)
 		}
-		s.Kinds = KnownKinds(strings.Split(names, ","))
+		s.Kinds, s.LiveStart = KnownKinds(strings.Split(names, ",")), &liveStart
 		out = append(out, s)
 	}
 	return out, rows.Err()

@@ -206,13 +206,20 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	title.PosterPath = requestPosters.Wait(title.MediaType, title.TMDBID, title.PosterPath, last.PosterPath)
 	n := notify.Request(kind, title, detail, last.Steps, now)
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
+	samePace := kind == notify.RequestProgress && last.Kind == kind && last.Progress != nil && n.Progress != nil &&
+		*n.Progress-*last.Progress < progressStep && *n.Progress >= *last.Progress
 	if state, ok := liveState(n, detail.ETA); ok && config.PushEnabled() {
-		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state); err != nil {
+		if err := pushSender.SendLive(ctx, account.ID, n.Thread, state, !samePace); err != nil {
 			return moving, err
+		}
+		if kind == notify.RequestProgress {
+			if err := notices.StartCards(ctx, n, state); err != nil {
+				return moving, err
+			}
 		}
 	}
 	if kind == notify.RequestProgress {
-		if last.Kind == kind && last.Progress != nil && n.Progress != nil && *n.Progress-*last.Progress < progressStep && *n.Progress >= *last.Progress {
+		if samePace {
 			return true, nil
 		}
 		// La première annonce sonne ; la suite, comme la reprise après un

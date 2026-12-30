@@ -19,6 +19,9 @@ type Center struct {
 	User func(userID int) (models.User, error)
 	// Send met un message en file pour un téléphone.
 	Send func(push.Subscription, push.Message)
+	// StartLive lance une activité en direct sur un iPhone qui n'en a pas pour ce
+	// fil, et ne fait rien ailleurs.
+	StartLive func(context.Context, push.Subscription, push.LiveCard, push.LiveState, time.Time) error
 	// Watching dit si le compte regarde un film en ce moment.
 	Watching func(userID int) bool
 	// PushEnabled : l'administrateur peut couper les envois ; la cloche reste.
@@ -56,7 +59,7 @@ func (c *Center) post(n Notice) error {
 	}
 	now := c.Now()
 	wanted := settings.Receives(entry)
-	later := !entry.Urgent && (settings.Personal.quietAt(now) || (settings.Personal.NotDuringFilm && c.Watching(n.UserID)))
+	later := !entry.Urgent && c.hushed(n.UserID, settings, now)
 	if err := c.put(n, delivery{
 		// Une étape que le groupe ne reçoit pas fait avancer la ligne déjà dans
 		// la cloche, sans la redire ni en ouvrir une.
@@ -92,7 +95,15 @@ func (c *Center) post(n Notice) error {
 			continue
 		}
 		if wanted && !later && !device.Paused {
-			c.Send(device, c.message(n, device.Language, settings))
+			message := c.message(n, device.Language, settings)
+			if n.Kind == RequestProgress && !n.Quiet {
+				// La carte vient d'éclairer l'écran : la notification ne sonne pas
+				// une seconde fois pour la même chose.
+				if message.Quiet, err = push.LiveStarted(c.DB(), device.Session, n.Thread); err != nil {
+					return err
+				}
+			}
+			c.Send(device, message)
 			told = told || !n.Quiet
 		}
 	}
@@ -100,6 +111,48 @@ func (c *Center) post(n Notice) error {
 		return nil
 	}
 	return c.noteTold(n.UserID, now)
+}
+
+// hushed dit si la personne ne veut pas être dérangée maintenant.
+func (c *Center) hushed(userID int, s Settings, now time.Time) bool {
+	return s.Personal.quietAt(now) || (s.Personal.NotDuringFilm && c.Watching(userID))
+}
+
+// StartCards lance la carte d'un téléchargement sur les iPhone du compte qui en
+// recevraient la notification maintenant. À rappeler à chaque relevé : un
+// silence qui se termine laisse alors partir la carte.
+func (c *Center) StartCards(ctx context.Context, n Notice, state push.LiveState) error {
+	entry, ok := Find(n.Kind)
+	if !ok || !c.PushEnabled() {
+		return nil
+	}
+	settings, err := c.SettingsOf(n.UserID)
+	if err != nil {
+		return err
+	}
+	now := c.Now()
+	if !settings.Receives(entry) || (!entry.Urgent && c.hushed(n.UserID, settings, now)) {
+		return nil
+	}
+	devices, err := push.DevicesOf(c.DB(), n.UserID)
+	if err != nil {
+		return err
+	}
+	for _, device := range devices {
+		if device.Paused || !device.FollowsAccount {
+			continue
+		}
+		message := n.Message(device.Language, settings.Personal.Zone())
+		title := message.MediaTitle
+		if title == "" {
+			title = message.Title
+		}
+		card := push.LiveCard{Thread: n.Thread, Title: title, PosterPath: message.PosterPath, Steps: message.Steps}
+		if err := c.StartLive(ctx, device, card, state, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GoodMoment dit si une annonce que personne n'attend peut partir maintenant :
@@ -125,7 +178,7 @@ func (c *Center) GoodMoment(userID int, kind Kind, now time.Time, rest time.Dura
 			return !device.FollowsAccount && device.Wants(legacyKind(kind))
 		})
 	}
-	if !wanted || settings.Personal.quietAt(now) || (settings.Personal.NotDuringFilm && c.Watching(userID)) {
+	if !wanted || c.hushed(userID, settings, now) {
 		return false, nil
 	}
 	last, err := c.lastTold(userID)
@@ -183,7 +236,7 @@ func (c *Center) ReleaseHeld() error {
 		if err != nil {
 			return err
 		}
-		if settings.Personal.quietAt(c.Now()) || (settings.Personal.NotDuringFilm && c.Watching(userID)) {
+		if c.hushed(userID, settings, c.Now()) {
 			continue
 		}
 		// Oubliées avant l'envoi : mieux vaut en perdre une que réveiller deux

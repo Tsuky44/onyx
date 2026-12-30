@@ -275,7 +275,7 @@ test("une activité en direct part en clair, et ne porte que des nombres", async
   assert.equal(request.headers.get("apns-push-type"), "liveactivity");
   assert.equal(request.headers.get("apns-topic"), "com.tsuky.onyx.push-type.liveactivity");
   const { aps } = JSON.parse(await request.text());
-  assert.deepEqual(aps["content-state"], { progress: 64, step: "download", eta: NOW + 540 });
+  assert.deepEqual(aps["content-state"], { progress: 64, step: "download", eta: NOW + 540, at: NOW });
   assert.equal(aps.event, "update");
   assert.equal(aps.timestamp, NOW);
 });
@@ -291,6 +291,53 @@ test("une activité en direct refuse un titre, ou un pourcentage impossible", as
     assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(state)) })).status, 400);
   }
   assert.equal(sent.length, 0);
+});
+
+/** La forme d'un contenu `aes128gcm` : seul l'appareil en lit davantage. */
+function sealedCard(size: number): string {
+  const bytes = new Uint8Array(size).fill(9);
+  bytes[20] = 65;
+  return toBase64Url(bytes);
+}
+
+test("une activité se lance app fermée, sa carte restant chiffrée", async () => {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  // La plus grosse carte que le serveur envoie (maxLiveCard).
+  const sealed = sealedCard(1900 + 103);
+  const start = { event: "start", progress: 5, step: "download", eta: null, sealed, title: "Les Marées noires" };
+  assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(start)) })).status, 201);
+  const text = await sent[0]!.text();
+  assert.ok(!text.includes("Marées"));
+  assert.ok(text.length <= 4096);
+  const { aps } = JSON.parse(text);
+  assert.equal(aps.event, "start");
+  assert.equal(aps["attributes-type"], "OnyxLiveActivity");
+  assert.deepEqual(aps.attributes, { sealed: { s: SUBSCRIPTION, m: sealed } });
+  assert.equal(aps["input-push-token"], 1);
+  assert.equal(aps["stale-date"], NOW + 900);
+  assert.ok(aps.alert.title["loc-key"]);
+});
+
+test("une carte laissée en clair ne se lance pas", async () => {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  const clear = toBase64Url(utf8(JSON.stringify({ title: "Les Marées noires", filler: "x".repeat(200) })));
+  for (const sealed of [undefined, "", clear, sealedCard(40), 12]) {
+    const start = { event: "start", progress: 5, step: "download", eta: null, sealed };
+    assert.equal((await push(relay, endpoint, { body: utf8(JSON.stringify(start)) })).status, 400);
+  }
+  assert.equal(sent.length, 0);
+});
+
+test("un pourcentage qui avance ne puise pas dans le quota d'Apple", async () => {
+  const relay = newRelay();
+  const { endpoint } = (await (await subscribe(relay, { live: true })).json()) as { endpoint: string };
+  const body = utf8(JSON.stringify({ event: "update", progress: 6, step: "download", eta: null }));
+  for (const [urgency, priority] of [["low", "5"], ["high", "10"]] as const) {
+    await push(relay, endpoint, { body, headers: { urgency } });
+    assert.equal(sent.at(-1)!.headers.get("apns-priority"), priority);
+  }
 });
 
 test("un titre glissé dans l'état d'une activité ne sort pas du relais", async () => {

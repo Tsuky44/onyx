@@ -250,6 +250,7 @@ var en = map[string]string{
 	"Pas de photo":                          "No photo",
 	"Abonnement aux notifications invalide": "Invalid notification subscription",
 	"Ce service de notifications n'est pas accepté par le serveur": "The server doesn't accept this notification service",
+	"Ce téléchargement n'est plus suivi":                           "This download is no longer being tracked",
 	"Les notifications instantanées sont coupées sur ce serveur":   "Instant notifications are turned off on this server",
 	"Film":  "Movie",
 	"Série": "Show",

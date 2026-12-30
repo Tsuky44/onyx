@@ -7,19 +7,28 @@ import (
 	"testing"
 )
 
-// TestSealForTheBench écrit le message que le banc Swift ouvre, chiffré par le
+// TestSealForTheBench écrit les messages que le banc Swift ouvre, chiffrés par le
 // code du serveur pour les clés de la RFC 8291.
 func TestSealForTheBench(t *testing.T) {
-	payload := `{"v":1,"kind":"new_request","id":12,"title":"Nouvelle demande de Léa",` +
-		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg","name_server":true}`
-	sealed, err := encrypt(Subscription{
+	phone := Subscription{
 		P256DH: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
 		Auth:   "BTBZMqHH6r4Tts7J_aSIgg",
-	}, []byte(payload))
+	}
+	// Une carte d'activité en direct (LiveCard, server/push).
+	live, err := Seal(phone, []byte(`{"v":1,"thread":"request:movie:603","title":"Les Marées noires","poster_path":"/m.jpg",`+
+		`"steps":[{"label":"Demandée","at":"20:41","state":"done"},{"label":"Prête","at":"","state":"todo"}],"code":"ABC"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := json.Marshal(map[string]string{"message": base64.StdEncoding.EncodeToString(sealed)})
+	payload := `{"v":1,"kind":"new_request","id":12,"title":"Nouvelle demande de Léa",` +
+		`"body":"Dune · Film","media_type":"movie","tmdb_id":438631,"poster_path":"/dune.jpg","name_server":true}`
+	sealed, err := encrypt(phone, []byte(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(map[string]string{
+		"message": base64.StdEncoding.EncodeToString(sealed), "live": base64.RawURLEncoding.EncodeToString(live),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

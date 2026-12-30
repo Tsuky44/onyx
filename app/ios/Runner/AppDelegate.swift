@@ -2,6 +2,7 @@ import AVFoundation
 import Flutter
 import UIKit
 import UserNotifications
+import onyx_push
 import workmanager_apple
 
 @main
@@ -12,6 +13,7 @@ import workmanager_apple
   ) -> Bool {
     configureAudioSession()
     configureNewEpisodeAlerts()
+    OnyxPushPlugin.watchLiveActivities()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

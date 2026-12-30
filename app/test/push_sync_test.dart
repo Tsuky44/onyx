@@ -16,6 +16,8 @@ class _FakePush extends OnyxPush {
   final Set<String> subscribed;
   final Map<String, String> keys = {};
   final Map<String, String?> patterns = {};
+  final Map<String, String?> answersTo = {};
+  Map<String, String> words = const {};
   Set<String>? kinds;
   bool googleAnswers = true;
 
@@ -39,11 +41,15 @@ class _FakePush extends OnyxPush {
     required String vapid,
     required Set<String> kinds,
     String? bodyPattern,
+    String? server,
+    Map<String, String> liveWords = const {},
   }) async {
     if (!googleAnswers) throw StateError('network');
     subscribed.add(account);
     keys[account] = vapid;
     patterns[account] = bodyPattern;
+    answersTo[account] = server;
+    words = liveWords;
     return PushAddress(url: 'https://push/$account', p256dh: 'p', auth: 'a');
   }
 }
@@ -97,6 +103,9 @@ void main() {
     expect(
         saved, {'home': 'https://push/home', 'friend': 'https://push/friend'});
     expect(push.patterns['friend'], '{0} — sur Chez Paul');
+    // De quoi suivre une carte que le serveur lance, app fermée.
+    expect(push.answersTo, {'home': 'http://maison', 'friend': 'http://paul'});
+    expect(push.words['arrival'], 'Prêt vers');
     expect(result.complete, isTrue);
     expect(result.offered, both);
   });

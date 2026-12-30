@@ -162,6 +162,7 @@ abstract final class PushNotifications {
         kinds: kinds,
         followsAccount: follows,
         isCurrent: isCurrent,
+        liveStart: address.liveStart,
       ),
       delete: (account) => api.deletePushSubscription(account.id),
       signedOut: signedOut,

@@ -29,6 +29,7 @@ var notices = &notify.Center{
 	Store:       notify.Store{DB: func() *sql.DB { return database.DB }},
 	User:        LoadUser,
 	Send:        pushSender.Send,
+	StartLive:   pushSender.StartLive,
 	Watching:    watchingNow,
 	PushEnabled: config.PushEnabled,
 	Now:         time.Now,

@@ -256,6 +256,8 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     `password_reset: true` : l'app sait proposer un nouveau mot de passe, même déconnectée.
     `current_account: false` : le téléphone suit ce compte mais en montre un autre ; il ne reçoit pas son idée
     du soir.
+    `live_start` : l'adresse qui lance une activité en direct sur un iPhone ; `""` quand il n'en veut pas,
+    absente pour garder la précédente.
   * `DELETE /api/me/push` → `204`.
   * `new_request` ne part qu'aux comptes `manage_settings`, `request_update` qu'au demandeur,
     `tonight_idea` tous les trois à six jours, entre 19 h et 22 h dans le fuseau du serveur (`TZ`) : la première
@@ -276,6 +278,9 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
     absente d'un `PUT` garde sa réponse. `name_server` (faux au départ) ajoute le nom du serveur aux
     notifications d'un téléphone qui en suit plusieurs.
   * `PUT /api/me/push/live` — l'adresse d'une activité en direct de l'iPhone.
+  * `POST /api/push/live` (sans session) — `{ "code", "endpoint" }` : la même chose pour une activité que le
+    serveur a lancée, `code` étant celui de la carte chiffrée. `404` quand le téléchargement est fini. Voir
+    l'ADR 2026-12-29-tsuky-lancer-le-direct-iphone-sans-ouvrir-l-app.
 * `GET /api/tonight` (`RequireAuth`, capacité `tonight`, ADR 2026-12-25-fytroz-une-idee-pour-ce-soir) — les
   idées du soir du compte, trois au plus, films et séries :
   `{ "ideas": [{ "media": {...}, "genres": [53], "because": "titre vu" }], "idea": {...} }`. Les mêmes toute
