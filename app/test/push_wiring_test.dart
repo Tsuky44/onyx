@@ -363,7 +363,10 @@ void _iphone() {
     // Le premier groupe est celui où flutter_secure_storage range les
     // sessions : un autre en tête déconnecterait tout le monde.
     expect(
-        RegExp(r'<array>\s*<string>([^<]*)</string>').firstMatch(app)!.group(1),
+        RegExp(r'<key>keychain-access-groups</key>\s*<array>\s*'
+                r'<string>([^<]*)</string>')
+            .firstMatch(app)!
+            .group(1),
         r'$(AppIdentifierPrefix)com.tsuky.onyx');
     expect(app, contains('<key>aps-environment</key>'));
   });
