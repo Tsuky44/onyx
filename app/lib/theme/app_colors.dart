@@ -30,6 +30,10 @@ abstract final class AppColors {
 
   static const progress = Color(0xFF0A84FF);
   static const success = Color(0xFF30D158);
+
+  /// Ce qui se lit sur un aplat [success] : un vert presque noir, plus net que
+  /// le blanc sur ce vert clair.
+  static const onSuccess = Color(0xFF06210E);
   static const warning = Color(0xFFFF9F0A);
   static const error = Color(0xFFFF453A);
 
@@ -53,6 +57,13 @@ abstract final class AppColors {
   /// épisodes pas encore là), posé en `BlendMode.darken` sur l'image même :
   /// un seul gris pour dire « pas là » partout.
   static const unavailableTint = Color(0x73000000);
+
+  /// L'affiche d'un film vu, sur la page d'une saga : ce gris retire les deux
+  /// tiers de ses couleurs (`BlendMode.saturation`), puis [watchedVeil]
+  /// l'assombrit. Un titre absent garde les siennes sous [unavailableTint] :
+  /// les deux ne se confondent pas.
+  static const watchedTint = Color(0xA6808080);
+  static const watchedVeil = Color(0x80000000);
 
   /// Le fond d'une pastille de texte posée sur une affiche (le statut d'une
   /// demande) : presque opaque, pour qu'un mot de 10 px se lise sur une

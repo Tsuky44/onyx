@@ -12,16 +12,20 @@ import '../saga_assistant.dart';
 /// l'attente, l'échec, ou rien à ajouter. Rien quand il n'est pas ouvert au
 /// compte.
 class SagaAssistantBar extends StatelessWidget {
-  const SagaAssistantBar({super.key, required this.assistant});
+  const SagaAssistantBar({super.key, required this.assistant, this.lead});
 
   final SagaAssistant assistant;
+
+  /// Le bouton qui précède celui de l'assistant, sur la même ligne. Il reste
+  /// quand l'assistant n'est pas ouvert.
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([assistant, assistant.provider]),
       builder: (context, _) {
-        if (!assistant.isOpen) return const SizedBox.shrink();
+        if (!assistant.isOpen) return lead ?? const SizedBox.shrink();
         final waiting = assistant.wait.active;
         final note = _note(waiting);
         return Wrap(
@@ -29,6 +33,7 @@ class SagaAssistantBar extends StatelessWidget {
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (lead != null) lead!,
             OnyxCapsuleButton(
               label: assistant.groups.isEmpty
                   ? tr('Compléter la saga')

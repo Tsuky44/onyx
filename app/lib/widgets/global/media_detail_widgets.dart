@@ -10,6 +10,7 @@ import 'app_network_image.dart';
 import 'poster_card.dart';
 import 'poster_card_details.dart';
 import 'poster_rail.dart';
+import 'progress_pill.dart';
 import 'unavailable_badge.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_type.dart';
@@ -152,10 +153,22 @@ class CatalogPosterCard extends StatelessWidget {
   /// garde alors la place de ces deux lignes.
   final bool showMeta;
 
+  /// Déjà vu : l'affiche s'éteint ([PosterCard.seen]).
+  final bool seen;
+
+  /// Avancement entre 0 et 1 d'un film commencé.
+  final double? progress;
+
+  /// Posé sur l'affiche, déjà `Positioned`.
+  final List<Widget> overlays;
+
   const CatalogPosterCard({
     super.key,
     required this.item,
     this.showMeta = false,
+    this.seen = false,
+    this.progress,
+    this.overlays = const [],
   });
 
   @override
@@ -187,9 +200,12 @@ class CatalogPosterCard extends StatelessWidget {
           ? () => DetailPrefetch.warm(context, item.toLocalMedia())
           : null,
       dimmed: !item.isOwned,
+      seen: seen,
+      footerOverlay: progress == null ? null : ProgressPill(value: progress!),
       overlays: [
         if (!item.isOwned)
           const Positioned(top: 8, right: 8, child: UnavailableBadge()),
+        ...overlays,
       ],
     );
   }

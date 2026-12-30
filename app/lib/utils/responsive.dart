@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/lite_mode.dart';
@@ -91,22 +93,31 @@ abstract final class AppLayout {
   ///
   /// [tileScale] agrandit l'affiche que le choix automatique vise : celle du
   /// mur d'un téléviseur, à côté du volet d'une bibliothèque (ADR-0156).
-  static SliverGridDelegate posterGridDelegate(
+  ///
+  /// [headExtent] réserve une hauteur fixe au-dessus de chaque affiche, qui
+  /// garde sa taille : l'étape d'un film dans sa saga. Avec [withMeta] faux.
+  static SliverGridDelegateWithFixedCrossAxisCount posterGridDelegate(
     BuildContext context,
     double contentWidth, {
     bool compact = false,
     bool withMeta = true,
     double tileScale = 1,
+    double headExtent = 0,
   }) {
     final cross =
         compact ? posterGridCompactCrossSpacing : posterGridCrossSpacing;
-    final zoom = PosterGridZoomScope.watch(context);
+    final columns = PosterGridZoomScope.watch(context).apply(
+      posterGridCount(contentWidth / tileScale, spacing: cross),
+      phone: isCompact(context),
+    );
+    final posterWidth =
+        math.max(0.0, contentWidth - cross * (columns - 1)) / columns;
     return SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: zoom.apply(
-        posterGridCount(contentWidth / tileScale, spacing: cross),
-        phone: isCompact(context),
-      ),
+      crossAxisCount: columns,
       crossAxisSpacing: cross,
+      mainAxisExtent: headExtent > 0
+          ? headExtent + posterWidth / posterOnlyAspectRatio
+          : null,
       // Sans ligne de titre à séparer de la rangée suivante, l'écart vertical
       // reprend l'horizontal : une trame régulière, comme sur OnyxHub.
       mainAxisSpacing: !withMeta

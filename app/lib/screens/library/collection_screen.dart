@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/home_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/watch_lists_provider.dart';
 import '../../theme/app_colors.dart';
@@ -15,8 +16,11 @@ import '../../widgets/global/poster_grid_display_menu.dart';
 import '../../theme/app_type.dart';
 import '../../l10n/tr.dart';
 import 'saga_assistant.dart';
+import 'saga_journey.dart';
 import 'widgets/saga_assistant_bar.dart';
 import 'widgets/saga_groups_sliver.dart';
+import 'widgets/saga_progress_bar.dart';
+import 'widgets/saga_resume_button.dart';
 
 class CollectionScreen extends StatefulWidget {
   final int collectionId;
@@ -48,7 +52,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     _assistant = SagaAssistant(
       collectionId: widget.collectionId,
       provider: context.read<WatchListsProvider>(),
-    );
+    )..addListener(_onAssistant);
     _load();
     // Ce qui est vu se compte dans la bibliothèque.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,6 +64,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
   void dispose() {
     _assistant.dispose();
     super.dispose();
+  }
+
+  /// Il a ajouté des catégories : le parcours et les affiches les relisent.
+  void _onAssistant() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -86,6 +95,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
   Widget build(BuildContext context) {
     final collection = _collection;
     final ownedCount = collection?.parts.where((p) => p.isOwned).length ?? 0;
+    final catalog = context.watch<LibraryProvider>();
+    final home = context.watch<HomeProvider>();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -125,28 +136,60 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 ),
               )
             else ...[
-              SliverPadding(
-                padding: AppLayout.pageInsets(context),
-                sliver: SliverToBoxAdapter(
-                  child: SagaAssistantBar(assistant: _assistant),
-                ),
-              ),
-              const SliverPosterGridDisplayBar(),
-              ListenableBuilder(
-                listenable: _assistant,
-                builder: (context, _) => SagaGroupsSliver(
-                  parts: collection.parts,
-                  extras: _assistant.groups,
-                  // La barre de l'affichage apporte déjà l'air au-dessus.
-                  top: PosterGridDisplayMenu.availableIn(context) ? 0 : 28,
-                ),
-              ),
+              ..._content(context, collection, catalog, home),
               const SliverToBoxAdapter(child: SizedBox(height: 20)),
             ],
           ],
         ),
       ),
     );
+  }
+
+  /// Où en est le compte, de quoi reprendre, puis les affiches.
+  List<Widget> _content(BuildContext context, CollectionDetails collection,
+      LibraryProvider catalog, HomeProvider home) {
+    final library = SagaLibrary(
+      movies: catalog.movies,
+      shows: catalog.shows,
+      titles: [
+        ...collection.parts,
+        for (final group in _assistant.groups) ...group.titles,
+      ],
+    );
+    final journey = SagaJourney.of(
+      parts: collection.parts,
+      library: library,
+      continueWatching: home.homeData?.continueWatching ?? const [],
+    );
+    final resume = journey.resume;
+    return [
+      SliverPadding(
+        padding: AppLayout.pageInsets(context),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (journey.hasProgress) ...[
+                SagaProgressBar(journey: journey),
+                const SizedBox(height: 20),
+              ],
+              SagaAssistantBar(
+                assistant: _assistant,
+                lead: resume == null ? null : SagaResumeButton(film: resume),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SliverPosterGridDisplayBar(),
+      SagaGroupsSliver(
+        journey: journey,
+        library: library,
+        extras: _assistant.groups,
+        // La barre de l'affichage apporte déjà l'air au-dessus.
+        top: PosterGridDisplayMenu.availableIn(context) ? 0 : 28,
+      ),
+    ];
   }
 }
 

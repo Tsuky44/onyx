@@ -499,9 +499,7 @@ class _DesktopSearchSheetState extends State<DesktopSearchSheet> {
             withMeta: false,
             tileScale: tileScale,
           );
-          final columns = grid is SliverGridDelegateWithFixedCrossAxisCount
-              ? grid.crossAxisCount
-              : 1;
+          final columns = grid.crossAxisCount;
           widget.controller.layoutColumns(columns);
           return SliverGrid(
             gridDelegate: grid,

@@ -44,6 +44,10 @@ class PosterCard extends StatefulWidget {
   /// Dims the poster for titles absent from the library.
   final bool dimmed;
 
+  /// Atténue l'affiche d'un titre déjà vu, sur la page d'une saga : ce qui
+  /// reste à voir garde seul ses couleurs.
+  final bool seen;
+
   /// Titre et sous-titre sous l'affiche. Faux pour une grille d'affiches
   /// seules (Demander, comme OnyxHub) : l'affiche remplit alors toute la
   /// cellule, de ratio 2:3 (`AppLayout.posterGridDelegate(withMeta: false)`),
@@ -91,6 +95,7 @@ class PosterCard extends StatefulWidget {
     this.overlays = const [],
     this.footerOverlay,
     this.dimmed = false,
+    this.seen = false,
     this.showMeta = true,
     this.hoverDetails,
     this.placeholderIcon = AppIcons.movie,
@@ -257,6 +262,14 @@ class _PosterCardState extends State<PosterCard> {
                                 BorderRadius.circular(PosterCard.radius),
                             child: _poster(),
                           ),
+                          if (widget.seen)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppColors.watchedVeil,
+                                borderRadius:
+                                    BorderRadius.circular(PosterCard.radius),
+                              ),
+                            ),
                           PosterHoverOverlay(
                             active: _active,
                             focused: _focused ||
@@ -365,8 +378,16 @@ class _PosterCardState extends State<PosterCard> {
       url: widget.posterUrl,
       fit: BoxFit.cover,
       fadeInDuration: const Duration(milliseconds: 180),
-      color: widget.dimmed ? AppColors.unavailableTint : null,
-      colorBlendMode: widget.dimmed ? BlendMode.darken : null,
+      color: widget.dimmed
+          ? AppColors.unavailableTint
+          : widget.seen
+              ? AppColors.watchedTint
+              : null,
+      colorBlendMode: widget.dimmed
+          ? BlendMode.darken
+          : widget.seen
+              ? BlendMode.saturation
+              : null,
       placeholder: const ColoredBox(color: AppColors.surfaceElevated),
       errorWidget: _fallback(broken: widget.posterUrl?.isNotEmpty ?? false),
     );

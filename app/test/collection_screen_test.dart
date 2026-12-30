@@ -8,6 +8,7 @@ import 'package:onyx/providers/library_provider.dart';
 import 'package:onyx/providers/media_requests_provider.dart';
 import 'package:onyx/providers/watch_lists_provider.dart';
 import 'package:onyx/screens/library/collection_screen.dart';
+import 'package:onyx/screens/library/widgets/saga_step_marker.dart';
 import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/download_manager.dart';
 import 'package:onyx/widgets/global/media_detail_widgets.dart';
@@ -30,8 +31,12 @@ final _spinOffs = CollectionGroup(name: 'Films dérivés', titles: [
 ]);
 
 class _SagaApi extends SearchCatalogApi {
-  _SagaApi({this.extras = const []})
-      : super(movies: [libraryMovie(1, 'Harry Potter 1', finished: true)]);
+  _SagaApi({this.extras = const [], this.parts, List<HomeMediaItem>? movies})
+      : super(
+            movies: movies ??
+                [libraryMovie(1, 'Harry Potter 1', finished: true)]);
+
+  final List<CatalogItem>? parts;
 
   final List<CollectionGroup> extras;
 
@@ -45,10 +50,11 @@ class _SagaApi extends SearchCatalogApi {
       CollectionDetails(
         id: collectionTmdbId,
         name: 'Harry Potter - Saga',
-        parts: [
-          _title(671, 'Harry Potter 1', localId: 1),
-          _title(672, 'Harry Potter 2'),
-        ],
+        parts: parts ??
+            [
+              _title(671, 'Harry Potter 1', localId: 1),
+              _title(672, 'Harry Potter 2'),
+            ],
         extras: extras,
       );
 
@@ -72,13 +78,13 @@ class _SagaApi extends SearchCatalogApi {
 }
 
 Future<WatchListsProvider> _pump(WidgetTester tester, _SagaApi api,
-    {bool assistant = true}) async {
+    {bool assistant = true, double width = 1400}) async {
   final auth = FakeAuth(api, const Permissions());
   addTearDown(auth.dispose);
   final lists = WatchListsProvider(api)..debugMarkSupported();
   if (assistant) lists.debugMarkAssistant();
   addTearDown(lists.dispose);
-  await tester.binding.setSurfaceSize(const Size(1400, 1800));
+  await tester.binding.setSurfaceSize(Size(width, 1800));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(MultiProvider(
     providers: [
@@ -115,6 +121,49 @@ void main() {
     expect(find.text('Compléter la saga'), findsNothing,
         reason: 'pas d’assistant pour ce compte');
   });
+
+  /// Demande de l'utilisateur : « on voit pas ceux qui sont vus dans la saga,
+  /// ça doit être vraiment visible » (maquette « Parcours »).
+  for (final width in [1400.0, 390.0]) {
+    testWidgets('le parcours montre ce qui est vu, sur $width de large',
+        (tester) async {
+      await _pump(
+        tester,
+        _SagaApi(
+          parts: [
+            for (var i = 1; i <= 4; i++)
+              _title(670 + i, 'Harry Potter $i', localId: i),
+          ],
+          movies: [
+            libraryMovie(1, 'Harry Potter 1', finished: true),
+            libraryMovie(2, 'Harry Potter 2', finished: true),
+            libraryMovie(3, 'Harry Potter 3', watchedSeconds: 3000),
+            libraryMovie(4, 'Harry Potter 4'),
+          ],
+        ),
+        assistant: false,
+        width: width,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('2 films vus'), findsOneWidget);
+      expect(find.byType(SagaWatchedDisc), findsNWidgets(2));
+      expect(find.text('Vu'), findsNWidgets(2));
+      expect(find.text('En cours'), findsOneWidget);
+      expect(find.text('À voir'), findsOneWidget);
+      expect(find.text('Reprendre Harry Potter 3'), findsOneWidget);
+      expect([
+        for (final card in tester
+            .widgetList<CatalogPosterCard>(find.byType(CatalogPosterCard)))
+          card.seen,
+      ], [
+        true,
+        true,
+        false,
+        false,
+      ]);
+    });
+  }
 
   testWidgets(
       'l’assistant ajoute ses catégories sous les films, comme une liste',

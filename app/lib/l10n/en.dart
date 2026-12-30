@@ -4380,4 +4380,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Votre serveur n’a pas répondu. Réessayez.':
       'Your server didn’t respond. Try again.',
   'Suite de la saga': 'Next in the collection',
+  '{0} film vu': '{0} movie watched',
+  '{0} films vus': '{0} movies watched',
+  'sur {0}': 'out of {0}',
+  'Regarder {0}': 'Watch {0}',
 };

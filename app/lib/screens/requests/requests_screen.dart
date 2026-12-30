@@ -623,7 +623,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                           constraints.crossAxisExtent,
                           compact: AppLayout.isCompact(context),
                           withMeta: false,
-                        ) as SliverGridDelegateWithFixedCrossAxisCount;
+                        );
                         final columns = grid.crossAxisCount;
                         _cellWidth = (constraints.crossAxisExtent -
                                 grid.crossAxisSpacing * (columns - 1)) /
