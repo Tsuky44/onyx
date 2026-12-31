@@ -89,7 +89,13 @@ type pushSubscriptionRequest struct {
 	LiveProgress bool `json:"live_progress"`
 	// LiveDownloads : sa carte montre toutes les demandes à la fois.
 	LiveDownloads bool `json:"live_downloads"`
+	// Phone nomme le téléphone, que plusieurs comptes peuvent partager. Absent
+	// d'une app d'avant.
+	Phone string `json:"phone"`
 }
+
+// maxPhoneName : 16 octets en base64url en font 22.
+const maxPhoneName = 64
 
 // maxPushSubscription : une adresse, deux clés et quelques mots.
 const maxPushSubscription = 8 << 10
@@ -133,6 +139,9 @@ func SavePushSubscription(w http.ResponseWriter, r *http.Request, _ httprouter.P
 		LiveStart:      body.LiveStart,
 		LiveProgress:   body.LiveProgress,
 		LiveDownloads:  body.LiveDownloads,
+	}
+	if len(body.Phone) <= maxPhoneName {
+		subscription.Phone = body.Phone
 	}
 	if !i18n.Supported(subscription.Language) {
 		subscription.Language = i18n.FromRequest(r)

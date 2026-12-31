@@ -153,6 +153,26 @@ void _android() {
     expect(notifier, contains('if (wasSwept('));
   });
 
+  // Sans ce nom, deux comptes d'un téléphone annoncent chacun la même demande.
+  test('le serveur sait quels comptes partagent un téléphone', () {
+    expect(File('../server/handlers/push.go').readAsStringSync(),
+        contains('`json:"phone"`'));
+    expect(File('lib/services/api/push.dart').readAsStringSync(),
+        contains("'phone': phone"));
+    expect(File('lib/services/push/push_notifications.dart').readAsStringSync(),
+        contains('phone: address.phone'));
+    expect(File('../packages/onyx_push/lib/onyx_push.dart').readAsStringSync(),
+        contains("raw['phone']"));
+    expect(
+        File('$native/kotlin/com/projectplayer/onyx_push/OnyxPushPlugin.kt')
+            .readAsStringSync(),
+        contains('"phone" to'));
+    expect(
+        File('../packages/onyx_push/ios/onyx_push/Sources/onyx_push/OnyxPushPlugin.swift')
+            .readAsStringSync(),
+        contains('address["phone"]'));
+  });
+
   test('Android sait à qui remettre les messages', () {
     expect(File('$native/AndroidManifest.xml').readAsStringSync(),
         contains('org.unifiedpush.android.connector.PUSH_EVENT'));

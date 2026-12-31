@@ -1496,6 +1496,16 @@ var migrations = []migration{
 				  AND (newer.updated_at, newer.rowid) > (push_subscriptions.updated_at, push_subscriptions.rowid));`,
 		},
 	},
+	{
+		id:   62,
+		name: "accounts that share a phone",
+		// Voir l'ADR 2026-12-31-fytroz-un-telephone-une-annonce. Vide pour une app
+		// d'avant : chacun de ses comptes continue d'annoncer.
+		stmts: []string{
+			`ALTER TABLE push_subscriptions ADD COLUMN phone TEXT NOT NULL DEFAULT '';`,
+			`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_phone ON push_subscriptions(phone) WHERE phone <> '';`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

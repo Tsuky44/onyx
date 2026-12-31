@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -288,6 +289,28 @@ func (s *Sender) forgetBoard(userID int) error {
 		return fmt.Errorf("push: close live card: %w", err)
 	}
 	return nil
+}
+
+// CardsOnPhone rend les sessions de ce téléphone qui y ont une carte, lancée par
+// le serveur ou par l'app, tant qu'elle suit quelque chose.
+func CardsOnPhone(db *sql.DB, phone string) (map[string]bool, error) {
+	rows, err := db.Query(`SELECT p.session_token FROM push_subscriptions p WHERE p.phone = ?1 AND (
+		EXISTS (SELECT 1 FROM push_live_starts l WHERE l.session_token = p.session_token AND l.thread = ?2)
+		OR EXISTS (SELECT 1 FROM push_live_activities a WHERE a.session_token = p.session_token AND a.thread = ?2))`,
+		phone, Downloads)
+	if err != nil {
+		return nil, fmt.Errorf("push: cards of a phone: %w", err)
+	}
+	defer rows.Close()
+	cards := map[string]bool{}
+	for rows.Next() {
+		var session string
+		if err := rows.Scan(&session); err != nil {
+			return nil, fmt.Errorf("push: scan card of a phone: %w", err)
+		}
+		cards[session] = true
+	}
+	return cards, rows.Err()
 }
 
 type liveScreen struct {

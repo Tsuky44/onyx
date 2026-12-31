@@ -12,6 +12,7 @@ class PushAddress {
     required this.p256dh,
     required this.auth,
     this.liveStart,
+    this.phone,
   });
 
   final String url;
@@ -22,6 +23,10 @@ class PushAddress {
   /// Vide quand la personne n'en veut pas ; null quand l'appareil n'en a pas, ou
   /// n'a pas su la dire : le serveur garde alors celle d'avant.
   final String? liveStart;
+
+  /// Le nom de ce téléphone pour ce serveur, le même pour tous les comptes que
+  /// l'app y suit : il n'annonce alors une demande qu'une fois.
+  final String? phone;
 }
 
 /// Une demande qui se télécharge, telle que la montre l'activité en direct de
@@ -166,6 +171,7 @@ class OnyxPush {
       p256dh: raw['p256dh'] ?? '',
       auth: raw['auth'] ?? '',
       liveStart: raw['liveStart'],
+      phone: raw['phone'],
     );
   }
 

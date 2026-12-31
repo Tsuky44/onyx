@@ -1,11 +1,14 @@
 package com.projectplayer.onyx_push
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.util.Base64
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -14,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import org.unifiedpush.android.connector.UnifiedPush
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 /**
@@ -145,7 +149,7 @@ class OnyxPushPlugin :
         store.configure(
             account, vapid, call.argument<List<String>>("kinds").orEmpty().toSet(), call.argument("bodyPattern"),
         )
-        val request = Waiting(store, result)
+        val request = Waiting(store, result, phone(vapid))
         waiting.put(account, request)?.result?.error("superseded", null, null)
         handler.postDelayed({ if (waiting[account] === request) settle(account, "timeout") }, TIMEOUT_MS)
         try {
@@ -156,9 +160,22 @@ class OnyxPushPlugin :
         }
     }
 
+    /**
+     * Le nom de ce téléphone, le même pour tous ses comptes d'un serveur. Brouillé
+     * avec la clé du serveur : deux serveurs ne peuvent pas le rapprocher. Il ne
+     * passe pas à un autre téléphone avec la sauvegarde. Vide : inconnu.
+     */
+    @SuppressLint("HardwareIds")
+    private fun phone(vapid: String): String {
+        val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        if (id.isNullOrEmpty()) return ""
+        val digest = MessageDigest.getInstance("SHA-256").digest("$id|$vapid".toByteArray())
+        return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    }
+
     private fun MethodCall.text(name: String): String = requireNotNull(argument<String>(name)) { name }
 
-    private class Waiting(val store: PushStore, val result: MethodChannel.Result)
+    private class Waiting(val store: PushStore, val result: MethodChannel.Result, val phone: String)
 
     companion object {
         private const val TIMEOUT_MS = 20_000L
@@ -176,7 +193,12 @@ class OnyxPushPlugin :
                     request.result.error(error ?: "no_endpoint", null, null)
                 } else {
                     request.result.success(
-                        mapOf("url" to endpoint.url, "p256dh" to endpoint.p256dh, "auth" to endpoint.auth),
+                        mapOf(
+                            "url" to endpoint.url,
+                            "p256dh" to endpoint.p256dh,
+                            "auth" to endpoint.auth,
+                            "phone" to request.phone,
+                        ),
                     )
                 }
             }

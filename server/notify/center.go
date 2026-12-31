@@ -30,6 +30,7 @@ type Center struct {
 
 	mu      sync.Mutex
 	waiters map[int]chan struct{}
+	voices  map[string]voice
 }
 
 // Post annonce un Notice à son compte, si son groupe le reçoit. Une erreur est
@@ -85,6 +86,9 @@ func (c *Center) post(n Notice) error {
 	if err != nil {
 		return err
 	}
+	if devices, err = c.sayHere(n, devices); err != nil {
+		return err
+	}
 	told := false
 	for _, device := range devices {
 		if entry.CurrentOnly && device.Background {
@@ -102,6 +106,7 @@ func (c *Center) post(n Notice) error {
 			continue
 		}
 		if wanted && !later && !device.Paused {
+			c.speaks(n, device, now)
 			if !n.OnCard[device.Session] {
 				c.Send(device, c.message(n, device.Language, settings))
 			}
@@ -202,9 +207,13 @@ func (c *Center) listening(n Notice) (Settings, []push.Subscription, error) {
 		return settings, nil, err
 	}
 	devices, err := push.DevicesOf(c.DB(), n.UserID)
-	return settings, slices.DeleteFunc(devices, func(device push.Subscription) bool {
+	if err != nil {
+		return settings, nil, err
+	}
+	devices, err = c.sayHere(n, slices.DeleteFunc(devices, func(device push.Subscription) bool {
 		return device.Paused || !device.FollowsAccount
-	}), err
+	}))
+	return settings, devices, err
 }
 
 // Receives dit si cette sorte est dans le groupe du compte.
@@ -324,12 +333,25 @@ func (c *Center) ReleaseHeld() error {
 			if !device.FollowsAccount || device.Paused {
 				continue
 			}
-			told = true
-			if len(waiting) == 1 {
-				c.Send(device, c.message(waiting[0].Notice, device.Language, settings))
+			var here []inboxRow
+			for _, row := range waiting {
+				told, err := c.toldByAnother(row.Notice, device)
+				if err != nil {
+					return err
+				}
+				if !told {
+					here = append(here, row)
+				}
+			}
+			if len(here) == 0 {
 				continue
 			}
-			c.Send(device, phoneMessage(summary(waiting), device.Language, settings))
+			told = true
+			if len(here) == 1 {
+				c.Send(device, c.message(here[0].Notice, device.Language, settings))
+				continue
+			}
+			c.Send(device, phoneMessage(summary(here), device.Language, settings))
 		}
 		if told {
 			if err := c.noteTold(userID, c.Now()); err != nil {

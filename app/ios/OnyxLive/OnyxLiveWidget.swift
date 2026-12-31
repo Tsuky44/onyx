@@ -24,7 +24,7 @@ struct OnyxLiveWidget: Widget {
           LiveCardView(board: board, place: .island)
         }
       } compactLeading: {
-        Thumbs(rows: board.rows, height: 24)
+        Thumbs(rows: board.rows, height: 20)
       } compactTrailing: {
         Trailing(state: board.state)
       } minimal: {

@@ -27,6 +27,7 @@ struct SealedLiveCard: Codable, Hashable {
 
   struct Opened {
     let account: PushAccount
+    let thread: String
     /// Son nom dans [LiveShelf].
     let id: String
     let card: LiveCard
@@ -59,6 +60,7 @@ struct SealedLiveCard: Codable, Hashable {
     let opened = try JSONDecoder().decode(Message.self, from: account.keys.open(message))
     return Opened(
       account: account,
+      thread: opened.thread,
       id: LiveShelf.id(thread: opened.thread, keys: account.keys),
       card: LiveCard(
         title: opened.title,

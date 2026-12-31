@@ -343,18 +343,25 @@ struct Percent: View {
   }
 }
 
-/// À droite de la caméra, îlot replié.
+/// À droite de la caméra, îlot replié. À côté de celui d'une autre app, il ne
+/// reste que 28 points, et iOS coupe ce qui dépasse : un texte court, qui rétrécit
+/// au besoin, et jamais l'icône en plus.
 struct Trailing: View {
   let state: OnyxLiveActivity.ContentState
 
   var body: some View {
-    HStack(spacing: 3) {
-      if !OnyxLiveActivity.Item.isDownload(state.step) { StepIcon(step: state.step) }
+    Group {
       if OnyxLiveActivity.Item.hasPercent(state.step, state.progress) {
-        Percent(step: state.step, percent: state.progress)
+        // Une espace fine, insécable.
+        Text(verbatim: "\(state.progress)\u{202F}%")
+          .foregroundStyle(state.step == "download" ? .white : LiveStyle.color(of: state.step))
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+      } else {
+        StepIcon(step: state.step)
       }
     }
-    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+    .font(.system(size: 12, weight: .semibold).monospacedDigit())
   }
 }
 

@@ -28,6 +28,7 @@ mixin _PushEndpoints {
   /// Confie à ce serveur l'adresse où joindre l'appareil. [liveStart] : voir
   /// [PushAddress.liveStart]. [liveProgress] : l'appareil montre chaque
   /// pourcentage d'un téléchargement, et non un palier de temps en temps.
+  /// [phone] : voir [PushAddress.phone].
   Future<void> savePushSubscription(
     String accountId, {
     required String endpoint,
@@ -39,6 +40,7 @@ mixin _PushEndpoints {
     bool isCurrent = true,
     String? liveStart,
     bool liveProgress = false,
+    String? phone,
   }) =>
       _withAccount(
         accountId,
@@ -55,6 +57,7 @@ mixin _PushEndpoints {
           'live_progress': liveProgress,
           // Une seule carte sur l'iPhone, avec toutes les demandes.
           'live_downloads': true,
+          if (phone != null) 'phone': phone,
           if (followsAccount) ...{
             'follows_account': true,
             // L'heure de la personne : son silence de nuit se compte chez

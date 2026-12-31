@@ -23,7 +23,10 @@ type Title struct {
 }
 
 // Thread est le fil d'une demande de ce titre.
-func (t Title) Thread() string { return "request:" + t.MediaType + ":" + strconv.Itoa(t.TMDBID) }
+func (t Title) Thread() string { return requestThread + t.MediaType + ":" + strconv.Itoa(t.TMDBID) }
+
+// requestThread commence le fil de chaque demande.
+const requestThread = "request:"
 
 // what dit ce qui est demandé : « Film », ou les saisons.
 func (t Title) what() Text {
@@ -259,7 +262,7 @@ func qualityOf(release string) string {
 // décision, que les boutons permettent de prendre.
 func ForAdmin(requester string, title Title, feedID int, requestIDs []int, pending bool) Notice {
 	n := title.notice(NewRequest, "admin-request:"+strconv.Itoa(feedID), RouteAllRequests)
-	n.FeedID, n.RequestIDs = feedID, requestIDs
+	n.FeedID, n.RequestIDs, n.Requester = feedID, requestIDs, requester
 	n.Title = Say("Nouvelle demande de {0}", requester)
 	n.Body = title.Named()
 	if pending {

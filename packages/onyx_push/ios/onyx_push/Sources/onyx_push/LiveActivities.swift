@@ -40,6 +40,9 @@ final class LiveActivities {
       starting.insert(account.id).inserted
     else { return nil }
     defer { starting.remove(account.id) }
+    if running(account.id).isEmpty, shownByAnother(downloads.map(\.thread), than: account) {
+      return nil
+    }
 
     let ids = downloads.map { LiveShelf.id(thread: $0.thread, keys: account.keys) }
     if let shelf = LiveShelf() {
@@ -149,7 +152,9 @@ final class LiveActivities {
       return
     }
     let account = opened.account
-    if starting.contains(account.id) || running(account.id).contains(where: { $0.id != activity.id }) {
+    if starting.contains(account.id) || running(account.id).contains(where: { $0.id != activity.id })
+      || shownByAnother([opened.thread], than: account)
+    {
       // L'app, à l'écran, a lancé la sienne au même moment.
       await activity.end(nil, dismissalPolicy: .immediate)
       time.end()
@@ -236,6 +241,23 @@ final class LiveActivities {
 
   private func running(_ account: String) -> [Live] {
     Live.activities.filter { Self.isRunning($0) && owner(of: $0) == account }
+  }
+
+  /// Un autre compte de ce téléphone, sur le même serveur, montre déjà l'une de ces
+  /// demandes : une seconde carte la redirait (ADR
+  /// 2026-12-31-fytroz-un-telephone-une-annonce). Le serveur, qui sait lequel
+  /// parle, lance celle qui manquerait.
+  private func shownByAnother(_ threads: [String], than account: PushAccount) -> Bool {
+    guard let server = account.server, let vault = PushKeychain(),
+      let accounts = try? PushStore(vault: vault).accounts()
+    else { return false }
+    return accounts.contains { other in
+      guard other.id != account.id, other.server == server, !other.signedOut else { return false }
+      let ids = Set(threads.map { LiveShelf.id(thread: $0, keys: other.keys) })
+      return running(other.id).contains { card in
+        card.content.state.shown.contains { ids.contains($0.id) }
+      }
+    }
   }
 
   private func owner(of activity: Live) -> String? {

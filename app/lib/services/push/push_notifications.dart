@@ -165,6 +165,7 @@ abstract final class PushNotifications {
         liveStart: address.liveStart,
         // L'iPhone fait glisser la barre de son activité en direct tout seul.
         liveProgress: AppPlatform.isAndroid,
+        phone: address.phone,
       ),
       delete: (account) => api.deletePushSubscription(account.id),
       signedOut: signedOut,

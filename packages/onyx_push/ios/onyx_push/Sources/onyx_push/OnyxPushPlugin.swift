@@ -1,3 +1,4 @@
+import CryptoKit
 import Flutter
 import UIKit
 import UserNotifications
@@ -143,7 +144,17 @@ public final class OnyxPushPlugin: NSObject, FlutterPlugin {
     ]
     // Absente : le serveur garde celle d'avant.
     address["liveStart"] = await live.startAddress(account: account, relay: relay)
+    address["phone"] = Self.phone(for: vapid)
     return address
+  }
+
+  /// Le nom de ce téléphone, le même pour tous ses comptes d'un serveur. Brouillé
+  /// avec la clé du serveur : deux serveurs ne peuvent pas le rapprocher. Il ne
+  /// passe pas à un autre iPhone avec la sauvegarde.
+  @MainActor
+  private static func phone(for vapid: String) -> String? {
+    guard let vendor = UIDevice.current.identifierForVendor else { return nil }
+    return Data(SHA256.hash(data: Data("\(vendor.uuidString)|\(vapid)".utf8))).base64URL
   }
 
   @MainActor
