@@ -29,7 +29,25 @@ func (c Choices) has(entry Entry) bool {
 	if on, chosen := c[entry.Kind]; chosen {
 		return on
 	}
-	return entry.Default
+	return entry.Default && !(entry.Category == CategoryAdmin && c.refusesAdmin())
+}
+
+// refusesAdmin dit si le groupe a répondu non à toute la famille
+// « Administration ». Une sorte apprise depuis n'y entre pas d'elle-même : ses
+// comptes qui administrent recevraient ce que le groupe leur évite.
+func (c Choices) refusesAdmin() bool {
+	refused := false
+	for _, entry := range catalog {
+		if entry.Category != CategoryAdmin {
+			continue
+		}
+		on, chosen := c[entry.Kind]
+		if on {
+			return false
+		}
+		refused = refused || chosen
+	}
+	return refused
 }
 
 // complete donne une réponse pour chaque sorte du catalogue.
@@ -137,6 +155,20 @@ type Settings struct {
 // Receives dit si cette sorte arrive au compte : elle est dans son groupe, ou elle
 // n'y est pas.
 func (s Settings) Receives(entry Entry) bool { return s.Group.Kinds.has(entry) }
+
+// Hears dit si ce Notice arrive au compte. L'étape de la demande d'un autre porte
+// la même sorte que celle des siennes : il faut aussi que le groupe les suive.
+func (s Settings) Hears(n Notice) bool {
+	entry, ok := Find(n.Kind)
+	if !ok || !s.Receives(entry) {
+		return false
+	}
+	if n.Requester == "" || !strings.HasPrefix(n.Thread, requestThread) {
+		return true
+	}
+	followed, ok := Find(RequestsFollowed)
+	return ok && s.Receives(followed)
+}
 
 // Store lit et écrit les réglages, les groupes et la cloche.
 type Store struct {

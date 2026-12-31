@@ -66,7 +66,7 @@ func (c *Center) post(n Notice) error {
 		c.wake(n.UserID)
 		return nil
 	}
-	wanted := settings.Receives(entry)
+	wanted := settings.Hears(n)
 	later := !entry.Urgent && c.hushed(n.UserID, settings, now)
 	if err := c.put(n, delivery{
 		// Une étape que le groupe ne reçoit pas fait avancer la ligne déjà dans
@@ -95,9 +95,10 @@ func (c *Center) post(n Notice) error {
 			continue
 		}
 		if !device.FollowsAccount {
-			// Une app d'avant : elle ne connaît que trois sortes, qu'elle a
-			// choisies elle-même.
-			if kind := legacyKind(n.Kind); kind != "" && !n.Quiet && device.Wants(kind) {
+			// Une app d'avant ne connaît que trois sortes, et choisit parmi elles.
+			// Le groupe passe quand même d'abord, sauf pour l'idée du soir, qu'il
+			// ne reçoit pas au départ et qu'elle a demandée elle-même.
+			if kind := legacyKind(n.Kind); kind != "" && !n.Quiet && device.Wants(kind) && (wanted || n.Kind == TonightIdea) {
 				message := n.Message(device.Language, settings.Personal.Zone())
 				message.Kind = kind
 				c.Send(device, message)
@@ -196,7 +197,7 @@ func (c *Center) ringing(n Notice) (Settings, bool, error) {
 	if err != nil {
 		return Settings{}, false, err
 	}
-	return settings, settings.Receives(entry) && (entry.Urgent || !c.hushed(n.UserID, settings, c.Now())), nil
+	return settings, settings.Hears(n) && (entry.Urgent || !c.hushed(n.UserID, settings, c.Now())), nil
 }
 
 // listening rend les réglages d'un compte, et ses téléphones qui recevraient ce
@@ -318,8 +319,7 @@ func (c *Center) ReleaseHeld() error {
 		// Lue entre-temps dans la cloche, elle n'est plus une nouvelle.
 		// Passée à une étape que le groupe ne reçoit pas, non plus.
 		waiting = slices.DeleteFunc(waiting, func(row inboxRow) bool {
-			entry, ok := Find(row.Notice.Kind)
-			return row.Read || !ok || !settings.Receives(entry)
+			return row.Read || !settings.Hears(row.Notice)
 		})
 		if len(waiting) == 0 || !c.PushEnabled() {
 			continue
@@ -395,7 +395,7 @@ func (c *Center) Run(ctx context.Context) {
 			log.Printf("notify: %v", err)
 		}
 		if now := c.Now(); now.Sub(pruned) > 6*time.Hour {
-			if err := c.prune(now); err != nil {
+			if err := c.Prune(now); err != nil {
 				log.Printf("notify: %v", err)
 			} else {
 				pruned = now

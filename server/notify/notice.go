@@ -105,6 +105,9 @@ type Notice struct {
 	// Unsaid fait avancer le fil sans rien annoncer ni ouvrir de ligne : la suite s'y
 	// ajoute.
 	Unsaid bool `json:"-"`
+	// WaitTold : le compte sait déjà qu'aucune version n'existe encore. Gardé d'une
+	// étape à l'autre : chaque recherche sans résultat le redirait.
+	WaitTold bool `json:"wait_told,omitempty"`
 	// OnCard : les sessions dont l'iPhone vient de le montrer sur sa carte en
 	// direct. Une notification le redirait.
 	OnCard map[string]bool `json:"-"`

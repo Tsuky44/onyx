@@ -15,6 +15,7 @@ import (
 	"project-player/server/httpx"
 	"project-player/server/i18n"
 	"project-player/server/mediahub"
+	"project-player/server/notify"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -145,6 +146,9 @@ func serveMediaHubLots(w http.ResponseWriter, r *http.Request, userID int, scope
 // (GET /api/requests/feed?after=), que l'app d'un administrateur relève en
 // tâche de fond pour notifier (ADR-0077). Le curseur est un entier rendu par
 // le compagnon : on ne transmet que lui, pas la requête brute de l'app.
+//
+// L'app annonce tout ce que ce flux rend : il suit donc le groupe du compte. 403
+// est la réponse que toutes ses versions lisent comme « pas de flux ici ».
 func MediaHubRequestFeed(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	var after *int
 	if raw := r.URL.Query().Get("after"); raw != "" {
@@ -154,6 +158,16 @@ func MediaHubRequestFeed(w http.ResponseWriter, r *http.Request, _ httprouter.Pa
 			return
 		}
 		after = &value
+	}
+	receives, err := notices.Receives(userID, notify.NewRequest)
+	if err != nil {
+		log.Printf("MediaHubRequestFeed: %v", err)
+		writeMediaHubError(w, http.StatusInternalServerError, "Erreur interne de la base de données")
+		return
+	}
+	if !receives {
+		writeMediaHubError(w, http.StatusForbidden, "Votre groupe ne reçoit pas les nouvelles demandes")
+		return
 	}
 	account, ok := mediaHubAccountOrFail(w, userID)
 	if !ok {

@@ -116,7 +116,7 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 			kind = notify.RequestFound
 		}
 	}
-	if kind == last.Kind && !measured(kind) {
+	if (kind == last.Kind && !measured(kind)) || last.SearchesAgain(kind) {
 		return pace, nil
 	}
 	detail := notify.RequestDetail{}
@@ -141,6 +141,17 @@ func (t *requestTracker) advance(ctx context.Context, hub mediahub.Client, accou
 	title.BackdropPath = requestPosters.WaitBackdrop(title.MediaType, title.TMDBID, last.BackdropPath)
 	n := notify.Request(kind, title, detail, last.Steps, now)
 	n.UserID, n.RequestIDs = account.ID, lot.RequestIDs
+	n.WaitTold = last.WaitTold
+	if notify.Unfound(kind) {
+		// Une seule fois par demande, « pas encore sorti » et « aucune version »
+		// confondus. La ligne de la cloche, elle, dit toujours la dernière raison.
+		n.Unsaid = n.Unsaid || last.WaitTold
+		told, err := notices.Receives(account.ID, kind)
+		if err != nil {
+			return pace, err
+		}
+		n.WaitTold = last.WaitTold || told
+	}
 	when := outlook{stage: detail.StageEnd, ready: detail.ETA}
 	if measured(kind) && n.Progress != nil {
 		return pace, t.sayProgress(ctx, n, last, when, saidAt, now)

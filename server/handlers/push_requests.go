@@ -318,7 +318,7 @@ func (u requestUpdate) say(userID int, title notify.Title, now time.Time) error 
 		return err
 	}
 	same := open && overlaps(last.RequestIDs, u.ids)
-	if same && last.Kind == kind {
+	if same && (last.Kind == kind || last.SearchesAgain(kind)) {
 		return nil
 	}
 	if open && !same && title.Requester != "" && last.Requester == "" && !notify.Ended(last.Kind) {
@@ -335,7 +335,7 @@ func (u requestUpdate) say(userID int, title notify.Title, now time.Time) error 
 		detail.Reason = notify.Raw(shortened(strings.TrimSpace(*u.request.Note), maxPushNote))
 	}
 	notice := notify.Request(kind, title, detail, before, now)
-	notice.UserID, notice.RequestIDs = userID, u.ids
+	notice.UserID, notice.RequestIDs, notice.WaitTold = userID, u.ids, same && last.WaitTold
 	// La carte d'abord : le téléphone qui la montre n'a pas à recevoir en plus la
 	// notification. Injoignable, elle ne prive personne de l'annonce.
 	err = followLive(context.Background(), &notice, outlook{}, true, now)

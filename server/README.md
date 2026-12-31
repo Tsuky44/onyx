@@ -245,6 +245,8 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   "mediaType", "tmdbId", "title", "posterPath", "seasons", "requester", "requestedAt" }] }`. Les
   saisons d'une série demandées d'un geste font une entrée. Sans `after`, `requests` est vide et
   `cursor` pointe sur la dernière demande. Sert à la notification « Nouvelle demande » de l'app.
+  `403` aussi quand le groupe de notifications du compte ne reçoit pas les nouvelles demandes (ADR
+  2026-12-31-fytroz-seul-le-groupe-decide-des-notifications).
 * Notifications instantanées (`RequireAuth`, capacité `push`, ADR 2026-12-24) — l'appareil s'abonne
   auprès de Google (Android) ou du relais du projet (iPhone, [`relay/`](../relay/README.md)) avec la clé
   du serveur, puis lui confie l'adresse obtenue. L'abonnement est celui de la session et disparaît

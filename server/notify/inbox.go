@@ -11,6 +11,9 @@ import (
 const (
 	// InboxDays : au-delà, une ligne quitte la cloche.
 	InboxDays = 14
+	// WaitDays : une demande sans version garde son fil jusque-là, hors de la
+	// cloche. Du cinéma à la sortie numérique, il passe des mois.
+	WaitDays = 180
 	// inboxLimit borne ce qu'une lecture rend.
 	inboxLimit = 100
 )
@@ -195,11 +198,16 @@ func (s Store) markRead(userID int, ids []int) error {
 	return nil
 }
 
-// prune retire ce qui est trop vieux pour la cloche.
-func (s Store) prune(now time.Time) error {
-	if _, err := s.DB().Exec(`DELETE FROM notification_inbox WHERE updated_at < ?`,
-		now.AddDate(0, 0, -InboxDays).Unix()); err != nil {
+// Prune retire ce qui est trop vieux pour la cloche.
+func (s Store) Prune(now time.Time) error {
+	old, forgotten := now.AddDate(0, 0, -InboxDays).Unix(), now.AddDate(0, 0, -WaitDays).Unix()
+	if _, err := s.DB().Exec(`DELETE FROM notification_inbox
+		WHERE updated_at < ?1 AND (kind NOT IN (?2, ?3) OR updated_at < ?4)`,
+		old, RequestWaiting, RequestNotFound, forgotten); err != nil {
 		return fmt.Errorf("notify: prune inbox: %w", err)
+	}
+	if _, err := s.DB().Exec(`UPDATE notification_inbox SET shown = 0 WHERE updated_at < ? AND shown = 1`, old); err != nil {
+		return fmt.Errorf("notify: hide old waits: %w", err)
 	}
 	return nil
 }

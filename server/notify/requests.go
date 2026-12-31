@@ -271,6 +271,13 @@ func ForAdmin(requester string, title Title, feedID int, requestIDs []int, pendi
 	return n
 }
 
+// Unfound dit si cette étape attend une version : pas encore sorti, ou rien trouvé.
+func Unfound(kind Kind) bool { return kind == RequestWaiting || kind == RequestNotFound }
+
+// SearchesAgain dit si l'étape kind n'est que la recherche qui recommence. Le
+// compagnon rend alors la demande « acceptée », le temps de chercher.
+func (n Notice) SearchesAgain(kind Kind) bool { return Unfound(n.Kind) && kind == RequestApproved }
+
 // Ended dit si plus rien n'arrivera à cette demande.
 func Ended(kind Kind) bool { return kind == RequestDeclined || kind == RequestReady }
 

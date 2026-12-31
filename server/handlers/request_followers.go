@@ -67,7 +67,7 @@ func lotsToFollow(ctx context.Context, hub mediahub.Client, account mediahub.Acc
 		if err := notices.DropFollowed(account.ID); err != nil {
 			return nil, err
 		}
-		return hub.Requests(ctx, account, mediahub.ScopeMine)
+		return ownLots(ctx, hub, account)
 	}
 	lots, err := hub.Requests(ctx, account, mediahub.ScopeAll)
 	var refused *mediahub.StatusError
@@ -80,6 +80,31 @@ func lotsToFollow(ctx context.Context, hub mediahub.Client, account mediahub.Acc
 		return nil, err
 	}
 	return onePerTitle(lots, account)
+}
+
+// ownLots lit les demandes de ce compte. Un compagnon où il est administrateur
+// peut y mêler celles des autres : un lot au nom d'un autre compte d'ici n'est pas
+// le sien. Un nom que personne ne porte est le sien, sous son nom de là-bas.
+func ownLots(ctx context.Context, hub mediahub.Client, account mediahub.Account) ([]mediahub.Lot, error) {
+	lots, err := hub.Requests(ctx, account, mediahub.ScopeMine)
+	if err != nil {
+		return nil, err
+	}
+	var own []mediahub.Lot
+	for _, lot := range lots {
+		if byAnother(lot, account) {
+			others, err := accountsNamed(lot.Requester)
+			if err != nil {
+				return nil, err
+			}
+			if len(others) > 0 {
+				continue
+			}
+			lot.Requester = account.Username
+		}
+		own = append(own, lot)
+	}
+	return own, nil
 }
 
 // onePerTitle garde un lot par titre : à deux comptes qui demandent le même, la
