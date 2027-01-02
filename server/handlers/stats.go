@@ -32,6 +32,9 @@ type dailyStat struct {
 	Watched int    `json:"watched_seconds"`
 }
 
+// maxStatsClients borne la liste des applications, une fois leurs versions réunies.
+const maxStatsClients = 8
+
 // PlaybackStats summarises a period of viewing.
 type PlaybackStats struct {
 	Days   int `json:"days"`
@@ -192,8 +195,10 @@ func computePlaybackStats(userID, days, offsetMinutes int, now time.Time, includ
 		return nil, err
 	}
 
+	// Sans limite ici (-1, pour SQLite) : bornée avant le regroupement des versions,
+	// la requête perdait les lectures des versions au-delà de la huitième.
 	stats.Clients, err = bucketQuery(`COALESCE(NULLIF(h.client, ''), 'Inconnu')`, `COALESCE(NULLIF(h.client, ''), 'Inconnu')`,
-		`''`, `''`, `''`, ``, 8)
+		`''`, `''`, `''`, ``, -1)
 	if err != nil {
 		return nil, err
 	}
@@ -205,6 +210,9 @@ func computePlaybackStats(userID, days, offsetMinutes int, now time.Time, includ
 	// Clients report "Android TV 1.4.2": grouping by the full label would split
 	// one platform across every release, so the version is folded here.
 	stats.Clients = foldClientVersions(stats.Clients)
+	if len(stats.Clients) > maxStatsClients {
+		stats.Clients = stats.Clients[:maxStatsClients]
+	}
 	return stats, nil
 }
 
