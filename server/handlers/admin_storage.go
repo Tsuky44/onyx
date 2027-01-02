@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"project-player/server/database"
 	"project-player/server/i18n"
 	"project-player/server/mediahub"
 	"project-player/server/safego"
@@ -32,8 +31,16 @@ type adminStorageRequest struct {
 
 type adminStorageItem struct {
 	mediaHubStorageItem
-	PosterURL string                `json:"poster_url,omitempty"`
-	Requests  []adminStorageRequest `json:"requests"`
+	PosterURL   string `json:"poster_url,omitempty"`
+	ReleaseDate string `json:"release_date,omitempty"`
+	// Duration : un film, en secondes. SeasonCount : une série, ses saisons
+	// qui ont un fichier.
+	Duration    int                   `json:"duration,omitempty"`
+	SeasonCount int                   `json:"season_count,omitempty"`
+	Requests    []adminStorageRequest `json:"requests"`
+	// SeenByRequesters : tous ceux qui l'ont demandé l'ont fini. Toujours
+	// écrit : son absence dit à l'app que le serveur ne le sait pas.
+	SeenByRequesters bool `json:"seen_by_requesters"`
 	// PlayingBy : les comptes qui le regardent en ce moment. Non vide, il ne
 	// se supprime pas.
 	PlayingBy []string `json:"playing_by"`
@@ -50,6 +57,8 @@ type adminStorageList struct {
 	RequestsAvailable bool               `json:"requests_available"`
 	TrackingChoice    bool               `json:"tracking_choice"`
 	DeletionBlocked   string             `json:"deletion_blocked,omitempty"`
+	// Space : nul quand aucun disque ne se mesure.
+	Space *storageSpace `json:"space,omitempty"`
 }
 
 // adminStorageRequestsTimeout : la liste vient du disque et ne doit pas
@@ -65,9 +74,13 @@ func AdminStorage(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 	if err == nil {
 		shows, err = loadStorageShows()
 	}
-	var posters map[int]string
+	var facts map[int]storageFacts
 	if err == nil {
-		posters, err = loadStoragePosters()
+		facts, err = loadStorageFacts()
+	}
+	var watched storageWatched
+	if err == nil {
+		watched, err = loadStorageWatched()
 	}
 	if err != nil {
 		log.Printf("AdminStorage: %v", err)
@@ -76,7 +89,8 @@ func AdminStorage(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 	}
 
 	hub := loadStorageHub(r.Context(), userID)
-	items := attachStorageRequests(append(movies, shows...), posters, hub.lots)
+	items := attachStorageRequests(append(movies, shows...), hub.lots)
+	describeStorage(items, facts, watched)
 	viewers := playbackActivity.viewersByTitle()
 	for i := range items {
 		if names := viewers[items[i].ID]; names != nil {
@@ -89,26 +103,8 @@ func AdminStorage(w http.ResponseWriter, r *http.Request, _ httprouter.Params, u
 		RequestsAvailable: hub.available,
 		TrackingChoice:    hub.removals.KeepsTracking,
 		DeletionBlocked:   storageBlockText(i18n.FromRequest(r), hub.removals),
+		Space:             loadStorageSpace(),
 	})
-}
-
-func loadStoragePosters() (map[int]string, error) {
-	rows, err := database.DB.Query(`SELECT id, COALESCE(poster_url, '') FROM medias
-		WHERE type IN ('movie', 'show') AND COALESCE(poster_url, '') != ''`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	posters := map[int]string{}
-	for rows.Next() {
-		var id int
-		var url string
-		if err := rows.Scan(&id, &url); err != nil {
-			return nil, err
-		}
-		posters[id] = url
-	}
-	return posters, rows.Err()
 }
 
 // storageHub : ce que MediaHub dit au gestionnaire de stockage. available dit
@@ -166,9 +162,9 @@ func storageRequestKey(mediaType string, tmdbID int) string {
 	return mediahub.AvailabilityKey(mediaType, tmdbID)
 }
 
-// attachStorageRequests pose affiche et demandes sur chaque ligne. Un titre
+// attachStorageRequests pose ses demandes sur chaque ligne. Un titre
 // sans tmdb_id n'a pas pu être demandé : il reste sans demande.
-func attachStorageRequests(rows []mediaHubStorageItem, posters map[int]string, lots []mediahub.Lot) []adminStorageItem {
+func attachStorageRequests(rows []mediaHubStorageItem, lots []mediahub.Lot) []adminStorageItem {
 	byKey := map[string][]adminStorageRequest{}
 	for _, lot := range lots {
 		// Une demande sans demandeur (compte supprimé) compte quand même : le
@@ -186,7 +182,7 @@ func attachStorageRequests(rows []mediaHubStorageItem, posters map[int]string, l
 	}
 	items := make([]adminStorageItem, 0, len(rows))
 	for _, row := range rows {
-		item := adminStorageItem{mediaHubStorageItem: row, PosterURL: posters[row.ID], Requests: []adminStorageRequest{}, PlayingBy: []string{}}
+		item := adminStorageItem{mediaHubStorageItem: row, Requests: []adminStorageRequest{}, PlayingBy: []string{}}
 		if row.TMDBID > 0 {
 			if requests := byKey[storageRequestKey(row.Type, row.TMDBID)]; requests != nil {
 				item.Requests = requests

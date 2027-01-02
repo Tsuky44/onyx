@@ -11,16 +11,20 @@
       "added_at": "2026-01-02T03:04:05Z",
       "last_played_at": "2026-01-03T03:04:05Z",
       "poster_url": "poster_url-value",
+      "release_date": "2017-12-01",
+      "duration": 1,
+      "season_count": 2,
       "requests": [
         {
           "requester": "requester-value",
           "requested_at": "2026-01-01T03:04:05Z",
           "status": "available",
           "seasons": [
-            1
+            3
           ]
         }
       ],
+      "seen_by_requesters": true,
       "playing_by": [
         "playing_by-value"
       ]
@@ -28,5 +32,9 @@
   ],
   "requests_available": true,
   "tracking_choice": true,
-  "deletion_blocked": "deletion_blocked-value"
+  "deletion_blocked": "deletion_blocked-value",
+  "space": {
+    "total_bytes": 4,
+    "free_bytes": 5
+  }
 }

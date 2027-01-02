@@ -360,7 +360,10 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   films puis séries, chaque ligne comme ci-dessus plus `"poster_url"?` et `"requests": [{ "requester",
   "requested_at"?, "status", "seasons"? }]` (les demandes MediaHub du titre, lues au nom de
   l'administrateur ; `requests_available` faux quand MediaHub n'est pas configuré ou n'a pas répondu
-  en 6 s). Le détail est celui de `/api/integrations/mediahub/storage/:id`. `DELETE` (film, série ou
+  en 6 s). Chaque ligne dit aussi `"release_date"?`, `"duration"?` (un film, en secondes), `"season_count"?`
+  (les saisons qui ont un fichier) et `"seen_by_requesters"` (tous ceux qui l'ont demandé l'ont fini). La liste
+  porte `"space"?: { "total_bytes", "free_bytes" }`, les disques des bibliothèques de films et de séries, chacun
+  une fois ; absent si aucun ne se mesure. Le détail est celui de `/api/integrations/mediahub/storage/:id`. `DELETE` (film, série ou
   saison) demande d'abord à MediaHub (`POST /library/removals`) de retirer le titre de sorraa ou de
   Radarr/Sonarr et d'en supprimer les demandes, puis efface les fichiers → `{ "files_removed",
   "bytes_freed", "mediahub": { "manager", "managerRemoved", "requestsRemoved" } | null }` (`null` sans

@@ -246,6 +246,7 @@ func TestAPIContract(t *testing.T) {
 	adminStorage.Items[0].Type = "show"
 	adminStorage.Items[0].AddedAt = "2026-01-02T03:04:05Z"
 	adminStorage.Items[0].LastPlayedAt = "2026-01-03T03:04:05Z"
+	adminStorage.Items[0].ReleaseDate = "2017-12-01"
 	adminStorage.Items[0].Requests[0].RequestedAt = "2026-01-01T03:04:05Z"
 	adminStorage.Items[0].Requests[0].Status = "available"
 	adminDeleted := filled[adminStorageDeleteResponse]()

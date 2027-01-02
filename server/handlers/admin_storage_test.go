@@ -58,8 +58,8 @@ func TestAdminStorageMatchesMediaHubRequestsByTMDBAndType(t *testing.T) {
 		{MediaType: "tv", TMDBID: 949, Requester: "  "},
 		{MediaType: "movie", TMDBID: 0, Requester: "zoe"},
 	}
-	items := attachStorageRequests(rows, map[int]string{1: "/p.jpg"}, lots)
-	if len(items[0].Requests) != 1 || items[0].Requests[0].Requester != "lea" || items[0].PosterURL != "/p.jpg" {
+	items := attachStorageRequests(rows, lots)
+	if len(items[0].Requests) != 1 || items[0].Requests[0].Requester != "lea" {
 		t.Fatalf("film = %+v", items[0])
 	}
 	// MediaHub écrit « tv », Onyx « show » : même titre, même demande.
