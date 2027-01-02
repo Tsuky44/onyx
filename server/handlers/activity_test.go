@@ -46,7 +46,11 @@ func setupActivityTestDB(t *testing.T) *activityFixture {
 	fx.episodeID = mustExec(`INSERT INTO medias (type, title, file_path, duration, parent_id, season_number, episode_number)
 		VALUES (?, 'Hello, Ms. Cobel', '/sev.mkv', 3000, ?, 2, 1)`, models.TypeEpisode, seasonID)
 
+	// Rendu à la fin du test : avec son horloge arrêtée, ce suivi gardait « lea »
+	// devant un film, et la suppression de stockage d'un test suivant répondait 409.
+	activityBefore := playbackActivity
 	playbackActivity = &playbackTracker{now: func() time.Time { return fx.clock }, byKey: map[[32]byte]*activePlayback{}}
+	t.Cleanup(func() { playbackActivity = activityBefore })
 	sessionClients.byToken = map[[32]byte]*sessionClient{}
 	appsOnline = presence.New(func() time.Time { return fx.clock })
 	return fx
