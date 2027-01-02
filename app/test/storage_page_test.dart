@@ -6,7 +6,6 @@ import 'package:onyx/models/storage_admin.dart';
 import 'package:onyx/screens/settings/pages/storage_page.dart';
 import 'package:onyx/screens/settings/storage/storage_bulk_sheet.dart';
 import 'package:onyx/screens/settings/storage/storage_delete_dialog.dart';
-import 'package:onyx/screens/settings/storage/storage_detail_view.dart';
 import 'package:onyx/screens/settings/storage/storage_details_screen.dart';
 import 'package:onyx/screens/settings/storage/storage_filter_bar.dart';
 import 'package:onyx/screens/settings/storage/storage_filter_panel.dart';

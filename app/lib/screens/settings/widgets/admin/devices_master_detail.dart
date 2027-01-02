@@ -180,6 +180,7 @@ class _DevicesMasterDetailState extends State<DevicesMasterDetail> {
             tile(visible[i])
           else
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: tile(visible[i])),
                 Expanded(

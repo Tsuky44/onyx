@@ -208,6 +208,11 @@ const Map<String, (int, String)> _ownBack = {
         'ramène à l’index ; jamais montée sous dpad, TvBack l’atteindrait '
         'par maybePop',
   ),
+  'lib/screens/settings/storage/storage_phone.dart': (
+    1,
+    'page Stockage d’un téléphone : Retour quitte la sélection ; un '
+        'téléviseur garde la page large, TvBack l’atteindrait par maybePop',
+  ),
   'lib/screens/shared_link/shared_link_guest.dart': (
     1,
     'PopScope du navigateur imbriqué d’un lien partagé : TvBack l’atteint par '
