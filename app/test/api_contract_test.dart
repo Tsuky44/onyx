@@ -1128,4 +1128,28 @@ void main() {
     expect(report.server.topTitle, 'top_title-value');
     expect(report.server.topTitleViewers, greaterThan(0));
   });
+
+  test('« Mes stats » et le détail par séance', () {
+    final stats = PlaybackStats.fromJson(_contract('my_stats'));
+    final personal = stats.personal!;
+    expect(personal.allTime, isTrue);
+    expect(personal.streakBest, greaterThan(0));
+    final sessions = personal.sessions!;
+    final title = sessions.titles.single;
+    expect(title.id, greaterThan(0));
+    expect(title.title, 'title-value');
+    expect(title.isMovie, isTrue);
+    expect(title.posterUrl, 'poster_url-value');
+    expect(title.year, greaterThan(0));
+    expect(title.genres.single, greaterThan(0));
+    expect(title.episodesSeen, greaterThan(0));
+    expect(title.episodesTotal, greaterThan(0));
+    expect(title.percent, greaterThan(0));
+    expect(sessions.devices.single.name, 'name-value');
+    expect(sessions.devices.single.client, 'client-value');
+    final play = sessions.plays.single;
+    expect(play.media, greaterThan(0));
+    expect(play.at, DateTime.utc(2026, 1, 2, 21, 14, 5));
+    expect(play.watchedSeconds, greaterThan(0));
+  });
 }

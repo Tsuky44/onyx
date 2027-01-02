@@ -42,6 +42,17 @@ type PersonalStats struct {
 	Genres              []genreStat       `json:"genres"`
 	Devices             []statBucket      `json:"devices"`
 	Lifetime            lifetimeStats     `json:"lifetime"`
+	// Sessions : chaque lecture, pour les filtres croisés (stats_personal_sessions.go).
+	Sessions *viewingSessions `json:"sessions,omitempty"`
+
+	// progress garde l'avancement de tous les titres, là où Shows et
+	// UnfinishedMovies n'en montrent que quelques-uns.
+	progress titleProgress
+}
+
+type titleProgress struct {
+	shows  map[int]showProgressRow
+	movies map[int]int // en pour cent
 }
 
 type periodTotals struct {
@@ -120,6 +131,8 @@ func computePersonalStats(userID int, window statsWindow, allTime bool) (*Person
 	steps := []func(personalQuery, *PersonalStats) error{
 		loadPrevious, loadStreaks, loadWeekdayHour, loadLongestPlays, loadMarathon,
 		loadShowProgress, loadMovies, loadDecades, loadGenres, loadDevices, loadLifetime,
+		// En dernier : elle reprend l'avancement lu par loadShowProgress et loadMovies.
+		loadSessions,
 	}
 	for _, step := range steps {
 		if err := step(q, p); err != nil {

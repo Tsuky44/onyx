@@ -268,6 +268,15 @@ func TestAPIContract(t *testing.T) {
 	assistantTest := filled[listAssistantTestResult]()
 	assistantTest.Reason = assistantReasonOK
 
+	// « Mes stats » : la séance désigne le titre et l'appareil par leur rang.
+	myStats := filled[PlaybackStats]()
+	myStats.Daily[0].Date = "2026-01-02"
+	myStats.Personal.FirstPlay = "2026-01-02"
+	myStats.Personal.Marathon.Date = "2026-01-02"
+	myStats.Personal.Sessions.Plays[0].Title = 0
+	myStats.Personal.Sessions.Plays[0].Device = 0
+	myStats.Personal.Sessions.Plays[0].At = "2026-01-02T21:14:05"
+
 	contract := map[string]interface{}{
 		"home":                  filled[models.HomeResponse](),
 		"media_details":         filled[models.MediaDetails](),
@@ -323,6 +332,7 @@ func TestAPIContract(t *testing.T) {
 		"calendar":              calendarResp,
 		"activity_live":         filled[ActivityLive](),
 		"app_visits":            filled[[]AppVisit](),
+		"my_stats":              myStats,
 		"history":               filled[[]HistoryEntry](),
 		"history_filters":       filled[historyFacets](),
 		"history_title":         filled[historyTitleStats](),

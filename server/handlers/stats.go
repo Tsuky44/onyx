@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"sort"
-	"strings"
 	"time"
 
 	"project-player/server/database"
@@ -220,13 +219,7 @@ func foldClientVersions(buckets []statBucket) []statBucket {
 	merged := map[string]*statBucket{}
 	var order []string
 	for _, b := range buckets {
-		label := b.Label
-		if fields := strings.Fields(label); len(fields) > 1 {
-			last := fields[len(fields)-1]
-			if last != "" && (last[0] >= '0' && last[0] <= '9') {
-				label = strings.Join(fields[:len(fields)-1], " ")
-			}
-		}
+		label := clientWithoutVersion(b.Label)
 		if existing, ok := merged[label]; ok {
 			existing.Plays += b.Plays
 			existing.Watched += b.Watched

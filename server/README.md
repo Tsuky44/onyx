@@ -419,6 +419,13 @@ Toutes les routes API (sauf l'inscription/connexion et le stream) requièrent l'
   ceux des films ; vides tant que la tâche de fond ne les a pas lus), `devices` (par nom
   d'appareil, `secondary` = l'application), `lifetime { plays, watched_seconds, longest_play,
   most_rewatched }`. Un serveur plus ancien n'envoie pas `personal`.
+* `personal.sessions` est le détail par séance (ADR 2027-01-02-fytroz-mes-stats-en-mosaique) :
+  `titles` (`id` absent si le titre a quitté le catalogue, `title`, `movie`, `poster_url`,
+  `year`, `genres`, `episodes_seen` / `episodes_total` d'une série, `percent` d'un film à finir),
+  `devices` (`name`, `client` sans sa version) et `plays` : `title` et `device` sont des rangs
+  dans ces deux listes, `media` distingue les épisodes (négatif si le fichier a disparu), `at`
+  est l'heure de l'appareil sans fuseau, `watched_seconds`. Les séances remontent une période
+  plus tôt que les autres chiffres, sauf avec `all=1`. Absent d'un serveur plus ancien.
 * Les genres viennent d'une tâche de fond (`indexer.RunGenreFiller`) qui lit `/movie/:id` et
   `/tv/:id` chez TMDB par lots de 40 et les garde dans `media_genres` ; une nouvelle
   identification (`rematch`) les fait relire.

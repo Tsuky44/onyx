@@ -93,6 +93,43 @@ abstract final class AppColors {
   ];
 
   /// Hairline glass edge highlight.
+  /// Les huit titres les plus regardés dans les graphiques de « Mes stats »,
+  /// dans cet ordre, jamais recyclés : un neuvième titre est gris. Validées
+  /// sur [surface] pour rester distinctes côte à côte, daltonisme compris.
+  static const statsTitles = [
+    Color(0xFF338CED),
+    Color(0xFFE76624),
+    Color(0xFF00A888),
+    Color(0xFFD28E05),
+    Color(0xFFE24D8B),
+    Color(0xFF0AAC23),
+    Color(0xFF9887EF),
+    Color(0xFFEB6263),
+  ];
+
+  /// Les mêmes teintes assombries, en fond des cases de la mosaïque : le texte
+  /// blanc y garde un contraste d'au moins 4,6:1.
+  static const statsTiles = [
+    Color(0xFF2964A5),
+    Color(0xFF9F4A1F),
+    Color(0xFF08705C),
+    Color(0xFF845C0B),
+    Color(0xFFA43C67),
+    Color(0xFF0E721D),
+    Color(0xFF665B9C),
+    Color(0xFFA04747),
+  ];
+
+  /// Les titres suivants, puis le groupe « Autres titres » ; en graphique et en
+  /// case de mosaïque.
+  static const statsRest = Color(0xFF8E8E93);
+  static const statsRestTile = Color(0xFF636367);
+  static const statsOthers = Color(0xFF6E6E73);
+  static const statsOthersTile = Color(0xFF5C5C60);
+
+  /// La part d'une barre que les filtres ou le survol n'éclairent pas.
+  static const statsUnlit = Color(0xFF3A3A3C);
+
   static Color get glassBorder => Colors.white.withValues(alpha: 0.08);
   static Color get glassFill => Colors.white.withValues(alpha: 0.06);
   static Color get glassFillStrong => Colors.black.withValues(alpha: 0.45);

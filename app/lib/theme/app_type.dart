@@ -53,7 +53,8 @@ abstract final class AppType {
   /// Titres en surimpression sur une image plein écran.
   static const double hero = 40;
 
-  /// Compte à rebours du prochain épisode sur écran compact (téléphone).
+  /// Compte à rebours du prochain épisode sur écran compact (téléphone) ; grand
+  /// total de « Mes stats » sur ordinateur.
   static const double countdownCompact = 52;
 
   /// Chiffre géant épuré du compte à rebours d'un épisode (« J-6 »).

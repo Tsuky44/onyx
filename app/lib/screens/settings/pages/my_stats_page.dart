@@ -1,18 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/tr.dart';
 import '../../../models/server_activity.dart';
 import '../../../services/api_client.dart';
-import '../widgets/my_stats/my_stats_sections.dart';
-import '../widgets/my_stats/my_stats_titles.dart';
-import '../widgets/my_stats/my_top_titles.dart';
+import '../../../tv/tv_mode.dart';
+import '../my_stats/my_stats_controller.dart';
+import '../my_stats/stats_board.dart';
+import '../my_stats/stats_toolbar.dart';
+import '../widgets/my_stats/my_stats_summary.dart';
 import '../widgets/settings_ui.dart';
-import '../widgets/stats_charts.dart';
 
 /// « Mes stats » : ce que le compte a regardé, pour tout le monde, admin ou
 /// pas (GET /api/me/stats). Les statistiques du serveur entier restent dans
-/// Activité. Voir l'ADR 2026-11-26-tsuky-statistiques-personnelles.
+/// Activité. Voir les ADR 2026-11-26-tsuky-statistiques-personnelles et
+/// 2027-01-02-fytroz-mes-stats-en-mosaique.
 class MyStatsPage extends StatefulWidget {
   const MyStatsPage({super.key});
 
@@ -40,6 +44,7 @@ class _MyStatsPageState extends State<MyStatsPage> {
 
   _Period _period = _periods[1];
   PlaybackStats? _stats;
+  MyStatsController? _controller;
   String? _error;
   bool _loading = true;
 
@@ -50,6 +55,9 @@ class _MyStatsPageState extends State<MyStatsPage> {
   /// L'année d'un Rétro à revoir, lue une fois : elle ne dépend pas de la
   /// période.
   int? _retroYear;
+
+  /// La place du titre et de sa phrase, à gauche des commandes.
+  static const double _titleRoom = 290;
 
   @override
   void initState() {
@@ -80,6 +88,7 @@ class _MyStatsPageState extends State<MyStatsPage> {
           );
       if (!mounted || request != _request) return;
       setState(() {
+        _follow(stats);
         _stats = stats;
         _error = null;
         _loading = false;
@@ -94,98 +103,138 @@ class _MyStatsPageState extends State<MyStatsPage> {
     }
   }
 
+  /// Les filtres posés suivent d'une période à l'autre.
+  void _follow(PlaybackStats stats) {
+    final sessions = stats.personal?.sessions;
+    final controller = _controller;
+    if (sessions == null) {
+      _controller = null;
+      controller?.dispose();
+    } else if (controller == null) {
+      _controller = MyStatsController(stats, sessions);
+    } else {
+      controller.show(stats, sessions);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _show(_Period period) {
+    if (period == _period) return;
+    setState(() => _period = period);
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final stats = _stats;
-    final personal = stats?.personal;
-    return SettingsPage(
-      title: tr('Mes stats'),
-      description: tr('Ce que vous avez regardé, sur tous vos appareils. '
-          'Vous seul les voyez.'),
-      // Seule, hors de l'écran des paramètres, la page garde sa colonne.
-      maxWidth: SettingsPage.cardsMaxWidth,
-      fill: true,
-      inlineDescription: true,
-      onRefresh: _load,
-      headerTrailing: _PeriodPicker(
-        periods: _periods,
-        selected: _period,
-        busy: _loading && stats != null,
-        onSelected: (period) {
-          if (period == _period) return;
-          setState(() => _period = period);
-          _load();
-        },
-      ),
-      children: [
-        if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
-        if (stats == null && _loading)
-          const SettingsLoading()
-        else if (stats != null) ...[
-          MyOverviewGrid(stats),
-          SettingsCardRow(flex: const [
-            2,
-            1
-          ], children: [
-            SettingsGroup(
-              title: switch (groupDailyForChart(stats.daily).step) {
-                ChartStep.day => tr('Temps regardé par jour'),
-                ChartStep.week => tr('Temps regardé par semaine'),
-                ChartStep.month => tr('Temps regardé par mois'),
-              },
-              padded: true,
-              children: [DailyWatchChart(stats.daily)],
-            ),
-            if (personal != null)
-              MyHabitsGroup(stats)
-            else
-              SettingsGroup(
-                title: tr('Heures de visionnage'),
-                padded: true,
-                children: [HourWatchChart(stats.hourOfDay)],
-              ),
-          ]),
-          // Des colonnes plutôt que des rangées : un classement de dix
-          // titres ne laisse plus un grand vide sous les genres ou les
-          // décennies (ADR
-          // 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur).
-          if (personal == null)
-            MyTopTitlesGroup(stats.topMedia)
-          else
-            SettingsCardColumns(
-              minColumnWidth: SettingsPage.userColumnMinWidth,
-              flex: const [2, 1, 1],
-              columns: [
-                [MyTopTitlesGroup(stats.topMedia), MyShowsGroup(personal)],
-                [
-                  MyDecadesGroup(personal.decades),
-                  MyDevicesGroup(personal.devices),
-                  MyLifetimeGroup(personal, retroYear: _retroYear),
-                ],
-                // Repliée en deux colonnes, elle passe sous les titres.
-                [
-                  MyGenresGroup(personal.genres, hasPlays: stats.plays > 0),
-                  MyMoviesGroup(personal),
-                ],
-              ],
-            ),
+    final controller = _controller;
+    final busy = _loading && stats != null;
+    final banner =
+        _error == null ? null : SettingsBanner(_error!, tone: BannerTone.error);
+    if (controller == null || stats == null) {
+      return _page(
+        headerTrailing: _PeriodPicker(
+          periods: _periods,
+          selected: _period,
+          busy: busy,
+          onSelected: _show,
+        ),
+        children: [
+          if (banner != null) banner,
+          if (stats == null && _loading)
+            const SettingsLoading()
+          else if (stats != null)
+            MyStatsSummary(stats, retroYear: _retroYear),
         ],
-      ],
-    );
+      );
+    }
+
+    final wide = SettingsLayout.maybeOf(context)?.isWide ?? false;
+    final tv = TvScope.of(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final room = constraints.maxWidth - _titleRoom;
+      final board = ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final cards = StatsBoard(
+            controller: controller,
+            device: tv
+                ? StatsDevice.tv
+                : wide
+                    ? StatsDevice.desktop
+                    : StatsDevice.touch,
+            onShowAll: () => _show(_periods.last),
+            onRefresh: _load,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (banner != null) banner,
+              StatsHeadline(controller: controller, busy: busy),
+              if (wide) Expanded(child: cards) else cards,
+            ],
+          );
+        },
+      );
+      return _page(
+        headerTrailingMaxWidth: math.max(320, math.min(860, room)),
+        headerTrailing: StatsToolbar(
+          controller: controller,
+          retroYear: _retroYear,
+          periods: _PeriodPicker(
+            periods: _periods,
+            selected: _period,
+            short: !wide || room < 860,
+            onSelected: _show,
+          ),
+        ),
+        body: wide ? board : null,
+        children: [if (!wide) board],
+      );
+    });
   }
+
+  Widget _page({
+    required Widget headerTrailing,
+    double headerTrailingMaxWidth = 560,
+    Widget? body,
+    required List<Widget> children,
+  }) =>
+      SettingsPage(
+        title: tr('Mes stats'),
+        description: tr('Vous seul les voyez.'),
+        // Seule, hors de l'écran des paramètres, la page garde sa colonne.
+        maxWidth: SettingsPage.cardsMaxWidth,
+        fill: true,
+        inlineDescription: true,
+        onRefresh: _load,
+        headerTrailing: headerTrailing,
+        headerTrailingMaxWidth: headerTrailingMaxWidth,
+        body: body,
+        children: children,
+      );
 }
 
 class _PeriodPicker extends StatelessWidget {
   const _PeriodPicker({
     required this.periods,
     required this.selected,
-    required this.busy,
+    this.busy = false,
+    this.short = false,
     required this.onSelected,
   });
 
   final List<_Period> periods;
   final _Period selected;
   final bool busy;
+
+  /// « Tout » au lieu de « Depuis le début », faute de place.
+  final bool short;
   final ValueChanged<_Period> onSelected;
 
   @override
@@ -198,7 +247,13 @@ class _PeriodPicker extends StatelessWidget {
           child: SettingsSegmented<_Period>(
             value: selected,
             options: [
-              for (final period in periods) (period, _periodLabel(period)),
+              for (final period in periods)
+                (
+                  period,
+                  short && period.days == null
+                      ? tr('Tout')
+                      : _periodLabel(period)
+                ),
             ],
             onChanged: onSelected,
           ),

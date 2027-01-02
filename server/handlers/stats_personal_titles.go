@@ -10,8 +10,12 @@ import (
 // Le volet « titres » de « Mes stats » : séries suivies, films, décennies,
 // genres et appareils. Voir stats_personal.go.
 
-// showsShown borne la liste des séries ; les comptes portent sur toutes.
-const showsShown = 6
+// showsShown et moviesShown bornent les listes ; les comptes et le détail par
+// séance portent sur tous les titres.
+const (
+	showsShown  = 6
+	moviesShown = 5
+)
 
 type showProgressRow struct {
 	ShowID        int    `json:"show_id"`
@@ -74,6 +78,7 @@ func loadShowProgress(q personalQuery, p *PersonalStats) error {
 	}
 	defer rows.Close()
 	p.Shows = []showProgressRow{}
+	p.progress.shows = map[int]showProgressRow{}
 	for rows.Next() {
 		var s showProgressRow
 		if err := rows.Scan(&s.ShowID, &s.Title, &s.PosterURL, &s.Watched, &s.EpisodesSeen, &s.EpisodesTotal); err != nil {
@@ -81,6 +86,7 @@ func loadShowProgress(q personalQuery, p *PersonalStats) error {
 		}
 		s.Finished = s.EpisodesTotal > 0 && s.EpisodesSeen >= s.EpisodesTotal
 		p.ShowsCount++
+		p.progress.shows[s.ShowID] = s
 		if s.Finished {
 			p.ShowsFinished++
 		}
@@ -104,19 +110,23 @@ func loadMovies(q personalQuery, p *PersonalStats) error {
 		  AND h.media_type = 'movie' AND pr.is_finished = 0 AND pr.current_position_seconds >= 60
 		  AND h.duration_seconds > 0
 		GROUP BY h.media_id
-		ORDER BY MAX(h.started_at) DESC LIMIT 5`, args...)
+		ORDER BY MAX(h.started_at) DESC`, args...)
 	if err != nil {
 		return fmt.Errorf("unfinished movies: %w", err)
 	}
 	defer rows.Close()
 	p.UnfinishedMovies = []unfinishedMovie{}
+	p.progress.movies = map[int]int{}
 	for rows.Next() {
 		var m unfinishedMovie
 		if err := rows.Scan(&m.MediaID, &m.Title, &m.PosterURL, &m.Percent); err != nil {
 			return fmt.Errorf("scan unfinished movie: %w", err)
 		}
 		m.Percent = max(1, min(m.Percent, 99))
-		p.UnfinishedMovies = append(p.UnfinishedMovies, m)
+		p.progress.movies[m.MediaID] = m.Percent
+		if len(p.UnfinishedMovies) < moviesShown {
+			p.UnfinishedMovies = append(p.UnfinishedMovies, m)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return err

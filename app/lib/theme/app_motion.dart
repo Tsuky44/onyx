@@ -59,6 +59,21 @@ abstract final class AppMotion {
   /// [move], donc absent sous « réduire les animations » et en mode léger.
   static const Duration sweep = Duration(milliseconds: 900);
 
+  /// Les graphiques de « Mes stats » qui glissent d'un filtre à l'autre. Hors
+  /// de la plage 180–280 ms : une vingtaine de barres qui changent de hauteur
+  /// en même temps se lisent comme un saut en dessous. Une nouvelle sélection
+  /// reprend le mouvement là où il en est. Toujours passée par [move].
+  static const Duration chart = Duration(milliseconds: 380);
+
+  /// La première arrivée de ces graphiques, barre après barre.
+  static const Duration chartEntrance = Duration(milliseconds: 900);
+
+  /// « Rejouer » dans « Mes stats » : la période défile en [replay] environ,
+  /// sans qu'un pas dure plus de [replayStep] (une semaine n'a que sept pas).
+  /// Une lecture demandée, pas une transition.
+  static const Duration replay = Duration(seconds: 8);
+  static const Duration replayStep = Duration(milliseconds: 600);
+
   /// Un tour de l'anneau d'attente du lecteur (`OnyxLoadingRing`). Hors de la
   /// plage 180–280 ms parce que ce n'est pas une transition : il tourne tant
   /// qu'on attend. Ne passe ni par [move] ni par [reduced] : une attente

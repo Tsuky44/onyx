@@ -18,7 +18,12 @@ class SettingsSegmented<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.dense = false,
   });
+
+  /// Dans l'en-tête d'une carte, à la souris ou à la télécommande : plus bas,
+  /// pour ne pas prendre la place du graphique. Jamais sous le doigt.
+  final bool dense;
 
   final T value;
   final List<(T, String)> options;
@@ -46,6 +51,7 @@ class SettingsSegmented<T> extends StatelessWidget {
             SettingsSegmentButton(
               label: label,
               selected: option == value,
+              dense: dense,
               onTap: onChanged == null ? null : () => onChanged!(option),
             ),
         ],
@@ -62,8 +68,10 @@ class SettingsSegmentButton extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.dense = false,
   });
 
+  final bool dense;
   final String label;
   final bool selected;
   final VoidCallback? onTap;
@@ -108,8 +116,11 @@ class _SettingsSegmentButtonState extends State<SettingsSegmentButton> {
         child: AnimatedContainer(
           duration: AppMotion.fade(context, AppMotion.micro),
           curve: AppMotion.curve,
-          constraints: const BoxConstraints(minHeight: 32, minWidth: 34),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          constraints:
+              BoxConstraints(minHeight: widget.dense ? 26 : 32, minWidth: 34),
+          padding: EdgeInsets.symmetric(
+              horizontal: widget.dense ? 9 : 12,
+              vertical: widget.dense ? 2 : 6),
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(8),
@@ -129,7 +140,7 @@ class _SettingsSegmentButtonState extends State<SettingsSegmentButton> {
               widget.label,
               style: TextStyle(
                 color: ink,
-                fontSize: AppType.subhead,
+                fontSize: widget.dense ? AppType.footnote : AppType.subhead,
                 fontWeight: FontWeight.w600,
               ),
             ),

@@ -1,0 +1,360 @@
+{
+  "days": 1,
+  "totals": {
+    "plays": 2,
+    "watched_seconds": 3,
+    "active_users": 4,
+    "movies": 5,
+    "episodes": 6
+  },
+  "daily": [
+    {
+      "date": "2026-01-02",
+      "plays": 7,
+      "watched_seconds": 8
+    }
+  ],
+  "hour_of_day": [
+    9
+  ],
+  "top_users": [
+    {
+      "key": "key-value",
+      "label": "label-value",
+      "secondary": "secondary-value",
+      "poster_url": "poster_url-value",
+      "media_type": "episode",
+      "plays": 10,
+      "watched_seconds": 11
+    }
+  ],
+  "top_media": [
+    {
+      "key": "key-value",
+      "label": "label-value",
+      "secondary": "secondary-value",
+      "poster_url": "poster_url-value",
+      "media_type": "episode",
+      "plays": 12,
+      "watched_seconds": 13
+    }
+  ],
+  "clients": [
+    {
+      "key": "key-value",
+      "label": "label-value",
+      "secondary": "secondary-value",
+      "poster_url": "poster_url-value",
+      "media_type": "episode",
+      "plays": 14,
+      "watched_seconds": 15
+    }
+  ],
+  "play_methods": [
+    {
+      "key": "key-value",
+      "label": "label-value",
+      "secondary": "secondary-value",
+      "poster_url": "poster_url-value",
+      "media_type": "episode",
+      "plays": 16,
+      "watched_seconds": 17
+    }
+  ],
+  "personal": {
+    "all_time": true,
+    "first_play": "2026-01-02",
+    "previous": {
+      "plays": 18,
+      "watched_seconds": 19
+    },
+    "streak": {
+      "current": 20,
+      "best": 21
+    },
+    "weekday_hour": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "longest_play": {
+      "title": "title-value",
+      "watched_seconds": 22
+    },
+    "marathon": {
+      "title": "title-value",
+      "date": "2026-01-02",
+      "episodes": 23
+    },
+    "shows_count": 24,
+    "shows_finished": 25,
+    "shows": [
+      {
+        "show_id": 26,
+        "title": "title-value",
+        "poster_url": "poster_url-value",
+        "watched_seconds": 27,
+        "episodes_seen": 28,
+        "episodes_total": 29,
+        "finished": true
+      }
+    ],
+    "unfinished_movies": [
+      {
+        "media_id": 30,
+        "title": "title-value",
+        "poster_url": "poster_url-value",
+        "percent": 31
+      }
+    ],
+    "average_movie_seconds": 32,
+    "decades": [
+      {
+        "decade": 33,
+        "titles": 34,
+        "watched_seconds": 35
+      }
+    ],
+    "genres": [
+      {
+        "genre_id": 36,
+        "titles": 37,
+        "watched_seconds": 38
+      }
+    ],
+    "devices": [
+      {
+        "key": "key-value",
+        "label": "label-value",
+        "secondary": "secondary-value",
+        "poster_url": "poster_url-value",
+        "media_type": "episode",
+        "plays": 39,
+        "watched_seconds": 40
+      }
+    ],
+    "lifetime": {
+      "plays": 41,
+      "watched_seconds": 42,
+      "longest_play": {
+        "title": "title-value",
+        "watched_seconds": 43
+      },
+      "most_rewatched": {
+        "title": "title-value",
+        "times": 44
+      }
+    },
+    "sessions": {
+      "titles": [
+        {
+          "id": 45,
+          "title": "title-value",
+          "movie": true,
+          "poster_url": "poster_url-value",
+          "year": 46,
+          "genres": [
+            47
+          ],
+          "episodes_seen": 48,
+          "episodes_total": 49,
+          "percent": 50
+        }
+      ],
+      "devices": [
+        {
+          "name": "name-value",
+          "client": "client-value"
+        }
+      ],
+      "plays": [
+        {
+          "title": 0,
+          "device": 0,
+          "media": 53,
+          "at": "2026-01-02T21:14:05",
+          "watched_seconds": 54
+        }
+      ]
+    }
+  }
+}

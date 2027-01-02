@@ -72,13 +72,19 @@ class StatsFact extends StatelessWidget {
       );
 }
 
-void _openTitle(BuildContext context, int id, MediaType type, String title,
-    String posterUrl) {
+/// Ouvre la fiche d'un titre nommé par les statistiques.
+void openStatsTitle(
+  BuildContext context, {
+  required int id,
+  required bool isMovie,
+  required String title,
+  required String posterUrl,
+}) {
   openMediaDetail(
     context,
     Media(
       id: id,
-      type: type,
+      type: isMovie ? MediaType.movie : MediaType.show,
       title: title,
       duration: 0,
       posterUrl: posterUrl.isEmpty ? null : posterUrl,
@@ -106,8 +112,11 @@ class MyShowsGroup extends StatelessWidget {
         else
           for (final show in stats.shows)
             StatsRowFocus(
-              onSelect: () => _openTitle(context, show.showId, MediaType.show,
-                  show.title, show.posterUrl),
+              onSelect: () => openStatsTitle(context,
+                  id: show.showId,
+                  isMovie: false,
+                  title: show.title,
+                  posterUrl: show.posterUrl),
               child: _ShowRow(show),
             ),
         if (stats.marathon case final marathon?)
@@ -218,8 +227,11 @@ class MyMoviesGroup extends StatelessWidget {
         else
           for (final movie in stats.unfinishedMovies)
             StatsRowFocus(
-              onSelect: () => _openTitle(context, movie.mediaId,
-                  MediaType.movie, movie.title, movie.posterUrl),
+              onSelect: () => openStatsTitle(context,
+                  id: movie.mediaId,
+                  isMovie: true,
+                  title: movie.title,
+                  posterUrl: movie.posterUrl),
               child: StatBarRow(
                 leading: MediaThumb(posterUrl: movie.posterUrl, width: 34),
                 label: movie.title,

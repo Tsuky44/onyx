@@ -115,6 +115,7 @@ class SettingsPage extends StatelessWidget {
     this.onRefresh,
     this.maxWidth = listMaxWidth,
     this.headerTrailing,
+    this.headerTrailingMaxWidth = 560,
     this.fill = false,
     this.inlineDescription = false,
     this.body,
@@ -166,6 +167,11 @@ class SettingsPage extends StatelessWidget {
   /// Une commande qui règle toute la page (la période de « Mes stats ») :
   /// au bout du titre sur un écran large, sous la description ailleurs.
   final Widget? headerTrailing;
+
+  /// La place de [headerTrailing] au bout du titre d'une page [fill]. Plus
+  /// pour une page qui y met plusieurs commandes (« Mes stats »), à elle de
+  /// laisser assez au titre.
+  final double headerTrailingMaxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +313,7 @@ class SettingsPage extends StatelessWidget {
       // des segments dans un Flexible) a besoin de savoir sa place.
       if (headerTrailing != null)
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: BoxConstraints(maxWidth: headerTrailingMaxWidth),
           child: headerTrailing!,
         ),
       ...actions,

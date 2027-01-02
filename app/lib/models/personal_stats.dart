@@ -1,3 +1,4 @@
+import 'play_sessions.dart';
 import 'server_activity.dart';
 
 /// Le détail de « Mes stats » : la partie `personal` de `GET /api/me/stats`.
@@ -29,6 +30,9 @@ class PersonalStats {
   final List<StatBucket> devices;
   final LifetimeStats lifetime;
 
+  /// Chaque séance ; nul sur un serveur plus ancien.
+  final PlaySessions? sessions;
+
   const PersonalStats({
     required this.allTime,
     required this.firstPlay,
@@ -47,6 +51,7 @@ class PersonalStats {
     required this.genres,
     required this.devices,
     required this.lifetime,
+    this.sessions,
   });
 
   factory PersonalStats.fromJson(Map<String, dynamic> json) {
@@ -79,6 +84,7 @@ class PersonalStats {
       genres: _objects(json['genres'], GenreStat.fromJson),
       devices: _objects(json['devices'], StatBucket.fromJson),
       lifetime: LifetimeStats.fromJson(_map(json['lifetime'])),
+      sessions: PlaySessions.tryParse(json['sessions']),
     );
   }
 }
