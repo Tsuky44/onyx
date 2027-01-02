@@ -4,9 +4,10 @@ name: CI
 #
 # Appele par server.yml et release.yml avant qu'ils ne publient quoi que ce
 # soit — une image ou une version ne part pas si les tests sont rouges. Tourne
-# aussi seul sur les pull requests, et sur les pushs de master qui ne touchent
-# que ce que server.yml ne surveille pas (tests, packages), pour que chaque
-# changement passe par ici exactement une fois.
+# aussi seul sur les pull requests et a chaque push sur une branche de travail :
+# une erreur se voit alors dans les minutes qui suivent, pas le jour ou l'on
+# lance la release. Entre le 1er decembre et le 2 janvier, 14 des 17
+# releases echouees l'ont ete ici, sur un commit pousse sans controle.
 
 on:
   workflow_call:
@@ -20,15 +21,22 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, beta, fytroz, tsuky]
     paths:
-      - "app/test/**"
-      - "app/analysis_options.yaml"
+      - "app/**"
+      - "server/**"
+      - "contract/**"
       - "packages/**"
       - ".github/workflows/ci.yml"
 
 permissions:
   contents: read
+
+# Plusieurs pushs d'affilee : seul le dernier compte. Appele par server.yml ou
+# release.yml, le groupe est propre au run et n'annule jamais rien.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: "3.50.1"
