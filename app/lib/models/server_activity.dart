@@ -432,6 +432,18 @@ class ConnectedDevice {
   String get displayName =>
       deviceName.isNotEmpty ? deviceName : tr('Appareil sans nom');
 
+  /// Vu il y a moins de cinq minutes : l'app y est ouverte.
+  bool get isActiveNow =>
+      DateTime.now().difference(lastSeenAt).inMinutes < 5;
+
+  /// Sans adresse connue (le serveur a redémarré depuis), on ne sait pas.
+  bool get isRemote => address.isNotEmpty && !isLocal;
+
+  /// Plus vu depuis [idleDays] jours : sans doute remplacé ou oublié.
+  bool get isIdle => DateTime.now().difference(lastSeenAt).inDays >= idleDays;
+
+  static const int idleDays = 30;
+
   factory ConnectedDevice.fromJson(Map<String, dynamic> json) =>
       ConnectedDevice(
         id: _int(json['id']),

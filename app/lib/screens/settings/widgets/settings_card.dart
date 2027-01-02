@@ -120,10 +120,16 @@ class SettingsCardColumns extends StatelessWidget {
     required this.columns,
     this.flex,
     this.minColumnWidth,
+    this.alignBottoms = false,
   });
 
   final List<List<Widget>> columns;
   final List<int>? flex;
+
+  /// Les colonnes finissent au même niveau : la dernière carte de la plus
+  /// courte s'étire jusqu'au bas de la plus longue. Pour une page en deux
+  /// volets (une liste et sa fiche), où deux bas décalés se voient.
+  final bool alignBottoms;
 
   /// La largeur sous laquelle une colonne n'a plus la place d'une ligne de
   /// réglage avec sa commande. Quand toutes n'y tiennent pas côte à côte, les
@@ -190,6 +196,15 @@ class SettingsCardColumns extends StatelessWidget {
           ];
           parts = null;
         }
+      }
+      if (alignBottoms) {
+        return _EqualHeightRow(
+          gap: gap,
+          flex: parts ?? List.filled(shown.length, 1),
+          children: [
+            for (final column in shown) _LastCardFills(children: column),
+          ],
+        );
       }
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,6 +322,64 @@ class _RenderEqualHeightRow extends RenderBox
       i++;
     }
     size = constraints.constrain(Size(constraints.maxWidth, settled));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+/// Des cartes empilées dont la dernière prend la hauteur qui reste quand la
+/// colonne en reçoit une minimale ([_EqualHeightRow]). Un `Column` garderait
+/// le vide sous elle, et un `Expanded` demande une hauteur bornée, que la page
+/// qui défile n'a pas.
+class _LastCardFills extends MultiChildRenderObjectWidget {
+  const _LastCardFills({required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLastCardFills();
+}
+
+class _RenderLastCardFills extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _RowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _RowParentData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _RowParentData) {
+      child.parentData = _RowParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    var height = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      (child.parentData! as _RowParentData).offset = Offset(0, height);
+      height += child.size.height;
+      child = childAfter(child);
+    }
+    final last = lastChild;
+    final missing = constraints.minHeight - height;
+    if (last != null && missing > 0) {
+      last.layout(
+          BoxConstraints(
+              minWidth: width,
+              maxWidth: width,
+              minHeight: last.size.height + missing),
+          parentUsesSize: true);
+      height = (last.parentData! as _RowParentData).offset.dy +
+          last.size.height;
+    }
+    size = constraints.constrain(Size(width, height));
   }
 
   @override

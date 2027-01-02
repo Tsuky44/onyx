@@ -296,8 +296,17 @@ class UserDevicesCard extends StatelessWidget {
     required this.username,
     required this.devices,
     required this.onRevoke,
+    required this.maxRows,
+    required this.onShowAll,
     this.error,
   });
+
+  /// Les appareils montrés ici, les derniers vus d'abord ; les autres sont
+  /// derrière « Tout voir ». À zéro, la carte ne dit que leur nombre.
+  final int maxRows;
+
+  /// Ouvre la page de tous les appareils, sur ce compte.
+  final VoidCallback onShowAll;
 
   final String username;
 
@@ -316,6 +325,9 @@ class UserDevicesCard extends StatelessWidget {
           ? null
           : trPlural(devices.length, '{0} appareil connecté',
               '{0} appareils connectés'),
+      trailing: devices == null || devices.length <= maxRows
+          ? null
+          : TextButton(onPressed: onShowAll, child: Text(tr('Tout voir'))),
       children: [
         if (error != null)
           SettingsBanner(error!, tone: BannerTone.error)
@@ -324,7 +336,7 @@ class UserDevicesCard extends StatelessWidget {
         else if (devices.isEmpty)
           SettingsEmptyNote(tr('Aucun appareil connecté.'))
         else
-          for (final device in devices)
+          for (final device in devices.take(maxRows))
             SettingsTile(
               icon: deviceIconFor(device.client),
               title: device.displayName,

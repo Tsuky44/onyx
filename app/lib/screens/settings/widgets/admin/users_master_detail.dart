@@ -8,25 +8,30 @@ import '../../../../providers/auth_provider.dart';
 import '../../../../services/api_client.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_type.dart';
+import '../../settings_sections.dart';
 import '../../user_admin_actions.dart';
 import '../admin_prompts.dart';
 import '../settings_ui.dart';
 import '../tonight_settings.dart';
 import '../user_account_tile.dart';
 import '../user_rights.dart';
+import 'admin_account_row.dart';
 import 'user_detail_cards.dart';
 
-/// Les comptes sur un écran de bureau : la liste à gauche, la fiche du compte
-/// choisi au milieu (ses droits, ses actions, ses appareils), et à droite
-/// [side] — les demandes d'accès et les invitations.
+/// Les comptes sur un écran de bureau : à gauche la liste, et sous elle
+/// [belowList] (les demandes d'accès et les invitations) ; à droite la fiche du
+/// compte choisi (ses droits, ses actions, ses appareils).
+///
+/// Une troisième colonne pour les demandes et les invitations restait vide
+/// presque toute la hauteur de la page, et serrait la fiche.
 ///
 /// Remplace, sur un écran large, la liste dont chaque ligne cachait ses
 /// actions dans un menu et ses droits dans une feuille : on voit ce qu'un
 /// compte peut faire avant de le changer.
 class UsersMasterDetail extends StatefulWidget {
-  const UsersMasterDetail({super.key, required this.side});
+  const UsersMasterDetail({super.key, required this.belowList});
 
-  final List<Widget> side;
+  final List<Widget> belowList;
 
   @override
   State<UsersMasterDetail> createState() => _UsersMasterDetailState();
@@ -38,7 +43,7 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
   List<ConnectedDevice>? _devices;
   String? _error;
   String? _devicesError;
-  int? _selectedId;
+  late int? _selectedId = AdminAccountChoice.read(context);
 
   @override
   void initState() {
@@ -105,6 +110,15 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
     if (mounted) _loadDevices();
   }
 
+  /// Les appareils que la fiche montre elle-même : de quoi arriver à peu près
+  /// au bas de la liste des comptes. Un compte a parfois cinquante sessions,
+  /// qui poussaient le bas de la page très loin ; elles sont toutes dans
+  /// l'onglet Appareils. Plus la carte des droits est longue, moins il y en a.
+  int _deviceRows(User user, {required bool editable}) {
+    if (user.isOwner || user.isChild) return 10;
+    return editable && user.permissions.inviteUsers ? 0 : 6;
+  }
+
   @override
   Widget build(BuildContext context) {
     final users = _users;
@@ -129,7 +143,10 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
         users: users,
         selectedId: selected.id,
         meId: meId,
-        onSelect: (user) => setState(() => _selectedId = user.id),
+        onSelect: (user) {
+          AdminAccountChoice.write(context, user.id);
+          setState(() => _selectedId = user.id);
+        },
       );
       final isMe = selected.id == meId;
       final mayTouch = !selected.isOwner || auth.isOwner;
@@ -159,15 +176,21 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
           devices: _devices?.where((d) => d.userId == selected.id).toList(),
           error: _devicesError,
           onRevoke: _revoke,
+          maxRows: _deviceRows(selected, editable: mayTouch),
+          onShowAll: () {
+            AdminAccountChoice.write(context, selected.id);
+            SettingsLayout.maybeOf(context)
+                ?.openSection(SettingsSections.devices);
+          },
         ),
       ];
     }
     return SettingsCardColumns(
-      flex: const [3, 5, 4],
+      flex: const [2, 3],
+      alignBottoms: true,
       columns: [
-        [list],
+        [list, ...widget.belowList],
         detail,
-        widget.side,
       ],
     );
   }
@@ -206,11 +229,18 @@ class _AccountList extends StatelessWidget {
             ),
           ),
           for (final user in users)
-            _AccountRow(
-              user: user,
-              isMe: user.id == meId,
+            AdminAccountRow(
+              leading: UserAvatar(user.username, size: 34, rounded: true),
+              title: user.username,
+              subtitle: accountSummary(user),
               selected: user.id == selectedId,
               onTap: () => onSelect(user),
+              trailing: user.isOwner
+                  ? SettingsPill(tr('Propriétaire'),
+                      color: AppColors.textPrimary)
+                  : user.id == meId
+                      ? SettingsPill(tr('Vous'))
+                      : null,
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
@@ -226,76 +256,6 @@ class _AccountList extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AccountRow extends StatelessWidget {
-  const _AccountRow({
-    required this.user,
-    required this.isMe,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final User user;
-  final bool isMe;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(
-              children: [
-                UserAvatar(user.username, size: 34, rounded: true),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user.username,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: AppType.body,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        accountSummary(user),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: AppType.footnote,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (user.isOwner)
-                  SettingsPill(tr('Propriétaire'), color: AppColors.textPrimary)
-                else if (isMe)
-                  SettingsPill(tr('Vous')),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

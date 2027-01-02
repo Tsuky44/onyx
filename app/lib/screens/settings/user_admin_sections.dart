@@ -286,6 +286,9 @@ class _InvitationsSectionState extends State<InvitationsSection> {
                 ? tr('{0} · créée par {1}',
                     [_statusLabel(invitation), invitation.inviter])
                 : _statusLabel(invitation),
+            // Deux icônes : elles restent au bout de la ligne dans la colonne
+            // étroite de la liste des comptes.
+            compactTrailing: true,
             trailing: invitation.isPending
                 ? Row(
                     mainAxisSize: MainAxisSize.min,

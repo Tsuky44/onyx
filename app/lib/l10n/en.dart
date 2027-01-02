@@ -4395,4 +4395,16 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} films vus': '{0} movies watched',
   'sur {0}': 'out of {0}',
   'Regarder {0}': 'Watch {0}',
+
+  // La page Appareils de l'administration.
+  '{0} appareil': '{0} device',
+  '{0} appareils': '{0} devices',
+  'Distants': 'Remote',
+  'Inactifs': 'Inactive',
+  'Aucun appareil dans ce filtre.': 'No devices in this filter.',
+  'Afficher tout ({0})': 'Show all ({0})',
+  'sur {0} compte': 'across {0} account',
+  'sur {0} comptes': 'across {0} accounts',
+  'ces 5 dernières minutes': 'in the last 5 minutes',
+  'depuis {0} jours ou plus': 'for {0} days or more',
 };

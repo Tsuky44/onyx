@@ -12,9 +12,9 @@ import '../../../l10n/tr.dart';
 class UsersPage extends StatelessWidget {
   const UsersPage({super.key});
 
-  /// Sous cette largeur de page, la liste, la fiche et les demandes n'ont plus
-  /// la place d'être côte à côte : la page reprend la liste d'un téléphone.
-  static const double _masterDetailFrom = 1000;
+  /// Sous cette largeur de page, la liste et la fiche n'ont plus la place
+  /// d'être côte à côte : la page reprend la liste d'un téléphone.
+  static const double masterDetailFrom = 1000;
 
   @override
   Widget build(BuildContext context) {
@@ -33,17 +33,17 @@ class UsersPage extends StatelessWidget {
         LayoutBuilder(builder: (context, constraints) {
           // Un inviteur sans manage_users voit aussi ces sections — et
           // seulement ses propres liens.
-          const side = [AccessRequestsSection(), InvitationsSection()];
+          const access = [AccessRequestsSection(), InvitationsSection()];
           final masterDetail = perms.manageUsers &&
               isWide &&
               !TvScope.of(context) &&
-              constraints.maxWidth >= _masterDetailFrom;
-          if (masterDetail) return const UsersMasterDetail(side: side);
+              constraints.maxWidth >= masterDetailFrom;
+          if (masterDetail) return const UsersMasterDetail(belowList: access);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (perms.manageUsers) const UsersSection(),
-              ...side,
+              ...access,
             ],
           );
         }),

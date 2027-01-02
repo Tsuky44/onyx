@@ -128,6 +128,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('deux colonnes alignées finissent au même niveau',
+      (tester) async {
+    Future<(Rect, Rect)> bottoms(int left, int right) async {
+      await pump(
+        tester,
+        SettingsCardColumns(alignBottoms: true, columns: [
+          [group('A', 1), group('B', left)],
+          [group('C', right)],
+        ]),
+      );
+      Rect rect(String title) =>
+          cardTopLeft(tester, title) & cardSize(tester, title);
+      // La première carte garde sa hauteur : seule la dernière s'étire.
+      expect(rect('B').top - rect('A').bottom, kSettingsCardGap);
+      return (rect('B'), rect('C'));
+    }
+
+    for (final (left, right) in [(1, 6), (6, 1)]) {
+      final (b, c) = await bottoms(left, right);
+      expect(b.bottom, moreOrLessEquals(c.bottom));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   test('une colonne d’une part est la première à manquer de place', () {
     int fit(double width) => SettingsCardColumns.fitting(width,
         count: 3, flex: const [2, 1, 1], minColumnWidth: 340, gap: 20);

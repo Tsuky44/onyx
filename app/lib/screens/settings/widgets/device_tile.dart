@@ -23,7 +23,7 @@ class DeviceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active = DateTime.now().difference(device.lastSeenAt).inMinutes < 5;
+    final active = device.isActiveNow;
     final details = <String>[
       if (showUser) device.username,
       if (device.client.isNotEmpty) device.client,
