@@ -183,6 +183,12 @@ class ApiClient
   /// quoi que dise leur `Options.receiveTimeout`.
   static const String receiveTimeoutKey = 'receiveTimeout';
 
+  /// Un navigateur ne dit pas quand la connexion est établie : dio y compte ce
+  /// délai jusqu'aux en-têtes, et coupait à 10 s toute attente longue.
+  @visibleForTesting
+  static Duration connectTimeoutFor(Duration receive, {required bool web}) =>
+      web ? receive : const Duration(seconds: 10);
+
   /// Loads persisted server URL and auth token. Call once at app startup.
   Future<void> initialize() async {
     await _loadConfig();
@@ -220,9 +226,11 @@ class ApiClient
       // Le serveur répond les titres et synopsis dans cette langue (ADR-0049).
       options.headers['Accept-Language'] = AppLanguage.current.code;
 
-      options.connectTimeout = const Duration(seconds: 10);
-      options.receiveTimeout = options.extra[receiveTimeoutKey] as Duration? ??
+      final receive = options.extra[receiveTimeoutKey] as Duration? ??
           const Duration(seconds: 30);
+      options.receiveTimeout = receive;
+      options.connectTimeout =
+          connectTimeoutFor(receive, web: AppPlatform.isWeb);
 
       return handler.next(options);
     }, onResponse: (response, handler) {

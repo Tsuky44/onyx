@@ -50,6 +50,10 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
   /// longue lecture, dont le temps compte déjà.
   static const _activityEvery = Duration(minutes: 5);
 
+  /// La largeur à partir de laquelle la colonne de droite a la place d'une
+  /// personne, de son appareil et de sa durée.
+  static const double _twoColumnsFrom = 940;
+
   /// Les relevés du processeur gardés pour sa courbe : cinq minutes.
   static const _cpuSamples = 20;
 
@@ -288,7 +292,7 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     final recent = enter(3, 'recent', _recentGroup(context));
 
     return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth < SettingsCardRow.minWidth ||
+      if (constraints.maxWidth < _twoColumnsFrom ||
           TvScope.of(context)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

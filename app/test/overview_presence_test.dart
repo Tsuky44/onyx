@@ -497,6 +497,24 @@ void main() {
     }
   });
 
+  testWidgets('sur une carte large, l’heure de fin touche le bord droit',
+      (tester) async {
+    await page(tester, busy()..sessions = [_play('tv', 'mathis')]);
+    final bar = tester.getRect(find.byType(LinearProgressIndicator).first);
+    final end = tester.getRect(find.textContaining('Fin à'));
+    expect(end.right, moreOrLessEquals(bar.right, epsilon: 1));
+    await leave(tester);
+  });
+
+  // Coupées à 10 s, les attentes de 20 s sortaient des connectés une personne
+  // pourtant devant son navigateur.
+  test('dans un navigateur, une attente longue n’est pas coupée', () {
+    const receive = Duration(seconds: 30);
+    expect(ApiClient.connectTimeoutFor(receive, web: true), receive);
+    expect(ApiClient.connectTimeoutFor(receive, web: false),
+        const Duration(seconds: 10));
+  });
+
   test('la durée en ligne avance avec le direct', () async {
     var now = Duration.zero;
     final watch = LiveActivityWatch(

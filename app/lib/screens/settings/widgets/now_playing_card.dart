@@ -21,7 +21,7 @@ class NowPlayingCard extends StatelessWidget {
 
   /// La hauteur pour une largeur donnée : l'image garde ses proportions sur un
   /// téléphone, et une lecture seule n'occupe pas tout un écran de bureau.
-  static double heightFor(double width) => (width * 0.62).clamp(230.0, 320.0);
+  static double heightFor(double width) => (width * 0.8).clamp(250.0, 340.0);
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +36,7 @@ class NowPlayingCard extends StatelessWidget {
           child: Transform.scale(scale: 0.96 + 0.04 * t, child: child),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: SizedBox(
             height: heightFor(width),
             child: Stack(
@@ -97,27 +97,29 @@ class _Who extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final device = session.deviceName.isNotEmpty
-        ? session.deviceName
-        : session.client;
+    final device =
+        session.deviceName.isNotEmpty ? session.deviceName : session.client;
     final since = DateTime.now().difference(session.startedAt);
     return Row(
       children: [
-        OnlineBadge(
-          behind: AppColors.background,
-          // En pause, rien ne redessine l'écran.
-          pulsing: session.advances,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              shape: BoxShape.circle,
+        // L'anneau est vert tant que la lecture avance. Il ne bat pas : la
+        // barre et l'image bougent déjà.
+        AnimatedContainer(
+          duration: AppMotion.fade(context),
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: session.advances ? AppColors.success : AppColors.textMuted,
+              width: 2,
             ),
-            child: PersonAvatar(
-              userId: session.userId,
-              name: session.username,
-              avatar: avatar,
-              size: 40,
-            ),
+          ),
+          child: PersonAvatar(
+            userId: session.userId,
+            name: session.username,
+            avatar: avatar,
+            size: 40,
           ),
         ),
         const SizedBox(width: 12),
@@ -194,7 +196,7 @@ class _What extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppColors.textPrimary,
-              fontSize: AppType.title2,
+              fontSize: AppType.title1,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.4,
             ),

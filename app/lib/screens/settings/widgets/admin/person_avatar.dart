@@ -52,20 +52,14 @@ class PersonAvatar extends StatelessWidget {
 }
 
 /// Le point vert d'une personne en ligne, posé au coin de [child] : un anneau
-/// s'en échappe lentement tant que [pulsing].
+/// s'en échappe lentement.
 class OnlineBadge extends StatefulWidget {
   const OnlineBadge({
     super.key,
     required this.child,
-    this.behind = AppColors.surface,
-    this.pulsing = true,
   });
 
   final Widget child;
-
-  /// La couleur sous la pastille, qui la détache de l'avatar.
-  final Color behind;
-  final bool pulsing;
 
   @override
   State<OnlineBadge> createState() => _OnlineBadgeState();
@@ -83,17 +77,7 @@ class _OnlineBadgeState extends State<OnlineBadge>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _follow();
-  }
-
-  @override
-  void didUpdateWidget(OnlineBadge old) {
-    super.didUpdateWidget(old);
-    _follow();
-  }
-
-  void _follow() {
-    if (!widget.pulsing || AppMotion.reduced(context)) {
+    if (AppMotion.reduced(context)) {
       _ring.stop();
       _ring.value = 1;
     } else if (!_ring.isAnimating) {
@@ -119,7 +103,7 @@ class _OnlineBadgeState extends State<OnlineBadge>
           child: RepaintBoundary(
             child: CustomPaint(
               size: const Size.square(_size),
-              painter: _BadgePainter(_ring, widget.behind),
+              painter: _BadgePainter(_ring),
             ),
           ),
         ),
@@ -129,10 +113,9 @@ class _OnlineBadgeState extends State<OnlineBadge>
 }
 
 class _BadgePainter extends CustomPainter {
-  _BadgePainter(this.ring, this.behind) : super(repaint: ring);
+  _BadgePainter(this.ring) : super(repaint: ring);
 
   final Animation<double> ring;
-  final Color behind;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -148,10 +131,11 @@ class _BadgePainter extends CustomPainter {
       );
     }
     canvas
-      ..drawCircle(center, radius, Paint()..color = behind)
+      // Détache la pastille de l'avatar.
+      ..drawCircle(center, radius, Paint()..color = AppColors.surface)
       ..drawCircle(center, radius - 2, Paint()..color = AppColors.success);
   }
 
   @override
-  bool shouldRepaint(_BadgePainter old) => old.behind != behind;
+  bool shouldRepaint(_BadgePainter old) => false;
 }

@@ -203,7 +203,7 @@ class _LivePlaybackProgressState extends State<LivePlaybackProgress>
                   return Row(
                     children: [
                       Expanded(flex: 4, child: where),
-                      Flexible(flex: 5, child: method),
+                      Expanded(flex: 5, child: Center(child: method)),
                       Expanded(
                         flex: 4,
                         child: Align(

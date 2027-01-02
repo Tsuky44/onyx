@@ -103,11 +103,10 @@ class _VisitsSectionState extends State<VisitsSection> {
                   icon: Icons.cloud_off_rounded)
               : const SettingsLoading()
         else if (visits.isEmpty)
-          SettingsEmptyNote(
-              tr('Les prochaines connexions s’afficheront ici.'))
+          SettingsEmptyNote(tr('Les prochaines connexions s’afficheront ici.'))
         else
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -148,8 +147,7 @@ class _VisitsSectionState extends State<VisitsSection> {
             heading: heading,
             yesterday: own == DateTime(now.year, now.month, now.day - 1),
             first: i == 0 || heading != null,
-            last: i == visits.length - 1 ||
-                day(visits[i + 1].startedAt) != own,
+            last: i == visits.length - 1 || day(visits[i + 1].startedAt) != own,
           );
         }(),
     ];
@@ -191,122 +189,124 @@ class _VisitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final visit = line.visit;
     final heading = line.heading;
-    final row = Stack(
-      children: [
-        for (final (drawn, top, bottom) in [
-          (!line.first, 0.0, null),
-          (!line.last, _dotTop + _dot, 0.0),
-        ])
-          if (drawn)
-            Positioned(
-              left: _timeWidth + _dot / 2 - 1,
-              top: top,
-              bottom: bottom,
-              height: bottom == null ? _dotTop : null,
-              width: 2,
-              child: const ColoredBox(color: AppColors.border),
-            ),
-        Positioned(
-          left: _timeWidth,
-          top: _dotTop,
-          child: Container(
-            width: _dot,
-            height: _dot,
-            decoration: BoxDecoration(
-              color: visit.online ? AppColors.success : AppColors.textMuted,
-              shape: BoxShape.circle,
+    final row = Padding(
+      // Le voile d'une arrivée déborde du texte au lieu de le toucher.
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Stack(
+        children: [
+          for (final (drawn, top, bottom) in [
+            (!line.first, 0.0, null),
+            (!line.last, _dotTop + _dot, 0.0),
+          ])
+            if (drawn)
+              Positioned(
+                left: _timeWidth + _dot / 2 - 1,
+                top: top,
+                bottom: bottom,
+                height: bottom == null ? _dotTop : null,
+                width: 2,
+                child: const ColoredBox(color: AppColors.border),
+              ),
+          Positioned(
+            left: _timeWidth,
+            top: _dotTop,
+            child: Container(
+              width: _dot,
+              height: _dot,
+              decoration: BoxDecoration(
+                color: visit.online ? AppColors.success : AppColors.textMuted,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: _timeWidth + _dot + 12,
-                child: Text(
-                  LocaleFormats.time(visit.startedAt),
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: AppType.subhead,
-                    fontFeatures: [FontFeature.tabularFigures()],
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _timeWidth + _dot + 12,
+                  child: Text(
+                    LocaleFormats.time(visit.startedAt),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: AppType.subhead,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            visit.username,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: AppType.body,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (visit.newSession) ...[
-                          const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
                           Flexible(
                             child: Text(
-                              tr('Nouvel appareil'),
+                              visit.username,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: AppColors.accentMuted,
-                                fontSize: AppType.footnote,
-                                fontWeight: FontWeight.w600,
+                                fontSize: AppType.body,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
+                          if (visit.newSession) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                tr('Nouvel appareil'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.accentMuted,
+                                  fontSize: AppType.footnote,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 1),
-                    DeviceLine(
-                      label: visit.deviceLabel,
-                      client: visit.client,
-                      isLocal: visit.isLocal,
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 1),
+                      DeviceLine(
+                        label: visit.deviceLabel,
+                        client: visit.client,
+                        isLocal: visit.isLocal,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                visit.online
-                    ? tr('En ligne')
-                    : visit.length.inMinutes < 1
-                        ? tr('moins d’1 min')
-                        : formatWatchTime(visit.length.inSeconds),
-                style: TextStyle(
-                  color: visit.online
-                      ? AppColors.success
-                      : AppColors.textSecondary,
-                  fontSize: AppType.subhead,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(width: 10),
+                Text(
+                  visit.online
+                      ? tr('En ligne')
+                      : visit.length.inMinutes < 1
+                          ? tr('moins d’1 min')
+                          : formatWatchTime(visit.length.inSeconds),
+                  style: TextStyle(
+                    color: visit.online
+                        ? AppColors.success
+                        : AppColors.textSecondary,
+                    fontSize: AppType.subhead,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     if (heading == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 2),
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 2),
           child: Text(
-            line.yesterday
-                ? tr('Hier')
-                : formatDay(heading, capitalize: true),
+            line.yesterday ? tr('Hier') : formatDay(heading, capitalize: true),
             style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: AppType.footnote,

@@ -18,5 +18,6 @@ La vue d'ensemble disait qui regarde, pas qui est là. `last_seen_at` d'un appar
 
 ## Conséquences
 
+- Dans un navigateur, `ApiClient` laisse à la connexion le même délai qu'à la réponse (30 s) : les 10 s d'avant coupaient chaque attente longue, et sortaient la personne des connectés. Un serveur qui ne répond rien du tout s'y constate donc plus tard.
 - Une app en arrière-plan n'est pas en ligne.
 - Les animations sans fin s'arrêtent en mode léger, et celles d'une lecture quand elle est en pause.
