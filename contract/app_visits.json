@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "user_id": 2,
+    "username": "username-value",
+    "avatar": "avatar-value",
+    "device_name": "device_name-value",
+    "client": "client-value",
+    "is_local": true,
+    "new_session": true,
+    "started_at": "2026-01-02T03:04:05Z",
+    "last_seen_at": "2026-01-02T03:04:05Z",
+    "online": true
+  }
+]

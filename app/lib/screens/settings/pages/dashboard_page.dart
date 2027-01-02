@@ -8,21 +8,27 @@ import '../../../providers/auth_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../services/live_activity_watch.dart';
 import '../../../theme/app_colors.dart';
+import '../../../tv/tv_mode.dart';
 import '../../../utils/format.dart';
 import '../../../utils/on_screen.dart';
+import '../../../widgets/global/staggered_entrance.dart';
 import '../playback_logs_screen.dart';
 import '../settings_sections.dart';
 import '../widgets/admin/admin_pending.dart';
 import '../widgets/admin/dashboard_widgets.dart';
+import '../widgets/admin/online_now_section.dart';
+import '../widgets/admin/overview_tiles.dart';
 import '../widgets/admin/server_meter_row.dart';
+import '../widgets/admin/visits_section.dart';
+import '../widgets/admin/week_section.dart';
 import '../widgets/history_tile.dart';
 import '../widgets/live_activity_section.dart';
 import '../widgets/settings_ui.dart';
 import '../../../l10n/tr.dart';
 
-/// Ce qui se passe sur le serveur, maintenant : les chiffres clés, les
-/// lectures en cours à côté de l'état de la machine, puis l'activité récente
-/// à côté de ce qui attend une décision. Une page d'administration, sur toute
+/// Ce qui se passe sur le serveur, maintenant. À gauche ce qui se regarde (en
+/// ce moment, cette semaine, récemment) ; à droite qui est là, ce qui attend
+/// une décision et l'état de la machine. Une page d'administration, sur toute
 /// la largeur (ADR 2026-12-02-tsuky-administration-pleine-largeur).
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -39,8 +45,19 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
   /// s'arrête.
   static const _refreshEvery = Duration(seconds: 15);
 
+  /// L'activité récente et la semaine ne changent qu'avec les lectures : on
+  /// les relit quand l'une commence ou s'arrête, et à ce rythme pendant une
+  /// longue lecture, dont le temps compte déjà.
+  static const _activityEvery = Duration(minutes: 5);
+
+  /// Les relevés du processeur gardés pour sa courbe : cinq minutes.
+  static const _cpuSamples = 20;
+
   ServerInfo? _server;
   List<PlaybackHistoryEntry>? _recent;
+  PlaybackStats? _week;
+  DateTime? _activityReadAt;
+  final List<double> _cpu = [];
   AdminPending? _todo;
   String? _error;
   Timer? _timer;
@@ -55,6 +72,9 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
 
   /// Ce qui se lisait à la dernière réponse, et comment.
   String? _playingKey;
+
+  /// Le serveur dit qui est en ligne.
+  bool _hasPresence = false;
 
   bool get _canSeeActivity =>
       context.read<AuthProvider>().permissions.manageUsers;
@@ -101,10 +121,13 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     super.dispose();
   }
 
-  /// « En lecture » et « Transcodages » suivent les lectures en direct au lieu
-  /// d'attendre le prochain relevé : deux chiffres qui se contredisent sur le
-  /// même écran se lisent comme une panne.
+  /// Une lecture commence ou s'arrête : la machine, la semaine et l'activité
+  /// récente ont changé avec elle.
   void _followActivity() {
+    final hasPresence = _activity.online != null;
+    if (hasPresence != _hasPresence && mounted) {
+      setState(() => _hasPresence = hasPresence);
+    }
     final sessions = _activity.sessions;
     if (sessions == null) return;
     final key = [
@@ -113,7 +136,7 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     ].join(' ');
     final previous = _playingKey;
     _playingKey = key;
-    if (previous != null && previous != key && mounted) _load(live: true);
+    if (previous != null && previous != key && mounted) _load();
   }
 
   Future<void> _refresh() async {
@@ -123,19 +146,30 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
 
   Future<void> _load({bool live = false}) async {
     final api = context.read<ApiClient>();
-    final canSeeActivity = _canSeeActivity;
+    final readAt = _activityReadAt;
+    final readActivity = _canSeeActivity &&
+        (!live ||
+            readAt == null ||
+            DateTime.now().difference(readAt) >= _activityEvery);
     try {
       final results = await Future.wait<Object?>([
         api.getServerInfo(),
-        // L'activité récente bouge moins vite que les lectures en cours.
-        canSeeActivity && (!live || _recent == null)
+        readActivity
             ? api.getPlaybackHistory(limit: 6)
             : Future.value(_recent),
+        readActivity ? api.getPlaybackStats(days: 7) : Future.value(_week),
       ]);
       if (!mounted) return;
       setState(() {
-        _server = results[0] as ServerInfo;
+        final server = results[0] as ServerInfo;
+        _server = server;
         _recent = results[1] as List<PlaybackHistoryEntry>?;
+        _week = results[2] as PlaybackStats?;
+        if (readActivity) _activityReadAt = DateTime.now();
+        if (server.cpuUsage case final usage?) {
+          _cpu.add(usage);
+          if (_cpu.length > _cpuSamples) _cpu.removeAt(0);
+        }
         _error = null;
       });
     } catch (e) {
@@ -177,7 +211,6 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
               'et comment se porte la machine.'),
       onRefresh: _refresh,
       actions: [
-        const AdminLiveDot(),
         IconButton(
           tooltip: tr('Actualiser'),
           onPressed: _refresh,
@@ -188,89 +221,112 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
         if (server == null && _error == null)
           const SettingsLoading()
-        else if (server != null) ...[
-          _figures(server),
-          SettingsCardRow(
-            flex: perms.manageUsers ? const [2, 1] : null,
-            children: [
-              if (perms.manageUsers) _nowPlayingGroup(),
-              _serverGroup(server),
-            ],
-          ),
-        ],
-        if (perms.manageUsers || _hasTodo)
-          SettingsCardRow(
-            flex: perms.manageUsers && _hasTodo ? const [2, 1] : null,
-            children: [
-              if (perms.manageUsers) _recentGroup(context),
-              if (_hasTodo) _todoGroup(context),
-            ],
+        else if (server != null)
+          // La page arrive en cascade une fois, jamais aux relevés suivants.
+          StaggeredEntranceScope(
+            playKey: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                StaggeredEntrance(
+                  index: 0,
+                  child: OverviewTiles(
+                    server: server,
+                    watch: _activity,
+                    week: _week,
+                    cpu: _cpu,
+                  ),
+                ),
+                _cards(context, server, watching: perms.manageUsers),
+              ],
+            ),
           ),
       ],
     );
   }
 
-  bool get _hasTodo => _todo?.isKnown ?? false;
+  /// Deux colonnes sur un écran large. Empilées, ce qui bouge passe devant :
+  /// les lectures, les personnes, puis ce qui attend une décision.
+  Widget _cards(BuildContext context, ServerInfo server,
+      {required bool watching}) {
+    final layout = SettingsLayout.maybeOf(context);
+    VoidCallback? opening(String id) =>
+        layout == null ? null : () => layout.openSection(id);
+    Widget enter(int index, String name, Widget child) => StaggeredEntrance(
+          key: ValueKey(name),
+          index: index,
+          child: child,
+        );
 
-  Widget _figures(ServerInfo server) => StatGrid(
-        wideColumns: 5,
-        children: [
-          StatTile(
-            icon: Icons.play_circle_rounded,
-            label: tr('En lecture'),
-            value: '${server.nowPlaying}',
-            color: server.nowPlaying > 0
-                ? AppColors.success
-                : AppColors.textSecondary,
-            hint: server.nowPlaying == 0
-                ? tr('Personne en ce moment')
-                : tr('maintenant'),
-          ),
-          StatTile(
-            icon: Icons.bolt_rounded,
-            label: tr('Transcodages'),
-            value: '${server.transcodes}',
-            color: server.transcodes > 0
-                ? AppColors.warning
-                : AppColors.textSecondary,
-            hint: tr('sessions HLS actives'),
-          ),
-          StatTile(
-            icon: Icons.devices_rounded,
-            label: tr('Appareils actifs'),
-            value: '${server.activeDevices}',
-            hint: tr('dernières 24 h'),
-          ),
-          StatTile(
-            icon: Icons.group_rounded,
-            label: tr('Utilisateurs'),
-            value: '${server.users}',
-          ),
-          StatTile(
-            icon: Icons.storage_rounded,
-            label: tr('Sur disque'),
-            value: formatBytes(server.libraryBytes),
-            hint: tr('{0} de contenu',
-                [formatWatchTime(server.libraryDurationSeconds)]),
-          ),
+    final machine = enter(4, 'server', _serverGroup(server));
+    final todo = _hasTodo ? enter(3, 'todo', _todoGroup(context)) : null;
+    if (!watching) {
+      return SettingsCardRow(children: [if (todo != null) todo, machine]);
+    }
+    final live = enter(
+      1,
+      'live',
+      LiveActivitySection(_activity, lastPlay: _recent?.firstOrNull),
+    );
+    final online = enter(1, 'online', OnlineNowSection(_activity));
+    final visits = enter(
+      2,
+      'visits',
+      VisitsSection(
+        _activity,
+        onOpenDevices: opening(SettingsSections.devices),
+      ),
+    );
+    final week = _week;
+    final days = week == null
+        ? null
+        : enter(
+            2,
+            'week',
+            WeekSection(week, onOpenStats: opening(SettingsSections.stats)),
+          );
+    final recent = enter(3, 'recent', _recentGroup(context));
+
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < SettingsCardRow.minWidth ||
+          TvScope.of(context)) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            live,
+            if (_hasPresence) ...[online, visits],
+            if (todo != null) todo,
+            if (days != null) days,
+            machine,
+            recent,
+          ],
+        );
+      }
+      return SettingsCardColumns(
+        flex: const [2, 1],
+        columns: [
+          [live, if (days != null) days, recent],
+          [
+            if (_hasPresence) ...[online, visits],
+            if (todo != null) todo,
+            machine,
+          ],
         ],
       );
+    });
+  }
 
-  /// Les lectures en cours suivent le serveur en direct ([_activity]).
-  Widget _nowPlayingGroup() => LiveActivitySection(_activity);
+  bool get _hasTodo => _todo?.isKnown ?? false;
 
   Widget _serverGroup(ServerInfo server) {
     return SettingsGroup(
-      icon: Icons.dns_rounded,
       title: tr('Serveur'),
       subtitle: tr('En ligne depuis {0}', [_uptime(server.uptimeSeconds)]),
       children: [
-        AdminInfoRow(tr('Démarré'), relativeTime(server.startedAt)),
+        for (final disk in server.disks) ServerMeterRow.disk(disk),
         AdminInfoRow(tr('Système'),
             tr('{0} · {1} · {2} cœurs', [server.os, server.arch, server.cpus])),
-        if (server.cpuUsage case final cpu?) ServerMeterRow.cpu(cpu),
         AdminInfoRow(tr('Mémoire'), formatBytes(server.memoryBytes)),
-        for (final disk in server.disks) ServerMeterRow.disk(disk),
         AdminInfoRow(tr('Base de données'), formatBytes(server.databaseBytes)),
         AdminInfoRow(
           tr('Bibliothèque'),
@@ -281,6 +337,8 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
                   color: AppColors.textPrimary, icon: Icons.sync_rounded)
               : null,
         ),
+        AdminInfoRow(tr('Durée du contenu'),
+            formatWatchTime(server.libraryDurationSeconds)),
         AdminInfoRow(
             tr('Version de Go'), server.goVersion.replaceFirst('go', '')),
       ],
@@ -291,7 +349,6 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     final layout = SettingsLayout.maybeOf(context);
     final recent = _recent;
     return SettingsGroup(
-      icon: Icons.history_rounded,
       title: tr('Activité récente'),
       subtitle: tr('Chaque lecture de plus de 30 secondes'),
       trailing: layout == null
@@ -328,7 +385,6 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
     final layout = SettingsLayout.maybeOf(context);
     void open(String id) => layout?.openSection(id);
     return SettingsGroup(
-      icon: Icons.checklist_rounded,
       title: tr('À traiter'),
       subtitle: tr('Ce qui attend une décision'),
       children: [

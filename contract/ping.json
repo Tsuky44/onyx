@@ -52,6 +52,7 @@
     "collections",
     "collection_request",
     "history_details",
+    "presence",
     "push"
   ]
 }

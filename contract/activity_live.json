@@ -32,5 +32,19 @@
         "jump": 10
       }
     }
+  ],
+  "online": [
+    {
+      "session_id": "session_id-value",
+      "user_id": 11,
+      "username": "username-value",
+      "avatar": "avatar-value",
+      "device_name": "device_name-value",
+      "client": "client-value",
+      "address": "address-value",
+      "is_local": true,
+      "is_current": true,
+      "open_ms": 12
+    }
   ]
 }

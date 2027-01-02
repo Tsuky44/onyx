@@ -3,7 +3,9 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/julienschmidt/httprouter"
@@ -79,6 +81,8 @@ type ActivityLive struct {
 	// HoldMs est le temps que le serveur peut garder la prochaine requête.
 	HoldMs   int64        `json:"hold_ms"`
 	Sessions []NowPlaying `json:"sessions"`
+	// Online : les apps ouvertes en ce moment, la dernière arrivée d'abord.
+	Online []OnlineApp `json:"online"`
 }
 
 // pace est ce qu'un lecteur annonce de son avancée. Vide pour une app d'avant :
@@ -228,10 +232,14 @@ func (t *playbackTracker) live() (ActivityLive, time.Duration) {
 // GetActivityLive rend les lectures en cours dès qu'elles changent
 // (GET /api/admin/activity/live?since=…, manage_users).
 //
+// Une app qui s'ouvre ou se ferme compte comme un changement : l'écran suit les
+// deux par la même requête.
+//
 // Sans `since`, répond tout de suite. Avec, attend que la révision s'en écarte,
 // au plus [activityHold], puis répond la même : l'écran y recale ses positions
 // et sait qu'il est toujours relié.
 func GetActivityLive(w http.ResponseWriter, r *http.Request, _ httprouter.Params, _ int) {
+	viewer := sessionKey(bearerToken(r))
 	since := r.URL.Query().Get("since")
 	deadline := time.NewTimer(activityHold)
 	defer deadline.Stop()
@@ -240,10 +248,10 @@ func GetActivityLive(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 	for {
 		// Le canal est pris avant la lecture : un changement qui tombe entre
 		// les deux le ferme, et l'attente repart aussitôt au lieu de le rater.
-		changed := tracker.waitForChange()
-		live, silentIn := tracker.live()
+		changed, moved := tracker.waitForChange(), appsOnline.Changed()
+		live, silentIn := liveActivity(tracker)
 		if since == "" || live.Revision != since {
-			writeActivityLive(w, live)
+			writeActivityLive(w, live, viewer)
 			return
 		}
 		var silent <-chan time.Time
@@ -255,6 +263,7 @@ func GetActivityLive(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 		expired := false
 		select {
 		case <-changed:
+		case <-moved:
 		case <-silent:
 		case <-deadline.C:
 			expired = true
@@ -269,14 +278,30 @@ func GetActivityLive(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 			return
 		}
 		if expired {
-			live, _ = tracker.live()
-			writeActivityLive(w, live)
+			live, _ = liveActivity(tracker)
+			writeActivityLive(w, live, viewer)
 			return
 		}
 	}
 }
 
-func writeActivityLive(w http.ResponseWriter, live ActivityLive) {
+// liveActivity rend les lectures sous une révision qui suit aussi les arrivées
+// et les départs. Les apps ouvertes se lisent à l'écriture de la réponse : une
+// arrivée entre les deux change la révision, et l'écran la redemande aussitôt.
+func liveActivity(tracker *playbackTracker) (ActivityLive, time.Duration) {
+	live, silentIn := tracker.live()
+	live.Revision += "." + strconv.FormatUint(appsOnline.Revision(), 10)
+	return live, silentIn
+}
+
+func writeActivityLive(w http.ResponseWriter, live ActivityLive, viewer [32]byte) {
+	online, err := onlineApps(viewer)
+	if err != nil {
+		// Les lectures, elles, sont justes : l'écran les garde en direct.
+		log.Printf("GetActivityLive: %v", err)
+		online = []OnlineApp{}
+	}
+	live.Online = online
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(live)

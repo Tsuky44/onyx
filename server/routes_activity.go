@@ -23,6 +23,9 @@ func registerActivityRoutes(router *httprouter.Router) {
 	router.GET("/api/admin/history/:id/title", handlers.RequirePermission(models.PermManageUsers, handlers.GetHistoryTitleStats))
 	router.GET("/api/admin/history-filters", handlers.RequirePermission(models.PermManageUsers, handlers.GetHistoryFilters))
 	router.GET("/api/admin/playback-logs.zip", handlers.RequirePermission(models.PermManageUsers, handlers.ExportPlaybackLogs))
+	// Qui s'est connecté, et quand : ce que /api/admin/devices dit déjà de la
+	// dernière fois, pour toutes les fois.
+	router.GET("/api/admin/visits", handlers.RequirePermission(models.PermManageUsers, handlers.ListAppVisits))
 	router.GET("/api/admin/stats", handlers.RequirePermission(models.PermManageUsers, handlers.GetPlaybackStats))
 	router.GET("/api/admin/devices", handlers.RequirePermission(models.PermManageUsers, handlers.ListAllDevices))
 	router.DELETE("/api/admin/devices/:id", handlers.RequirePermission(models.PermManageUsers, handlers.RevokeAnyDevice))

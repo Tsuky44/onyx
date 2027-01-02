@@ -151,6 +151,7 @@ func forgetSessionClient(key [32]byte) {
 	sessionClients.Lock()
 	delete(sessionClients.byToken, key)
 	sessionClients.Unlock()
+	appsOnline.Drop(key)
 }
 
 func sessionClientSnapshot(key [32]byte) (sessionClient, bool) {

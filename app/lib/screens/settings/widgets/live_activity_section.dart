@@ -6,6 +6,8 @@ import '../../../services/live_activity_watch.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_type.dart';
+import 'admin/fill_wrap.dart';
+import 'media_thumb.dart';
 import 'now_playing_card.dart';
 import 'settings_ui.dart';
 
@@ -14,9 +16,15 @@ import 'settings_ui.dart';
 /// Se reconstruit à chaque réponse du serveur, pas à chaque seconde : le temps
 /// qui défile est l'affaire de `LivePlaybackProgress`.
 class LiveActivitySection extends StatelessWidget {
-  const LiveActivitySection(this.watch, {super.key});
+  const LiveActivitySection(this.watch, {super.key, this.lastPlay});
 
   final LiveActivityWatch watch;
+
+  /// La dernière lecture finie, montrée quand personne ne regarde.
+  final PlaybackHistoryEntry? lastPlay;
+
+  /// La largeur d'une carte, au moins, quand il y en a plusieurs.
+  static const double _cardWidth = 340;
 
   @override
   Widget build(BuildContext context) {
@@ -25,14 +33,10 @@ class LiveActivitySection extends StatelessWidget {
       builder: (context, _) {
         final sessions = watch.sessions;
         return SettingsGroup(
-          icon: Icons.play_circle_outline_rounded,
           title: tr('En cours de lecture'),
-          subtitle: sessions == null || sessions.isEmpty
-              ? null
-              : trPlural(sessions.length, '{0} lecture', '{0} lectures'),
           trailing: LiveIndicator(
             link: watch.link,
-            pulsing: sessions?.any(_advances) ?? false,
+            pulsing: sessions?.any((s) => s.advances) ?? false,
           ),
           children: [
             if (sessions == null)
@@ -41,23 +45,80 @@ class LiveActivitySection extends StatelessWidget {
                       icon: Icons.cloud_off_rounded)
                   : const SettingsLoading()
             else if (sessions.isEmpty)
-              SettingsEmptyNote(tr('Aucune lecture en cours.'),
-                  icon: Icons.nights_stay_outlined)
+              _Nobody(lastPlay)
             else
-              for (final session in sessions)
-                NowPlayingCard(
-                  session,
-                  key: ValueKey(session.sessionId),
-                  watch: watch,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                child: FillWrap(
+                  columnsFor: (width) => width ~/ _cardWidth,
+                  children: [
+                    for (final session in sessions)
+                      NowPlayingCard(
+                        session,
+                        key: ValueKey(session.sessionId),
+                        watch: watch,
+                      ),
+                  ],
                 ),
+              ),
           ],
         );
       },
     );
   }
+}
 
-  static bool _advances(NowPlayingSession session) =>
-      !session.paused && !session.silent && session.live?.rate != 0;
+/// Personne ne regarde : la carte dit la dernière lecture plutôt que rien.
+class _Nobody extends StatelessWidget {
+  const _Nobody(this.last);
+
+  final PlaybackHistoryEntry? last;
+
+  @override
+  Widget build(BuildContext context) {
+    final last = this.last;
+    if (last == null) {
+      return SettingsEmptyNote(tr('Personne ne regarde en ce moment.'),
+          icon: Icons.nights_stay_outlined);
+    }
+    final title = last.showTitle.isEmpty ? last.title : last.showTitle;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+      child: Row(
+        children: [
+          MediaThumb(
+            posterUrl: last.posterUrl,
+            width: 48,
+            isShow: last.showTitle.isNotEmpty,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Personne ne regarde en ce moment.'),
+                  style: const TextStyle(
+                    fontSize: AppType.headline,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  tr('Dernière lecture : {0}, par {1}, {2}',
+                      [title, last.username, relativeTime(last.endedAt)]),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: AppType.subhead,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Le voyant de la section. « EN DIRECT » ne s'affiche que tant que le serveur

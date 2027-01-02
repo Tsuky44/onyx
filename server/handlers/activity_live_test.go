@@ -47,7 +47,7 @@ func (p livePlayer) send(req PlaybackReport) {
 }
 
 func liveRevision() string {
-	live, _ := playbackActivity.live()
+	live, _ := liveActivity(playbackActivity)
 	return live.Revision
 }
 

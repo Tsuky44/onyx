@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/locale_formats.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/server_activity.dart';
 import '../../../services/live_activity_watch.dart';
@@ -11,9 +12,11 @@ import '../../../theme/app_type.dart';
 import '../../../utils/format.dart';
 import '../../../utils/live_playback_clock.dart';
 import '../../../utils/on_screen.dart';
+import 'settings_ui.dart';
 
-/// L'avancement d'une lecture en cours : lecture ou pause, la barre et le
-/// temps, qui défile seconde par seconde tant que la lecture avance.
+/// L'avancement d'une lecture en cours : la barre, puis dessous le temps, qui
+/// défile seconde par seconde tant que la lecture avance, comment l'image est
+/// servie, et l'heure de fin.
 ///
 /// Seule cette ligne se redessine, une fois par seconde, réveillée par une
 /// minuterie à usage unique. En pause, hors de la vue ou sans nouvelles du
@@ -89,6 +92,21 @@ class _LivePlaybackProgressState extends State<LivePlaybackProgress>
     _schedule();
   }
 
+  /// Sous cette largeur, le temps, la méthode et l'heure de fin ne tiennent
+  /// pas sur une ligne.
+  static const double _wideFrom = 380;
+
+  /// « Fin à 21:55 », à l'heure de cet écran et au rythme de la lecture.
+  String _ending(_PlaybackState state, Duration position, int total) {
+    final rate = widget.session.live?.rate ?? 1;
+    if (state != _PlaybackState.playing || total <= 0 || rate <= 0) {
+      return state == _PlaybackState.paused ? tr('En pause') : '';
+    }
+    final left = Duration(seconds: total) - position;
+    return tr('Fin à {0}',
+        [LocaleFormats.time(DateTime.now().add(left * (1 / rate)))]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -110,10 +128,15 @@ class _LivePlaybackProgressState extends State<LivePlaybackProgress>
 
     // Le lecteur d'écran lit l'état et les minutes : dite à la seconde, la
     // position serait annoncée sans fin.
+    final served = [
+      if (session.quality.isNotEmpty) session.quality,
+      session.playMethod.label,
+    ].join(' · ');
     final label = [
       state.label,
       if (total > 0)
         tr('à {0} min sur {1}', [position.inMinutes, total ~/ 60]),
+      served,
     ].join(', ');
 
     return Semantics(
@@ -124,46 +147,73 @@ class _LivePlaybackProgressState extends State<LivePlaybackProgress>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    state.icon,
-                    size: 16,
-                    color: still ? AppColors.textMuted : AppColors.textPrimary,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                // D'une seconde à l'autre la barre bouge de moins d'un point :
+                // l'animer redessinerait la page sans arrêt pour rien. Un
+                // saut, lui, glisse.
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: value),
+                  duration: _jumped
+                      ? AppMotion.move(context, AppMotion.emphasis)
+                      : Duration.zero,
+                  curve: AppMotion.curve,
+                  builder: (_, value, __) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 5,
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    color: still ? AppColors.textSecondary : AppColors.progress,
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      // D'une seconde à l'autre la barre bouge de moins d'un
-                      // point : l'animer redessinerait la page sans arrêt
-                      // pour rien. Un saut, lui, glisse.
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: value),
-                        duration: _jumped
-                            ? AppMotion.move(context, AppMotion.emphasis)
-                            : Duration.zero,
-                        curve: AppMotion.curve,
-                        builder: (_, value, __) => LinearProgressIndicator(
-                          value: value,
-                          minHeight: 4,
-                          backgroundColor: Colors.white.withValues(alpha: 0.08),
-                          color:
-                              still ? AppColors.textMuted : AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              DefaultTextStyle.merge(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.textPrimary.withValues(alpha: 0.82),
+                  fontSize: AppType.footnote,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final method = _Served(session, label: served);
+                  final where = Row(
+                    children: [
+                      Icon(state.icon, size: 15, color: AppColors.textPrimary),
+                      const SizedBox(width: 5),
+                      Flexible(child: Text(time)),
+                    ],
+                  );
+                  final ending = Text(_ending(state, position, total));
+                  // Sur un téléphone, la méthode a sa propre ligne.
+                  if (constraints.maxWidth < _wideFrom) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Expanded(child: where),
+                          const SizedBox(width: 10),
+                          ending,
+                        ]),
+                        const SizedBox(height: 3),
+                        method,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(flex: 4, child: where),
+                      Flexible(flex: 5, child: method),
+                      Expanded(
+                        flex: 4,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: ending,
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: AppType.footnote,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                }),
               ),
               if (state == _PlaybackState.silent) ...[
                 const SizedBox(height: 4),
@@ -209,4 +259,29 @@ enum _PlaybackState {
         waiting => tr('Chargement de la vidéo'),
         silent => tr('Plus de nouvelles de cet appareil'),
       };
+}
+
+/// Comment l'image est servie : « ● 4K HDR · Transcodage ».
+class _Served extends StatelessWidget {
+  const _Served(this.session, {required this.label});
+
+  final NowPlayingSession session;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: playMethodColor(session.playMethod),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label)),
+        ],
+      );
 }

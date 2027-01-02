@@ -12,6 +12,7 @@ import (
 	"project-player/server/database"
 	"project-player/server/database/dbtest"
 	"project-player/server/models"
+	"project-player/server/presence"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -47,6 +48,7 @@ func setupActivityTestDB(t *testing.T) *activityFixture {
 
 	playbackActivity = &playbackTracker{now: func() time.Time { return fx.clock }, byKey: map[[32]byte]*activePlayback{}}
 	sessionClients.byToken = map[[32]byte]*sessionClient{}
+	appsOnline = presence.New(func() time.Time { return fx.clock })
 	return fx
 }
 

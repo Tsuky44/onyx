@@ -372,7 +372,7 @@ func (t *playbackTracker) open(key [32]byte, userID int, username string, client
 	}
 	entry := &activePlayback{
 		NowPlaying: NowPlaying{
-			SessionID:  fmt.Sprintf("%x", key[:6]),
+			SessionID:  sessionDisplayID(key),
 			UserID:     userID,
 			Username:   username,
 			DeviceName: client.device,
@@ -578,6 +578,11 @@ func ReportPlayback(w http.ResponseWriter, r *http.Request, _ httprouter.Params,
 		log.Printf("ReportPlayback: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
+	}
+	// Une lecture en arrière-plan n'attend plus ses invitations, et quelqu'un
+	// regarde ou écoute quand même.
+	if req.Event != "stop" {
+		noteAppOpen(r, userID)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

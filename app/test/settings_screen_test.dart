@@ -213,11 +213,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Vue d’ensemble'), findsOneWidget);
-    expect(api.statsCalls, 0);
-    await tester.tap(find.text('Statistiques'));
+    // La vue d'ensemble lit la semaine ; la page Statistiques, elle, n'a encore
+    // rien demandé.
+    expect(api.statsCalls, 1);
+    await tester.tap(find.text('Statistiques').first);
     await tester.pumpAndSettle();
 
-    expect(api.statsCalls, 1);
+    expect(api.statsCalls, 2);
     expect(find.text('Titres les plus regardés'), findsOneWidget);
     expect(find.text('Severance'), findsOneWidget);
     expect(find.text('Transcodage'), findsOneWidget);

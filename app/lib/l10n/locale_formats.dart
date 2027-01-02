@@ -37,6 +37,9 @@ abstract final class LocaleFormats {
   /// « 14 sept. » / « Sep 14 » : pour les axes de graphique.
   static String shortDate(DateTime date) => _date('MMMd', date);
 
+  /// « lun. » / « Mon » : sous les barres d'une semaine.
+  static String shortWeekday(DateTime date) => _date('E', date);
+
   /// « lundi 20 octobre » / « Monday, October 20 ».
   static String weekdayDate(DateTime date) => _date('MMMMEEEEd', date);
 

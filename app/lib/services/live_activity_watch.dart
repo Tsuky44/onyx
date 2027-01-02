@@ -68,6 +68,7 @@ class LiveActivityWatch extends ChangeNotifier {
   static const holdMargin = Duration(seconds: 3);
 
   List<NowPlayingSession>? _sessions;
+  List<OnlineApp>? _online;
   Duration _receivedAt = Duration.zero;
   ActivityLink _link = ActivityLink.connecting;
   int _generation = 0;
@@ -77,6 +78,22 @@ class LiveActivityWatch extends ChangeNotifier {
 
   /// Null tant que le serveur n'a pas répondu.
   List<NowPlayingSession>? get sessions => _sessions;
+
+  /// Les apps ouvertes, à la même réponse que [sessions]. Null tant que le
+  /// serveur n'a pas répondu, ou s'il ne le dit pas.
+  List<OnlineApp>? get online => _online;
+
+  /// L'image de profil d'un compte en ligne, vide si on ne la connaît pas.
+  String avatarOf(int userId) {
+    for (final app in _online ?? const <OnlineApp>[]) {
+      if (app.userId == userId) return app.avatar;
+    }
+    return '';
+  }
+
+  /// Depuis combien de temps [app] est ouverte, maintenant.
+  Duration openFor(OnlineApp app) =>
+      app.open + (linked ? clock() - _receivedAt : Duration.zero);
 
   /// Quand [sessions] est arrivé, sur [clock].
   Duration get receivedAt => _receivedAt;
@@ -125,7 +142,7 @@ class LiveActivityWatch extends ChangeNotifier {
         if (!holds) {
           final sessions = await list().timeout(answerTimeout);
           if (generation != _generation) return;
-          _receive(sessions, ActivityLink.polled);
+          _receive(sessions, null, ActivityLink.polled);
           await _wait(listEvery);
           continue;
         }
@@ -136,7 +153,7 @@ class LiveActivityWatch extends ChangeNotifier {
         final unchanged = answer.revision == since;
         since = answer.revision;
         hold = answer.hold;
-        _receive(answer.sessions, ActivityLink.live);
+        _receive(answer.sessions, answer.online, ActivityLink.live);
         final cutShort = unchanged && clock() - askedAt < hold * 0.5;
         await _wait(cutShort ? retryDelay : breath);
       } catch (_) {
@@ -156,8 +173,10 @@ class LiveActivityWatch extends ChangeNotifier {
     }
   }
 
-  void _receive(List<NowPlayingSession> sessions, ActivityLink link) {
+  void _receive(List<NowPlayingSession> sessions, List<OnlineApp>? online,
+      ActivityLink link) {
     _sessions = sessions;
+    _online = online;
     _receivedAt = clock();
     _link = link;
     notifyListeners();

@@ -420,6 +420,7 @@ func PollWatchPartyInvites(w http.ResponseWriter, r *http.Request, _ httprouter.
 	key := sessionKey(bearerToken(r))
 	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
 	watchPartyInvites.touch(key, userID, time.Now())
+	noteAppOpen(r, userID)
 
 	version, changed, _ := watchPartyInvites.snapshot(userID, time.Now())
 	if since >= version {
@@ -429,6 +430,7 @@ func PollWatchPartyInvites(w http.ResponseWriter, r *http.Request, _ httprouter.
 		case <-timer.C:
 		case <-r.Context().Done():
 			timer.Stop()
+			appsOnline.Left(key)
 			return
 		}
 		timer.Stop()
@@ -436,6 +438,7 @@ func PollWatchPartyInvites(w http.ResponseWriter, r *http.Request, _ httprouter.
 
 	now := time.Now()
 	watchPartyInvites.touch(key, userID, now)
+	noteAppOpen(r, userID)
 	version, _, invites := watchPartyInvites.snapshot(userID, now)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

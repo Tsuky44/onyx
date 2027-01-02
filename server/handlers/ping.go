@@ -194,6 +194,10 @@ const (
 	// /api/admin/history/:id/title existent (ADR
 	// 2027-01-02-fytroz-l-historique-en-fiche-et-liste).
 	CapabilityHistoryDetails = "history_details"
+	// GET /api/admin/activity/live dit aussi qui a l'app ouverte (online), et
+	// GET /api/admin/visits rend le journal des connexions (ADR
+	// 2027-01-02-fytroz-qui-est-connecte-en-ce-moment).
+	CapabilityPresence = "presence"
 )
 
 type pingResponse struct {
@@ -261,6 +265,7 @@ func pingPayload() pingResponse {
 			CapabilityCollections,
 			CapabilityCollectionRequest,
 			CapabilityHistoryDetails,
+			CapabilityPresence,
 		},
 	}
 	if config.PushEnabled() {

@@ -1527,6 +1527,30 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_playback_history_media ON playback_history(media_id);`,
 		},
 	},
+	{
+		id:   64,
+		name: "who had the app open, and when",
+		// Voir l'ADR 2027-01-02-fytroz-qui-est-connecte-en-ce-moment. Pas de clé
+		// étrangère vers sessions : le journal survit à la déconnexion. Pas
+		// d'adresse : is_local suffit une fois la visite finie.
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS app_visits (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id INTEGER NOT NULL,
+				session_digest TEXT NOT NULL,
+				device_name TEXT NOT NULL DEFAULT '',
+				client TEXT NOT NULL DEFAULT '',
+				is_local INTEGER NOT NULL DEFAULT 0,
+				new_session INTEGER NOT NULL DEFAULT 0,
+				started_at INTEGER NOT NULL,
+				last_seen_at INTEGER NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+			);`,
+			`CREATE INDEX IF NOT EXISTS idx_app_visits_session ON app_visits(session_digest, last_seen_at);`,
+			`CREATE INDEX IF NOT EXISTS idx_app_visits_user ON app_visits(user_id, id);`,
+			`CREATE INDEX IF NOT EXISTS idx_app_visits_seen ON app_visits(last_seen_at);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

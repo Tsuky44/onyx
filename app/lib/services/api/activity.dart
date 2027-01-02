@@ -110,6 +110,19 @@ mixin _ActivityEndpoints {
     return LiveActivity.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Le journal des connexions, la plus récente d'abord. Seulement devant un
+  /// serveur qui annonce qui est en ligne ([LiveActivity.online]). Voir
+  /// `server/handlers/presence.go`.
+  Future<List<AppVisit>> getAppVisits({int limit = 20}) async {
+    final response = await _dio.get(
+      '/api/admin/visits',
+      queryParameters: {'limit': limit},
+    );
+    return (response.data as List)
+        .map((e) => AppVisit.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   /// Le serveur filtre l'historique et dit comment chaque lecture s'est
   /// passée. Un serveur d'avant ne connaît que le filtre par compte.
   Future<bool> supportsHistoryDetails() async {

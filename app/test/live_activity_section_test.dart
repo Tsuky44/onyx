@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:onyx/models/models.dart';
 import 'package:onyx/models/server_activity.dart';
 import 'package:onyx/screens/settings/widgets/live_activity_section.dart';
 import 'package:onyx/screens/settings/widgets/live_playback_progress.dart';
 import 'package:onyx/screens/settings/widgets/now_playing_card.dart';
+import 'package:onyx/services/api_client.dart';
 import 'package:onyx/services/live_activity_watch.dart';
+import 'package:provider/provider.dart';
 
 NowPlayingSession _play(
   int seconds, {
@@ -46,6 +49,13 @@ NowPlayingSession _play(
               jump: jump,
             ),
     );
+
+/// Sans fiche : la carte garde son fond uni.
+class _Api extends ApiClient {
+  @override
+  Future<MediaDetails> getMediaDetails(int mediaId) async =>
+      throw StateError('pas de fiche');
+}
 
 /// Un serveur qui répond ce qu'on lui pose, et tient sa requête entre-temps.
 class _Server {
@@ -130,17 +140,20 @@ void main() {
       clock: () => now,
     );
     addTearDown(watch.dispose);
-    await tester.pumpWidget(MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(
-            size: const Size(900, 600), disableAnimations: reduced),
-        child: Scaffold(
-          body: ListView(children: [
-            TickerMode(
-              enabled: visible,
-              child: LiveActivitySection(watch),
-            ),
-          ]),
+    await tester.pumpWidget(Provider<ApiClient>.value(
+      value: _Api(),
+      child: MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+              size: const Size(900, 600), disableAnimations: reduced),
+          child: Scaffold(
+            body: ListView(children: [
+              TickerMode(
+                enabled: visible,
+                child: LiveActivitySection(watch),
+              ),
+            ]),
+          ),
         ),
       ),
     ));
@@ -293,7 +306,9 @@ void main() {
       'seconde', (tester) async {
     final semantics = tester.ensureSemantics();
     await show(tester, _play(75));
-    const label = 'En lecture, à 1 min sur 58';
+    // La carte finit d'apparaître : invisible, elle ne se lit pas.
+    await advance(tester, const Duration(milliseconds: 300));
+    const label = 'En lecture, à 1 min sur 58, Direct Play';
     expect(find.bySemanticsLabel(label), findsOneWidget);
     await advance(tester, const Duration(seconds: 10));
     expect(find.text('01:25 / 58:35'), findsOneWidget);
@@ -318,7 +333,7 @@ void main() {
     );
     watch.start();
     await deliver(tester);
-    expect(find.text('Aucune lecture en cours.'), findsOneWidget);
+    expect(find.text('Personne ne regarde en ce moment.'), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
     watch.stop();
   });

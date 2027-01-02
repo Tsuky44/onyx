@@ -255,12 +255,46 @@ void main() {
     expect(session.live!.rate, greaterThan(0));
     expect(session.live!.jump, greaterThan(0));
 
+    final app = live.online!.single;
+    expect(app.sessionId, session.sessionId,
+        reason: 'le lien entre une app ouverte et ce qu’elle lit');
+    expect(app.username, 'username-value');
+    expect(app.avatar, 'avatar-value');
+    expect(app.deviceName, 'device_name-value');
+    expect(app.client, 'client-value');
+    expect(app.userId, greaterThan(0));
+    expect(app.isLocal, isTrue);
+    expect(app.isCurrent, isTrue);
+    expect(app.open, greaterThan(Duration.zero));
+    expect(
+        LiveActivity.fromJson(const {'revision': '1', 'sessions': []}).online,
+        isNull,
+        reason: 'un serveur d’avant ne dit pas « personne »');
+
     // Un serveur ou un lecteur d'avant : rien à faire défiler.
     final legacy = NowPlayingSession.fromJson(
         {'session_id': 'tv', 'position_seconds': 75, 'duration_seconds': 3515});
     expect(legacy.live, isNull);
     expect(legacy.silent, isFalse);
     expect(LivePosition.tryParse({'position_ms': 75000}), isNull);
+  });
+
+  test('journal des connexions', () {
+    final file = File('../contract/app_visits.json');
+    final visit = (jsonDecode(file.readAsStringSync()) as List)
+        .map((e) => AppVisit.fromJson(e as Map<String, dynamic>))
+        .single;
+    expect(visit.id, greaterThan(0));
+    expect(visit.userId, greaterThan(0));
+    expect(visit.username, 'username-value');
+    expect(visit.avatar, 'avatar-value');
+    expect(visit.deviceName, 'device_name-value');
+    expect(visit.client, 'client-value');
+    expect(visit.isLocal, isTrue);
+    expect(visit.newSession, isTrue);
+    expect(visit.online, isTrue);
+    expect(visit.startedAt.year, 2026);
+    expect(visit.lastSeenAt.year, 2026);
   });
 
   // L'autre sens : ce que le lecteur envoie, sous les noms que lit

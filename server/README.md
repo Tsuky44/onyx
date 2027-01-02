@@ -1114,6 +1114,8 @@ Exige `manage_library`. Détails : `docs/adr/0068-affiche-choisie-parmi-tmdb-et-
 * **En direct :** `GET /api/admin/activity/live?since=<révision>` (permission `manage_users`, capacité `activity_live`).
   * Sans `since` : répond tout de suite. Avec (long-poll) : attend qu'une lecture commence, s'arrête, se mette en pause, reprenne, saute, change de vitesse ou devienne muette, au plus `hold_ms` (10 s), puis répond la même révision. Un battement conforme à ce que le serveur attendait ne réveille personne.
   * Réponse : `{"revision": "…", "hold_ms": 10000, "sessions": [...]}`. Contrat : `contract/activity_live.json`. Voir `docs/adr/2026-12-01-fytroz-en-cours-de-lecture-vraiment-en-direct.md`.
+  * `online` (capacité `presence`) : les apps ouvertes, avec `session_id` (celui de la lecture du même appareil), le compte, l'appareil, `is_local`, `is_current` et `open_ms`. Une arrivée ou un départ réveille aussi la requête.
+* **Le journal des connexions :** `GET /api/admin/visits` (permission `manage_users`, capacité `presence`), de la plus récente à la plus ancienne. `limit` (20, 200 au plus), `before_id`, `user_id`. `new_session` : l'appareil venait de se connecter au compte ; `online` : il l'est encore. Contrat : `contract/app_visits.json`. Voir `docs/adr/2027-01-02-fytroz-qui-est-connecte-en-ce-moment.md`.
 
 #### 🕘 L'historique des lectures
 

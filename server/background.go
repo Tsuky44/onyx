@@ -16,6 +16,8 @@ func startBackground(ctx context.Context, dataDir string) {
 	go safego.Forever("handlers.RunFederation", func() { handlers.RunFederation(ctx) })
 	go safego.Forever("handlers.RunEmbySync", func() { handlers.RunEmbySync(ctx) })
 	go safego.Forever("handlers.RunPlaybackActivity", func() { handlers.RunPlaybackActivity(ctx) })
+	// Qui a l'app ouverte, et le journal des connexions.
+	go safego.Forever("handlers.RunPresence", func() { handlers.RunPresence(ctx) })
 	go safego.Forever("handlers.RunWatchParties", func() { handlers.RunWatchParties(ctx) })
 	go safego.Forever("handlers.RunRemoteControl", func() { handlers.RunRemoteControl(ctx) })
 	go safego.Forever("handlers.RunPush", func() { handlers.RunPush(ctx) })

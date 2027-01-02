@@ -322,6 +322,7 @@ func TestAPIContract(t *testing.T) {
 		"retro_report":          filled[RetroReport](),
 		"calendar":              calendarResp,
 		"activity_live":         filled[ActivityLive](),
+		"app_visits":            filled[[]AppVisit](),
 		"history":               filled[[]HistoryEntry](),
 		"history_filters":       filled[historyFacets](),
 		"history_title":         filled[historyTitleStats](),

@@ -4,8 +4,10 @@
 library;
 
 import '../l10n/tr.dart';
+import 'app_presence.dart';
 import 'personal_stats.dart';
 
+export 'app_presence.dart';
 export 'personal_stats.dart';
 export 'playback_history.dart';
 
@@ -101,6 +103,10 @@ class NowPlayingSession {
   /// « Severance » pour un épisode, le titre pour un film.
   String get headline => showTitle.isNotEmpty ? showTitle : title;
 
+  /// La lecture avance : ni en pause, ni muette, ni en train de remplir son
+  /// tampon. C'est ce qui anime l'écran.
+  bool get advances => !paused && !silent && live?.rate != 0;
+
   /// « S02E01 · Hello, Ms. Cobel » pour un épisode, rien pour un film.
   String get detail => showTitle.isEmpty
       ? ''
@@ -180,10 +186,16 @@ class LiveActivity {
 
   final List<NowPlayingSession> sessions;
 
+  /// Les apps ouvertes, la plus récente d'abord. Null pour un serveur qui ne
+  /// le dit pas encore : « personne » et « on ne sait pas » s'affichent
+  /// différemment.
+  final List<OnlineApp>? online;
+
   const LiveActivity({
     required this.revision,
     required this.hold,
     required this.sessions,
+    this.online,
   });
 
   factory LiveActivity.fromJson(Map<String, dynamic> json) => LiveActivity(
@@ -191,6 +203,9 @@ class LiveActivity {
         hold: Duration(milliseconds: _int(json['hold_ms'])),
         sessions: (json['sessions'] as List? ?? const [])
             .map((e) => NowPlayingSession.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        online: (json['online'] as List?)
+            ?.map((e) => OnlineApp.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
 }
