@@ -71,7 +71,6 @@ class StorageFilterBar extends StatelessWidget {
 
   List<Widget> _chips(BuildContext context) {
     final filters = browser.effectiveFilters;
-    final available = browser.requestsAvailable;
     return [
       StorageFilterChip(
         icon: Icons.visibility_outlined,
@@ -91,60 +90,9 @@ class StorageFilterBar extends StatelessWidget {
               browser.setFilters(browser.filters.copyWith(watched: value)),
         ),
       ),
-      StorageFilterChip(
-        icon: Icons.send_outlined,
-        name: tr('Demandé'),
-        summary: filters.requested.isActive
-            ? storageDateFilterSummary(filters.requested)
-            : null,
-        disabledReason: available
-            ? null
-            : tr('Le service de demandes n’a pas répondu : les '
-                'demandes ne s’affichent pas.'),
-        onTap: (anchor) => showStorageDateFilter(
-          context,
-          anchor: anchor,
-          title: tr('Demandé'),
-          modes: kStorageAllModes,
-          hint: storageRequestedHint,
-          requested: true,
-          value: browser.filters.requested,
-          onChanged: (value) =>
-              browser.setFilters(browser.filters.copyWith(requested: value)),
-        ),
-      ),
-      StorageFilterChip(
-        icon: Icons.event_available_outlined,
-        name: tr('Ajouté'),
-        summary: filters.added.isActive
-            ? storageDateFilterSummary(filters.added)
-            : null,
-        onTap: (anchor) => showStorageDateFilter(
-          context,
-          anchor: anchor,
-          title: tr('Ajouté'),
-          modes: kStorageAddedModes,
-          hint: storageAddedHint,
-          requested: false,
-          value: browser.filters.added,
-          onChanged: (value) =>
-              browser.setFilters(browser.filters.copyWith(added: value)),
-        ),
-      ),
-      StorageFilterChip(
-        icon: Icons.storage_rounded,
-        name: tr('Taille'),
-        summary: filters.minSizeGb > 0
-            ? storageMinSizeLabel(filters.minSizeGb)
-            : null,
-        onTap: (anchor) => showStorageSizeFilter(
-          context,
-          anchor: anchor,
-          value: browser.filters.minSizeGb,
-          onChanged: (gb) =>
-              browser.setFilters(browser.filters.copyWith(minSizeGb: gb)),
-        ),
-      ),
+      StorageRequestedChip(browser: browser),
+      StorageAddedChip(browser: browser),
+      StorageSizeChip(browser: browser),
       if (browser.activeFilterCount > 0)
         TextButton.icon(
           onPressed: browser.resetFilters,
@@ -152,6 +100,101 @@ class StorageFilterBar extends StatelessWidget {
           label: Text(tr('Réinitialiser ({0})', [browser.activeFilterCount])),
         ),
     ];
+  }
+}
+
+/// Le filtre « Demandé » ; éteint et grisé quand les demandes manquent.
+class StorageRequestedChip extends StatelessWidget {
+  const StorageRequestedChip({
+    super.key,
+    required this.browser,
+    this.dense = false,
+  });
+
+  final StorageBrowser browser;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final requested = browser.effectiveFilters.requested;
+    return StorageFilterChip(
+      icon: Icons.send_outlined,
+      name: tr('Demandé'),
+      summary:
+          requested.isActive ? storageDateFilterSummary(requested) : null,
+      disabledReason: browser.requestsAvailable
+          ? null
+          : tr('Le service de demandes n’a pas répondu : les '
+              'demandes ne s’affichent pas.'),
+      dense: dense,
+      onTap: (anchor) => showStorageDateFilter(
+        context,
+        anchor: anchor,
+        title: tr('Demandé'),
+        modes: kStorageAllModes,
+        hint: storageRequestedHint,
+        requested: true,
+        value: browser.filters.requested,
+        onChanged: (value) =>
+            browser.setFilters(browser.filters.copyWith(requested: value)),
+      ),
+    );
+  }
+}
+
+/// Le filtre « Ajouté ».
+class StorageAddedChip extends StatelessWidget {
+  const StorageAddedChip({super.key, required this.browser, this.dense = false});
+
+  final StorageBrowser browser;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final added = browser.effectiveFilters.added;
+    return StorageFilterChip(
+      icon: Icons.event_available_outlined,
+      name: tr('Ajouté'),
+      summary: added.isActive ? storageDateFilterSummary(added) : null,
+      dense: dense,
+      onTap: (anchor) => showStorageDateFilter(
+        context,
+        anchor: anchor,
+        title: tr('Ajouté'),
+        modes: kStorageAddedModes,
+        hint: storageAddedHint,
+        requested: false,
+        value: browser.filters.added,
+        onChanged: (value) =>
+            browser.setFilters(browser.filters.copyWith(added: value)),
+      ),
+    );
+  }
+}
+
+/// Le filtre « Taille ».
+class StorageSizeChip extends StatelessWidget {
+  const StorageSizeChip({super.key, required this.browser, this.dense = false});
+
+  final StorageBrowser browser;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final minimum = browser.effectiveFilters.minSizeGb;
+    return StorageFilterChip(
+      icon: Icons.storage_rounded,
+      name: tr('Taille'),
+      summary: minimum > 0 ? storageMinSizeLabel(minimum) : null,
+      dense: dense,
+      onTap: (anchor) => showStorageSizeFilter(
+        context,
+        anchor: anchor,
+        value: browser.filters.minSizeGb,
+        onChanged: (gb) =>
+            browser.setFilters(browser.filters.copyWith(minSizeGb: gb)),
+      ),
+    );
   }
 }
 
@@ -207,6 +250,7 @@ class StorageFilterChip extends StatelessWidget {
     required this.summary,
     required this.onTap,
     this.disabledReason,
+    this.dense = false,
   });
 
   final IconData icon;
@@ -219,6 +263,10 @@ class StorageFilterChip extends StatelessWidget {
   final String? disabledReason;
   final ValueChanged<BuildContext> onTap;
 
+  /// La puce basse et sans filet de l'écran d'ordinateur, à côté des tris tout
+  /// faits et de la recherche.
+  final bool dense;
+
   @override
   Widget build(BuildContext context) {
     final summary = this.summary;
@@ -230,19 +278,23 @@ class StorageFilterChip extends StatelessWidget {
         : active
             ? AppColors.textPrimary
             : AppColors.textSecondary;
+    final radius = BorderRadius.circular(dense ? 10 : 22);
     final chip = Builder(
       builder: (anchor) => StorageTarget(
         label: tr('Filtre {0}', [name]),
         value: reason ?? summary ?? tr('peu importe'),
         onTap: enabled ? () => onTap(anchor) : null,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: radius,
         builder: (context, state) => AnimatedContainer(
           duration: AppMotion.fade(context, AppMotion.micro),
           curve: AppMotion.curve,
           constraints: BoxConstraints(
-            minHeight: AppLayout.minTouchTarget(context) - 4,
+            minHeight: dense ? 36 : AppLayout.minTouchTarget(context) - 4,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? 12 : 14,
+            vertical: dense ? 6 : 8,
+          ),
           decoration: BoxDecoration(
             // L'accent pâle, comme une puce choisie des réglages, et non le
             // blanc des capsules : sur un téléviseur, le blanc est au focus.
@@ -251,11 +303,13 @@ class StorageFilterChip extends StatelessWidget {
                 : state.hovered
                     ? AppColors.surfaceElevated
                     : AppColors.surface,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: radius,
             border: Border.all(
               color: active
                   ? AppColors.primary.withValues(alpha: 0.45)
-                  : AppColors.border,
+                  : dense
+                      ? Colors.transparent
+                      : AppColors.border,
             ),
           ),
           child: Row(

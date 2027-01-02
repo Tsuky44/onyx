@@ -6,7 +6,15 @@ import 'storage_filters.dart';
 /// rend toute la bibliothèque en une fois : tout se calcule ici, sans
 /// aller-retour.
 
-enum StorageSortKey { size, lastPlayed, requested }
+enum StorageSortKey { size, lastPlayed, requested, added }
+
+/// Les tris de MediaHub, ceux de la liste en une colonne. « Ajouté » n'existe
+/// que là où la liste montre cette date.
+const List<StorageSortKey> kStorageListSorts = [
+  StorageSortKey.size,
+  StorageSortKey.lastPlayed,
+  StorageSortKey.requested,
+];
 
 /// Le tri choisi d'un clic sur une colonne. Nul partout ailleurs : le tri par
 /// défaut, la taille décroissante.
@@ -86,31 +94,39 @@ class StorageQuery {
   final StorageSort? sort;
 
   StorageResult apply(List<StorageEntry> library, {required DateTime now}) {
+    final rows = _keep(library, now)..sort(_comparator());
+    return StorageResult(
+      List.unmodifiable([for (final row in rows) row.item]),
+      _weigh(rows),
+    );
+  }
+
+  /// Le poids de ce que la question garde, sans rien trier.
+  int weigh(List<StorageEntry> library, {required DateTime now}) =>
+      _weigh(_keep(library, now));
+
+  static int _weigh(List<StorageEntry> rows) =>
+      rows.fold(0, (sum, row) => sum + row.item.size);
+
+  List<StorageEntry> _keep(List<StorageEntry> library, DateTime now) {
     final needle = search.trim().toLowerCase();
     final minBytes = filters.minBytes;
     final watched = filters.watched.testAt(now);
     final requested = filters.requested.testAt(now);
     final added = filters.added.testAt(now);
 
-    final rows = <StorageEntry>[
+    return [
       for (final row in library)
         if (row.item.isShow == shows &&
             (needle.isEmpty || row.foldedTitle.contains(needle)) &&
             row.item.size >= minBytes &&
             added(row.addedMs) &&
             watched(row.playedMs) &&
-            requested(row.requestedMs))
+            requested(row.requestedMs) &&
+            (!filters.seenByRequesters ||
+                (row.item.seenByRequesters ?? false)))
           row,
-    ]..sort(_comparator());
-
-    var bytes = 0;
-    for (final row in rows) {
-      bytes += row.item.size;
-    }
-    return StorageResult(
-      List.unmodifiable([for (final row in rows) row.item]),
-      bytes,
-    );
+    ];
   }
 
   Comparator<StorageEntry> _comparator() {
@@ -120,6 +136,7 @@ class StorageQuery {
           StorageSortKey.size => row.item.size,
           StorageSortKey.lastPlayed => row.playedMs,
           StorageSortKey.requested => row.requestedMs,
+          StorageSortKey.added => row.addedMs,
         };
     return (a, b) {
       final compared = sign * _compare(value(a), value(b));

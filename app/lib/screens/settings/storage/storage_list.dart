@@ -12,7 +12,6 @@ import 'storage_balance.dart';
 import 'storage_browser.dart';
 import 'storage_filter_bar.dart';
 import 'storage_row.dart';
-import 'storage_scroll_anchor.dart';
 import 'storage_target.dart';
 import 'storage_toolbar.dart';
 
@@ -65,14 +64,16 @@ class _Frame {
 /// épinglée (filtres, recherche, sélection, tri), puis les lignes.
 ///
 /// Les lignes sont paresseuses et de hauteur égale : une bibliothèque entière
-/// affichée ne construit que ce qui se voit. Le volet de droite change la
-/// largeur à chaque image de son ouverture : seule la mise en page de ce qui se
-/// voit se refait, les widgets restent les mêmes d'une image à l'autre.
+/// affichée ne construit que ce qui se voit. Une fenêtre qu'on étire change la
+/// largeur à chaque image : seule la mise en page de ce qui se voit se refait,
+/// les widgets restent les mêmes d'une image à l'autre.
+///
+/// La liste d'un téléviseur, d'une tablette et d'une petite fenêtre. Un écran
+/// d'ordinateur a `StorageDesk`, un téléphone `StoragePhone`.
 class StorageListView extends StatefulWidget {
   const StorageListView({
     super.key,
     required this.browser,
-    required this.openId,
     required this.error,
     required this.search,
     required this.onOpen,
@@ -82,9 +83,6 @@ class StorageListView extends StatefulWidget {
   });
 
   final StorageBrowser browser;
-
-  /// Le titre dont le détail est ouvert à côté.
-  final int? openId;
 
   /// La dernière erreur de lecture, prête à afficher.
   final String? error;
@@ -105,16 +103,11 @@ class _StorageListViewState extends State<StorageListView> {
   StorageColumns? _rowsColumns;
   Widget? _rows;
 
-  /// Le dernier titre ouvert : la ligne qui ne bouge pas pendant que le volet
-  /// s'ouvre, puis pendant qu'il se ferme.
-  int? _anchorId;
-
   @override
   Widget build(BuildContext context) {
     // Construite parce que quelque chose a changé : rien de gardé ne vaut plus.
     _scroll = null;
     _rows = null;
-    _anchorId = widget.openId ?? _anchorId;
     // Lus ici et non dans le LayoutBuilder : qu'ils changent refait tout.
     final wide = SettingsLayout.maybeOf(context)?.isWide ?? false;
     // Un téléphone couché n'a pas la hauteur de garder aussi les filtres : seules
@@ -212,7 +205,7 @@ class _StorageListViewState extends State<StorageListView> {
               ),
             SliverPadding(
               padding: gutter.copyWith(top: 16, bottom: 48),
-              sliver: SliverToBoxAdapter(child: _More(browser: browser)),
+              sliver: SliverToBoxAdapter(child: StorageMore(browser: browser)),
             ),
           ] else if (message == null)
             const SliverToBoxAdapter(child: SettingsLoading()),
@@ -233,31 +226,24 @@ class _StorageListViewState extends State<StorageListView> {
   Widget _buildRows(StorageColumns columns) {
     final browser = widget.browser;
     final items = browser.loaded;
-    final anchor = items.indexWhere((item) => item.id == _anchorId);
-    return StorageScrollAnchor(
-      count: items.length,
-      index: anchor < 0 ? null : anchor,
-      open: widget.openId != null,
-      sliver: SliverPrototypeExtentList.builder(
-        prototypeItem: StorageRow.prototype(columns),
-        itemCount: items.length,
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return StorageRow(
-            key: ValueKey(item.id),
-            item: item,
-            columns: columns,
-            selected: browser.isSelected(item.id),
-            open: item.id == widget.openId,
-            blocked: browser.deletionBlockOf(item),
-            requestsAvailable: browser.requestsAvailable,
-            onOpen: () => widget.onOpen(item),
-            onToggle: () => browser.toggle(item.id),
-            onDelete: () => widget.onDelete(item),
-            onLongPress: () => widget.onLongPress(item),
-          );
-        },
-      ),
+    return SliverPrototypeExtentList.builder(
+      prototypeItem: StorageRow.prototype(columns),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return StorageRow(
+          key: ValueKey(item.id),
+          item: item,
+          columns: columns,
+          selected: browser.isSelected(item.id),
+          blocked: browser.deletionBlockOf(item),
+          requestsAvailable: browser.requestsAvailable,
+          onOpen: () => widget.onOpen(item),
+          onToggle: () => browser.toggle(item.id),
+          onDelete: () => widget.onDelete(item),
+          onLongPress: () => widget.onLongPress(item),
+        );
+      },
     );
   }
 }
@@ -347,8 +333,8 @@ class _Intro extends StatelessWidget {
 }
 
 /// « 100 sur 412 médias », et de quoi en voir plus.
-class _More extends StatelessWidget {
-  const _More({required this.browser});
+class StorageMore extends StatelessWidget {
+  const StorageMore({super.key, required this.browser});
 
   final StorageBrowser browser;
 

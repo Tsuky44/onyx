@@ -88,6 +88,7 @@ class StorageFilters {
     this.requested = const StorageDateFilter(),
     this.added = const StorageDateFilter(),
     this.minSizeGb = 0,
+    this.seenByRequesters = false,
   });
 
   final StorageDateFilter watched;
@@ -95,11 +96,16 @@ class StorageFilters {
   final StorageDateFilter added;
   final int minSizeGb;
 
+  /// Seulement ce que tous ses demandeurs ont fini : plus personne ne
+  /// l'attend. Onyx seul le sait, MediaHub n'a pas ce filtre.
+  final bool seenByRequesters;
+
   int get activeCount =>
       (watched.isActive ? 1 : 0) +
       (requested.isActive ? 1 : 0) +
       (added.isActive ? 1 : 0) +
-      (minSizeGb > 0 ? 1 : 0);
+      (minSizeGb > 0 ? 1 : 0) +
+      (seenByRequesters ? 1 : 0);
 
   int get minBytes => minSizeGb * kStorageBytesPerGb;
 
@@ -108,12 +114,14 @@ class StorageFilters {
     StorageDateFilter? requested,
     StorageDateFilter? added,
     int? minSizeGb,
+    bool? seenByRequesters,
   }) =>
       StorageFilters(
         watched: watched ?? this.watched,
         requested: requested ?? this.requested,
         added: added ?? this.added,
         minSizeGb: minSizeGb ?? this.minSizeGb,
+        seenByRequesters: seenByRequesters ?? this.seenByRequesters,
       );
 
   @override
@@ -122,10 +130,12 @@ class StorageFilters {
       other.watched == watched &&
       other.requested == requested &&
       other.added == added &&
-      other.minSizeGb == minSizeGb;
+      other.minSizeGb == minSizeGb &&
+      other.seenByRequesters == seenByRequesters;
 
   @override
-  int get hashCode => Object.hash(watched, requested, added, minSizeGb);
+  int get hashCode =>
+      Object.hash(watched, requested, added, minSizeGb, seenByRequesters);
 }
 
 /// L'instant situé [months] mois calendaires avant [now].

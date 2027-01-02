@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:onyx/models/models.dart';
 import 'package:onyx/models/storage_admin.dart';
 import 'package:onyx/screens/settings/pages/storage_page.dart';
+import 'package:onyx/screens/settings/storage/storage_open_title.dart';
 import 'package:onyx/screens/settings/storage/storage_row.dart';
 import 'package:onyx/screens/settings/storage/storage_target.dart';
 import 'package:onyx/screens/settings/widgets/settings_ui.dart';
@@ -167,12 +168,14 @@ StorageList storageList({
   bool requests = true,
   bool tracking = true,
   String blocked = '',
+  StorageSpace? space,
 }) =>
     StorageList(
       items: items ?? storageLibrary(),
       requestsAvailable: requests,
       trackingChoice: tracking,
       deletionBlocked: blocked,
+      space: space,
     );
 
 /// [count] films, du plus lourd au plus léger : une liste qui défile.
@@ -186,13 +189,18 @@ List<StorageItem> storageFilms(int count) => [
         ),
     ];
 
+/// Une fenêtre trop étroite pour la fiche à côté de la liste : la liste en une
+/// colonne, celle où tournent les tests de ce que font les commandes.
+const Size kStorageWindow = Size(900, 900);
+
 /// Monte la page comme dans les réglages, dans une fenêtre de [size].
 Future<StorageFakeApi> pumpStoragePage(
   WidgetTester tester, {
-  Size size = const Size(1280, 900),
+  Size size = kStorageWindow,
   StorageList? list,
   double textScale = 1,
   bool reducedMotion = false,
+  StorageTitleOpener? openTitle,
   void Function(StorageFakeApi api)? prepare,
 }) async {
   tester.view
@@ -217,7 +225,7 @@ Future<StorageFakeApi> pumpStoragePage(
         body: SettingsLayout(
           isWide: size.width >= 840,
           openSection: (_) {},
-          child: const StoragePage(),
+          child: StoragePage(openTitle: openTitle ?? (_, __) {}),
         ),
       ),
     ),

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:onyx/screens/settings/storage/storage_dock.dart';
 import 'package:onyx/screens/settings/storage/storage_filter_bar.dart';
 import 'package:onyx/screens/settings/storage/storage_search.dart';
 import 'package:onyx/screens/settings/storage/storage_toolbar_flow.dart';
@@ -132,7 +131,7 @@ void main() {
   group('dans la page', () {
     testWidgets('la recherche est dans la ligne des filtres, pas au-dessus',
         (tester) async {
-      await pumpStoragePage(tester, size: const Size(1440, 900));
+      await pumpStoragePage(tester);
       final flow = find.byType(StorageToolbarFlow);
       for (final child in [
         find.byType(StorageSearchField),
@@ -145,7 +144,7 @@ void main() {
     });
 
     testWidgets('l’ordre du clavier suit celui de la ligne', (tester) async {
-      await pumpStoragePage(tester, size: const Size(1440, 900));
+      await pumpStoragePage(tester);
       FocusManager.instance.rootScope.traversalDescendants
           .firstWhere((node) =>
               node.context
@@ -194,18 +193,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(tester.state(find.byType(EditableText)), same(field));
-    });
-
-    testWidgets('le champ reste le même quand le volet s’ouvre',
-        (tester) async {
-      await pumpStoragePage(tester, size: const Size(1000, 900));
-      final field = tester.state(find.byType(EditableText));
-      await tester.tap(
-          find.descendant(of: rowOf('Alien'), matching: find.text('Alien')));
-      await tester.pumpAndSettle();
-      expect(find.byType(StorageDockContent), findsOneWidget);
-      expect(tester.state(find.byType(EditableText)), same(field));
-      expect(tester.takeException(), isNull);
     });
   });
 }

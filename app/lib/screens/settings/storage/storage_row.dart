@@ -29,7 +29,6 @@ class StorageRow extends StatefulWidget {
     required this.item,
     required this.columns,
     required this.selected,
-    required this.open,
     required this.requestsAvailable,
     required this.onOpen,
     required this.onToggle,
@@ -41,9 +40,6 @@ class StorageRow extends StatefulWidget {
   final StorageItem item;
   final StorageColumns columns;
   final bool selected;
-
-  /// Son détail est ouvert à côté.
-  final bool open;
   final bool requestsAvailable;
   final VoidCallback onOpen;
   final VoidCallback onToggle;
@@ -62,7 +58,6 @@ class StorageRow extends StatefulWidget {
             item: _sample,
             columns: columns,
             selected: false,
-            open: false,
             requestsAvailable: true,
             onOpen: _nothing,
             onToggle: _nothing,
@@ -146,7 +141,6 @@ class _StorageRowState extends State<StorageRow> {
               children: [
                 StorageRowSurface(
                   selected: widget.selected,
-                  open: widget.open,
                   hovered: _hovered,
                   child: _targets(context),
                 ),
@@ -182,8 +176,8 @@ class _StorageRowState extends State<StorageRow> {
         Expanded(
           child: StorageTarget(
             label: item.title,
-            value: _spoken,
-            selected: widget.open ? true : null,
+            value: storageSpokenRow(item,
+                requests: widget.requestsAvailable),
             onTap: widget.onOpen,
             onLongPress: widget.onLongPress,
             showRing: false,
@@ -211,39 +205,20 @@ class _StorageRowState extends State<StorageRow> {
       ],
     );
   }
-
-  /// Ce qu'un lecteur d'écran dit de la ligne, d'un trait.
-  String get _spoken {
-    final item = widget.item;
-    return [
-      formatBytes(item.size),
-      if (item.isShow) storageEpisodes(item.episodeCount),
-      if (item.isPlaying)
-        storagePlayingText(item)
-      else
-        storageWatchedSentence(item),
-      if (widget.requestsAvailable) storageRequestedSentence(item),
-    ].join(', ');
-  }
 }
 
 /// Le fond d'une ligne, le seul : arrondi, sur toute sa largeur, case et
 /// corbeille comprises. Il dit un état à la fois, sans jamais en superposer
-/// deux ni bouger d'un pixel : cochée l'emporte sur ouverte, qui l'emporte sur
-/// survolée.
+/// deux ni bouger d'un pixel : cochée l'emporte sur survolée.
 class StorageRowSurface extends StatelessWidget {
   const StorageRowSurface({
     super.key,
     required this.selected,
-    required this.open,
     required this.hovered,
     required this.child,
   });
 
   final bool selected;
-
-  /// Son détail est ouvert à côté.
-  final bool open;
   final bool hovered;
   final Widget child;
 
@@ -252,8 +227,7 @@ class StorageRowSurface extends StatelessWidget {
   static const double radius = 12;
 
   Color get color {
-    if (selected) return AppColors.primary.withValues(alpha: open ? 0.22 : 0.14);
-    if (open) return AppColors.surfaceHover;
+    if (selected) return AppColors.primary.withValues(alpha: 0.14);
     if (hovered) return AppColors.surface;
     // La même teinte, éteinte : un fondu depuis le noir transparent passerait
     // par un gris sale.

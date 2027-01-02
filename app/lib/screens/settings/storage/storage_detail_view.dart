@@ -13,11 +13,15 @@ import '../../../services/media_details_cache.dart';
 import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
+import '../../../theme/app_type.dart';
+import '../../../utils/format.dart';
 import '../widgets/settings_ui.dart'
     show BannerTone, SettingsBanner, SettingsLoading, settingsErrorText;
+import 'storage_browser.dart';
 import 'storage_delete_dialog.dart';
 import 'storage_detail_header.dart';
 import 'storage_detail_sections.dart';
+import 'storage_open_title.dart';
 import 'storage_target.dart';
 import 'storage_texts.dart';
 import 'storage_toolbar.dart' show storageDangerStyle;
@@ -25,13 +29,15 @@ import 'storage_toolbar.dart' show storageDangerStyle;
 /// Lit le détail du titre [id] chez le serveur dont vient la liste.
 typedef StorageDetailsReader = Future<StorageDetails> Function(int id);
 
-/// Le détail d'un titre : sa fiche, ses saisons, qui le regarde, qui l'a
-/// demandé, et sa suppression. Le même contenu dans le volet d'un grand écran
-/// et sur l'écran d'un téléphone ou d'un téléviseur.
+/// La fiche d'un titre : son image, ce qu'il pèse parmi les siens, ses saisons,
+/// qui le regarde, qui l'a demandé, où il est rangé, et sa suppression. La même
+/// à gauche de la liste d'un ordinateur et sur l'écran d'un téléphone ou d'un
+/// téléviseur.
 class StorageDetailView extends StatefulWidget {
   const StorageDetailView({
     super.key,
     required this.item,
+    required this.kind,
     required this.requestsAvailable,
     required this.trackingChoice,
     required this.read,
@@ -39,13 +45,18 @@ class StorageDetailView extends StatefulWidget {
     required this.onDeleted,
     required this.onSeasonDeleted,
     required this.onFailed,
+    required this.onOpenTitle,
     required this.background,
+    this.heroHeight = 232,
     this.blocked,
   });
 
   /// Pourquoi ce titre ne peut pas être supprimé ; nul, il le peut.
   final String? blocked;
   final StorageItem item;
+
+  /// Ce que pèsent les titres de son type, auxquels le sien se compare.
+  final StorageKindWeight kind;
   final bool requestsAvailable;
   final bool trackingChoice;
   final StorageDetailsReader read;
@@ -58,8 +69,12 @@ class StorageDetailView extends StatefulWidget {
   /// Une suppression a échoué : la liste a pu changer quand même.
   final VoidCallback onFailed;
 
+  /// Ouvre la fiche du catalogue, par-dessus.
+  final StorageTitleOpener onOpenTitle;
+
   /// Le fond où la vue se pose.
   final Color background;
+  final double heroHeight;
 
   @override
   State<StorageDetailView> createState() => StorageDetailViewState();
@@ -69,6 +84,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
   StorageDetails? _details;
   String? _error;
   MediaDetails? _media;
+  bool _mediaPending = true;
   int _request = 0;
 
   /// Le poids des saisons supprimées d'ici, que la ligne compte encore.
@@ -89,6 +105,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
     _details = null;
     _error = null;
     _media = null;
+    _mediaPending = true;
     unawaited(reload());
   }
 
@@ -115,23 +132,38 @@ class StorageDetailViewState extends State<StorageDetailView> {
         widget.onDeleted();
         return;
       }
-      setState(() => _error =
-          settingsErrorText(error, tr('Impossible de charger ce titre.')));
+      setState(() {
+        _error =
+            settingsErrorText(error, tr('Impossible de charger ce titre.'));
+        // Le fond ne viendra pas non plus : l'affiche prend sa place.
+        _mediaPending = false;
+      });
     }
   }
 
-  /// La note, les genres et le fond : en plus, jamais attendus.
+  /// Le fond de la fiche du catalogue : en plus, jamais attendu.
   Future<void> _loadMedia() async {
     final id = widget.item.id;
     final known = MediaDetailsCache.peek(id);
-    if (known != null) setState(() => _media = known);
+    if (known != null) {
+      setState(() {
+        _media = known;
+        _mediaPending = false;
+      });
+    }
     try {
       final media = await MediaDetailsCache.load(context.read<ApiClient>(), id);
       if (!mounted || widget.item.id != id) return;
-      setState(() => _media = media);
+      setState(() {
+        _media = media;
+        _mediaPending = false;
+      });
     } catch (error) {
-      // La fiche s'en passe : elle a déjà ce que dit le stockage.
+      // La fiche s'en passe : l'affiche du titre tient lieu de fond.
       debugPrint('StorageDetailView: fiche $id indisponible ($error)');
+      if (mounted && widget.item.id == id) {
+        setState(() => _mediaPending = false);
+      }
     }
   }
 
@@ -171,6 +203,9 @@ class StorageDetailViewState extends State<StorageDetailView> {
     final details = _details;
     final error = _error;
     final blocked = widget.blocked;
+    final path = (details?.path ?? '').isNotEmpty ? details!.path : item.path;
+    const notice = EdgeInsets.fromLTRB(
+        kStorageDetailInset, 18, kStorageDetailInset, 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -178,25 +213,40 @@ class StorageDetailViewState extends State<StorageDetailView> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              StorageDetailHeader(
+              StorageDetailHero(
                 item: item,
-                size: _size,
                 details: details,
                 media: _media,
+                mediaPending: _mediaPending,
                 background: widget.background,
+                height: widget.heroHeight,
+                onOpen: () => widget.onOpenTitle(context, item),
               ),
-              // Le volet et l'écran poussé cachent le bandeau de la page, et une
-              // infobulle ne se lit ni au doigt ni à la télécommande.
+              StorageWeight(item: item, size: _size, kind: widget.kind),
+              // L'écran poussé cache le bandeau de la page, et une infobulle ne
+              // se lit ni au doigt ni à la télécommande.
               if (blocked != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                  padding: notice,
                   child: StorageReadable(
                     child: SettingsBanner(blocked, tone: BannerTone.error),
                   ),
                 ),
+              if (item.isPlaying)
+                Padding(
+                  padding: notice,
+                  child: Text(
+                    storagePlayingText(item),
+                    style: const TextStyle(
+                      color: AppColors.success,
+                      fontSize: AppType.subhead,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               if (error != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                  padding: notice,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -221,6 +271,7 @@ class StorageDetailViewState extends State<StorageDetailView> {
               ],
               if (widget.requestsAvailable)
                 StorageRequests(requests: item.requests),
+              if (path.isNotEmpty) StorageLocation(path: path),
             ],
           ),
         ),
@@ -229,19 +280,18 @@ class StorageDetailViewState extends State<StorageDetailView> {
             border: Border(top: BorderSide(color: AppColors.glassBorder)),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
-            child: Align(
-              alignment: Alignment.centerRight,
-              heightFactor: 1,
-              child: StorageBlockedTooltip(
-                reason: blocked,
-                child: FilledButton.icon(
-                  style: storageDangerStyle(),
-                  onPressed: blocked == null ? () => unawaited(_delete()) : null,
-                  icon: const Icon(AppIcons.delete, size: 18),
-                  label: Text(item.isShow
-                      ? tr('Supprimer toute la série')
-                      : tr('Supprimer le film')),
+            padding: const EdgeInsets.symmetric(
+                horizontal: kStorageDetailInset, vertical: 12),
+            child: StorageBlockedTooltip(
+              reason: blocked,
+              child: FilledButton.icon(
+                style: storageDangerStyle(),
+                onPressed: blocked == null ? () => unawaited(_delete()) : null,
+                icon: const Icon(AppIcons.delete, size: 18),
+                label: Text(
+                  '${item.isShow ? tr('Supprimer la série') : tr('Supprimer le film')}'
+                  ' · ${formatBytes(_size)}',
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),

@@ -1,12 +1,17 @@
+import 'dart:ui' show Color;
+
 import 'package:dio/dio.dart' show DioException, DioExceptionType, Response;
 
 import '../../../l10n/locale_formats.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/storage_admin.dart';
+import '../../../theme/app_colors.dart';
 import '../../../utils/format.dart';
 import '../widgets/settings_ui.dart' show formatWatchTime, settingsErrorText;
+import 'storage_browser.dart';
 import 'storage_bulk_delete.dart';
 import 'storage_filters.dart';
+import 'storage_presets.dart';
 import 'storage_query.dart';
 
 /// Tout ce que le gestionnaire de stockage écrit. Les libellés des filtres et
@@ -155,13 +160,92 @@ String storageSortLabel(StorageSortKey key) => switch (key) {
       StorageSortKey.size => tr('Taille'),
       StorageSortKey.lastPlayed => tr('Regardé'),
       StorageSortKey.requested => tr('Demandé'),
+      StorageSortKey.added => tr('Ajouté'),
     };
 
 String storageSortTooltip(StorageSortKey key) => switch (key) {
       StorageSortKey.size => tr('Trier par taille'),
       StorageSortKey.lastPlayed => tr('Trier par date de dernière lecture'),
       StorageSortKey.requested => tr('Trier par date de demande'),
+      StorageSortKey.added => tr('Trier par date d’ajout'),
     };
+
+/// Le nom d'un tri tout fait.
+String storagePresetLabel(StoragePreset preset) => switch (preset) {
+      StoragePreset.all => tr('Tout'),
+      StoragePreset.never => tr('Jamais regardés'),
+      StoragePreset.forgotten =>
+        tr('Oubliés depuis {0} mois', [kStorageDefaultMonths]),
+      StoragePreset.seen => tr('Vus par qui les a demandés'),
+    };
+
+// Ce qu'est un titre, et ce qu'il pèse parmi les siens
+
+/// « 2012 · 2 h 22 », « 5 saisons · 94 épisodes ». Chez un serveur qui ne dit
+/// ni l'année ni les saisons, les seuls épisodes, ou rien.
+String storageSubtitle(StorageItem item) {
+  final year = extractYear(item.releaseDate);
+  return [
+    if (item.isShow) ...[
+      if (item.seasonCount > 0)
+        trPlural(item.seasonCount, '{0} saison', '{0} saisons'),
+      storageEpisodes(item.episodeCount),
+    ] else ...[
+      if (year != null) year,
+      if (item.durationSeconds > 0) formatWatchTime(item.durationSeconds),
+    ],
+  ].join(' · ');
+}
+
+/// « 3,6 fois un film moyen ». Vide quand il n'y a rien à quoi comparer.
+String storageWeightText(int size, StorageKindWeight kind) {
+  final average = kind.averageBytes;
+  if (kind.count < 2 || average <= 0 || size <= 0) return '';
+  final ratio = size / average;
+  if (ratio >= 1.15) {
+    final times = LocaleFormats.decimal(ratio.toStringAsFixed(1));
+    return kind.isShow
+        ? tr('{0} fois une série moyenne', [times])
+        : tr('{0} fois un film moyen', [times]);
+  }
+  if (ratio > 0.85) {
+    return kind.isShow
+        ? tr('le poids d’une série moyenne')
+        : tr('le poids d’un film moyen');
+  }
+  final percent = (ratio * 100).round();
+  return kind.isShow
+      ? tr('{0} % d’une série moyenne', [percent])
+      : tr('{0} % d’un film moyen', [percent]);
+}
+
+/// « il restera 9,6 To libres » ; vide chez un serveur qui ne dit pas sa place.
+String storageFreeAfterText(StorageBrowser browser) {
+  final free = browser.freeAfterSelection;
+  return free == null ? '' : tr('il restera {0} libres', [formatBytes(free)]);
+}
+
+/// Ce qu'un lecteur d'écran dit d'une ligne, d'un trait, après son titre.
+String storageSpokenRow(StorageItem item, {required bool requests}) => [
+      formatBytes(item.size),
+      if (item.isShow) storageEpisodes(item.episodeCount),
+      if (item.isPlaying)
+        storagePlayingText(item)
+      else
+        storageWatchedSentence(item),
+      if (requests) storageRequestedSentence(item),
+    ].join(', ');
+
+/// Ce que dit la pastille devant « Regardé » : en cours ou récent, oublié,
+/// jamais lancé.
+Color storageWatchedTone(StorageItem item, {DateTime? now}) {
+  if (item.isPlaying) return AppColors.success;
+  final last = item.lastPlayedAt;
+  if (last == null) return AppColors.warning;
+  final limit =
+      storageMonthsAgo(kStorageDefaultMonths, now ?? DateTime.now());
+  return last.isBefore(limit) ? AppColors.textMuted : AppColors.success;
+}
 
 // Le détail
 

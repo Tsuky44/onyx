@@ -4,6 +4,7 @@ import 'dart:io' show File;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/storage_admin.dart';
+import 'package:onyx/screens/settings/storage/storage_browser.dart';
 import 'package:onyx/screens/settings/storage/storage_bulk_delete.dart';
 import 'package:onyx/screens/settings/storage/storage_filters.dart';
 import 'package:onyx/screens/settings/storage/storage_texts.dart';
@@ -42,6 +43,12 @@ void main() {
       expect(item.addedAt, DateTime.utc(2026, 1, 2, 3, 4, 5).toLocal());
       expect(item.lastPlayedAt, DateTime.utc(2026, 1, 3, 3, 4, 5).toLocal());
       expect(item.playingBy, ['playing_by-value']);
+      expect(item.releaseDate, '2017-12-01');
+      expect(item.durationSeconds, greaterThan(0));
+      expect(item.seasonCount, greaterThan(0));
+      expect(item.seenByRequesters, isTrue);
+      expect(list.space!.totalBytes, greaterThan(0));
+      expect(list.space!.freeBytes, greaterThan(0));
       final request = item.requests.single;
       expect(request.requester, 'requester-value');
       expect(request.status, 'available');
@@ -475,6 +482,50 @@ void main() {
           'Ajouté au serveur il y a plus de 6 mois');
       expect(storageAddedHint(StorageDateMode.within, 1),
           'Ajouté au cours des 1 derniers mois');
+    });
+  });
+
+  group('un titre parmi les siens', () {
+    const kind = StorageKindWeight(isShow: false, count: 10, bytes: 1000);
+    const shows = StorageKindWeight(isShow: true, count: 10, bytes: 1000);
+
+    test('se compare à la moyenne de son type', () {
+      expect(storageWeightText(360, kind), '3,6 fois un film moyen');
+      expect(storageWeightText(890, shows), '8,9 fois une série moyenne');
+      expect(storageWeightText(105, kind), 'le poids d’un film moyen');
+      expect(storageWeightText(40, kind), '40 % d’un film moyen');
+      expect(
+        storageWeightText(
+            40, const StorageKindWeight(isShow: false, count: 1, bytes: 40)),
+        isEmpty,
+        reason: 'seul de son type, il est sa propre moyenne',
+      );
+    });
+
+    test('se résume, et se tait chez un serveur d’avant', () {
+      expect(
+        storageSubtitle(const StorageItem(
+            id: 1,
+            isShow: false,
+            title: 'Alien',
+            size: 1,
+            releaseDate: '1979-05-25',
+            durationSeconds: 7020)),
+        '1979 · 1 h 57',
+      );
+      expect(
+        storageSubtitle(const StorageItem(
+            id: 1,
+            isShow: true,
+            title: 'Dark',
+            size: 1,
+            episodeCount: 26,
+            seasonCount: 3)),
+        '3 saisons · 26 épisodes',
+      );
+      const old = StorageItem(id: 1, isShow: false, title: 'Alien', size: 1);
+      expect(storageSubtitle(old), isEmpty);
+      expect(StorageList.fromJson(const {'items': <Object>[]}).space, isNull);
     });
   });
 }

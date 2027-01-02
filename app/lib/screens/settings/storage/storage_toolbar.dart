@@ -48,7 +48,8 @@ class StorageColumns {
   double widthOf(StorageSortKey key) => switch (key) {
         StorageSortKey.size => size,
         StorageSortKey.lastPlayed => watched,
-        StorageSortKey.requested => requested,
+        // Pas de colonne « Ajouté » dans cette liste ([kStorageListSorts]).
+        StorageSortKey.requested || StorageSortKey.added => requested,
       };
 
   static const double gap = 16;
@@ -72,9 +73,24 @@ ButtonStyle storageDangerStyle() => AppTheme.focusRinged(
         disabledBackgroundColor: AppColors.surfaceHover,
         disabledForegroundColor: AppColors.textMuted,
         minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
+    );
+
+/// Le même, plein : la suppression d'une sélection, au bout d'un geste qui l'a
+/// préparée. Un peu plus sombre que le rouge des textes, pour que le blanc s'y
+/// lise.
+ButtonStyle storageDangerFilledStyle({double height = 40}) =>
+    FilledButton.styleFrom(
+      backgroundColor: Color.alphaBlend(
+          AppColors.background.withValues(alpha: 0.18), AppColors.error),
+      foregroundColor: AppColors.onAccent,
+      disabledBackgroundColor: AppColors.surfaceHover,
+      disabledForegroundColor: AppColors.textMuted,
+      minimumSize: Size(0, height),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
 
 /// L'en-tête de la liste : la case qui coche tout, et les trois colonnes qui
@@ -109,8 +125,8 @@ class StorageListHeader extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final key in StorageSortKey.values)
-                    _SortButton(browser: browser, sortKey: key),
+                  for (final key in kStorageListSorts)
+                    StorageSortButton(browser: browser, sortKey: key),
                 ],
               ),
             ),
@@ -134,13 +150,13 @@ class StorageListHeader extends StatelessWidget {
             ),
           ),
         ),
-        for (final key in StorageSortKey.values) ...[
+        for (final key in kStorageListSorts) ...[
           const SizedBox(width: StorageColumns.gap),
           SizedBox(
             width: columns.widthOf(key),
             child: Align(
               alignment: Alignment.centerRight,
-              child: _SortButton(browser: browser, sortKey: key, dense: true),
+              child: StorageSortButton(browser: browser, sortKey: key, dense: true),
             ),
           ),
         ],
@@ -154,11 +170,13 @@ class StorageListHeader extends StatelessWidget {
 
 /// Un tri : un clic décroissant, un deuxième croissant, un troisième retour au
 /// tri par défaut.
-class _SortButton extends StatelessWidget {
-  const _SortButton({
+class StorageSortButton extends StatelessWidget {
+  const StorageSortButton({
+    super.key,
     required this.browser,
     required this.sortKey,
     this.dense = false,
+    this.arrowAtRest = false,
   });
 
   final StorageBrowser browser;
@@ -166,6 +184,10 @@ class _SortButton extends StatelessWidget {
 
   /// Dans une colonne : le bouton s'aligne sur ses chiffres, sans marge.
   final bool dense;
+
+  /// La flèche se montre aussi sur la taille quand aucun tri n'est choisi : la
+  /// liste est déjà dans cet ordre ([StorageBrowser.turnSort]).
+  final bool arrowAtRest;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +217,11 @@ class _SortButton extends StatelessWidget {
       child: StorageTarget(
         label: tooltip,
         value: value,
-        onTap: enabled ? () => browser.toggleSort(sortKey) : null,
+        onTap: !enabled
+            ? null
+            : arrowAtRest
+                ? () => browser.turnSort(sortKey)
+                : () => browser.toggleSort(sortKey),
         borderRadius: BorderRadius.circular(8),
         builder: (context, state) => Container(
           constraints: const BoxConstraints(minHeight: 40),
@@ -215,10 +241,10 @@ class _SortButton extends StatelessWidget {
                   ),
                 ),
               ),
-              if (value != null) ...[
+              if (value != null || (arrowAtRest && lit)) ...[
                 const SizedBox(width: 4),
                 Icon(
-                  sort!.descending
+                  sort?.descending ?? true
                       ? Icons.arrow_downward_rounded
                       : Icons.arrow_upward_rounded,
                   size: 14,

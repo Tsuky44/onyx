@@ -73,24 +73,30 @@ void main() {
       expect(api.deletes, isEmpty);
     });
 
-    testWidgets('grise le détail, dans le volet et dans l’écran',
+    testWidgets('grise la fiche, à côté de la liste et dans son écran',
         (tester) async {
-      for (final size in [const Size(1280, 900), const Size(800, 900)]) {
+      for (final (size, beside) in [
+        (const Size(1280, 900), true),
+        (const Size(800, 900), false),
+      ]) {
         await pumpStoragePage(tester,
             size: size, list: storageList(blocked: _reason));
-        await revealRow(tester, 'Alien');
-        await tester.tap(
-            find.descendant(of: rowOf('Alien'), matching: find.text('Alien')));
-        await tester.pumpAndSettle();
+        if (!beside) {
+          await revealRow(tester, 'Alien');
+          await tester.tap(find.descendant(
+              of: rowOf('Alien'), matching: find.text('Alien')));
+          await tester.pumpAndSettle();
+        }
         final view = find.byType(StorageDetailView);
         expect(view, findsOneWidget);
         expect(find.byType(StorageDetailsScreen),
-            size.width > 1000 ? findsNothing : findsOneWidget);
+            beside ? findsNothing : findsOneWidget);
         expect(
             find.descendant(
                 of: view, matching: find.widgetWithText(SettingsBanner, _reason)),
             findsOneWidget);
-        expect(button(tester, view, 'Supprimer le film').enabled, isFalse);
+        expect(button(tester, view, 'Supprimer le film · 12,0 Go').enabled,
+            isFalse);
         await tester.pumpWidget(const SizedBox());
       }
     });

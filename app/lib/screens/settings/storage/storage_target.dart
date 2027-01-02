@@ -142,9 +142,13 @@ class StorageCheckbox extends StatelessWidget {
     required this.label,
     required this.onChanged,
     this.autofocus = false,
+    this.plain = false,
   });
 
   final bool? value;
+
+  /// Voir [StorageCheckMark.plain].
+  final bool plain;
 
   /// « Sélectionner Dune », « Tout sélectionner ».
   final String label;
@@ -169,7 +173,8 @@ class StorageCheckbox extends StatelessWidget {
       builder: (context, state) => SizedBox.square(
         dimension: extent,
         child: Center(
-          child: StorageCheckMark(value: value, lit: state.hovered),
+          child:
+              StorageCheckMark(value: value, lit: state.hovered, plain: plain),
         ),
       ),
     );
@@ -179,14 +184,26 @@ class StorageCheckbox extends StatelessWidget {
 /// Le dessin de la case, sans cible : une ligne qui se coche d'un bloc le
 /// porte elle-même.
 class StorageCheckMark extends StatelessWidget {
-  const StorageCheckMark({super.key, required this.value, this.lit = false});
+  const StorageCheckMark({
+    super.key,
+    required this.value,
+    this.lit = false,
+    this.plain = false,
+  });
 
   final bool? value;
   final bool lit;
 
+  /// Blanche une fois cochée, comme les puces choisies de l'écran d'ordinateur
+  /// et du téléphone. Sur un téléviseur le blanc est au focus : elle y reste à
+  /// l'accent.
+  final bool plain;
+
   @override
   Widget build(BuildContext context) {
     final on = value != false;
+    final fill = plain ? AppColors.textPrimary : AppColors.accent;
+    final ink = plain ? AppColors.background : AppColors.onAccent;
     return AnimatedContainer(
       duration: AppMotion.fade(context, AppMotion.micro),
       curve: AppMotion.curve,
@@ -194,11 +211,11 @@ class StorageCheckMark extends StatelessWidget {
       height: 20,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: on ? AppColors.accent : Colors.transparent,
+        color: on ? fill : Colors.transparent,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: on
-              ? AppColors.accent
+              ? fill
               : lit
                   ? AppColors.textSecondary
                   : AppColors.textMuted,
@@ -206,8 +223,8 @@ class StorageCheckMark extends StatelessWidget {
         ),
       ),
       child: switch (value) {
-        true => const Icon(AppIcons.check, size: 12, color: AppColors.onAccent),
-        null => Container(width: 8, height: 2, color: AppColors.onAccent),
+        true => Icon(AppIcons.check, size: 12, color: ink),
+        null => Container(width: 8, height: 2, color: ink),
         false => null,
       },
     );

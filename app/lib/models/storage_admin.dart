@@ -51,12 +51,29 @@ class StorageItem {
     this.lastPlayedAt,
     this.requests = const [],
     this.playingBy = const [],
+    this.releaseDate = '',
+    this.durationSeconds = 0,
+    this.seasonCount = 0,
+    this.seenByRequesters,
   });
 
   final int id;
   final bool isShow;
   final String title;
   final int size;
+
+  /// « 2017-12-01 » ; vide si inconnue, ou chez un serveur qui ne la dit pas
+  /// encore dans la liste. De même pour les deux suivants.
+  final String releaseDate;
+
+  /// La durée d'un film.
+  final int durationSeconds;
+
+  /// Les saisons d'une série qui ont un fichier.
+  final int seasonCount;
+
+  /// Tous ceux qui l'ont demandé l'ont fini. Nul : ce serveur ne le sait pas.
+  final bool? seenByRequesters;
   final int tmdbId;
   final String path;
   final String? posterUrl;
@@ -114,7 +131,36 @@ class StorageItem {
           for (final name in json['playing_by'] as List? ?? const [])
             if ('$name'.isNotEmpty) '$name',
         ],
+        releaseDate: json['release_date']?.toString() ?? '',
+        durationSeconds: _int(json['duration']),
+        seasonCount: _int(json['season_count']),
+        seenByRequesters: json['seen_by_requesters'] as bool?,
       );
+}
+
+/// La place des disques où se rangent films et séries.
+class StorageSpace {
+  const StorageSpace({required this.totalBytes, required this.freeBytes});
+
+  final int totalBytes;
+  final int freeBytes;
+
+  /// La place une fois [bytes] effacés. Jamais plus que le disque : deux titres
+  /// peuvent partager un même fichier (liens physiques).
+  StorageSpace freeing(int bytes) => StorageSpace(
+        totalBytes: totalBytes,
+        freeBytes: (freeBytes + bytes).clamp(0, totalBytes),
+      );
+
+  static StorageSpace? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final total = _int(raw['total_bytes']);
+    if (total <= 0) return null;
+    return StorageSpace(
+      totalBytes: total,
+      freeBytes: _int(raw['free_bytes']).clamp(0, total),
+    );
+  }
 }
 
 class StorageList {
@@ -123,6 +169,7 @@ class StorageList {
     required this.requestsAvailable,
     this.trackingChoice = false,
     this.deletionBlocked = '',
+    this.space,
   });
 
   final List<StorageItem> items;
@@ -141,6 +188,29 @@ class StorageList {
   /// rien dire, et l'écran ne le prétend pas.
   final bool requestsAvailable;
 
+  /// Nulle quand le serveur ne sait pas la mesurer, ou pas encore la dire.
+  final StorageSpace? space;
+
+  /// La liste sans les titres [ids], et la place qu'ils rendent.
+  StorageList without(Set<int> ids) {
+    final kept = <StorageItem>[];
+    var freed = 0;
+    for (final item in items) {
+      if (ids.contains(item.id)) {
+        freed += item.size;
+      } else {
+        kept.add(item);
+      }
+    }
+    return StorageList(
+      items: kept,
+      requestsAvailable: requestsAvailable,
+      trackingChoice: trackingChoice,
+      deletionBlocked: deletionBlocked,
+      space: space?.freeing(freed),
+    );
+  }
+
   factory StorageList.fromJson(Map<String, dynamic> json) => StorageList(
         items: [
           for (final item in json['items'] as List? ?? const [])
@@ -149,6 +219,7 @@ class StorageList {
         requestsAvailable: json['requests_available'] == true,
         trackingChoice: json['tracking_choice'] == true,
         deletionBlocked: json['deletion_blocked']?.toString() ?? '',
+        space: StorageSpace.fromJson(json['space']),
       );
 }
 

@@ -8,7 +8,6 @@ import '../../../models/storage_admin.dart';
 import '../../../services/api_client.dart';
 import '../../../services/notices/notices.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_icons.dart';
 import '../../../tv/tv_mode.dart';
 import '../../../tv/tv_touchpad_pace.dart';
 import '../../../widgets/global/onyx_dialog.dart';
@@ -16,26 +15,35 @@ import '../storage/storage_browser.dart';
 import '../storage/storage_bulk_delete.dart';
 import '../storage/storage_bulk_sheet.dart';
 import '../storage/storage_delete_dialog.dart';
+import '../storage/storage_desk.dart';
 import '../storage/storage_detail_view.dart';
 import '../storage/storage_details_screen.dart';
-import '../storage/storage_dock.dart';
 import '../storage/storage_list.dart';
+import '../storage/storage_open_title.dart';
+import '../storage/storage_phone.dart';
 import '../storage/storage_texts.dart';
-import '../widgets/settings_ui.dart' show settingsErrorText;
+import '../widgets/settings_ui.dart'
+    show SettingsLayout, settingsErrorText;
 
 /// Faire de la place (ADR-0115) : le gestionnaire de stockage de MediaHub, son
 /// fonctionnement à l'identique, dans une interface d'Onyx (ADR
 /// 2026-12-01-fytroz-le-stockage-fonctionne-comme-celui-de-mediahub).
 ///
-/// Films ou séries, filtrés, triés, cherchés ; un titre s'ouvre à côté de la
-/// liste quand la largeur le permet, sur son écran sinon ; un titre, une
-/// saison ou une sélection se supprime, jamais sans confirmation.
+/// Films ou séries, filtrés, triés, cherchés ; un titre, une saison ou une
+/// sélection se supprime, jamais sans confirmation. Trois présentations du même
+/// état (ADR 2027-01-02-fytroz-le-stockage-en-fiche-et-liste) : la fiche à côté
+/// de la liste sur un ordinateur ([StorageDesk]), une liste à une main sur un
+/// téléphone ([StoragePhone]), la liste en une colonne ailleurs
+/// ([StorageListView]) ; hors de l'ordinateur, un titre s'ouvre sur son écran.
 ///
 /// La page prend toute la largeur de son volet au lieu de la colonne de 820 px
 /// des réglages : c'est un tableau. Elle porte donc son propre défilement et
 /// ne peut pas être une section empilée sous une autre page.
 class StoragePage extends StatefulWidget {
-  const StoragePage({super.key});
+  const StoragePage({super.key, this.openTitle = openStorageTitle});
+
+  /// Ouvre un titre dans le catalogue, par-dessus la page.
+  final StorageTitleOpener openTitle;
 
   @override
   State<StoragePage> createState() => _StoragePageState();
@@ -67,6 +75,7 @@ class _StoragePageState extends State<StoragePage> {
         key: ValueKey(_source),
         source: _source,
         onServerChanged: _onServerChanged,
+        openTitle: widget.openTitle,
       );
 }
 
@@ -75,6 +84,7 @@ class _AccountStorage extends StatefulWidget {
     super.key,
     required this.source,
     required this.onServerChanged,
+    required this.openTitle,
   });
 
   /// Le compte et le serveur que montre cette page ; ils ne changent jamais.
@@ -82,48 +92,28 @@ class _AccountStorage extends StatefulWidget {
 
   /// L'app est passée sur un autre compte.
   final VoidCallback onServerChanged;
+  final StorageTitleOpener openTitle;
 
   @override
   State<_AccountStorage> createState() => _AccountStorageState();
 }
 
 class _AccountStorageState extends State<_AccountStorage> {
-  /// La largeur du volet des réglages à partir de laquelle le détail se pose à
-  /// côté de la liste : une fenêtre de 1280 px, barre des réglages déduite.
-  static const double _dockFrom = 940;
-  static const double _panelMargin = 12;
-
   late final ApiClient _api = context.read<ApiClient>();
   late final StorageBrowser _browser = StorageBrowser(fetch: _fetch);
   final TextEditingController _search = TextEditingController();
 
-  /// Le titre ouvert dans le volet.
-  StorageItem? _open;
-  bool _canDock = false;
-
   @override
   void initState() {
     super.initState();
-    _browser.addListener(_onBrowser);
     unawaited(_browser.load());
   }
 
   @override
   void dispose() {
-    _browser
-      ..removeListener(_onBrowser)
-      ..dispose();
+    _browser.dispose();
     _search.dispose();
     super.dispose();
-  }
-
-  /// Le volet suit la liste : la ligne relue, ou rien si le titre a disparu.
-  void _onBrowser() {
-    final open = _open;
-    if (open == null || !mounted) return;
-    final current = _browser.itemById(open.id);
-    if (identical(current, open)) return;
-    setState(() => _open = current);
   }
 
   /// Refuse de continuer si l'app n'est plus sur le compte de cette page : le
@@ -169,13 +159,10 @@ class _AccountStorageState extends State<_AccountStorage> {
   // Ce que l'on fait d'un titre
 
   Future<void> _openDetails(StorageItem item) async {
-    if (_canDock) {
-      setState(() => _open = _open?.id == item.id ? null : item);
-      return;
-    }
     await Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (_) => StorageDetailsScreen(
         item: item,
+        kind: _browser.kind(shows: item.isShow),
         requestsAvailable: _browser.requestsAvailable,
         trackingChoice: _browser.trackingChoice,
         blocked: _browser.deletionBlockOf(item),
@@ -184,8 +171,19 @@ class _AccountStorageState extends State<_AccountStorage> {
         onDeleted: () => _forget(item.id),
         onSeasonDeleted: _reload,
         onFailed: _reload,
+        onOpenTitle: _openTitle,
       ),
     ));
+  }
+
+  /// Une fiche restée ouverte après une bascule de compte ne mène nulle part :
+  /// chez l'autre serveur, ce numéro est un autre titre.
+  void _openTitle(BuildContext context, StorageItem item) {
+    if (_sourceOf(_api) != widget.source) {
+      widget.onServerChanged();
+      return;
+    }
+    widget.openTitle(context, item);
   }
 
   Future<void> _deleteOne(StorageItem item) async {
@@ -299,38 +297,46 @@ class _AccountStorageState extends State<_AccountStorage> {
   @override
   Widget build(BuildContext context) {
     final tv = TvScope.of(context);
+    final wide = SettingsLayout.maybeOf(context)?.isWide ?? false;
     // Des commandes, quelle que soit leur hauteur, pour le pavé de la Siri
     // Remote (ADR-0122), comme toute page de réglages.
     return TvTouchpadPace.precise(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          _canDock = !tv && width >= _dockFrom;
-          final panelWidth = (width * 0.38).clamp(380.0, 520.0);
+          final desk = !tv && wide && StorageDesk.fits(context, constraints);
+          final phone =
+              !tv && !wide && constraints.maxWidth < StoragePhone.maxWidth;
           return ListenableBuilder(
             listenable: _browser,
             builder: (context, _) {
-              final open = _canDock ? _open : null;
-              return StorageDock(
-                list: StorageListView(
+              void open(StorageItem item) => unawaited(_openDetails(item));
+              void deleteSelection() => unawaited(_deleteSelection());
+              if (desk) {
+                return StorageDesk(
                   browser: _browser,
-                  openId: open?.id,
                   error: _error,
                   search: _search,
-                  onOpen: (item) => unawaited(_openDetails(item)),
-                  onDelete: (item) => unawaited(_deleteOne(item)),
-                  onDeleteSelection: () => unawaited(_deleteSelection()),
-                  onLongPress: _longPress,
-                ),
-                panelWidth: panelWidth + _panelMargin,
-                instant: !_canDock,
-                panel: open == null
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            0, _panelMargin, _panelMargin, _panelMargin),
-                        child: _panel(open),
-                      ),
+                  detail: _detail,
+                  onDeleteSelection: deleteSelection,
+                );
+              }
+              if (phone) {
+                return StoragePhone(
+                  browser: _browser,
+                  error: _error,
+                  search: _search,
+                  onOpen: open,
+                  onDeleteSelection: deleteSelection,
+                );
+              }
+              return StorageListView(
+                browser: _browser,
+                error: _error,
+                search: _search,
+                onOpen: open,
+                onDelete: (item) => unawaited(_deleteOne(item)),
+                onDeleteSelection: deleteSelection,
+                onLongPress: _longPress,
               );
             },
           );
@@ -339,49 +345,22 @@ class _AccountStorageState extends State<_AccountStorage> {
     );
   }
 
-  Widget _panel(StorageItem open) {
-    return Material(
-      color: AppColors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AppColors.glassBorder),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: StorageDockContent(
-              child: StorageDetailView(
-                key: ValueKey(open.id),
-                item: open,
-                requestsAvailable: _browser.requestsAvailable,
-                trackingChoice: _browser.trackingChoice,
-                blocked: _browser.deletionBlockOf(open),
-                read: _read,
-                delete: _delete,
-                onDeleted: () => _forget(open.id),
-                onSeasonDeleted: _reload,
-                onFailed: _reload,
-                background: AppColors.surface,
-              ),
-            ),
-          ),
-          Positioned(
-            top: 10,
-            right: 10,
-            child: IconButton(
-              tooltip: tr('Fermer'),
-              onPressed: () => setState(() => _open = null),
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.surfaceHover,
-              ),
-              icon: const Icon(AppIcons.close, size: 18),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  /// La fiche à côté de la liste.
+  Widget _detail(StorageItem item) => StorageDetailView(
+        key: ValueKey(item.id),
+        item: item,
+        kind: _browser.kind(shows: item.isShow),
+        requestsAvailable: _browser.requestsAvailable,
+        trackingChoice: _browser.trackingChoice,
+        blocked: _browser.deletionBlockOf(item),
+        read: _read,
+        delete: _delete,
+        onDeleted: () => _forget(item.id),
+        onSeasonDeleted: _reload,
+        onFailed: _reload,
+        onOpenTitle: _openTitle,
+        background: AppColors.surface,
+      );
 }
 
 enum _RowAction { toggle, delete, deleteSelection, clear }

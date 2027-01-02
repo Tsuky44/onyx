@@ -4,7 +4,48 @@ import 'package:flutter/foundation.dart';
 
 import '../../../models/storage_admin.dart';
 import 'storage_filters.dart';
+import 'storage_presets.dart';
 import 'storage_query.dart';
+
+/// Ce que pèsent les films, ou les séries : de quoi situer un titre parmi les
+/// siens.
+class StorageKindWeight {
+  const StorageKindWeight({
+    required this.isShow,
+    this.count = 0,
+    this.bytes = 0,
+    this.heaviest = const [],
+  });
+
+  final bool isShow;
+  final int count;
+  final int bytes;
+
+  /// Les plus lourds, du plus lourd au moins lourd ([heaviestKept] au plus).
+  final List<StorageItem> heaviest;
+
+  static const int heaviestKept = 24;
+
+  int get averageBytes => count == 0 ? 0 : bytes ~/ count;
+  int get maxBytes => heaviest.isEmpty ? 0 : heaviest.first.size;
+
+  static StorageKindWeight of(List<StorageEntry> library,
+      {required bool shows}) {
+    final items = [
+      for (final entry in library)
+        if (entry.item.isShow == shows) entry.item,
+    ]..sort((a, b) => b.size.compareTo(a.size));
+    return StorageKindWeight(
+      isShow: shows,
+      count: items.length,
+      bytes: items.fold(0, (sum, item) => sum + item.size),
+      heaviest: List.unmodifiable(items.take(heaviestKept)),
+    );
+  }
+}
+
+/// Un tri tout fait et ce qu'il garderait.
+typedef StoragePresetWeight = ({StoragePreset preset, int bytes});
 
 /// L'état du gestionnaire de stockage, sans écran : la liste du serveur, la
 /// question posée (type, recherche, filtres, tri), ce qui est affiché et ce
@@ -50,10 +91,9 @@ class StorageBrowser extends ChangeNotifier {
   Set<int> _selected = const {};
   int _selectedBytes = 0;
 
-  int _moviesBytes = 0;
-  int _showsBytes = 0;
-  int _moviesCount = 0;
-  int _showsCount = 0;
+  StorageKindWeight _movies = const StorageKindWeight(isShow: false);
+  StorageKindWeight _series = const StorageKindWeight(isShow: true);
+  List<StoragePresetWeight>? _presets;
 
   // La liste
 
@@ -94,11 +134,20 @@ class StorageBrowser extends ChangeNotifier {
     return null;
   }
 
-  int get totalBytes => _moviesBytes + _showsBytes;
-  int get moviesBytes => _moviesBytes;
-  int get showsBytes => _showsBytes;
-  int get moviesCount => _moviesCount;
-  int get showsCount => _showsCount;
+  int get totalBytes => _movies.bytes + _series.bytes;
+  int get moviesBytes => _movies.bytes;
+  int get showsBytes => _series.bytes;
+  int get moviesCount => _movies.count;
+  int get showsCount => _series.count;
+
+  /// Le poids des séries, ou des films, quels que soient les filtres.
+  StorageKindWeight kind({required bool shows}) => shows ? _series : _movies;
+
+  /// La place du disque ; nulle quand le serveur ne la dit pas.
+  StorageSpace? get space => _list?.space;
+
+  /// La place libre une fois la sélection supprimée.
+  int? get freeAfterSelection => space?.freeing(_selectedBytes).freeBytes;
 
   // La question
 
@@ -114,7 +163,10 @@ class StorageBrowser extends ChangeNotifier {
   /// « Demandé » se tait plutôt que de faire supprimer sur une absence.
   StorageFilters get effectiveFilters => requestsAvailable
       ? _filters
-      : _filters.copyWith(requested: const StorageDateFilter());
+      : _filters.copyWith(
+          requested: const StorageDateFilter(),
+          seenByRequesters: false,
+        );
 
   StorageSort? get effectiveSort =>
       !requestsAvailable && _sort?.key == StorageSortKey.requested
@@ -122,6 +174,32 @@ class StorageBrowser extends ChangeNotifier {
           : _sort;
 
   int get activeFilterCount => effectiveFilters.activeCount;
+
+  /// Le tri tout fait en cours ; nul quand les filtres disent autre chose.
+  StoragePreset? get preset => StoragePreset.of(effectiveFilters);
+
+  /// Les tris tout faits que ce serveur permet, et ce que chacun garderait avec
+  /// la recherche et les autres filtres d'à présent. Calculés à la première
+  /// lecture : la liste d'un téléviseur ne les montre pas.
+  List<StoragePresetWeight> get presets =>
+      _presets ??= List.unmodifiable([
+        for (final preset in StoragePreset.values)
+          if (preset != StoragePreset.seen || _knowsWhoHasSeen)
+            (
+              preset: preset,
+              bytes: StorageQuery(
+                shows: _shows,
+                search: _search,
+                filters: preset.applyTo(effectiveFilters),
+              ).weigh(_entries, now: _clock()),
+            ),
+      ]);
+
+  /// Un serveur plus ancien ne dit pas qui a fini ce qu'il a demandé, et sans
+  /// les demandes la question n'a pas de sens.
+  bool get _knowsWhoHasSeen =>
+      requestsAvailable &&
+      _entries.any((entry) => entry.item.seenByRequesters != null);
 
   // Les résultats
 
@@ -174,6 +252,10 @@ class StorageBrowser extends ChangeNotifier {
     _notify();
   }
 
+  /// Ce que la liste répond à cet instant : deux questions égales donnent les
+  /// mêmes titres dans le même ordre, suppressions et relectures à part.
+  Object get question => (_shows, _search, effectiveFilters, effectiveSort);
+
   /// Passe aux films ou aux séries. La recherche, les filtres et le tri
   /// restent posés, comme dans MediaHub.
   void showShows(bool shows) {
@@ -203,12 +285,27 @@ class StorageBrowser extends ChangeNotifier {
     _ask();
   }
 
+  void showPreset(StoragePreset preset) =>
+      setFilters(preset.applyTo(_filters));
+
   /// Retire tous les filtres.
   void resetFilters() => setFilters(const StorageFilters());
 
   /// Un clic sur une colonne (voir [StorageSort.toggled]).
   void toggleSort(StorageSortKey key) {
     _sort = StorageSort.toggled(effectiveSort, key);
+    _ask();
+  }
+
+  /// Le même geste là où l'ordre se lit déjà : la taille décroissante d'une
+  /// liste sans tri y porte sa flèche, et un premier appui dessus la retourne
+  /// au lieu de choisir ce qu'on a sous les yeux.
+  void turnSort(StorageSortKey key) {
+    if (effectiveSort != null || key != StorageSortKey.size) {
+      toggleSort(key);
+      return;
+    }
+    _sort = const StorageSort(StorageSortKey.size, descending: false);
     _ask();
   }
 
@@ -246,21 +343,13 @@ class StorageBrowser extends ChangeNotifier {
   void remove(Set<int> ids) {
     final list = _list;
     if (list == null || ids.isEmpty) return;
-    final kept = [
-      for (final item in list.items)
-        if (!ids.contains(item.id)) item,
-    ];
-    if (kept.length == list.items.length) return;
-    _list = StorageList(
-      items: kept,
-      requestsAvailable: list.requestsAvailable,
-      trackingChoice: list.trackingChoice,
-      deletionBlocked: list.deletionBlocked,
-    );
+    final kept = list.without(ids);
+    if (kept.items.length == list.items.length) return;
+    _list = kept;
     // Une lecture partie avant la suppression rendrait le titre supprimé.
     _request++;
     _loading = false;
-    _entries = StorageEntry.indexOf(kept);
+    _entries = StorageEntry.indexOf(kept.items);
     _recount();
     _recompute(keepShown: true);
     _notify();
@@ -284,6 +373,7 @@ class StorageBrowser extends ChangeNotifier {
       filters: effectiveFilters,
       sort: effectiveSort,
     ).apply(_entries, now: _clock());
+    _presets = null;
     if (!keepShown) _shown = pageSize;
     _cut();
   }
@@ -312,16 +402,8 @@ class StorageBrowser extends ChangeNotifier {
   }
 
   void _recount() {
-    _moviesBytes = _showsBytes = _moviesCount = _showsCount = 0;
-    for (final entry in _entries) {
-      if (entry.item.isShow) {
-        _showsBytes += entry.item.size;
-        _showsCount++;
-      } else {
-        _moviesBytes += entry.item.size;
-        _moviesCount++;
-      }
-    }
+    _movies = StorageKindWeight.of(_entries, shows: false);
+    _series = StorageKindWeight.of(_entries, shows: true);
   }
 
   void _notify() {

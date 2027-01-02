@@ -1,18 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/locale_formats.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/storage_admin.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_icons.dart';
 import '../../../theme/app_type.dart';
 import '../../../utils/format.dart';
-import '../widgets/settings_ui.dart'
-    show SettingsEmptyNote, SettingsPill, UserAvatar;
+import '../widgets/settings_ui.dart' show SettingsPill, UserAvatar;
 import 'storage_target.dart';
 import 'storage_texts.dart';
 
-/// Une section du détail : un titre, une précision, ses lignes.
+/// La marge de la fiche, de son image à son pied.
+const double kStorageDetailInset = 20;
+
+/// Une section de la fiche, sous un filet : un titre, une précision au bout de
+/// sa ligne, et son contenu.
 class StorageDetailSection extends StatelessWidget {
   const StorageDetailSection({
     super.key,
@@ -29,14 +33,18 @@ class StorageDetailSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final note = this.note;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+      padding: const EdgeInsets.fromLTRB(
+          kStorageDetailInset, 16, kStorageDetailInset, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Divider(height: 1, thickness: 1, color: AppColors.glassBorder),
+          const SizedBox(height: 18),
           Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 10,
             runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               Semantics(
                 header: true,
@@ -44,19 +52,12 @@ class StorageDetailSection extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     color: AppColors.textPrimary,
-                    fontSize: AppType.callout,
+                    fontSize: AppType.body,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              if (note != null)
-                Text(
-                  note,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: AppType.footnote,
-                  ),
-                ),
+              if (note != null) Text(note, style: _quiet),
             ],
           ),
           const SizedBox(height: 10),
@@ -67,24 +68,17 @@ class StorageDetailSection extends StatelessWidget {
   }
 }
 
-/// Le fond d'une ligne de section.
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding});
+const _quiet = TextStyle(
+  color: AppColors.textSecondary,
+  fontSize: AppType.subhead,
+  height: 1.4,
+);
 
-  final Widget child;
-  final EdgeInsetsGeometry? padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: padding ?? const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.glassFill,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: child,
-      );
-}
+const _name = TextStyle(
+  color: AppColors.textPrimary,
+  fontSize: AppType.body,
+  fontWeight: FontWeight.w600,
+);
 
 /// Les saisons sur le disque, chacune avec son poids et sa suppression.
 class StorageSeasons extends StatelessWidget {
@@ -103,23 +97,20 @@ class StorageSeasons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final episodes = seasons.fold<int>(0, (sum, s) => sum + s.episodeCount);
-    final named = trPlural(seasons.length, '{0} saison', '{0} saisons');
+    final most = seasons.fold<int>(0, (most, s) => math.max(most, s.size));
     return StorageDetailSection(
       title: tr('Saisons'),
-      note:
-          seasons.isEmpty ? null : '$named · ${storageEpisodes(episodes)}',
+      note: seasons.length > 1 ? tr('Supprimables une par une') : null,
       children: [
         if (seasons.isEmpty)
-          SettingsEmptyNote(tr('Aucune saison sur le disque.')),
-        for (var i = 0; i < seasons.length; i++) ...[
-          if (i > 0) const SizedBox(height: 6),
+          Text(tr('Aucune saison sur le disque.'), style: _quiet),
+        for (final season in seasons)
           _SeasonRow(
-            season: seasons[i],
+            season: season,
+            most: most,
             blocked: blocked,
-            onDelete: () => onDelete(seasons[i]),
+            onDelete: () => onDelete(season),
           ),
-        ],
       ],
     );
   }
@@ -128,55 +119,62 @@ class StorageSeasons extends StatelessWidget {
 class _SeasonRow extends StatelessWidget {
   const _SeasonRow({
     required this.season,
+    required this.most,
     required this.blocked,
     required this.onDelete,
   });
 
   final StorageSeason season;
+
+  /// Le poids de la plus lourde : les barres se comparent entre elles.
+  final int most;
   final String? blocked;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final name = storageSeasonName(season);
-    return _Card(
-      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: AppType.body,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${formatBytes(season.size)} · '
-                    '${storageEpisodes(season.episodeCount)}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: AppType.subhead,
-                    ),
-                  ),
-                ],
-              ),
+    final episodes = storageEpisodes(season.episodeCount);
+    return Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: Tooltip(
+            message: '$name · $episodes',
+            excludeFromSemantics: true,
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              semanticsLabel: '$name, $episodes',
+              style: _name.copyWith(fontSize: AppType.subhead),
             ),
           ),
-          IconButton(
-            tooltip: storageDeleteLabel(name, blocked: blocked),
-            onPressed: blocked == null ? onDelete : null,
-            icon: const Icon(AppIcons.delete, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 5,
+          child: _Bar(
+            fraction: most <= 0 ? 0 : season.size / most,
+            color: AppColors.textSecondary,
+            height: 6,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          formatBytes(season.size),
+          style: _name.copyWith(
+            fontSize: AppType.subhead,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          tooltip: storageDeleteLabel(name, blocked: blocked),
+          onPressed: blocked == null ? onDelete : null,
+          icon: const Icon(AppIcons.delete, size: 17),
+        ),
+      ],
     );
   }
 }
@@ -195,9 +193,12 @@ class StorageViewers extends StatelessWidget {
       title: tr('Qui regarde'),
       children: [
         if (viewers.isEmpty)
-          SettingsEmptyNote(tr('Aucun compte ne l’a encore lancé.')),
+          Text(
+            tr('Personne ne l’a encore lancé.'),
+            style: _quiet.copyWith(color: AppColors.warning),
+          ),
         for (var i = 0; i < viewers.length; i++) ...[
-          if (i > 0) const SizedBox(height: 6),
+          if (i > 0) const SizedBox(height: 14),
           StorageReadable(
             child: StorageViewerCard(
               viewer: viewers[i],
@@ -223,74 +224,67 @@ class StorageViewerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final last = viewer.lastPlayedAt;
-    final percent = tr('{0} %', [(viewer.fraction * 100).round()]);
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final line = Text(
+      [
+        storageViewerText(viewer, show: show),
+        if (last != null) storageAgo(last),
+      ].join(' · '),
+      style: _quiet,
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: ExcludeSemantics(child: UserAvatar(viewer.username, size: 32)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ExcludeSemantics(child: UserAvatar(viewer.username, size: 32)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  viewer.username,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: AppType.body,
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      viewer.username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _name,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Text(tr('{0} %', [(viewer.fraction * 100).round()]),
+                      style: _name),
+                ],
               ),
-              const SizedBox(width: 12),
-              Text(
-                percent,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: AppType.subhead,
-                  fontWeight: FontWeight.w600,
-                ),
+              const SizedBox(height: 6),
+              _Bar(
+                fraction: viewer.fraction,
+                color:
+                    viewer.finished ? AppColors.success : AppColors.progress,
+                height: 4,
               ),
+              const SizedBox(height: 6),
+              if (last == null)
+                line
+              else
+                Tooltip(message: storageExactDate(last), child: line),
+              if (viewer.seasons.length > 1) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final season in viewer.seasons)
+                      _SeasonProgress(season: season),
+                  ],
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 10),
-          _Bar(fraction: viewer.fraction, done: viewer.finished, height: 6),
-          const SizedBox(height: 8),
-          Text(
-            storageViewerText(viewer, show: show),
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: AppType.subhead,
-              height: 1.4,
-            ),
-          ),
-          if (last != null)
-            Tooltip(
-              message: storageExactDate(last),
-              child: Text(
-                tr('Dernière lecture {0}', [storageAgo(last)]),
-                style: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: AppType.footnote,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          if (viewer.seasons.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final season in viewer.seasons)
-                  _SeasonProgress(season: season),
-              ],
-            ),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -318,7 +312,7 @@ class _SeasonProgress extends StatelessWidget {
           width: 56 * scale,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.glassFill,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
@@ -335,7 +329,9 @@ class _SeasonProgress extends StatelessWidget {
               const SizedBox(height: 4),
               _Bar(
                 fraction: season.fraction,
-                done: season.fraction >= 1,
+                color: season.fraction >= 1
+                    ? AppColors.success
+                    : AppColors.progress,
                 height: 4,
               ),
               const SizedBox(height: 4),
@@ -356,10 +352,14 @@ class _SeasonProgress extends StatelessWidget {
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.fraction, required this.done, required this.height});
+  const _Bar({
+    required this.fraction,
+    required this.color,
+    required this.height,
+  });
 
   final double fraction;
-  final bool done;
+  final Color color;
   final double height;
 
   @override
@@ -369,7 +369,7 @@ class _Bar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: fraction,
             minHeight: height,
-            color: done ? AppColors.success : AppColors.progress,
+            color: color,
             backgroundColor: AppColors.surfaceHover,
           ),
         ),
@@ -385,70 +385,98 @@ class StorageRequests extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StorageDetailSection(
-      title: tr('Demandes'),
+      title: requests.length > 1 ? tr('Demandes') : tr('Demande'),
       children: [
         if (requests.isEmpty)
-          SettingsEmptyNote(tr('Personne ne l’a demandé : ajouté à la main.')),
+          Text(tr('Personne ne l’a demandé : ajouté à la main.'),
+              style: _quiet),
         for (var i = 0; i < requests.length; i++) ...[
-          if (i > 0) const SizedBox(height: 6),
-          StorageReadable(child: _RequestCard(request: requests[i])),
+          if (i > 0) const SizedBox(height: 14),
+          StorageReadable(child: _RequestRow(request: requests[i])),
         ],
       ],
     );
   }
 }
 
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request});
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({required this.request});
 
   final StorageRequest request;
 
   @override
   Widget build(BuildContext context) {
     final date = request.requestedAt;
-    final line = [
-      if (date != null)
-        tr('Demandé le {0}', [LocaleFormats.longDate(date)]),
+    final name = request.requester.isEmpty
+        ? tr('Compte supprimé')
+        : request.requester;
+    final text = [
+      if (date != null) storageAgo(date),
       if (request.seasons.isNotEmpty)
         tr('Saisons {0}', [request.seasons.join(', ')]),
     ].join(' · ');
-    return _Card(
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final line = Text(text, style: _quiet);
+    return Row(
+      children: [
+        ExcludeSemantics(child: UserAvatar(request.requester, size: 32)),
+        const SizedBox(width: 12),
+        Expanded(
+          // « Partiellement disponible » passe dessous sur un petit téléphone.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
             children: [
-              Text(
-                request.requester.isEmpty
-                    ? tr('Compte supprimé')
-                    : request.requester,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: AppType.body,
-                  fontWeight: FontWeight.w600,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _name),
+                  if (text.isNotEmpty)
+                    if (date == null)
+                      line
+                    else
+                      Tooltip(message: storageExactDate(date), child: line),
+                ],
               ),
-              if (line.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  line,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: AppType.subhead,
-                    height: 1.4,
-                  ),
-                ),
-              ],
+              SettingsPill(
+                storageRequestStatus(request.status),
+                color: switch (request.status) {
+                  'available' => AppColors.success,
+                  'declined' => AppColors.error,
+                  'pending' => AppColors.warning,
+                  _ => null,
+                },
+              ),
             ],
           ),
-          SettingsPill(storageRequestStatus(request.status)),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Où le titre est rangé sur le disque du serveur.
+class StorageLocation extends StatelessWidget {
+  const StorageLocation({super.key, required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    return StorageDetailSection(
+      title: tr('Sur le serveur'),
+      children: [
+        StorageReadable(
+          child: SelectableText(
+            path,
+            style: _quiet,
+          ),
+        ),
+      ],
     );
   }
 }

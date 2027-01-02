@@ -93,7 +93,7 @@ void main() {
     expect(backgrounds(tester, 'Alien'), 0);
   });
 
-  testWidgets('cochée ou ouverte, le survol n’ajoute pas de second fond',
+  testWidgets('cochée, le survol n’ajoute pas de second fond',
       (tester) async {
     await pumpStoragePage(tester);
     final gesture = await mouse(tester);
@@ -105,21 +105,12 @@ void main() {
     expect(surface(tester, 'Alien').selected, isTrue);
     expect(surface(tester, 'Alien').hovered, isTrue);
     expect(backgrounds(tester, 'Alien'), 1);
-
-    await tester.tap(
-        find.descendant(of: rowOf('Brazil'), matching: find.text('Brazil')));
-    await tester.pumpAndSettle();
-    await gesture.moveTo(tester.getCenter(rowOf('Brazil')));
-    await tester.pumpAndSettle();
-    expect(surface(tester, 'Brazil').open, isTrue);
-    expect(backgrounds(tester, 'Brazil'), 1);
   });
 
   test('chaque état a sa teinte, et le survol n’en change aucune autre', () {
-    Color color({bool selected = false, bool open = false, bool hovered = false}) =>
+    Color color({bool selected = false, bool hovered = false}) =>
         StorageRowSurface(
           selected: selected,
-          open: open,
           hovered: hovered,
           child: const SizedBox(),
         ).color;
@@ -129,24 +120,16 @@ void main() {
       {
         color(),
         color(hovered: true),
-        color(open: true),
         color(selected: true),
-        color(selected: true, open: true),
       },
-      hasLength(5),
+      hasLength(3),
     );
-    for (final selected in [false, true]) {
-      for (final open in [false, true]) {
-        if (!selected && !open) continue;
-        expect(color(selected: selected, open: open, hovered: true),
-            color(selected: selected, open: open));
-      }
-    }
+    expect(color(selected: true, hovered: true), color(selected: true));
   });
 
   for (final (name, size) in [
-    ('un tableau', const Size(1280, 900)),
-    ('un téléphone', const Size(390, 844)),
+    ('un tableau', kStorageWindow),
+    ('une petite fenêtre', const Size(620, 844)),
   ]) {
     testWidgets('aucun état ne déplace rien dans la ligne, sur $name',
         (tester) async {
@@ -193,7 +176,6 @@ void main() {
     await tester.tapAt(Offset(row.center.dx, row.top + 0.5));
     await tester.pumpAndSettle();
     expect(find.byType(StorageDetailView), findsOneWidget);
-    expect(tester.widget<StorageRow>(rowOf('Alien')).open, isTrue);
   });
 
   testWidgets('à côté de la case il coche, à côté de la corbeille rien',

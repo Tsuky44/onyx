@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/models/storage_admin.dart';
 import 'package:onyx/screens/settings/storage/storage_browser.dart';
 import 'package:onyx/screens/settings/storage/storage_filters.dart';
+import 'package:onyx/screens/settings/storage/storage_presets.dart';
 import 'package:onyx/screens/settings/storage/storage_query.dart';
 
 // L'état du gestionnaire de stockage : ce qui est affiché, ce qui est coché,
@@ -299,5 +300,113 @@ void main() {
     browser.toggle(loaded.first.id);
     expect(identical(browser.loaded, loaded), isTrue,
         reason: 'cocher une ligne ne recalcule pas la liste');
+  });
+
+  group('les tris tout faits', () {
+    final now = DateTime(2026, 11, 12);
+    StorageItem film(int id, int size, {DateTime? played, bool? seen}) =>
+        StorageItem(
+          id: id,
+          isShow: false,
+          title: 'Film $id',
+          size: size,
+          lastPlayedAt: played,
+          addedAt: now,
+          seenByRequesters: seen,
+        );
+    final library = [
+      film(1, 100, played: DateTime(2025, 1, 1), seen: true),
+      film(2, 10, played: DateTime(2026, 11, 1), seen: true),
+      film(3, 1, seen: false),
+      _show,
+    ];
+
+    Map<StoragePreset, int> weights(StorageBrowser browser) => {
+          for (final weight in browser.presets) weight.preset: weight.bytes,
+        };
+
+    test('disent ce que chacun garderait', () async {
+      final browser = await open(_list(library));
+      expect(weights(browser), {
+        StoragePreset.all: 111,
+        StoragePreset.never: 1,
+        StoragePreset.forgotten: 100,
+        StoragePreset.seen: 110,
+      });
+      for (final weight in browser.presets) {
+        browser.showPreset(weight.preset);
+        expect(browser.preset, weight.preset);
+        expect(browser.resultBytes, weight.bytes, reason: '$weight');
+      }
+      browser.showShows(true);
+      expect(weights(browser)[StoragePreset.all], 70);
+    });
+
+    test('laissent « Ajouté » et « Taille » en place', () async {
+      const added = StorageDateFilter(mode: StorageDateMode.within);
+      final browser = await open(_list(library));
+      browser
+        ..setFilters(const StorageFilters(added: added))
+        ..showPreset(StoragePreset.never);
+      expect(browser.filters.added, added);
+      expect(browser.activeFilterCount, 2);
+      browser.showPreset(StoragePreset.all);
+      expect(browser.filters, const StorageFilters(added: added));
+    });
+
+    test('un réglage à la main n’est aucun d’eux', () async {
+      final browser = await open(_list(library));
+      browser.setFilters(const StorageFilters(
+          watched:
+              StorageDateFilter(mode: StorageDateMode.olderThan, months: 3)));
+      expect(browser.preset, isNull);
+    });
+
+    test('sans les demandes, ou sans le savoir, pas de « vus par »', () async {
+      final without = await open(_list(library, requests: false));
+      without.setFilters(const StorageFilters(seenByRequesters: true));
+      expect(weights(without).keys, isNot(contains(StoragePreset.seen)));
+      expect(without.resultCount, 3, reason: 'le filtre se tait');
+
+      final old = await open(_list([_movie(1), _movie(2)]));
+      expect(weights(old).keys, isNot(contains(StoragePreset.seen)));
+    });
+  });
+
+  test('chaque type a sa moyenne et son plus lourd', () async {
+    final browser = await open(
+        _list([_movie(1, size: 10), _movie(2, size: 30), _show]));
+    final movies = browser.kind(shows: false);
+    expect(movies.averageBytes, 20);
+    expect(movies.maxBytes, 30);
+    expect([for (final item in movies.heaviest) item.id], [2, 1]);
+    expect(browser.kind(shows: true).maxBytes, 70);
+  });
+
+  test('la place libre suit la sélection, puis la suppression', () async {
+    final browser = await open(StorageList(
+      items: [_movie(1, size: 10), _movie(2, size: 30)],
+      requestsAvailable: true,
+      space: const StorageSpace(totalBytes: 100, freeBytes: 20),
+    ));
+    browser.toggle(2);
+    expect(browser.freeAfterSelection, 50);
+    browser.remove({2});
+    expect(browser.space!.freeBytes, 50);
+    expect(const StorageSpace(totalBytes: 100, freeBytes: 90)
+        .freeing(50)
+        .freeBytes, 100, reason: 'jamais plus que le disque');
+  });
+
+  test('retourner la taille ne redit pas l’ordre déjà affiché', () async {
+    final browser = await open(_list([_movie(1, size: 10), _movie(2, size: 30)]));
+    browser.turnSort(StorageSortKey.size);
+    expect(ids(browser), [1, 2]);
+    browser.turnSort(StorageSortKey.size);
+    expect(ids(browser), [2, 1]);
+    expect(browser.effectiveSort, isNull);
+    browser.turnSort(StorageSortKey.added);
+    expect(browser.effectiveSort,
+        const StorageSort(StorageSortKey.added, descending: true));
   });
 }

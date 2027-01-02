@@ -22,10 +22,12 @@ import 'support/storage_bench.dart';
 
 // La page du gestionnaire de stockage : ce que l'on voit et ce qui part.
 
-const _desktop = Size(1280, 900);
-const _phone = Size(320, 700);
+// Ici, la liste en une colonne ; celle d'un ordinateur est dans
+// `storage_desk_test.dart`, celle d'un téléphone dans `storage_phone_test.dart`.
 
-/// Une fenêtre trop étroite pour le volet : le détail s'y ouvre en écran.
+const _desktop = kStorageWindow;
+
+/// Sans la barre des réglages à côté.
 const _tablet = Size(800, 900);
 
 void main() {
@@ -348,7 +350,7 @@ void main() {
     });
 
     testWidgets('se coche d’un appui long au doigt', (tester) async {
-      await pump(tester, size: _phone);
+      await pump(tester, size: _tablet);
       await revealRow(tester, 'Alien');
       await tester.longPress(find.text('Alien'));
       await tester.pumpAndSettle();
@@ -738,7 +740,6 @@ void main() {
         id: 4,
         isShow: true,
         title: 'Dark',
-        overview: 'Un enfant disparaît.',
         releaseDate: '2017-12-01',
         path: '/media/Dark',
         seasons: const [
@@ -775,26 +776,11 @@ void main() {
       return api;
     }
 
-    testWidgets('s’ouvre à côté de la liste sur un grand écran',
-        (tester) async {
-      await openDark(tester, _desktop);
-      expect(find.byType(StorageDetailView), findsOneWidget);
-      expect(find.byType(StorageDetailsScreen), findsNothing);
-      expect(rowOf('Dark'), findsOneWidget, reason: 'la liste reste là');
-      expect(find.text('Un enfant disparaît.'), findsOneWidget);
-      expect(find.text('2 saisons · 18 épisodes'), findsWidgets);
-
-      await tester.tap(find.byTooltip('Fermer'));
-      await tester.pumpAndSettle();
-      expect(find.byType(StorageDetailView), findsNothing);
-    });
-
     testWidgets('montre l’activité de chaque compte, saison par saison',
         (tester) async {
-      await openDark(tester, const Size(1280, 1600));
+      await openDark(tester, const Size(900, 1600));
       expect(find.text('lea'), findsOneWidget);
-      expect(find.text('9/18 épisodes vus'), findsOneWidget);
-      expect(find.text('Dernière lecture il y a 2 h'), findsOneWidget);
+      expect(find.text('9/18 épisodes vus · il y a 2 h'), findsOneWidget);
       expect(find.text('50 %'), findsOneWidget);
       expect(find.text('S1'), findsOneWidget);
       expect(find.text('90 %'), findsOneWidget);
@@ -806,7 +792,7 @@ void main() {
         (tester) async {
       final api = await openDark(tester, _tablet);
       expect(find.byType(StorageDetailsScreen), findsOneWidget,
-          reason: 'pas la place du volet : un écran poussé');
+          reason: 'pas la place à côté de la liste : un écran poussé');
       final reads = api.reads;
       final detailReads = api.detailReads;
 
@@ -825,8 +811,8 @@ void main() {
 
     testWidgets('supprimer le titre referme l’écran et retire la ligne',
         (tester) async {
-      final api = await openDark(tester, _phone);
-      await tester.tap(find.text('Supprimer toute la série'));
+      final api = await openDark(tester, _tablet);
+      await tester.tap(find.text('Supprimer la série · 80,0 Go'));
       await tester.pumpAndSettle();
       await tester.tap(inDialog('Supprimer'));
       await tester.pumpAndSettle();
@@ -839,12 +825,14 @@ void main() {
 
   group('la mise en page', () {
     for (final (name, size, scale) in [
-      ('un téléphone de 320 px', _phone, 1.0),
-      ('un téléphone de 320 px, texte x1,6', _phone, 1.6),
+      ('une petite fenêtre', const Size(620, 700), 1.0),
+      ('une petite fenêtre, texte x1,6', const Size(620, 700), 1.6),
       ('un téléphone couché', const Size(640, 340), 1.0),
       ('une tablette', _tablet, 1.0),
-      ('un bureau, texte x1,6', _desktop, 1.6),
-      ('un écran 21:9', const Size(3440, 1440), 1.0),
+      ('une fenêtre, texte x1,6', _desktop, 1.6),
+      ('un bureau dont le texte x1,6 ne laisse plus deux volets',
+          const Size(1280, 900), 1.6),
+      ('une fenêtre large et basse', const Size(1600, 440), 1.0),
     ]) {
       testWidgets('tient sur $name', (tester) async {
         await pump(tester, size: size, textScale: scale);
@@ -857,27 +845,9 @@ void main() {
       });
     }
 
-    for (final (name, scale) in [('', 1.0), (', texte x1,6', 1.6)]) {
-      testWidgets('les fenêtres tiennent sur 320 px$name', (tester) async {
-        await pump(tester, size: _phone, textScale: scale);
-        await revealRow(tester, 'Alien');
-        await tester.longPress(find.text('Alien'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Supprimer la sélection'));
-        await tester.pumpAndSettle();
-        expect(find.byType(StorageBulkSheet), findsOneWidget);
-        expect(tester.takeException(), isNull);
-
-        await tester.tap(inSheet('Supprimer (1)'));
-        await tester.pumpAndSettle();
-        expect(inSheet('1 média supprimé'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
     for (final (name, size) in [
-      ('un téléphone', const Size(390, 844)),
-      ('un bureau', _desktop),
+      ('une tablette', _tablet),
+      ('une fenêtre', _desktop),
     ]) {
       testWidgets('chaque commande a un nom sur $name', (tester) async {
         final handle = tester.ensureSemantics();

@@ -215,4 +215,22 @@ void main() {
           reason: 'une autre colonne repart du décroissant');
     });
   });
+
+  test('« Ajouté » trie aussi, l’inconnu en dernier', () {
+    final library = [
+      _item('Inconnu'),
+      _item('Ancien', added: DateTime(2025)),
+      _item('Récent', added: DateTime(2026)),
+    ];
+    expect(
+      _titles(
+        library,
+        const StorageQuery(
+          shows: false,
+          sort: StorageSort(StorageSortKey.added, descending: true),
+        ),
+      ),
+      ['Récent', 'Ancien', 'Inconnu'],
+    );
+  });
 }

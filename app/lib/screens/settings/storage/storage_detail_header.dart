@@ -1,7 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../l10n/locale_formats.dart';
 import '../../../l10n/tr.dart';
 import '../../../models/models.dart';
 import '../../../models/storage_admin.dart';
@@ -12,450 +13,361 @@ import '../../../theme/app_type.dart';
 import '../../../utils/format.dart';
 import '../../../utils/poster_url.dart';
 import '../../../widgets/global/app_network_image.dart';
-import '../../../widgets/global/detail_info_table.dart'
-    show kDetailStatusLabels;
-import 'storage_poster.dart';
-import 'storage_target.dart';
+import '../widgets/settings_ui.dart' show formatWatchTime;
+import 'storage_browser.dart';
+import 'storage_detail_sections.dart' show kStorageDetailInset;
 import 'storage_texts.dart';
 
-/// La fiche en tête du détail : affiche, titre, années, durée, note, genres,
-/// résumé, taille, ajout et emplacement.
-///
-/// Le titre, le résumé, la date et la durée viennent du gestionnaire de
-/// stockage ; le fond, la note et les genres de la fiche que l'app sait déjà
-/// charger ([media], nulle tant qu'elle n'est pas là ou si elle manque).
-class StorageDetailHeader extends StatelessWidget {
-  const StorageDetailHeader({
+/// L'image en tête de la fiche, le titre, et de quoi l'ouvrir dans le
+/// catalogue.
+class StorageDetailHero extends StatelessWidget {
+  const StorageDetailHero({
     super.key,
     required this.item,
-    required this.size,
     required this.details,
     required this.media,
+    required this.mediaPending,
     required this.background,
+    required this.height,
+    required this.onOpen,
   });
 
   final StorageItem item;
-
-  /// Le poids du titre : la somme de ses saisons une fois le détail lu.
-  final int size;
   final StorageDetails? details;
+
+  /// La fiche du catalogue, pour son fond ; nulle tant qu'elle n'est pas là ou
+  /// si elle manque.
   final MediaDetails? media;
+
+  /// La fiche du catalogue arrive peut-être encore : l'affiche recadrée attend,
+  /// pour ne pas passer d'une image à l'autre.
+  final bool mediaPending;
 
   /// Le fond où la fiche se pose : son image s'y fond.
   final Color background;
-
-  static const double _posterWidth = 104;
+  final double height;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final backdrop = backdropImageUrl(
-      media?.backdropUrl,
-      serverBaseUrl: context.read<ApiClient>().baseUrl,
-    );
-    final overview = _overview;
-    final path = (details?.path ?? '').isNotEmpty ? details!.path : item.path;
-    return Stack(
-      children: [
-        if (backdrop != null)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 220,
-            child: _Backdrop(url: backdrop, background: background),
+    final scale =
+        MediaQuery.textScalerOf(context).scale(AppType.body) / AppType.body;
+    return SizedBox(
+      // Un texte agrandi garde de l'image au-dessus de lui.
+      height: math.max(height, 180 * scale),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _art(context),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  background.withValues(alpha: 0),
+                  background.withValues(alpha: 0.7),
+                  background,
+                ],
+                stops: const [0.3, 0.72, 1],
+              ),
+            ),
           ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(24, backdrop == null ? 24 : 88, 24, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // La télécommande s'y arrête : sans cela, rien ne ramenait le
-              // haut de la fiche à l'écran.
-              StorageReadable(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                // Le bouton dit la même chose au clavier, à la télécommande et
+                // au lecteur d'écran : l'image n'est que la grande cible.
+                excludeFromSemantics: true,
+                canRequestFocus: false,
+                onTap: onOpen,
+              ),
+            ),
+          ),
+          Positioned(
+            left: kStorageDetailInset,
+            right: kStorageDetailInset,
+            bottom: 6,
+            child: LayoutBuilder(builder: (context, constraints) {
+              // Côte à côte, un titre garde au moins la moitié de la ligne ;
+              // sinon le bouton passe dessous.
+              if (constraints.maxWidth < 340 * scale) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    StoragePoster(
-                      url: item.posterUrl,
-                      isShow: item.isShow,
-                      width: _posterWidth,
-                    ),
-                    const SizedBox(width: 18),
-                    Expanded(child: _identity()),
+                    IgnorePointer(child: _identity()),
+                    const SizedBox(height: 10),
+                    _button(),
                   ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: IgnorePointer(child: _identity())),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints:
+                        BoxConstraints(maxWidth: constraints.maxWidth / 2),
+                    child: _button(),
+                  ),
+                ],
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _art(BuildContext context) {
+    final backdrop = media?.backdropUrl ?? '';
+    final source = backdrop.isNotEmpty
+        ? backdrop
+        : mediaPending
+            ? null
+            : item.posterUrl;
+    return AppNetworkImage(
+      url: backdropImageUrl(source,
+          serverBaseUrl: context.read<ApiClient>().baseUrl),
+      // Une affiche recadrée en large : le haut, où sont les visages.
+      alignment:
+          backdrop.isEmpty ? const Alignment(0, -0.5) : Alignment.topCenter,
+      placeholder: const ColoredBox(color: AppColors.surfaceElevated),
+      errorWidget: ColoredBox(
+        color: AppColors.surfaceElevated,
+        child: mediaPending
+            ? null
+            : Align(
+                alignment: const Alignment(0, -0.5),
+                child: Icon(
+                  item.isShow ? AppIcons.series : AppIcons.movie,
+                  size: 40,
+                  color: AppColors.textMuted,
                 ),
               ),
-              const SizedBox(height: 18),
-              _Facts(item: item, size: size, details: details),
-              if (_genres.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _genres.join(' · '),
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: AppType.subhead,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-              if (overview.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                StorageOverview(text: overview),
-              ],
-              if (path.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                _Path(path: path),
-              ],
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _identity() {
-    final meta = _meta;
-    final sheet = media;
-    final rated = sheet != null && sheet.hasRating;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          item.isShow ? tr('Série') : tr('Film'),
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: AppType.footnote,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
         Semantics(
           header: true,
           child: Text(
             item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppColors.textPrimary,
-              fontSize: AppType.title2,
+              fontSize: AppType.choiceTitle,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-              height: 1.2,
+              letterSpacing: -0.5,
+              height: 1.15,
             ),
           ),
         ),
-        if (meta.isNotEmpty || rated) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (meta.isNotEmpty)
-                Text(
-                  meta.join(' · '),
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: AppType.subhead,
-                  ),
-                ),
-              if (sheet != null && rated) _Rating(value: sheet.voteAverage),
-            ],
+        const SizedBox(height: 4),
+        Text(
+          _meta,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: AppType.body,
+            height: 1.3,
           ),
-        ],
+        ),
       ],
     );
   }
 
-  String get _overview {
-    final own = details?.overview ?? '';
-    return own.isNotEmpty ? own : media?.overview ?? '';
-  }
+  Widget _button() => FilledButton(
+        onPressed: onOpen,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                item.isShow ? tr('Ouvrir la série') : tr('Ouvrir le film'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(AppIcons.chevronRight, size: 14),
+          ],
+        ),
+      );
 
-  List<String> get _genres => (media?.genres ?? const []).take(5).toList();
-
-  /// « 2017 – 2020 », la durée d'un film, l'état d'une série.
-  List<String> get _meta {
-    final released = (details?.releaseDate ?? '').isNotEmpty
+  /// « Film · 2012 · 2 h 22 », « Série · 5 saisons · 94 épisodes ». Le détail,
+  /// une fois lu, est plus frais que la ligne : une saison a pu partir.
+  String get _meta {
+    final details = this.details;
+    if (item.isShow) {
+      final read = details?.seasons ?? const <StorageSeason>[];
+      final seasons =
+          read.isEmpty ? item.seasonCount : read.where(_held).length;
+      final episodes = read.isEmpty
+          ? item.episodeCount
+          : read.fold<int>(0, (sum, season) => sum + season.episodeCount);
+      return [
+        tr('Série'),
+        if (seasons > 0) trPlural(seasons, '{0} saison', '{0} saisons'),
+        storageEpisodes(episodes),
+      ].join(' · ');
+    }
+    final year = extractYear((details?.releaseDate ?? '').isNotEmpty
         ? details!.releaseDate
-        : media?.releaseDate;
-    final start = extractYear(released);
-    final status = media?.status;
-    final ended = status == 'Ended' || status == 'Canceled';
-    final end = item.isShow && ended
-        ? extractYear(media?.lastEpisodeToAir?.airDate)
-        : null;
-    final local = details?.durationSeconds ?? 0;
-    final seconds =
-        local > 0 ? local : media?.effectiveDurationSeconds ?? 0;
-    final label = kDetailStatusLabels[status];
+        : item.releaseDate);
+    final seconds = (details?.durationSeconds ?? 0) > 0
+        ? details!.durationSeconds
+        : item.durationSeconds;
     return [
-      if (start != null)
-        end != null && end != start ? '$start – $end' : start,
-      if (!item.isShow && seconds > 0) formatDuration(seconds),
-      if (item.isShow && label != null) tr(label),
-    ];
+      tr('Film'),
+      if (year != null) year,
+      if (seconds > 0) formatWatchTime(seconds),
+    ].join(' · ');
   }
+
+  static bool _held(StorageSeason season) => season.episodeCount > 0;
 }
 
-/// Le fond de la fiche, fondu dans la page par un dégradé : ni flou ni masque
-/// (ADR-0048, ADR-0086).
-class _Backdrop extends StatelessWidget {
-  const _Backdrop({required this.url, required this.background});
-
-  final String url;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        AppNetworkImage(
-          url: url,
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
-          placeholder: const SizedBox.expand(),
-          errorWidget: const SizedBox.expand(),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                background.withValues(alpha: 0.45),
-                background.withValues(alpha: 0.7),
-                background,
-              ],
-              stops: const [0, 0.5, 1],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Rating extends StatelessWidget {
-  const _Rating({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = LocaleFormats.decimal(value.toStringAsFixed(1));
-    return Semantics(
-      label: tr('Note : {0} sur 10', [text]),
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(AppIcons.rating, size: 14, color: AppColors.rating),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: AppType.subhead,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Ce qui décide d'une suppression : le poids, le nombre d'épisodes, l'ajout,
-/// la dernière lecture.
-class _Facts extends StatelessWidget {
-  const _Facts({required this.item, required this.size, required this.details});
+/// Ce que pèse le titre, et si c'est beaucoup : sa barre se mesure au plus lourd
+/// des siens, un trait y marque la moyenne.
+class StorageWeight extends StatelessWidget {
+  const StorageWeight({
+    super.key,
+    required this.item,
+    required this.size,
+    required this.kind,
+  });
 
   final StorageItem item;
+
+  /// Le poids à cet instant, saisons supprimées déduites.
   final int size;
-  final StorageDetails? details;
+  final StorageKindWeight kind;
 
   @override
   Widget build(BuildContext context) {
     final added = item.addedAt;
-    final played = item.lastPlayedAt;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _Fact(
-          icon: Icons.storage_rounded,
-          text: formatBytes(size),
-          strong: true,
-        ),
-        if (item.isShow) _Fact(icon: Icons.layers_outlined, text: _episodes),
-        if (item.isPlaying)
-          _Fact(
-            icon: Icons.play_circle_outline_rounded,
-            text: storagePlayingText(item),
-            color: AppColors.success,
-          )
-        else
-          _Fact(
-            icon: Icons.visibility_outlined,
-            text: storageWatchedSentence(item),
-            tooltip: played == null ? null : storageExactDate(played),
-          ),
-        if (added != null)
-          _Fact(
-            icon: Icons.event_available_outlined,
-            text: tr('Ajouté le {0}', [LocaleFormats.mediumDate(added)]),
-            tooltip: storageExactDate(added),
-          ),
-      ],
-    );
-  }
-
-  /// « 3 saisons · 24 épisodes », ou les seuls épisodes tant que le détail
-  /// n'est pas lu.
-  String get _episodes {
-    final seasons = details?.seasons ?? const <StorageSeason>[];
-    if (seasons.isEmpty) return storageEpisodes(item.episodeCount);
-    final count = seasons.fold<int>(0, (sum, s) => sum + s.episodeCount);
-    final named = trPlural(seasons.length, '{0} saison', '{0} saisons');
-    return '$named · ${storageEpisodes(count)}';
-  }
-}
-
-class _Fact extends StatelessWidget {
-  const _Fact({
-    required this.icon,
-    required this.text,
-    this.tooltip,
-    this.color,
-    this.strong = false,
-  });
-
-  final IconData icon;
-  final String text;
-  final String? tooltip;
-  final Color? color;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = color ??
-        (strong ? AppColors.textPrimary : AppColors.textSecondary);
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.glassFill,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    final compared = storageWeightText(size, kind);
+    final most = math.max(kind.maxBytes, size);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          kStorageDetailInset, 14, kStorageDetailInset, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 15, color: ink),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: ink,
-                fontSize: AppType.subhead,
-                fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    final tooltip = this.tooltip;
-    return tooltip == null ? pill : Tooltip(message: tooltip, child: pill);
-  }
-}
-
-/// Le résumé, replié à quatre lignes quand il est long.
-class StorageOverview extends StatefulWidget {
-  const StorageOverview({super.key, required this.text});
-
-  final String text;
-
-  /// Au-delà, le résumé se replie : le seuil de MediaHub.
-  static const int foldFrom = 280;
-
-  @override
-  State<StorageOverview> createState() => _StorageOverviewState();
-}
-
-class _StorageOverviewState extends State<StorageOverview> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final long = widget.text.length > StorageOverview.foldFrom;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          widget.text,
-          maxLines: long && !_expanded ? 4 : null,
-          overflow:
-              long && !_expanded ? TextOverflow.ellipsis : TextOverflow.clip,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: AppType.body,
-            height: 1.5,
-          ),
-        ),
-        if (long) ...[
-          const SizedBox(height: 4),
-          StorageTarget(
-            label: _expanded ? tr('Voir moins') : tr('Voir plus'),
-            onTap: () => setState(() => _expanded = !_expanded),
-            builder: (context, state) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                _expanded ? tr('Voir moins') : tr('Voir plus'),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 12,
+            children: [
+              Text(
+                formatBytes(size),
                 style: const TextStyle(
-                  color: AppColors.accentMuted,
-                  fontSize: AppType.subhead,
-                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  fontSize: AppType.largeTitle,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1,
+                  height: 1.2,
                 ),
               ),
+              if (compared.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(compared, style: _quiet),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ExcludeSemantics(
+            child: _WeightBar(
+              fraction: most <= 0 ? 0 : size / most,
+              average: most <= 0 || compared.isEmpty
+                  ? null
+                  : kind.averageBytes / most,
             ),
           ),
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text(
+                compared.isEmpty ? '' : tr('Trait bleu : la moyenne'),
+                style: _quiet,
+              ),
+              if (added != null)
+                Tooltip(
+                  message: storageExactDate(added),
+                  child: Text(
+                    tr('Ajouté {0}', [storageAgo(added)]),
+                    style: _quiet,
+                  ),
+                ),
+            ],
+          ),
         ],
-      ],
+      ),
     );
   }
+
+  static const _quiet = TextStyle(
+    color: AppColors.textSecondary,
+    fontSize: AppType.subhead,
+    height: 1.4,
+  );
 }
 
-/// Où le titre est rangé sur le disque du serveur.
-class _Path extends StatelessWidget {
-  const _Path({required this.path});
+class _WeightBar extends StatelessWidget {
+  const _WeightBar({required this.fraction, required this.average});
 
-  final String path;
+  final double fraction;
+  final double? average;
+
+  static const double _height = 8;
+  static const double _mark = 14;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Icon(AppIcons.folder,
-              size: 15,
-              color: AppColors.textMuted,
-              semanticLabel: tr('Emplacement')),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: SelectableText(
-            path,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: AppType.footnote,
-              height: 1.4,
+    final average = this.average;
+    return SizedBox(
+      height: _mark,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(_height / 2),
+              child: LinearProgressIndicator(
+                value: fraction.clamp(0.0, 1.0),
+                minHeight: _height,
+                color: AppColors.textPrimary,
+                backgroundColor: AppColors.border,
+              ),
             ),
-          ),
-        ),
-      ],
+            if (average != null)
+              Positioned(
+                left: (width * average.clamp(0.0, 1.0))
+                    .clamp(0.0, math.max(0.0, width - 2)),
+                child: const SizedBox(
+                  width: 2,
+                  height: _mark,
+                  child: ColoredBox(color: AppColors.accent),
+                ),
+              ),
+          ],
+        );
+      }),
     );
   }
 }
