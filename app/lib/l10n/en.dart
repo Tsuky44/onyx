@@ -4421,4 +4421,46 @@ const Map<String, String> kEnglish = <String, String>{
   'Appareils connectés': 'Connected devices',
   'Touchez un compte pour voir ses droits et ses appareils, ou le modifier.':
       'Tap an account to see its rights and devices, or to edit it.',
+
+  // L'historique en fiche et liste.
+  '7 derniers jours': 'Last 7 days',
+  '{0} compte': '{0} account',
+  '{0} autre': '{0} other',
+  '{0} autres': '{0} others',
+  '{0} épisodes d’affilée': '{0} episodes in a row',
+  '{0} lectures d’affilée': '{0} plays in a row',
+  '{0} mise en tampon': '{0} buffering',
+  '{0} mises en tampon': '{0} bufferings',
+  '{0} à problème': '{0} with issues',
+  '{0} (logiciel)': '{0} (software)',
+  'À problème': 'With issues',
+  'À problème · {0}': 'With issues · {0}',
+  'Arrêté à {0} %': 'Stopped at {0}%',
+  'Lecture fluide': 'Smooth playback',
+  'Échec de la lecture': 'Playback failed',
+  'Ouvrir la série': 'Open the show',
+  'Ouvrir le film': 'Open the movie',
+  'Déroulé': 'Timeline',
+  'Pauses': 'Paused',
+  'Position': 'Position',
+  'Toute la série, tous les comptes': 'Whole show, all accounts',
+  'Vu par': 'Watched by',
+  'Lancé': 'Started',
+  'Temps total': 'Total time',
+  'Qualité de lecture': 'Playback quality',
+  'Journal du lecteur': 'Player log',
+  'Cette lecture n’a pas envoyé de mesures.':
+      'This play didn’t send any measurements.',
+  'Ni mesures ni journal : l’appareil n’en a pas envoyé, ou le serveur ne les a plus. Il ne garde que ceux des dernières lectures.':
+      'No measurements or log: the device didn’t send any, or the server no longer has them. It only keeps those of the latest plays.',
+  'Tous les appareils': 'All devices',
+  'Toutes les méthodes': 'All methods',
+  'Chercher un titre': 'Search a title',
+  'Afficher l’autre épisode': 'Show the other episode',
+  'Afficher les {0} autres épisodes': 'Show the {0} other episodes',
+  'La suite n’a pas pu se charger. Réessayer':
+      'Couldn’t load more. Try again',
+  'Aucune lecture ne correspond à ces filtres.':
+      'No plays match these filters.',
+  'Voir tout l’historique': 'See full history',
 };

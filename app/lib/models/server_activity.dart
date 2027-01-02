@@ -7,6 +7,7 @@ import '../l10n/tr.dart';
 import 'personal_stats.dart';
 
 export 'personal_stats.dart';
+export 'playback_history.dart';
 
 DateTime _date(Object? raw) =>
     DateTime.tryParse(raw as String? ?? '')?.toLocal() ??
@@ -224,73 +225,6 @@ class PlaybackPace {
         'beat_ms': beat.inMilliseconds,
         'play_id': playId,
       };
-}
-
-class PlaybackHistoryEntry {
-  final int id;
-  final int userId;
-  final String username;
-  final int mediaId;
-  final String mediaType;
-  final String title;
-  final String subtitle;
-  final String showTitle;
-  final String posterUrl;
-  final String deviceName;
-  final String client;
-  final PlayMethod playMethod;
-  final DateTime startedAt;
-  final DateTime endedAt;
-  final int watchedSeconds;
-  final int positionSeconds;
-  final int durationSeconds;
-
-  const PlaybackHistoryEntry({
-    required this.id,
-    required this.userId,
-    required this.username,
-    required this.mediaId,
-    required this.mediaType,
-    required this.title,
-    required this.subtitle,
-    required this.showTitle,
-    required this.posterUrl,
-    required this.deviceName,
-    required this.client,
-    required this.playMethod,
-    required this.startedAt,
-    required this.endedAt,
-    required this.watchedSeconds,
-    required this.positionSeconds,
-    required this.durationSeconds,
-  });
-
-  String get headline => showTitle.isNotEmpty ? showTitle : title;
-
-  String get detail => showTitle.isEmpty
-      ? ''
-      : [if (subtitle.isNotEmpty) subtitle, title].join(' · ');
-
-  factory PlaybackHistoryEntry.fromJson(Map<String, dynamic> json) =>
-      PlaybackHistoryEntry(
-        id: _int(json['id']),
-        userId: _int(json['user_id']),
-        username: _str(json['username']),
-        mediaId: _int(json['media_id']),
-        mediaType: _str(json['media_type']),
-        title: _str(json['title']),
-        subtitle: _str(json['subtitle']),
-        showTitle: _str(json['show_title']),
-        posterUrl: _str(json['poster_url']),
-        deviceName: _str(json['device_name']),
-        client: _str(json['client']),
-        playMethod: PlayMethod.parse(json['play_method'] as String?),
-        startedAt: _date(json['started_at']),
-        endedAt: _date(json['ended_at']),
-        watchedSeconds: _int(json['watched_seconds']),
-        positionSeconds: _int(json['position_seconds']),
-        durationSeconds: _int(json['duration_seconds']),
-      );
 }
 
 class StatBucket {

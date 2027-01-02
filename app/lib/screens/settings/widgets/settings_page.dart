@@ -110,13 +110,14 @@ class SettingsPage extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
-    required this.children,
+    this.children = const [],
     this.actions = const [],
     this.onRefresh,
     this.maxWidth = listMaxWidth,
     this.headerTrailing,
     this.fill = false,
     this.inlineDescription = false,
+    this.body,
   });
 
   /// La page prend toute la largeur à côté de la navigation, avec des marges
@@ -126,6 +127,13 @@ class SettingsPage extends StatelessWidget {
   /// 2026-12-09-tsuky-parametres-utilisateur-pleine-largeur. Hors de l'écran
   /// large des paramètres, la page garde sa colonne de [maxWidth].
   final bool fill;
+
+  /// Le contenu d'une page [fill] qui ne défile pas d'un bloc : il reçoit
+  /// toute la hauteur sous l'en-tête et fait défiler ses volets lui-même, pour
+  /// que le titre, les filtres et la fiche restent à l'écran. Remplace
+  /// [children] ; ne vaut que sur l'écran large des paramètres, à l'appelant
+  /// de s'en assurer.
+  final Widget? body;
 
   /// Une page de l'utilisateur en pleine largeur garde sa phrase, posée au
   /// bout du titre : elle dit à qui s'appliquent les réglages (ADR-0100). Une
@@ -304,23 +312,36 @@ class SettingsPage extends StatelessWidget {
         ),
       ...actions,
     ];
+    final top = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: header),
+        for (final widget in trailing) ...[
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: widget,
+          ),
+        ],
+      ],
+    );
+    final body = this.body;
+    if (body != null) {
+      return TvTouchpadPace.precise(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [top, Expanded(child: body)],
+          ),
+        ),
+      );
+    }
     Widget scroll = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: header),
-            for (final widget in trailing) ...[
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: widget,
-              ),
-            ],
-          ],
-        ),
+        top,
         SettingsDensity(
           gap: kSettingsDenseCardGap,
           child: Column(

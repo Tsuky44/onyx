@@ -16,15 +16,9 @@ import '../../l10n/tr.dart';
 /// devant une lecture de quatre secondes. Les lignes viennent du client qui
 /// lisait, envoyées à la fin de la séance ; voir `playback_logs.go`.
 class PlaybackLogsScreen extends StatefulWidget {
-  const PlaybackLogsScreen(this.entry, {super.key}) : panel = false;
-
-  /// Le même journal dans une carte, à côté du tableau de l'Historique sur un
-  /// écran large : on passe d'une lecture à l'autre sans ouvrir ni fermer de
-  /// page. Ses lignes défilent dans une hauteur bornée.
-  const PlaybackLogsScreen.panel(this.entry, {super.key}) : panel = true;
+  const PlaybackLogsScreen(this.entry, {super.key});
 
   final PlaybackHistoryEntry entry;
-  final bool panel;
 
   @override
   State<PlaybackLogsScreen> createState() => _PlaybackLogsScreenState();
@@ -60,26 +54,8 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
     }
   }
 
-  /// L'entête dit de quelle lecture ce journal vient, comme celui de l'app dit
-  /// de quel appareil : collé ailleurs, il doit se suffire.
   Future<void> _copy() async {
-    final entry = widget.entry;
-    final stats = _logs.stats;
-    final text = [
-      '${entry.headline}${entry.detail.isEmpty ? '' : ' · ${entry.detail}'}',
-      '${entry.username} · ${entry.deviceName} · ${entry.client}',
-      '${entry.playMethod.label} · ${entry.startedAt.toLocal()}',
-      // Les mesures partent avec les lignes : collées dans un message, elles
-      // répondent avant qu'on ait eu à les redemander.
-      if (stats != null && !stats.isEmpty) ...[
-        '',
-        for (final metric in describePlaybackStats(stats))
-          '${metric.label} : ${metric.value}',
-      ],
-      '',
-      for (final line in _logs.lines) line.format(),
-    ].join('\n');
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyPlaybackLog(widget.entry, _logs);
     if (!mounted) return;
     showSettingsSnack(context, tr('Journal copié.'));
   }
@@ -99,7 +75,6 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.panel) return _panel();
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(tr('Journal de lecture')), actions: _actions),
@@ -108,42 +83,6 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
           children: _content(),
         ),
-      ),
-    );
-  }
-
-  Widget _panel() {
-    return SettingsCard(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr('Journal de lecture'),
-                  style: const TextStyle(
-                    fontSize: AppType.callout,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              ..._actions,
-            ],
-          ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ConstrainedBox(
-              // Assez pour lire une séance entière sans tirer la page plus bas
-              // que le tableau d'à côté.
-              constraints: const BoxConstraints(maxHeight: 640),
-              child: ListView(shrinkWrap: true, children: _content()),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -171,7 +110,7 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
           const SizedBox(height: 20),
         ],
         if (_logs.hasLines)
-          for (final line in _logs.lines) _LogLine(line: line)
+          for (final line in _logs.lines) PlaybackLogRow(line: line)
         else
           SettingsEmptyNote(
             tr('Mesures sans journal : cette lecture s’est déroulée '
@@ -181,6 +120,29 @@ class _PlaybackLogsScreenState extends State<PlaybackLogsScreen> {
       ],
     ];
   }
+}
+
+/// Copie le journal d'une lecture.
+///
+/// L'entête dit de quelle lecture il vient, comme celui de l'app dit de quel
+/// appareil : collé ailleurs, il doit se suffire.
+Future<void> copyPlaybackLog(PlaybackHistoryEntry entry, PlaybackLogs logs) {
+  final stats = logs.stats;
+  final text = [
+    '${entry.headline}${entry.detail.isEmpty ? '' : ' · ${entry.detail}'}',
+    '${entry.username} · ${entry.deviceName} · ${entry.client}',
+    '${entry.playMethod.label} · ${entry.startedAt.toLocal()}',
+    // Les mesures partent avec les lignes : collées dans un message, elles
+    // répondent avant qu'on ait eu à les redemander.
+    if (stats != null && !stats.isEmpty) ...[
+      '',
+      for (final metric in describePlaybackStats(stats))
+        '${metric.label} : ${metric.value}',
+    ],
+    '',
+    for (final line in logs.lines) line.format(),
+  ].join('\n');
+  return Clipboard.setData(ClipboardData(text: text));
 }
 
 /// De quelle lecture il s'agit, avant les lignes elles-mêmes.
@@ -228,8 +190,8 @@ class _Header extends StatelessWidget {
 
 /// Une ligne, sélectionnable — voir la page Journal des réglages, dont c'est
 /// le pendant côté serveur.
-class _LogLine extends StatelessWidget {
-  const _LogLine({required this.line});
+class PlaybackLogRow extends StatelessWidget {
+  const PlaybackLogRow({super.key, required this.line});
 
   final PlaybackLogLine line;
 
@@ -281,7 +243,15 @@ class PlaybackMetric {
 /// La couleur n'est pas décorative : elle épargne d'avoir à savoir à partir de
 /// quel taux de pertes une lecture saccade. Elle ne sert que là où un seuil a
 /// un sens — un débit moyen n'est ni bon ni mauvais dans l'absolu.
-enum MetricTone { plain, good, warn, bad }
+enum MetricTone {
+  plain(AppColors.textPrimary),
+  good(AppColors.success),
+  warn(AppColors.warning),
+  bad(AppColors.error);
+
+  const MetricTone(this.color);
+  final Color color;
+}
 
 /// Met les mesures en mots, dans l'ordre où on se pose les questions.
 ///
@@ -358,7 +328,7 @@ List<PlaybackMetric> describePlaybackStats(PlaybackSessionStats stats) {
   if (decoder != null && decoder.isNotEmpty) {
     metrics.add(PlaybackMetric(
       tr('Décodage'),
-      stats.looksSoftwareDecoded ? '$decoder (logiciel)' : decoder,
+      stats.looksSoftwareDecoded ? tr('{0} (logiciel)', [decoder]) : decoder,
       tone: stats.looksSoftwareDecoded ? MetricTone.warn : MetricTone.good,
     ));
   }
@@ -394,7 +364,8 @@ List<PlaybackMetric> describePlaybackStats(PlaybackSessionStats stats) {
     ));
   } else if (stats.sampleCount > 0) {
     metrics.add(
-        PlaybackMetric(tr('Mises en tampon'), 'aucune', tone: MetricTone.good));
+        PlaybackMetric(tr('Mises en tampon'), tr('Aucune'),
+            tone: MetricTone.good));
   }
 
   metrics.add(PlaybackMetric(tr('Mesuré sur'), seconds(stats.sampledSeconds)));
@@ -409,13 +380,6 @@ class _StatsCard extends StatelessWidget {
   const _StatsCard({required this.stats});
 
   final PlaybackSessionStats stats;
-
-  static Color _color(MetricTone tone) => switch (tone) {
-        MetricTone.good => AppColors.success,
-        MetricTone.warn => AppColors.warning,
-        MetricTone.bad => AppColors.error,
-        MetricTone.plain => AppColors.textPrimary,
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +430,7 @@ class _StatsCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: AppType.subhead,
                             fontWeight: FontWeight.w600,
-                            color: _color(metric.tone),
+                            color: metric.tone.color,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),

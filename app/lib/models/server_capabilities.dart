@@ -149,6 +149,11 @@ class ServerCapabilities {
   /// affiché.
   static const remoteState = 'remote_state';
 
+  /// L'historique se filtre (période, appareil, méthode, titre, lectures à
+  /// problème), dit comment chaque lecture s'est passée et compte celles d'un
+  /// titre.
+  static const historyDetails = 'history_details';
+
   bool supports(String capability) => capabilities.contains(capability);
 
   /// Null quand la réponse n'est pas celle d'un serveur Onyx qui va bien.

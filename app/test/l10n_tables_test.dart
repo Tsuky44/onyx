@@ -33,6 +33,11 @@ void _expectTranslated(String table, Iterable<String> keys) {
 void main() {
   tearDown(AppLanguage.resetForTest);
 
+  test('les périodes de l’historique ont leur traduction', () {
+    _expectTranslated(
+        'HistoryPeriod', HistoryPeriod.values.map((p) => p.label));
+  });
+
   test('les filtres du catalogue de demandes ont leur traduction', () {
     _expectTranslated(
       'requestCatalogSortOptions',

@@ -957,6 +957,38 @@ void main() {
         _contract('playback_ticket')['hidden_for'], everyElement(isA<int>()));
   });
 
+  test('l’historique des lectures, ses filtres et les chiffres d’un titre', () {
+    // Une liste nue, là où les autres réponses sont des objets.
+    final plays = jsonDecode(File('../contract/history.json')
+        .readAsStringSync()) as List<dynamic>;
+    final entry =
+        PlaybackHistoryEntry.fromJson(plays.single as Map<String, dynamic>);
+    expect(entry.showId, greaterThan(0));
+    expect(entry.titleId, entry.showId);
+    expect(entry.stillUrl, 'still_url-value');
+    expect(entry.active, isTrue);
+    expect(entry.hasError, isTrue);
+    expect(entry.bufferingEvents, greaterThan(0));
+
+    // Un serveur d'avant ne dit rien de tout cela.
+    final legacy = PlaybackHistoryEntry.fromJson({'id': 1, 'title': 'Dune'});
+    expect(legacy.active, isFalse);
+    expect(legacy.hasIssue, isFalse);
+    expect(legacy.bufferingEvents, isNull);
+
+    final facets = HistoryFacets.fromJson(_contract('history_filters'));
+    expect(facets.devices, ['devices-value']);
+    expect(facets.issues, greaterThan(0));
+
+    final title = HistoryTitleStats.fromJson(_contract('history_title'));
+    expect(title.users, greaterThan(0));
+    expect(title.plays, greaterThan(0));
+    expect(title.watchedSeconds, greaterThan(0));
+
+    expect(_contract('ping')['capabilities'],
+        contains(ServerCapabilities.historyDetails));
+  });
+
   test('la page d’un enfant et son temps d’écran', () {
     final page = ChildPage.fromJson(_contract('child_page'));
     expect(page.id, greaterThan(0));

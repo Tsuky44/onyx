@@ -110,12 +110,24 @@ mixin _ActivityEndpoints {
     return LiveActivity.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Le serveur filtre l'historique et dit comment chaque lecture s'est
+  /// passée. Un serveur d'avant ne connaît que le filtre par compte.
+  Future<bool> supportsHistoryDetails() async {
+    final ping = await _dio.get('/api/ping');
+    final info = ServerCapabilities.tryParse(ping.data);
+    return info != null && info.supports(ServerCapabilities.historyDetails);
+  }
+
+  /// Les lectures, de la plus récente à la plus ancienne. [filter] demande
+  /// [supportsHistoryDetails] ; [userId] marche partout.
   Future<List<PlaybackHistoryEntry>> getPlaybackHistory({
     int limit = 50,
     int? beforeId,
     int? userId,
+    HistoryFilter? filter,
   }) async {
     final response = await _dio.get('/api/admin/history', queryParameters: {
+      ...?filter?.toQuery(),
       'limit': limit,
       if (beforeId != null) 'before_id': beforeId,
       if (userId != null) 'user_id': userId,
@@ -123,6 +135,21 @@ mixin _ActivityEndpoints {
     return (response.data as List)
         .map((e) => PlaybackHistoryEntry.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Les appareils à proposer et le nombre de lectures à problème, sous les
+  /// filtres déjà posés.
+  Future<HistoryFacets> getHistoryFacets(HistoryFilter filter) async {
+    final response = await _dio.get('/api/admin/history-filters',
+        queryParameters: filter.toQuery());
+    return HistoryFacets.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// Combien de comptes ont lancé le titre de cette lecture, combien de fois
+  /// et combien de temps.
+  Future<HistoryTitleStats> getHistoryTitleStats(int historyId) async {
+    final response = await _dio.get('/api/admin/history/$historyId/title');
+    return HistoryTitleStats.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<void> clearPlaybackHistory() async {
