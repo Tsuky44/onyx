@@ -41,20 +41,17 @@ class _FakeApi extends ApiClient {
   Future<List<User>> getUsers() async => [User(id: 1, username: 'mathis')];
 
   /// Le premier est celui-ci ; les suivants, les autres appareils du compte.
-  int deviceCount = 1;
-
   @override
   Future<List<ConnectedDevice>> getMyDevices() async => [
-        for (var i = 1; i <= deviceCount; i++)
-          ConnectedDevice.fromJson({
-            'id': i,
-            'user_id': 1,
-            'username': 'mathis',
-            'device_name': i == 1 ? 'Salon' : 'Appareil $i',
-            'client': 'Android TV 1.4.2',
-            'last_seen_at': DateTime.now().toUtc().toIso8601String(),
-            'is_current': i == 1,
-          }),
+        ConnectedDevice.fromJson({
+          'id': 1,
+          'user_id': 1,
+          'username': 'mathis',
+          'device_name': 'Salon',
+          'client': 'Android TV 1.4.2',
+          'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+          'is_current': true,
+        }),
       ];
 
   PlaybackStats _stats({required List<Map<String, Object>> topUsers}) =>
@@ -140,14 +137,13 @@ void main() {
   Future<_FakeApi> pump(WidgetTester tester,
       {required double width,
       required Permissions permissions,
-      String? initialSection,
-      int devices = 1}) async {
+      String? initialSection}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 900);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final api = _FakeApi()..deviceCount = devices;
+    final api = _FakeApi();
     await api.initialize();
     final auth = _FakeAuth(api, permissions);
     await tester.pumpWidget(MultiProvider(
@@ -256,7 +252,9 @@ void main() {
   // (ADR-0046).
   testWidgets('un build store ne propose pas d’installer Onyx ailleurs',
       (tester) async {
-    const install = 'Installer Onyx sur un autre appareil';
+    // Sur un ordinateur, « Ajouter » n'ouvre que les installeurs : il disparaît
+    // avec eux.
+    const install = 'Ajouter';
     await pump(tester,
         width: 1100,
         permissions: const Permissions(),
@@ -333,32 +331,7 @@ void main() {
     expect(find.text('Profil'), findsNothing);
     expect(find.text('Synchro Emby', skipOffstage: false), findsOneWidget,
         reason: 'la carte, pas l’onglet');
-    expect(
-        find.text('Mes liens de partage', skipOffstage: false), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  // Une liste d'appareils peut s'allonger : quatre d'abord, celui-ci en tête.
-  testWidgets('les appareils connectés s’arrêtent à quatre, puis se déroulent',
-      (tester) async {
-    await pump(tester,
-        width: 1100,
-        permissions: const Permissions(),
-        initialSection: SettingsSections.account,
-        devices: 6);
-
-    expect(find.text('Salon', skipOffstage: false), findsOneWidget);
-    expect(find.text('Appareil 4', skipOffstage: false), findsOneWidget);
-    expect(find.text('Appareil 5', skipOffstage: false), findsNothing);
-
-    final more = find.text('Afficher plus (2)', skipOffstage: false);
-    await tester.ensureVisible(more);
-    await tester.pumpAndSettle();
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Appareil 6', skipOffstage: false), findsOneWidget);
-    expect(find.text('Afficher moins', skipOffstage: false), findsOneWidget);
+    expect(find.text('Liens de partage', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -424,7 +397,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Salon'), findsOneWidget);
-    expect(find.text('Mes appareils connectés'), findsOneWidget);
+    expect(find.text('Mes appareils'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -11,11 +11,9 @@ import 'settings_ui.dart';
 
 /// Brancher un autre écran sur ce compte, ou y installer Onyx.
 ///
-/// Il est dans « Mon compte », à côté des appareils déjà connectés : tout ce
-/// qui touche aux appareils d'un compte se règle au même endroit.
-class OtherDevicesGroup extends StatelessWidget {
-  const OtherDevicesGroup({super.key});
-
+/// « Ajouter », dans la carte « Mes appareils » de « Mon compte », y mène : tout
+/// ce qui touche aux appareils d'un compte se règle au même endroit.
+abstract final class AddDevice {
   // Le lien se fait en scannant le code affiché par l'autre écran
   // (téléviseur, navigateur, ordinateur) : il faut une caméra, donc un
   // téléphone.
@@ -27,16 +25,44 @@ class OtherDevicesGroup extends StatelessWidget {
   // store ne propose pas d'installeurs non plus (ADR-0046).
   static bool get _canInstall => !AppPlatform.isTvOS && !StoreBuild.enabled;
 
-  @override
-  Widget build(BuildContext context) {
-    final canLink = _canLink(context);
-    if (!canLink && !_canInstall) return const SizedBox.shrink();
+  static bool isPossible(BuildContext context) =>
+      _canLink(context) || _canInstall;
 
-    return SettingsGroup(
-      icon: Icons.add_to_queue_rounded,
-      title: tr('Ajouter un appareil'),
-      children: [
-        if (canLink)
+  /// Une seule façon de faire s'ouvre tout de suite ; deux se choisissent.
+  static Future<void> open(BuildContext context) {
+    final canLink = _canLink(context);
+    if (canLink && _canInstall) {
+      return pushSettingsSubpage(
+        context,
+        title: tr('Ajouter un appareil'),
+        builder: (_) => ListView(
+          padding: const EdgeInsets.all(20),
+          children: const [_AddDeviceGroup()],
+        ),
+      );
+    }
+    return canLink ? _link(context) : _install(context);
+  }
+
+  static Future<void> _link(BuildContext context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const TvLinkScannerScreen()),
+      );
+
+  static Future<void> _install(BuildContext context) => pushSettingsSubpage(
+        context,
+        title: tr('Applications'),
+        builder: (_) => const AppsPage(),
+      );
+}
+
+class _AddDeviceGroup extends StatelessWidget {
+  const _AddDeviceGroup();
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+        icon: Icons.add_to_queue_rounded,
+        title: tr('Ajouter un appareil'),
+        children: [
           SettingsTile(
             icon: Icons.qr_code_scanner_rounded,
             iconColor: AppColors.primary,
@@ -44,22 +70,14 @@ class OtherDevicesGroup extends StatelessWidget {
             subtitle: tr('Scannez le code QR affiché par Onyx sur un '
                 'téléviseur, un ordinateur ou un navigateur : il se '
                 'connecte à votre compte, sans mot de passe.'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TvLinkScannerScreen()),
-            ),
+            onTap: () => AddDevice._link(context),
           ),
-        if (_canInstall)
           SettingsTile(
             icon: Icons.download_for_offline_rounded,
             title: tr('Installer Onyx sur un autre appareil'),
             subtitle: tr('Les installeurs servis par votre serveur.'),
-            onTap: () => pushSettingsSubpage(
-              context,
-              title: tr('Applications'),
-              builder: (_) => const AppsPage(),
-            ),
+            onTap: () => AddDevice._install(context),
           ),
-      ],
-    );
-  }
+        ],
+      );
 }

@@ -209,8 +209,10 @@ class SettingsSwitchTile extends StatelessWidget {
     this.subtitle,
     required this.value,
     required this.onChanged,
+    this.dense = false,
   });
 
+  final bool dense;
   final IconData? icon;
   final String title;
   final String? subtitle;
@@ -221,6 +223,7 @@ class SettingsSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsTile(
       icon: icon,
+      dense: dense,
       title: title,
       subtitle: subtitle,
       onTap: onChanged == null ? null : () => onChanged!(!value),
@@ -628,7 +631,9 @@ String formatWatchTime(int seconds) {
 /// L'icône qui ressemble à l'appareil qu'une application annonce.
 IconData deviceIconFor(String client) {
   final c = client.toLowerCase();
-  if (c.contains('tv')) return Icons.tv_rounded;
+  if (c.contains('tv') || c.contains('webos') || c.contains('tizen')) {
+    return Icons.tv_rounded;
+  }
   if (c.contains('android') || c.contains('ios')) {
     return Icons.smartphone_rounded;
   }

@@ -13,15 +13,20 @@ import 'settings_ui.dart';
 /// 2026-12-28-fytroz-couper-les-idees-du-soir) : celui du compte, celui d'un
 /// compte vu par l'administration, et celui du serveur.
 
-/// Dans « Mon compte ». Rien sur un serveur qui ne sait pas les couper.
-class AccountTonightCard extends StatefulWidget {
-  const AccountTonightCard({super.key});
+/// La ligne de « Mon compte », à ne poser que si [isShown].
+class AccountTonightTile extends StatefulWidget {
+  const AccountTonightTile({super.key});
+
+  /// Faux sur un serveur qui ne sait pas les couper.
+  static bool isShown(BuildContext context) =>
+      context.select<TonightProvider?, bool>(
+          (tonight) => tonight?.canTurnOff ?? false);
 
   @override
-  State<AccountTonightCard> createState() => _AccountTonightCardState();
+  State<AccountTonightTile> createState() => _AccountTonightTileState();
 }
 
-class _AccountTonightCardState extends State<AccountTonightCard> {
+class _AccountTonightTileState extends State<AccountTonightTile> {
   bool _saving = false;
 
   Future<void> _change(TonightProvider tonight, bool enabled) async {
@@ -44,25 +49,19 @@ class _AccountTonightCardState extends State<AccountTonightCard> {
     if (tonight == null || !tonight.canTurnOff) return const SizedBox.shrink();
     final off = tonight.off;
     final mine = off == null || off == TonightOff.self;
-    return SettingsGroup(
-      children: [
-        SettingsSwitchTile(
-          icon: AppIcons.moon,
-          title: tr('Idées pour ce soir'),
-          subtitle: switch (off) {
-            null => tr('Des titres à regarder, sur l’accueil et parfois en '
-                'notification.'),
-            TonightOff.self =>
-              tr('Désactivées : ni sur l’accueil, ni en notification.'),
-            TonightOff.admin =>
-              tr('Un administrateur les a désactivées pour votre compte.'),
-            TonightOff.server => tr('Désactivées pour tout le serveur.'),
-          },
-          value: off == null,
-          onChanged:
-              mine && !_saving ? (value) => _change(tonight, value) : null,
-        ),
-      ],
+    return SettingsSwitchTile(
+      dense: true,
+      title: tr('Idées pour ce soir'),
+      subtitle: switch (off) {
+        null => tr('Sur l’accueil et parfois en notification'),
+        TonightOff.self =>
+          tr('Désactivées : ni sur l’accueil, ni en notification.'),
+        TonightOff.admin =>
+          tr('Un administrateur les a désactivées pour votre compte.'),
+        TonightOff.server => tr('Désactivées pour tout le serveur.'),
+      },
+      value: off == null,
+      onChanged: mine && !_saving ? (value) => _change(tonight, value) : null,
     );
   }
 }

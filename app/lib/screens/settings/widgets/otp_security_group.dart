@@ -9,16 +9,44 @@ import '../user_admin_sections.dart' show promptPassword;
 import 'settings_ui.dart';
 import '../../../l10n/tr.dart';
 
+/// Active la validation en deux étapes du compte connecté ; vrai quand c'est
+/// fait. Le profil porte aussi l'état (la liste des comptes l'affiche) : il se
+/// relit avec lui.
+Future<bool> enableOwnOtp(BuildContext context) async {
+  final api = context.read<ApiClient>();
+  final auth = context.read<AuthProvider>();
+  final OtpSetup setup;
+  try {
+    setup = await api.startOtpSetup();
+  } catch (e) {
+    if (context.mounted) {
+      showSettingsSnack(
+          context, settingsErrorText(e, tr('Activation impossible.')),
+          error: true);
+    }
+    return false;
+  }
+  if (!context.mounted) return false;
+  final codes = await showOtpCodeDialog<List<String>>(
+    context,
+    title: tr('Activer la validation en deux étapes'),
+    setup: setup,
+    verify: api.enableOtp,
+    recoveryCodesOf: (codes) => codes,
+  );
+  if (codes == null) return false;
+  auth.refreshProfile();
+  if (context.mounted) {
+    showSettingsSnack(context, tr('Validation en deux étapes activée.'));
+  }
+  return true;
+}
+
 /// La validation en deux étapes du compte connecté (ADR-0041) : l'activer, en
 /// tirer de nouveaux codes de secours, la désactiver quand la politique du
 /// serveur le permet.
 class OtpSecurityGroup extends StatefulWidget {
-  const OtpSecurityGroup({super.key, this.leading = const []});
-
-  /// Les lignes de sécurité qui passent avant la validation en deux étapes
-  /// (le mot de passe, dans « Mon compte ») : la carte devient « Sécurité »
-  /// et ses lignes nomment la validation, qui n'est plus son titre.
-  final List<Widget> leading;
+  const OtpSecurityGroup({super.key});
 
   @override
   State<OtpSecurityGroup> createState() => _OtpSecurityGroupState();
@@ -50,29 +78,7 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
   }
 
   Future<void> _enable() async {
-    final api = context.read<ApiClient>();
-    final OtpSetup setup;
-    try {
-      setup = await api.startOtpSetup();
-    } catch (e) {
-      if (mounted) {
-        showSettingsSnack(
-            context, settingsErrorText(e, tr('Activation impossible.')),
-            error: true);
-      }
-      return;
-    }
-    if (!mounted) return;
-    final codes = await showOtpCodeDialog<List<String>>(
-      context,
-      title: tr('Activer la validation en deux étapes'),
-      setup: setup,
-      verify: api.enableOtp,
-      recoveryCodesOf: (codes) => codes,
-    );
-    if (codes == null || !mounted) return;
-    showSettingsSnack(context, tr('Validation en deux étapes activée.'));
-    _afterChange();
+    if (await enableOwnOtp(context) && mounted) _load();
   }
 
   Future<void> _regenerate() async {
@@ -109,7 +115,8 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
       await context.read<ApiClient>().disableOtp(password);
       if (!mounted) return;
       showSettingsSnack(context, tr('Validation en deux étapes désactivée.'));
-      _afterChange();
+      _load();
+      context.read<AuthProvider>().refreshProfile();
     } catch (e) {
       if (mounted) {
         showSettingsSnack(
@@ -119,30 +126,17 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
     }
   }
 
-  /// Le profil porte aussi l'état (la liste des comptes l'affiche) : il se
-  /// relit avec lui.
-  void _afterChange() {
-    _load();
-    context.read<AuthProvider>().refreshProfile();
-  }
-
   @override
   Widget build(BuildContext context) {
     final status = _status;
-    final embedded = widget.leading.isNotEmpty;
     return SettingsGroup(
-      icon:
-          embedded ? Icons.lock_outline_rounded : Icons.verified_user_outlined,
-      title: embedded ? tr('Sécurité') : tr('Validation en deux étapes'),
+      icon: Icons.verified_user_outlined,
+      title: tr('Validation en deux étapes'),
       footer: status != null && status.required
-          ? (embedded
-              ? tr('La validation en deux étapes est obligatoire pour ce '
-                  'compte sur ce serveur.')
-              : tr('Obligatoire pour ce compte sur ce serveur.'))
+          ? tr('Obligatoire pour ce compte sur ce serveur.')
           : tr('Un code de votre téléphone s’ajoute au mot de passe à chaque '
               'connexion.'),
       children: [
-        ...widget.leading,
         if (_error != null)
           SettingsEmptyNote(_error!, icon: Icons.error_outline)
         else if (status == null)
@@ -166,9 +160,7 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
             ),
         ] else if (!status.enabled)
           SettingsTile(
-            title: embedded
-                ? tr('Activer la validation en deux étapes')
-                : tr('Activer'),
+            title: tr('Activer'),
             subtitle: status.required
                 ? tr('Elle vous sera demandée à la prochaine connexion si '
                     'vous ne l’activez pas maintenant.')
@@ -177,9 +169,7 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
           )
         else ...[
           SettingsTile(
-            title: embedded
-                ? tr('Validation en deux étapes activée')
-                : tr('Activée'),
+            title: tr('Activée'),
             subtitle: trPlural(status.recoveryCodesLeft,
                 '{0} code de secours restant', '{0} codes de secours restants'),
             showChevron: false,
@@ -191,9 +181,7 @@ class _OtpSecurityGroupState extends State<OtpSecurityGroup> {
           ),
           if (!status.required)
             SettingsTile(
-              title: embedded
-                  ? tr('Désactiver la validation en deux étapes')
-                  : tr('Désactiver'),
+              title: tr('Désactiver'),
               destructive: true,
               showChevron: false,
               onTap: _disable,

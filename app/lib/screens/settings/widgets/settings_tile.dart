@@ -29,6 +29,7 @@ class SettingsTile extends StatefulWidget {
     this.destructive = false,
     this.showChevron,
     this.compactTrailing = false,
+    this.dense = false,
   });
 
   final IconData? icon;
@@ -45,6 +46,10 @@ class SettingsTile extends StatefulWidget {
   /// la ligne même dans une colonne étroite. Sinon, sous 440 px, un menu ou
   /// des segments passent sous le titre pour lui laisser la place.
   final bool compactTrailing;
+
+  /// Une ligne plus basse, pour une carte courte d'une page qui tient dans
+  /// l'écran.
+  final bool dense;
 
   @override
   State<SettingsTile> createState() => _SettingsTileState();
@@ -117,9 +122,10 @@ class _SettingsTileState extends State<SettingsTile> {
           : AppColors.primary.withValues(alpha: 0.16),
       hoverColor: Colors.white.withValues(alpha: 0.03),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: BoxConstraints(minHeight: widget.dense ? 44 : 56),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(
+              horizontal: 16, vertical: widget.dense ? 6 : 12),
           child: LayoutBuilder(builder: (context, constraints) {
             final stackControl = constraints.maxWidth < 440 &&
                 trailing != null &&
@@ -168,7 +174,7 @@ class _SettingsTileState extends State<SettingsTile> {
                       ),
                       if (widget.subtitle != null &&
                           widget.subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
+                        SizedBox(height: widget.dense ? 1 : 3),
                         Text(
                           widget.subtitle!,
                           style: TextStyle(

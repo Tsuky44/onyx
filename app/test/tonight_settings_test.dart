@@ -96,7 +96,7 @@ void main() {
 
   testWidgets('le compte coupe ses idées puis les remet', (tester) async {
     final api = _Api();
-    await pump(tester, api, const AccountTonightCard());
+    await pump(tester, api, const AccountTonightTile());
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
@@ -111,7 +111,7 @@ void main() {
       tester,
       _Api(
           answer: const TonightAnswer(off: TonightOff.admin, canTurnOff: true)),
-      const AccountTonightCard(),
+      const AccountTonightTile(),
     );
     expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
     expect(
@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('rien sur un serveur qui ne sait pas les couper', (tester) async {
     await pump(tester, _Api(answer: const TonightAnswer()),
-        const AccountTonightCard());
+        const AccountTonightTile());
     expect(find.byType(Switch), findsNothing);
   });
 

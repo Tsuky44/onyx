@@ -177,10 +177,10 @@ List<_Setting> _settings(Permissions p) {
         tr('Sécurité'),
         tr('Validation en deux étapes'),
         'otp 2fa totp authentification code secours backup'),
-    _s(SettingsSections.account, tr('Ce que je peux faire'),
-        tr('Ce que je peux faire'), 'droits permissions role administrateur'),
-    _s(SettingsSections.account, tr('Mes appareils connectés'),
-        tr('Mes appareils connectés'), 'sessions devices deconnecter'),
+    _s(SettingsSections.account, tr('Mes droits'), tr('Mes droits'),
+        'droits permissions role administrateur'),
+    _s(SettingsSections.account, tr('Mes appareils'), tr('Mes appareils'),
+        'sessions devices connectes deconnecter tout inactifs'),
     _s(SettingsSections.account, tr('Session'), tr('Se déconnecter'),
         'logout sign out deconnexion'),
     _s(SettingsSections.account, tr('Session'), tr('Supprimer mon compte'),
@@ -192,10 +192,10 @@ List<_Setting> _settings(Permissions p) {
         tr('Mes notifications'),
         tr('Mes notifications'),
         'notifications alertes episodes series demandes idee soir cloche '
-            'telephone recevoir push alerts bell phone'),
+        'telephone recevoir push alerts bell phone'),
     _s(SettingsSections.account, tr('Mes notifications'), tr('Silence'),
         'nuit deranger heures notifications quiet hours night'),
-    _s(SettingsSections.account, tr('Mon compte'), tr('Idées pour ce soir'),
+    _s(SettingsSections.account, tr('Notifications'), tr('Idées pour ce soir'),
         'idee soir accueil suggestion recommandation desactiver tonight ideas'),
     if (p.manageUsers)
       _s(
@@ -238,12 +238,12 @@ List<_Setting> _settings(Permissions p) {
       _s(SettingsSections.device, tr('Affichage et langue'),
           tr('Aperçu au survol'), 'hover souris preview reprendre'),
     if (AppPlatform.isMobile && !isTv)
-      _s(SettingsSections.account, tr('Ajouter un appareil'),
+      _s(SettingsSections.account, tr('Mes appareils'),
           tr('Connecter un appareil'), 'qr code scanner lier link tv'),
     if (!AppPlatform.isTvOS && !StoreBuild.enabled)
       _s(
           SettingsSections.account,
-          tr('Ajouter un appareil'),
+          tr('Mes appareils'),
           tr('Installer Onyx sur un autre appareil'),
           'installeur applications download windows android'),
     if (!AppPlatform.isWeb)
@@ -302,8 +302,8 @@ List<_Setting> _settings(Permissions p) {
         tr('Synchroniser maintenant'), 'emby progression sync'),
     _s(SettingsSections.account, tr('Synchro Emby'), tr('Gérer la liaison'),
         'emby unlink delier lier'),
-    _s(SettingsSections.account, tr('Mes liens de partage'),
-        tr('Gérer mes liens'), 'share partage coller paste lien recu'),
+    _s(SettingsSections.account, tr('Liens de partage'), tr('Gérer mes liens'),
+        'share partage coller paste lien recu'),
 
     // — Administration
     if (p.manageSettings) ...[

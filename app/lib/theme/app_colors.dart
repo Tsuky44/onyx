@@ -130,6 +130,13 @@ abstract final class AppColors {
   /// La part d'une barre que les filtres ou le survol n'éclairent pas.
   static const statsUnlit = Color(0xFF3A3A3C);
 
+  /// Les familles d'appareils de « Mon compte ». Validées ensemble sur
+  /// [surface] ; l'icône les accompagne toujours.
+  static const deviceComputer = Color(0xFF338CED);
+  static const devicePhone = Color(0xFF00A888);
+  static const deviceTv = Color(0xFFE76624);
+  static const deviceBrowser = Color(0xFFC85BD6);
+
   static Color get glassBorder => Colors.white.withValues(alpha: 0.08);
   static Color get glassFill => Colors.white.withValues(alpha: 0.06);
   static Color get glassFillStrong => Colors.black.withValues(alpha: 0.45);
