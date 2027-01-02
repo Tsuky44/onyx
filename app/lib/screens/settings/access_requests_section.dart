@@ -85,14 +85,33 @@ class _AccessRequestsSectionState extends State<AccessRequestsSection> {
   /// Un simple inviteur accorde son gabarit quoi qu'il arrive — le serveur
   /// ignore ce qu'il enverrait —, donc lui montrer des cases serait mentir.
   Future<void> _approveWithGrants(AccessRequest request) async {
+    final Permissions initial;
+    try {
+      initial = await _usualGrants();
+    } catch (e) {
+      _toast(adminErrorText(e), error: true);
+      return;
+    }
+    if (!mounted) return;
     final grants = await showModalBottomSheet<Permissions>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.background,
-      builder: (_) => _GrantsSheet(username: request.username),
+      builder: (_) => _GrantsSheet(username: request.username, initial: initial),
     );
     if (grants == null || !mounted) return;
     await _approve(request, grants: grants);
+  }
+
+  /// Ce que le serveur donnerait sans qu'on choisisse : la feuille part de là.
+  Future<Permissions> _usualGrants() async {
+    final api = context.read<ApiClient>();
+    final own = context.read<AuthProvider>().currentUser?.inviteGrants;
+    if (!await api.supportsAccountRights()) {
+      return const Permissions(requestMedia: true);
+    }
+    if (own != null && !own.isEmpty) return own;
+    return api.getArrivalRights();
   }
 
   Future<void> _deny(AccessRequest request) async {
@@ -236,19 +255,19 @@ class _AccessRequestsSectionState extends State<AccessRequestsSection> {
   }
 }
 
-/// Les droits accordés à la personne acceptée. Par défaut ceux d'un compte
-/// ordinaire : demander des médias, rien d'autre.
+/// Les droits accordés à la personne acceptée, à partir de [initial].
 class _GrantsSheet extends StatefulWidget {
-  const _GrantsSheet({required this.username});
+  const _GrantsSheet({required this.username, required this.initial});
 
   final String username;
+  final Permissions initial;
 
   @override
   State<_GrantsSheet> createState() => _GrantsSheetState();
 }
 
 class _GrantsSheetState extends State<_GrantsSheet> {
-  Permissions _grants = const Permissions(requestMedia: true);
+  late Permissions _grants = widget.initial;
 
   @override
   Widget build(BuildContext context) {

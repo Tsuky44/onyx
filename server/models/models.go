@@ -29,7 +29,8 @@ type Permissions struct {
 	ShareMedia bool `json:"share_media"`
 }
 
-// DefaultPermissions is what a freshly created account gets: it may ask for
+// DefaultPermissions is what a freshly created account gets until an
+// administrator chooses otherwise (config.ArrivalPermissions): it may ask for
 // media, nothing else.
 func DefaultPermissions() Permissions {
 	return Permissions{RequestMedia: true}
@@ -117,6 +118,28 @@ func (p Permissions) Has(perm Permission) bool {
 	}
 }
 
+// With rend une copie de p où perm est accordé ou non. Un nom inconnu ne change
+// rien.
+func (p Permissions) With(perm Permission, granted bool) Permissions {
+	switch perm {
+	case PermManageSettings:
+		p.ManageSettings = granted
+	case PermManageLibrary:
+		p.ManageLibrary = granted
+	case PermManageUsers:
+		p.ManageUsers = granted
+	case PermDeleteMedia:
+		p.DeleteMedia = granted
+	case PermInviteUsers:
+		p.InviteUsers = granted
+	case PermRequestMedia:
+		p.RequestMedia = granted
+	case PermShareMedia:
+		p.ShareMedia = granted
+	}
+	return p
+}
+
 // EncodePermissions serialises a set as a comma-separated list, the storage
 // format for a frozen invitation template.
 func EncodePermissions(p Permissions) string {
@@ -134,22 +157,7 @@ func EncodePermissions(p Permissions) string {
 func DecodePermissions(raw string) Permissions {
 	var p Permissions
 	for _, name := range strings.Split(raw, ",") {
-		switch Permission(strings.TrimSpace(name)) {
-		case PermManageSettings:
-			p.ManageSettings = true
-		case PermManageLibrary:
-			p.ManageLibrary = true
-		case PermManageUsers:
-			p.ManageUsers = true
-		case PermDeleteMedia:
-			p.DeleteMedia = true
-		case PermInviteUsers:
-			p.InviteUsers = true
-		case PermRequestMedia:
-			p.RequestMedia = true
-		case PermShareMedia:
-			p.ShareMedia = true
-		}
+		p = p.With(Permission(strings.TrimSpace(name)), true)
 	}
 	return p
 }

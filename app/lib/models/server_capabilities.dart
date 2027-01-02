@@ -154,6 +154,10 @@ class ServerCapabilities {
   /// titre.
   static const historyDetails = 'history_details';
 
+  /// `/api/account-defaults` et `PUT /api/account-rights` : le profil par défaut
+  /// des comptes qui arrivent, et les droits de plusieurs comptes d'un coup.
+  static const accountRights = 'account_rights';
+
   bool supports(String capability) => capabilities.contains(capability);
 
   /// Null quand la réponse n'est pas celle d'un serveur Onyx qui va bien.

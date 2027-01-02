@@ -357,7 +357,8 @@ func ListAccessRequests(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 // ApproveAccessRequest crée le compte et la session (POST /api/access-requests/:id/approve).
 //
 // Les droits accordés suivent la règle d'ADR-0001 : un administrateur choisit,
-// un simple inviteur applique le gabarit qu'un administrateur lui a fixé. Sans
+// un simple inviteur applique le gabarit qu'un administrateur lui a fixé, ou le
+// profil par défaut (arrivalRights). Sans
 // cela, « accepter une demande » deviendrait le chemin détourné par lequel un
 // inviteur se fabrique un administrateur.
 func ApproveAccessRequest(w http.ResponseWriter, r *http.Request, ps httprouter.Params, userID int) {
@@ -376,15 +377,19 @@ func ApproveAccessRequest(w http.ResponseWriter, r *http.Request, ps httprouter.
 		return
 	}
 
-	permissions := approver.InviteGrants
+	permissions := arrivalRights(approver)
 	if approver.Permissions.ManageUsers {
-		// Un administrateur peut promouvoir n'importe qui après coup : le
-		// laisser choisir ici n'ouvre rien de neuf. Corps facultatif.
-		permissions = models.DefaultPermissions()
+		// Un administrateur peut promouvoir après coup : le laisser choisir ici
+		// n'ouvre rien de neuf, tant que la même borne tient (admin_reach.go).
+		// Corps facultatif.
 		var body struct {
 			Permissions *models.Permissions `json:"permissions"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err == nil && body.Permissions != nil {
+			if changesBeyond(approver, permissions, *body.Permissions) {
+				writeJSONError(w, http.StatusForbidden, errBeyondOwnRights)
+				return
+			}
 			permissions = *body.Permissions
 		}
 	}

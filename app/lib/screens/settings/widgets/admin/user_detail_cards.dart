@@ -260,13 +260,9 @@ class _UserRightsCardState extends State<UserRightsCard> {
         ),
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
         if (editable && _draft.permissions.inviteUsers)
-          PermissionSwitches(
+          InviteGrantsSwitches(
             title: tr('Droits accordés par ses invitations'),
-            footer: tr('C’est vous qui décidez ce que ses liens accordent : '
-                'la personne qui invite ne choisit rien, elle ne peut '
-                'donc pas se fabriquer un compte administrateur.'),
             value: _draft.inviteGrants,
-            locked: const {'manage_users'},
             onChanged: (key, granted) => setState(
                 () => _draft = _draft.withInviteGrant(key, granted)),
           ),

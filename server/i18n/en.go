@@ -132,6 +132,7 @@ var en = map[string]string{
 	"Identifiant invalide":                                                        "Invalid ID",
 	"Identifiant utilisateur invalide":                                            "Invalid user ID",
 	"Identité de contenu invalide":                                                "Invalid content identity",
+	"Le profil par défaut ne peut pas donner la gestion des utilisateurs":         "The default profile cannot grant user management",
 	"Il doit rester au moins un administrateur":                                   "At least one administrator must remain",
 	"Impossible de charger les versions":                                          "Couldn't load the versions",
 	"Impossible de créer l’appareil":                                              "Couldn't create the device",

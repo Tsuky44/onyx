@@ -36,7 +36,9 @@ class AdminAccountRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// Nul pour une ligne qu'on ne peut pas choisir, montrée en retrait.
+  final VoidCallback? onTap;
   final Widget? trailing;
 
   @override
@@ -45,7 +47,15 @@ class AdminAccountRow extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
+      enabled: onTap != null,
+      child: Opacity(
+        opacity: onTap == null ? 0.45 : 1,
+        child: _row(trailing),
+      ),
+    );
+  }
+
+  Widget _row(Widget? trailing) => Material(
         color: selected
             ? Colors.white.withValues(alpha: 0.08)
             : Colors.transparent,
@@ -92,7 +102,5 @@ class AdminAccountRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

@@ -53,6 +53,7 @@
     "collection_request",
     "history_details",
     "presence",
+    "account_rights",
     "push"
   ]
 }

@@ -555,6 +555,12 @@ Décisions détaillées : `docs/adr/0001-user-permissions-and-invitations.md`.
 
 * `GET /api/users` — liste des comptes et de leurs droits (`manage_users`).
 * `PUT /api/users/:id/permissions` — corps `{ "permissions": {…}, "invite_grants": {…} }`.
+* `PUT /api/account-rights` (capacité `account_rights`, ADR
+  2027-01-02-fytroz-un-profil-par-defaut-et-plusieurs-comptes-d-un-coup) — les droits de plusieurs comptes :
+  `{ "user_ids": [2, 3], "grant": ["share_media"], "revoke": ["delete_media"] }`. Un droit absent des deux listes
+  ne change pas. Rend les fiches à jour ; un seul compte refusé, et aucun ne change.
+* `GET /api/account-defaults`, `PUT /api/account-defaults` (même capacité) — `{ "permissions": {…} }`, le profil par
+  défaut : les droits d'un compte qui arrive. Jamais `manage_users` (`400`).
 * `POST /api/users/:id/password` — réinitialisation ; ferme toutes les sessions du compte visé.
 * `GET /api/users/:id/password-reset` (capacité `password_reset`, ADR
   2026-12-26-fytroz-un-administrateur-relance-un-mot-de-passe) — `{ "phones": [{ "id", "name", "client",
@@ -573,8 +579,9 @@ Décisions détaillées : `docs/adr/0001-user-permissions-and-invitations.md`.
 
 Invitations (`invite_users` ou `manage_users`) : liens **à usage unique**, valables **7 jours**,
 révocables. Les droits accordés sont figés à la création et proviennent du **gabarit**
-(`invite_grants`) fixé par un administrateur — celui qui invite ne les choisit pas, ce qui empêche
-le droit d'inviter de devenir un chemin vers l'administration.
+(`invite_grants`) fixé par un administrateur, ou du profil par défaut quand ce gabarit est vide — celui
+qui invite ne les choisit pas, ce qui empêche le droit d'inviter de devenir un chemin vers
+l'administration. Une demande d'accès acceptée suit la même règle.
 
 * `GET /api/invitations` — ses propres liens ; tous les liens avec `manage_users`.
 * `POST /api/invitations` — génère un lien.

@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
 import '../../theme/app_icons.dart';
+import 'widgets/admin/account_rights_pages.dart';
 import 'widgets/admin_prompts.dart';
 import 'widgets/settings_labeled_group.dart';
 import 'widgets/settings_ui.dart';
@@ -86,17 +87,28 @@ class _UsersSectionState extends State<UsersSection>
     final auth = context.watch<AuthProvider>();
     final meId = auth.currentUser?.id;
 
-    return SettingsGroup(
-      title: tr('Comptes · {0}', [_users.length]),
-      footer: footer,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final user in _users)
-          UserAccountTile(
-            user: user,
-            isMe: user.id == meId,
-            viewerIsOwner: auth.isOwner,
-            onAction: (action) => runUserAction(user, action),
-          ),
+        SettingsGroup(
+          title: tr('Comptes · {0}', [_users.length]),
+          footer: footer,
+          children: [
+            for (final user in _users)
+              UserAccountTile(
+                user: user,
+                isMe: user.id == meId,
+                viewerIsOwner: auth.isOwner,
+                onAction: (action) => runUserAction(user, action),
+              ),
+          ],
+        ),
+        AccountRightsLinks(
+          users: _users,
+          viewer: auth.currentUser,
+          onChanged: _load,
+        ),
       ],
     );
   }

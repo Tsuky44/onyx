@@ -139,7 +139,7 @@ func SetChildMode(w http.ResponseWriter, r *http.Request, ps httprouter.Params, 
 	if req.MaxAge != 0 {
 		// Comme pour des droits retirés (UpdateUserPermissions) : ce que le
 		// compte avait mis en circulation ne lui survit pas.
-		if err := revokePendingInvitations(target.ID); err != nil {
+		if err := revokePendingInvitations(database.DB, target.ID); err != nil {
 			log.Printf("SetChildMode: revoke invitations of %d: %v", target.ID, err)
 		}
 		if err := revokeMediaShares(target.ID); err != nil {

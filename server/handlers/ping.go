@@ -198,6 +198,10 @@ const (
 	// GET /api/admin/visits rend le journal des connexions (ADR
 	// 2027-01-02-fytroz-qui-est-connecte-en-ce-moment).
 	CapabilityPresence = "presence"
+	// Le profil par défaut des comptes qui arrivent (/api/account-defaults) et
+	// les droits de plusieurs comptes d'un coup (PUT /api/account-rights), ADR
+	// 2027-01-02-fytroz-un-profil-par-defaut-et-plusieurs-comptes-d-un-coup.
+	CapabilityAccountRights = "account_rights"
 )
 
 type pingResponse struct {
@@ -266,6 +270,7 @@ func pingPayload() pingResponse {
 			CapabilityCollectionRequest,
 			CapabilityHistoryDetails,
 			CapabilityPresence,
+			CapabilityAccountRights,
 		},
 	}
 	if config.PushEnabled() {

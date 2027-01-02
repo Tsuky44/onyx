@@ -100,8 +100,8 @@ func claimInvitation(db sqlExecer, token string, userID int) (bool, error) {
 // circulation. Called when invite_users is taken away: revoking the right has
 // to revoke what it already produced, otherwise it means nothing while the
 // links are out there.
-func revokePendingInvitations(inviterID int) error {
-	_, err := database.DB.Exec(
+func revokePendingInvitations(db sqlExecer, inviterID int) error {
+	_, err := db.Exec(
 		"UPDATE invitations SET status = 'revoked' WHERE inviter_id = ? AND status = 'pending'",
 		inviterID)
 	return err
@@ -151,8 +151,8 @@ func ListInvitations(w http.ResponseWriter, r *http.Request, _ httprouter.Params
 // CreateInvitation generates a single-use link (POST /api/invitations).
 //
 // The caller supplies nothing: the permissions come from the template an admin
-// attached to their account. That is the whole point — an inviter cannot mint
-// an admin account for themselves.
+// attached to their account, or from the default profile (arrivalRights). That
+// is the whole point — an inviter cannot mint an admin account for themselves.
 func CreateInvitation(w http.ResponseWriter, r *http.Request, _ httprouter.Params, userID int) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -163,14 +163,19 @@ func CreateInvitation(w http.ResponseWriter, r *http.Request, _ httprouter.Param
 		return
 	}
 
-	grants := user.InviteGrants
+	grants := arrivalRights(user)
 	if user.Permissions.ManageUsers {
 		// An admin can promote anyone after the fact, so letting them choose the
-		// grants of their own links opens nothing new. Body is optional.
+		// grants of their own links opens nothing new, as long as the choice is
+		// bound like a promotion is (admin_reach.go). Body is optional.
 		var body struct {
 			Grants *models.Permissions `json:"grants"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err == nil && body.Grants != nil {
+			if changesBeyond(user, grants, *body.Grants) {
+				writeJSONError(w, http.StatusForbidden, errBeyondOwnRights)
+				return
+			}
 			grants = *body.Grants
 		}
 	}

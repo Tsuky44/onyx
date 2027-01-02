@@ -17,6 +17,7 @@ import '../settings_ui.dart';
 import '../tonight_settings.dart';
 import '../user_account_tile.dart';
 import '../user_rights.dart';
+import 'account_rights_support.dart';
 import 'rights_draft.dart';
 import 'user_devices_page.dart';
 
@@ -100,13 +101,9 @@ class _UserAccountPageState extends State<UserAccountPage>
         child: StatefulBuilder(
           builder: (sheet, setSheetState) => SettingsSheetFrame(
             title: tr('Droits accordés par ses invitations'),
-            hint: tr('C’est vous qui décidez ce que ses liens accordent : '
-                'la personne qui invite ne choisit rien, elle ne peut '
-                'donc pas se fabriquer un compte administrateur.'),
             children: [
-              PermissionSwitches(
+              InviteGrantsSwitches(
                 value: _draft.inviteGrants,
-                locked: const {'manage_users'},
                 onChanged: (key, granted) {
                   setState(
                       () => _draft = _draft.withInviteGrant(key, granted));
@@ -246,13 +243,17 @@ class _UserAccountPageState extends State<UserAccountPage>
             onTap: _saving ? null : _editInviteGrants,
             showChevron: true,
             compactTrailing: true,
-            trailing: Text(
-              granted == 0
-                  ? tr('Aucun')
-                  : trPlural(granted, '{0} droit', '{0} droits'),
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: AppType.subhead,
+            trailing: AccountRightsSupport(
+              builder: (context, hasDefaultProfile) => Text(
+                granted > 0
+                    ? trPlural(granted, '{0} droit', '{0} droits')
+                    : hasDefaultProfile
+                        ? tr('Profil par défaut')
+                        : tr('Aucun'),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: AppType.subhead,
+                ),
               ),
             ),
           ),

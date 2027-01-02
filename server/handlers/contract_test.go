@@ -346,6 +346,7 @@ func TestAPIContract(t *testing.T) {
 		"screen_time":           filled[parental.ScreenTime](),
 		"playback_ticket":       filled[playbackTicketResponse](),
 		"push_key":              pushKey,
+		"account_defaults":      filled[accountDefaults](),
 		"password_reset_phones": filled[passwordResetPhones](),
 		"password_reset_ticket": filled[passwordResetTicket](),
 		"password_reset_state":  filled[passwordResetState](),

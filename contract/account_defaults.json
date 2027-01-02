@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "manage_settings": true,
+    "manage_library": true,
+    "manage_users": true,
+    "delete_media": true,
+    "invite_users": true,
+    "request_media": true,
+    "share_media": true
+  }
+}

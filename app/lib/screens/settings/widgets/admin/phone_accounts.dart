@@ -11,6 +11,7 @@ import '../settings_category_body.dart';
 import '../settings_labeled_group.dart';
 import '../settings_ui.dart';
 import '../user_rights.dart';
+import 'account_rights_pages.dart';
 import 'user_account_page.dart';
 
 /// Les comptes sur un téléphone, rangés par rôle : toucher une ligne ouvre la
@@ -82,7 +83,8 @@ class _PhoneAccountsState extends State<PhoneAccounts> {
       return const SettingsLabeledGroup(children: [SettingsLoading()]);
     }
 
-    final meId = context.watch<AuthProvider>().currentUser?.id;
+    final me = context.watch<AuthProvider>().currentUser;
+    final meId = me?.id;
     final admins = <User>[];
     final members = <User>[];
     final children = <User>[];
@@ -121,6 +123,7 @@ class _PhoneAccountsState extends State<PhoneAccounts> {
           group(tr('Membres · {0}', [members.length]), members),
         if (children.isNotEmpty)
           group(tr('Enfants · {0}', [children.length]), children),
+        AccountRightsLinks(users: users, viewer: me, onChanged: _load),
       ],
     );
   }

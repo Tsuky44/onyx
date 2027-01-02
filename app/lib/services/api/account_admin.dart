@@ -40,6 +40,39 @@ mixin _AccountAdminEndpoints {
     return User.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Le serveur a un profil par défaut et change plusieurs comptes d'un coup.
+  Future<bool> supportsAccountRights() =>
+      _serverSupports(ServerCapabilities.accountRights);
+
+  /// Donne [grant] et retire [revoke] (des noms de droits, ceux de
+  /// [Permissions.toJson]) à tous ces comptes, ou à aucun si l'un est refusé.
+  Future<List<User>> updateAccountRights(
+    List<int> userIds, {
+    Set<String> grant = const {},
+    Set<String> revoke = const {},
+  }) async {
+    final response = await _dio.put("/api/account-rights", data: {
+      "user_ids": userIds,
+      "grant": grant.toList(),
+      "revoke": revoke.toList(),
+    });
+    return (response.data as List<dynamic>)
+        .map((e) => User.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Le profil par défaut : les droits d'un compte qui arrive.
+  Future<Permissions> getArrivalRights() async => _arrivalRightsFrom(
+      (await _dio.get("/api/account-defaults")).data as Map<String, dynamic>);
+
+  Future<Permissions> saveArrivalRights(Permissions rights) async =>
+      _arrivalRightsFrom((await _dio.put("/api/account-defaults",
+              data: {"permissions": rights.toJson()}))
+          .data as Map<String, dynamic>);
+
+  Permissions _arrivalRightsFrom(Map<String, dynamic> json) =>
+      Permissions.fromJson(json['permissions'] as Map<String, dynamic>?);
+
   /// Fait d'un compte un profil enfant de [maxAge] ans, ou lui rend ses droits
   /// avec 0.
   Future<User> setChildMode(int userId, int maxAge) async {

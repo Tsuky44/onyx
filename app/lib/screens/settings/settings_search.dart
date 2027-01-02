@@ -357,6 +357,12 @@ List<_Setting> _settings(Permissions p) {
     if (p.deleteMedia)
       _s(SettingsSections.storage, tr('Stockage'), tr('Supprimer des médias'),
           'storage disk space delete free sorraa radarr sonarr'),
+    if (p.manageUsers) ...[
+      _s(SettingsSections.users, tr('Droits'), tr('Profil par défaut'),
+          'default profile permissions inscription utilisateurs'),
+      _s(SettingsSections.users, tr('Droits'), tr('Modifier plusieurs comptes'),
+          'bulk multiple selection permissions utilisateurs'),
+    ],
     _s(SettingsSections.access, tr('Demandes d’accès'), tr('Demandes d’accès'),
         'access requests inscription'),
     _s(SettingsSections.access, tr('Invitations'), tr('Invitations'),

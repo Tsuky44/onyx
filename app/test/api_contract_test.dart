@@ -663,6 +663,12 @@ void main() {
     expect(feed.requests.single.mediaType, RequestMediaType.tv);
     expect(feed.requests.single.requester, isNotEmpty);
 
+    expect(
+        Permissions.fromJson(_contract('account_defaults')['permissions']
+                as Map<String, dynamic>)
+            .isAdmin,
+        isTrue);
+
     final phone = ResetPhone.fromJson(
         ((_contract('password_reset_phones') as Map)['phones'] as List).single
             as Map<String, dynamic>);

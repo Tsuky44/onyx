@@ -6,6 +6,7 @@ import '../../../models/models.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
+import 'admin/account_rights_support.dart';
 import 'admin/rights_draft.dart';
 import 'admin_prompts.dart';
 import 'settings_ui.dart';
@@ -50,6 +51,37 @@ class PermissionSwitches extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Ce que les invitations d'un compte accordent, avec la règle qui va avec.
+class InviteGrantsSwitches extends StatelessWidget {
+  const InviteGrantsSwitches({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.title,
+  });
+
+  final Permissions value;
+  final void Function(String key, bool granted) onChanged;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) => AccountRightsSupport(
+        builder: (context, hasDefaultProfile) => PermissionSwitches(
+          title: title,
+          footer: [
+            tr('C’est vous qui décidez ce que ses liens accordent : '
+                'la personne qui invite ne choisit rien, elle ne peut '
+                'donc pas se fabriquer un compte administrateur.'),
+            if (hasDefaultProfile)
+              tr('Sans rien coché, ils donnent le profil par défaut.'),
+          ].join(' '),
+          value: value,
+          locked: const {'manage_users'},
+          onChanged: onChanged,
+        ),
+      );
 }
 
 /// Le gabarit d'une feuille de réglages : un titre, une phrase, le contenu qui
@@ -165,13 +197,9 @@ class _PermissionsSheetState extends State<PermissionsSheet> {
               setState(() => _draft = _draft.withRight(key, granted)),
         ),
         if (_draft.permissions.inviteUsers)
-          PermissionSwitches(
+          InviteGrantsSwitches(
             title: tr('Droits accordés par ses invitations'),
-            footer: tr('C’est vous qui décidez ce que ses liens accordent : '
-                'la personne qui invite ne choisit rien, elle ne peut '
-                'donc pas se fabriquer un compte administrateur.'),
             value: _draft.inviteGrants,
-            locked: const {'manage_users'},
             onChanged: (key, granted) => setState(
                 () => _draft = _draft.withInviteGrant(key, granted)),
           ),

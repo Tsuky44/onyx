@@ -160,38 +160,7 @@ func main() {
 	router.POST("/api/auth/access/request", handlers.RateLimited(handlers.SignupLimiter, handlers.RequestAccess))
 	router.POST("/api/auth/access/poll", handlers.RateLimited(handlers.PollLimiter, handlers.PollAccessRequest))
 
-	// User administration & invitations (lot A).
-	router.GET("/api/users", handlers.RequirePermission(models.PermManageUsers, handlers.ListUsers))
-	router.PUT("/api/users/:id/permissions", handlers.RequirePermission(models.PermManageUsers, handlers.UpdateUserPermissions))
-	router.POST("/api/users/:id/password", handlers.RequirePermission(models.PermManageUsers, handlers.ResetUserPassword))
-	router.GET("/api/users/:id/password-reset", handlers.RequirePermission(models.PermManageUsers, handlers.GetPasswordResetPhones))
-	router.POST("/api/users/:id/password-reset", handlers.RequirePermission(models.PermManageUsers, handlers.CreatePasswordReset))
-	router.DELETE("/api/users/:id/otp", handlers.RequirePermission(models.PermManageUsers, handlers.ResetUserOTP))
-	router.DELETE("/api/users/:id", handlers.RequirePermission(models.PermManageUsers, handlers.DeleteUser))
-	// Faire d'un compte un profil enfant, ou lui rendre ses droits (ADR
-	// 2026-12-18-fytroz-profil-enfant) : c'est changer ce qu'il peut faire,
-	// donc manage_users comme ses permissions. L'enfant n'a aucun droit et ne
-	// peut pas s'en défaire.
-	router.PUT("/api/users/:id/child-mode", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildMode))
-	// Qui sont ses parents décide de qui peut lui ouvrir un titre : même garde.
-	router.PUT("/api/users/:id/guardians", handlers.RequirePermission(models.PermManageUsers, handlers.SetChildGuardians))
-	router.PUT("/api/users/:id/tonight", handlers.RequirePermission(models.PermManageUsers, handlers.SetUserTonight))
-	// Ownership transfer is owner-only; the handler checks that itself.
-	router.POST("/api/users/:id/transfer-ownership", handlers.RequirePermission(models.PermManageUsers, handlers.TransferOwnership))
-
-	// Invitations: invite_users is enough. Holding manage_users widens the list
-	// from "my links" to "every link", inside the handlers.
-	invitePerms := []models.Permission{models.PermInviteUsers, models.PermManageUsers}
-	router.GET("/api/invitations", handlers.RequireAnyPermission(invitePerms, handlers.ListInvitations))
-	router.POST("/api/invitations", handlers.RequireAnyPermission(invitePerms, handlers.CreateInvitation))
-	router.DELETE("/api/invitations/:token", handlers.RequireAnyPermission(invitePerms, handlers.RevokeInvitation))
-
-	// Accepter une demande, c'est ce que fait déjà un lien d'invitation, donc
-	// invite_users suffit — et le gabarit borne ce que cela accorde, exactement
-	// comme pour un lien.
-	router.GET("/api/access-requests", handlers.RequireAnyPermission(invitePerms, handlers.ListAccessRequests))
-	router.POST("/api/access-requests/:id/approve", handlers.RequireAnyPermission(invitePerms, handlers.ApproveAccessRequest))
-	router.POST("/api/access-requests/:id/deny", handlers.RequireAnyPermission(invitePerms, handlers.DenyAccessRequest))
+	registerAccountRoutes(router)
 
 	// Settings (MediaHub, TMDB, OTP policy). Writing rewrites API keys, so it
 	// needs manage_settings; GET is gated too, since no other screen consumes
