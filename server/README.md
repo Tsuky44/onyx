@@ -1112,6 +1112,17 @@ Exige `manage_library`. Détails : `docs/adr/0068-affiche-choisie-parmi-tmdb-et-
   * Sans `since` : répond tout de suite. Avec (long-poll) : attend qu'une lecture commence, s'arrête, se mette en pause, reprenne, saute, change de vitesse ou devienne muette, au plus `hold_ms` (10 s), puis répond la même révision. Un battement conforme à ce que le serveur attendait ne réveille personne.
   * Réponse : `{"revision": "…", "hold_ms": 10000, "sessions": [...]}`. Contrat : `contract/activity_live.json`. Voir `docs/adr/2026-12-01-fytroz-en-cours-de-lecture-vraiment-en-direct.md`.
 
+#### 🕘 L'historique des lectures
+
+Permission `manage_users`. Capacité `history_details` pour les filtres autres que `user_id`, l'état de chaque lecture et les deux dernières routes.
+
+* **La liste :** `GET /api/admin/history`, de la plus récente à la plus ancienne. Une lecture de moins de 30 s n'y figure que si elle a laissé une erreur.
+  * Filtres, tous facultatifs et cumulables : `user_id`, `since` (RFC 3339 ; illisible, `400`), `device` (nom exact), `method` (`direct`, `direct_stream`, `transcode`, `local`), `q` (tous les mots, sans accents, dans le titre ou celui de la série), `issues=1` (erreur ou coupure). Pages : `limit` (50, 200 au plus) et `before_id`.
+  * `has_error` et `buffering_events` disent comment la lecture s'est passée, même une fois son journal effacé ; `buffering_events` est absent quand rien n'a été mesuré. `active` : l'appareil lit encore. `show_id` et `media_id` sont absents quand le titre n'est plus dans la bibliothèque. `still_url` est la vignette de l'épisode.
+* **Les filtres à proposer :** `GET /api/admin/history-filters`, mêmes paramètres : `{"devices": [...], "issues": 3}`. `devices` ignore l'appareil choisi.
+* **Les chiffres d'un titre :** `GET /api/admin/history/:id/title` : `{"users": 3, "plays": 61, "watched_seconds": 28080}`, la série entière pour un épisode, tous comptes confondus. `404` si la lecture n'existe plus.
+* Contrats : `contract/history.json`, `contract/history_filters.json`, `contract/history_title.json`. Voir `docs/adr/2027-01-02-fytroz-l-historique-en-fiche-et-liste.md`.
+
 #### 🧾 Exporter les journaux de lecture
 
 * **Route :** `GET /api/admin/playback-logs.zip` (permission `manage_users`).

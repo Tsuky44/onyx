@@ -74,8 +74,8 @@ type PlaybackLogs struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// Stats is what the client measured of itself, as it sent it.
 	//
-	// Volontairement opaque : le serveur ne lit aucune de ces clés, il les
-	// range et les rend. Ce que sait mesurer un moteur de lecture n'est pas une
+	// Opaque, à une exception près ([noteHistoryQuality]) : le serveur range ces
+	// clés et les rend sans les lire. Ce que sait mesurer un moteur de lecture n'est pas une
 	// affaire de serveur, et lui faire connaître chaque champ obligerait à le
 	// mettre à jour pour qu'un client puisse en mesurer un de plus.
 	Stats json.RawMessage `json:"stats,omitempty"`
@@ -158,11 +158,34 @@ func AttachPlaybackLogs(w http.ResponseWriter, r *http.Request, _ httprouter.Par
 		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
 		return
 	}
+	noteHistoryQuality(historyID, hasError, stats)
 	pruneOldPlaybackLogs()
 	// Le client garde cet identifiant pour rattacher un envoi ultérieur à la même
 	// lecture, même si sa séance a été fermée entre-temps.
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]int64{"history_id": historyID})
+}
+
+// noteHistoryQuality range sur la ligne d'historique ce que la liste montre et
+// filtre : une erreur, et le nombre de coupures. Le journal, lui, s'efface.
+//
+// Le compte des coupures est la seule mesure que le serveur lise. Un envoi sans
+// mesures garde celles du précédent, comme le journal.
+func noteHistoryQuality(historyID int64, hasError bool, stats string) {
+	var measured struct {
+		Samples   int `json:"sample_count"`
+		Buffering int `json:"buffering_events"`
+	}
+	var buffering any
+	if stats != "" && json.Unmarshal([]byte(stats), &measured) == nil && measured.Samples > 0 {
+		buffering = measured.Buffering
+	}
+	if _, err := database.DB.Exec(`
+		UPDATE playback_history SET has_error = ?, buffering_events = COALESCE(?, buffering_events)
+		WHERE id = ?`, hasError, buffering, historyID); err != nil {
+		// Le journal est rangé : seul l'état de la ligne manque.
+		log.Printf("Activity: failed to note how a play went: %v", err)
+	}
 }
 
 // ownedHistoryRow says whether this history row exists and belongs to userID.

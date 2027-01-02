@@ -67,7 +67,7 @@ func loadChildPage(r *http.Request, childID int) (childPage, error) {
 		shown[i] = &page.Titles[i].Media
 	}
 	languageOf(r).media(shown...)
-	if page.History, err = queryHistory(childID, childPageHistory, 0); err != nil {
+	if page.History, err = queryHistory(historyFilter{UserID: childID}, childPageHistory, 0); err != nil {
 		return childPage{}, fmt.Errorf("history of child %d: %w", childID, err)
 	}
 	return page, nil

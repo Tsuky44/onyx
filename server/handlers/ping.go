@@ -189,6 +189,11 @@ const (
 	// GET /api/tonight et POST /api/tonight/next existent : un film proposé
 	// chaque soir (ADR 2026-12-25-fytroz-une-idee-pour-ce-soir).
 	CapabilityTonight = "tonight"
+	// GET /api/admin/history filtre par période, appareil, méthode, titre et
+	// problème, et dit l'état de chaque lecture ; /api/admin/history-filters et
+	// /api/admin/history/:id/title existent (ADR
+	// 2027-01-02-fytroz-l-historique-en-fiche-et-liste).
+	CapabilityHistoryDetails = "history_details"
 )
 
 type pingResponse struct {
@@ -255,6 +260,7 @@ func pingPayload() pingResponse {
 			CapabilityLiveDownloads,
 			CapabilityCollections,
 			CapabilityCollectionRequest,
+			CapabilityHistoryDetails,
 		},
 	}
 	if config.PushEnabled() {

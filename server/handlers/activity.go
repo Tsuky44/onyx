@@ -589,72 +589,6 @@ func ListNowPlaying(w http.ResponseWriter, _ *http.Request, _ httprouter.Params,
 	json.NewEncoder(w).Encode(playbackActivity.list())
 }
 
-// HistoryEntry is one finished or ongoing play.
-type HistoryEntry struct {
-	ID         int64     `json:"id"`
-	UserID     int       `json:"user_id"`
-	Username   string    `json:"username"`
-	MediaID    int       `json:"media_id,omitempty"`
-	MediaType  string    `json:"media_type"`
-	Title      string    `json:"title"`
-	Subtitle   string    `json:"subtitle,omitempty"`
-	ShowTitle  string    `json:"show_title,omitempty"`
-	PosterURL  string    `json:"poster_url,omitempty"`
-	DeviceName string    `json:"device_name"`
-	Client     string    `json:"client"`
-	PlayMethod string    `json:"play_method"`
-	StartedAt  time.Time `json:"started_at"`
-	EndedAt    time.Time `json:"ended_at"`
-	Watched    int       `json:"watched_seconds"`
-	Position   int       `json:"position_seconds"`
-	Duration   int       `json:"duration_seconds"`
-}
-
-func queryHistory(userID int, limit int, beforeID int64) ([]HistoryEntry, error) {
-	query := `
-		SELECT h.id, h.user_id, COALESCE(u.username, ''), COALESCE(h.media_id, 0), h.media_type, h.title,
-		       h.subtitle, h.show_title,
-		       COALESCE(NULLIF(show.poster_url, ''), NULLIF(m.poster_url, ''), ''),
-		       h.device_name, h.client, h.play_method, CAST(h.started_at AS TEXT), CAST(h.ended_at AS TEXT),
-		       h.watched_seconds, h.position_seconds, h.duration_seconds
-		FROM playback_history h
-		LEFT JOIN users u ON u.id = h.user_id
-		LEFT JOIN medias m ON m.id = h.media_id
-		LEFT JOIN medias show ON show.id = h.show_id
-		WHERE h.watched_seconds >= ?`
-	args := []any{playbackMinSeconds}
-	if userID > 0 {
-		query += ` AND h.user_id = ?`
-		args = append(args, userID)
-	}
-	if beforeID > 0 {
-		query += ` AND h.id < ?`
-		args = append(args, beforeID)
-	}
-	query += ` ORDER BY h.id DESC LIMIT ?`
-	args = append(args, limit)
-
-	rows, err := database.DB.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	entries := []HistoryEntry{}
-	for rows.Next() {
-		var e HistoryEntry
-		var started, ended string
-		if err := rows.Scan(&e.ID, &e.UserID, &e.Username, &e.MediaID, &e.MediaType, &e.Title, &e.Subtitle,
-			&e.ShowTitle, &e.PosterURL, &e.DeviceName, &e.Client, &e.PlayMethod, &started, &ended,
-			&e.Watched, &e.Position, &e.Duration); err != nil {
-			return nil, err
-		}
-		e.StartedAt = parseSQLiteTime(started)
-		e.EndedAt = parseSQLiteTime(ended)
-		entries = append(entries, e)
-	}
-	return entries, rows.Err()
-}
-
 func queryInt(r *http.Request, name string, fallback, min, max int) int {
 	value, err := strconv.Atoi(r.URL.Query().Get(name))
 	if err != nil {
@@ -667,21 +601,6 @@ func queryInt(r *http.Request, name string, fallback, min, max int) int {
 		return max
 	}
 	return value
-}
-
-// ListPlaybackHistory pages through every play (GET /api/admin/history,
-// manage_users). Filters: user_id, before_id, limit.
-func ListPlaybackHistory(w http.ResponseWriter, r *http.Request, _ httprouter.Params, _ int) {
-	userFilter := queryInt(r, "user_id", 0, 0, 1<<31-1)
-	beforeID, _ := strconv.ParseInt(r.URL.Query().Get("before_id"), 10, 64)
-	entries, err := queryHistory(userFilter, queryInt(r, "limit", 50, 1, 200), beforeID)
-	if err != nil {
-		log.Printf("ListPlaybackHistory: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "Erreur interne du serveur")
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(entries)
 }
 
 // ClearPlaybackHistory empties the history (DELETE /api/admin/history,

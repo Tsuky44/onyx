@@ -1506,6 +1506,27 @@ var migrations = []migration{
 			`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_phone ON push_subscriptions(phone) WHERE phone <> '';`,
 		},
 	},
+	{
+		id:   63,
+		name: "how each play went",
+		// Voir l'ADR 2027-01-02-fytroz-l-historique-en-fiche-et-liste. Sur la
+		// ligne d'historique et non lu dans playback_logs : seuls les cinquante
+		// derniers journaux sont gardés, et une lecture en échec redevenait
+		// ordinaire une fois le sien effacé. NULL : rien n'a été mesuré.
+		stmts: []string{
+			`ALTER TABLE playback_history ADD COLUMN has_error INTEGER NOT NULL DEFAULT 0;`,
+			`ALTER TABLE playback_history ADD COLUMN buffering_events INTEGER;`,
+			`UPDATE playback_history SET
+				has_error = (SELECT l.has_error FROM playback_logs l WHERE l.history_id = playback_history.id),
+				buffering_events = (
+					SELECT CASE WHEN json_valid(l.stats) AND COALESCE(json_extract(l.stats, '$.sample_count'), 0) > 0
+						THEN COALESCE(json_extract(l.stats, '$.buffering_events'), 0) END
+					FROM playback_logs l WHERE l.history_id = playback_history.id)
+			WHERE id IN (SELECT history_id FROM playback_logs);`,
+			`CREATE INDEX IF NOT EXISTS idx_playback_history_show ON playback_history(show_id);`,
+			`CREATE INDEX IF NOT EXISTS idx_playback_history_media ON playback_history(media_id);`,
+		},
+	},
 }
 
 // backfillAccountCreation date les comptes nés avant created_at par leur

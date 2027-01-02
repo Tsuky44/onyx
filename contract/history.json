@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "user_id": 2,
+    "username": "username-value",
+    "media_id": 3,
+    "show_id": 4,
+    "media_type": "episode",
+    "title": "title-value",
+    "subtitle": "subtitle-value",
+    "show_title": "show_title-value",
+    "poster_url": "poster_url-value",
+    "still_url": "still_url-value",
+    "device_name": "device_name-value",
+    "client": "client-value",
+    "play_method": "play_method-value",
+    "started_at": "2026-01-02T03:04:05Z",
+    "ended_at": "2026-01-02T03:04:05Z",
+    "watched_seconds": 5,
+    "position_seconds": 6,
+    "duration_seconds": 7,
+    "active": true,
+    "has_error": true,
+    "buffering_events": 8
+  }
+]

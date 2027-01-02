@@ -100,19 +100,24 @@
       "user_id": 35,
       "username": "username-value",
       "media_id": 36,
+      "show_id": 37,
       "media_type": "episode",
       "title": "title-value",
       "subtitle": "subtitle-value",
       "show_title": "show_title-value",
       "poster_url": "poster_url-value",
+      "still_url": "still_url-value",
       "device_name": "device_name-value",
       "client": "client-value",
       "play_method": "play_method-value",
       "started_at": "2026-01-02T03:04:05Z",
       "ended_at": "2026-01-02T03:04:05Z",
-      "watched_seconds": 37,
-      "position_seconds": 38,
-      "duration_seconds": 39
+      "watched_seconds": 38,
+      "position_seconds": 39,
+      "duration_seconds": 40,
+      "active": true,
+      "has_error": true,
+      "buffering_events": 41
     }
   ]
 }

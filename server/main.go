@@ -471,17 +471,7 @@ func main() {
 	// le sien et n'attend que celui des appareils qu'il peut commander.
 	router.PUT("/api/me/remote/state", handlers.RequireAuth(handlers.PublishRemoteState))
 	router.GET("/api/me/remote/devices/:id/state", handlers.RequireAuth(handlers.WaitRemoteDeviceState))
-	router.GET("/api/admin/activity", handlers.RequirePermission(models.PermManageUsers, handlers.ListNowPlaying))
-	// Attendu par le tableau de bord ouvert (long-poll) : le même droit que la
-	// liste, dont c'est la version en direct.
-	router.GET("/api/admin/activity/live", handlers.RequirePermission(models.PermManageUsers, handlers.GetActivityLive))
-	router.GET("/api/admin/history", handlers.RequirePermission(models.PermManageUsers, handlers.ListPlaybackHistory))
-	router.DELETE("/api/admin/history", handlers.RequirePermission(models.PermManageUsers, handlers.ClearPlaybackHistory))
-	router.GET("/api/admin/history/:id/logs", handlers.RequirePermission(models.PermManageUsers, handlers.GetPlaybackLogs))
-	router.GET("/api/admin/playback-logs.zip", handlers.RequirePermission(models.PermManageUsers, handlers.ExportPlaybackLogs))
-	router.GET("/api/admin/stats", handlers.RequirePermission(models.PermManageUsers, handlers.GetPlaybackStats))
-	router.GET("/api/admin/devices", handlers.RequirePermission(models.PermManageUsers, handlers.ListAllDevices))
-	router.DELETE("/api/admin/devices/:id", handlers.RequirePermission(models.PermManageUsers, handlers.RevokeAnyDevice))
+	registerActivityRoutes(router)
 	adminPerms := []models.Permission{models.PermManageSettings, models.PermManageLibrary, models.PermManageUsers}
 	router.GET("/api/admin/server", handlers.RequireAnyPermission(adminPerms, handlers.GetServerInfo))
 

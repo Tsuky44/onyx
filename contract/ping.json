@@ -51,6 +51,7 @@
     "live_downloads",
     "collections",
     "collection_request",
+    "history_details",
     "push"
   ]
 }
