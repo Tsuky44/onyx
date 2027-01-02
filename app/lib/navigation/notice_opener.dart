@@ -221,7 +221,7 @@ class NoticeOpener {
       case 'devices' || 'account' || 'shares':
         openSettings(context, section: SettingsSections.account);
       case 'access':
-        openSettings(context, section: SettingsSections.users);
+        openSettings(context, section: SettingsSections.access);
       case 'storage':
         openSettings(context, section: SettingsSections.storage);
       case 'review':

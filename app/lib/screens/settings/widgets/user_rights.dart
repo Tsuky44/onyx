@@ -57,3 +57,30 @@ String permissionsSummary(Permissions p) {
   if (granted.length <= 2) return granted.join(' · ');
   return trPlural(granted.length, '{0} droit', '{0} droits');
 }
+
+/// Le rôle d'un compte sur une ligne de téléphone : [accountSummary] y passait
+/// sur deux lignes dès le deuxième droit, et les lignes n'avaient plus la même
+/// hauteur.
+String accountShortSummary(User user, {required bool isMe}) {
+  final role = _shortRole(user);
+  return isMe ? '$role · ${tr('Vous')}' : role;
+}
+
+String _shortRole(User user) {
+  if (user.isOwner) return tr('Propriétaire');
+  if (user.isChild) return tr('Jusqu’à {0} ans', [user.childMaxAge]);
+  if (user.permissions.isAdmin) return tr('Administrateur');
+  final granted = [
+    for (final (key, _) in permissionLabels)
+      if (readPermission(user.permissions, key)) key,
+  ];
+  if (granted.isEmpty) return tr('Aucun droit');
+  // Ce qu'ont la plupart des membres se dit en deux mots ; le reste se compte.
+  if (granted.every((k) => k == 'request_media' || k == 'share_media')) {
+    return [
+      for (final key in granted)
+        key == 'request_media' ? tr('Demander') : tr('Partager'),
+    ].join(' · ');
+  }
+  return trPlural(granted.length, '{0} droit', '{0} droits');
+}

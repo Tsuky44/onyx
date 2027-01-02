@@ -340,7 +340,7 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
             count: todo.accessRequests!,
             title: tr('Demandes d’accès'),
             subtitle: tr('Des appareils attendent un compte'),
-            onTap: () => open(SettingsSections.users),
+            onTap: () => open(SettingsSections.access),
           ),
         if ((todo.toReview ?? 0) > 0)
           AdminTodoTile(
@@ -355,7 +355,7 @@ class _DashboardPageState extends State<DashboardPage> with OnScreenState {
             count: todo.expiringInvites!,
             title: tr('Invitations'),
             subtitle: tr('Expirent dans moins d’un jour'),
-            onTap: () => open(SettingsSections.users),
+            onTap: () => open(SettingsSections.access),
           ),
       ],
     );

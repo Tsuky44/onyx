@@ -6,6 +6,7 @@ import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
 import '../../../tv/tv_mode.dart';
 import '../widgets/admin/devices_master_detail.dart';
+import '../widgets/device_revoke.dart';
 import '../widgets/device_tile.dart';
 import '../widgets/settings_ui.dart';
 import '../../../theme/app_type.dart';
@@ -52,28 +53,9 @@ class _AdminDevicesPageState extends State<AdminDevicesPage> {
   }
 
   Future<void> _revoke(ConnectedDevice device) async {
-    final confirmed = await confirmSettingsAction(
-      context,
-      title: tr('Déconnecter {0} ?', [device.displayName]),
-      message:
-          tr('{0} devra se reconnecter sur cet appareil. Une lecture en '
-              'cours s’arrêtera.', [device.username]),
-      confirmLabel: tr('Déconnecter'),
-    );
-    if (!confirmed || !mounted) return;
+    if (!await confirmRevokeDevice(context, device) || !mounted) return;
     setState(() => _busy = device.id);
-    try {
-      await context.read<ApiClient>().revokeAnyDevice(device.id);
-      if (mounted) {
-        showSettingsSnack(context, tr('{0} déconnecté.', [device.displayName]));
-      }
-    } catch (e) {
-      if (mounted) {
-        showSettingsSnack(
-            context, settingsErrorText(e, tr('Échec de la déconnexion.')),
-            error: true);
-      }
-    }
+    await revokeDevice(context, device);
     if (!mounted) return;
     setState(() => _busy = null);
     _load();

@@ -67,7 +67,8 @@ class UserAccountTile extends StatelessWidget {
     ];
   }
 
-  String _label(UserAction action) => switch (action) {
+  /// Le nom d'une action, dans le menu comme dans la fiche d'un téléphone.
+  static String labelOf(UserAction action, User user) => switch (action) {
         UserAction.permissions => tr('Modifier les droits'),
         UserAction.childMode => tr('Mode enfant…'),
         UserAction.guardians => tr('Parents…'),
@@ -80,7 +81,7 @@ class UserAccountTile extends StatelessWidget {
         UserAction.delete => tr('Supprimer le compte'),
       };
 
-  IconData _icon(UserAction action) => switch (action) {
+  static IconData iconOf(UserAction action) => switch (action) {
         UserAction.permissions => AppIcons.settings,
         UserAction.childMode => AppIcons.person,
         UserAction.guardians => AppIcons.watchParty,
@@ -123,8 +124,8 @@ class UserAccountTile extends StatelessWidget {
                 for (final action in actions)
                   OnyxMenuItem(
                     value: action,
-                    label: _label(action),
-                    icon: _icon(action),
+                    label: labelOf(action, user),
+                    icon: iconOf(action),
                     destructive: action == UserAction.delete,
                   ),
               ],

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +12,7 @@ import '../permissions_sheet.dart';
 import '../settings_ui.dart';
 import '../user_account_tile.dart';
 import '../user_rights.dart';
+import 'rights_draft.dart';
 
 /// La fiche d'un compte sur un écran de bureau : qui il est et ce qu'on peut
 /// en faire ([UserProfileCard]), ses droits qu'on change sur place
@@ -162,14 +162,11 @@ class UserRightsCard extends StatefulWidget {
 }
 
 class _UserRightsCardState extends State<UserRightsCard> {
-  late Permissions _permissions = widget.user.permissions;
-  late Permissions _inviteGrants = widget.user.inviteGrants;
+  late RightsDraft _draft = RightsDraft.of(widget.user);
   bool _saving = false;
   String? _error;
 
-  bool get _dirty =>
-      !mapEquals(_permissions.toJson(), widget.user.permissions.toJson()) ||
-      !mapEquals(_inviteGrants.toJson(), widget.user.inviteGrants.toJson());
+  bool get _dirty => !_draft.matches(widget.user);
 
   Future<void> _save() async {
     setState(() {
@@ -179,8 +176,8 @@ class _UserRightsCardState extends State<UserRightsCard> {
     try {
       await context.read<ApiClient>().updateUserPermissions(
             widget.user.id,
-            _permissions,
-            inviteGrants: _inviteGrants,
+            _draft.permissions,
+            inviteGrants: _draft.inviteGrants,
           );
       if (!mounted) return;
       setState(() => _saving = false);
@@ -197,8 +194,7 @@ class _UserRightsCardState extends State<UserRightsCard> {
   }
 
   void _reset() => setState(() {
-        _permissions = widget.user.permissions;
-        _inviteGrants = widget.user.inviteGrants;
+        _draft = RightsDraft.of(widget.user);
         _error = null;
       });
 
@@ -218,7 +214,7 @@ class _UserRightsCardState extends State<UserRightsCard> {
               : widget.user.isChild
                   ? tr('Un profil enfant n’a aucun droit. Les siens '
                       'reviennent quand le mode enfant est retiré.')
-                  : permissionsSummary(_permissions),
+                  : permissionsSummary(_draft.permissions),
           trailing: !_dirty
               ? null
               : Row(
@@ -245,44 +241,34 @@ class _UserRightsCardState extends State<UserRightsCard> {
                   SettingsSwitchTile(
                     title: tr('Administrateur'),
                     subtitle: tr('Coche tous les droits'),
-                    value: _permissions.isAdmin,
+                    value: _draft.permissions.isAdmin,
                     onChanged: !editable
                         ? null
-                        : (value) => setState(() {
-                              _permissions = value
-                                  ? Permissions.all
-                                  : const Permissions(requestMedia: true);
-                              if (!value) _inviteGrants = const Permissions();
-                            }),
+                        : (value) => setState(
+                            () => _draft = _draft.withAdmin(value)),
                   ),
                   for (final entry in permissionLabels)
                     SettingsSwitchTile(
                       title: tr(entry.$2),
-                      value: readPermission(_permissions, entry.$1),
+                      value: readPermission(_draft.permissions, entry.$1),
                       onChanged: !editable
                           ? null
-                          : (granted) => setState(() {
-                                _permissions = writePermission(
-                                    _permissions, entry.$1, granted);
-                                if (entry.$1 == 'invite_users' && !granted) {
-                                  _inviteGrants = const Permissions();
-                                }
-                              }),
+                          : (granted) => setState(() =>
+                              _draft = _draft.withRight(entry.$1, granted)),
                     ),
                 ],
         ),
         if (_error != null) SettingsBanner(_error!, tone: BannerTone.error),
-        if (editable && _permissions.inviteUsers)
+        if (editable && _draft.permissions.inviteUsers)
           PermissionSwitches(
             title: tr('Droits accordés par ses invitations'),
             footer: tr('C’est vous qui décidez ce que ses liens accordent : '
                 'la personne qui invite ne choisit rien, elle ne peut '
                 'donc pas se fabriquer un compte administrateur.'),
-            value: _inviteGrants,
+            value: _draft.inviteGrants,
             locked: const {'manage_users'},
-            onChanged: (key, granted) => setState(() {
-              _inviteGrants = writePermission(_inviteGrants, key, granted);
-            }),
+            onChanged: (key, granted) => setState(
+                () => _draft = _draft.withInviteGrant(key, granted)),
           ),
       ],
     );

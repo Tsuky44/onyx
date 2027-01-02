@@ -30,6 +30,10 @@ abstract final class SettingsSections {
   static const children = 'children';
   static String child(int id) => 'child-$id';
   static const users = 'users';
+
+  /// Les demandes d'accès et les invitations : un onglet sur un téléphone, une
+  /// partie de [users] ailleurs.
+  static const access = 'access';
   static const devices = 'devices';
   static const library = 'library';
   static const storage = 'storage';

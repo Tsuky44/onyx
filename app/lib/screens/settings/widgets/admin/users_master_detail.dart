@@ -11,6 +11,7 @@ import '../../../../theme/app_type.dart';
 import '../../settings_sections.dart';
 import '../../user_admin_actions.dart';
 import '../admin_prompts.dart';
+import '../device_revoke.dart';
 import '../settings_ui.dart';
 import '../tonight_settings.dart';
 import '../user_account_tile.dart';
@@ -85,28 +86,8 @@ class _UsersMasterDetailState extends State<UsersMasterDetail>
   }
 
   Future<void> _revoke(ConnectedDevice device) async {
-    final confirmed = await confirmSettingsAction(
-      context,
-      title: tr('Déconnecter {0} ?', [device.displayName]),
-      message: tr(
-          '{0} devra se reconnecter sur cet appareil. Une lecture en '
-          'cours s’arrêtera.',
-          [device.username]),
-      confirmLabel: tr('Déconnecter'),
-    );
-    if (!confirmed || !mounted) return;
-    try {
-      await context.read<ApiClient>().revokeAnyDevice(device.id);
-      if (mounted) {
-        showSettingsSnack(context, tr('{0} déconnecté.', [device.displayName]));
-      }
-    } catch (e) {
-      if (mounted) {
-        showSettingsSnack(
-            context, settingsErrorText(e, tr('Échec de la déconnexion.')),
-            error: true);
-      }
-    }
+    if (!await confirmRevokeDevice(context, device) || !mounted) return;
+    await revokeDevice(context, device);
     if (mounted) _loadDevices();
   }
 

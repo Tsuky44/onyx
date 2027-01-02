@@ -15,6 +15,8 @@ class SettingsSection {
     required this.id,
     required this.label,
     required this.builder,
+    this.handheldOnly = false,
+    this.action,
   });
 
   /// Reste adressable : un lien vers « l'historique » ouvre l'onglet de la
@@ -24,6 +26,27 @@ class SettingsSection {
   /// Le libellé de l'onglet. Une section empilée garde le titre de sa page.
   final String label;
   final WidgetBuilder builder;
+
+  /// Une page qui n'existe que sur un téléphone : ailleurs, une autre page de
+  /// la catégorie montre déjà la même chose, et un lien vers celle-ci ouvre la
+  /// première.
+  final bool handheldOnly;
+
+  /// Sur un téléphone, la commande au bout de la barre de titre quand cette
+  /// page est ouverte.
+  final WidgetBuilder? action;
+}
+
+/// Une page dit combien d'éléments attendent dans un onglet de sa catégorie :
+/// l'onglet [sectionId] porte ce nombre, et le perd à zéro.
+///
+/// Une notification qui remonte l'arbre, pour que le chiffre suive ce que la
+/// page vient de charger ou de traiter sans une deuxième lecture du serveur.
+class SettingsSectionCount extends Notification {
+  const SettingsSectionCount(this.sectionId, this.count);
+
+  final String sectionId;
+  final int count;
 }
 
 /// Comment une catégorie montre plusieurs pages.
@@ -44,12 +67,16 @@ class SettingsCategoryBody extends StatelessWidget {
     required this.sections,
     required this.layout,
     this.initialSection,
+    this.onSection,
   });
 
   final String title;
   final List<SettingsSection> sections;
   final SettingsSectionsLayout layout;
   final String? initialSection;
+
+  /// L'onglet qu'on vient d'ouvrir.
+  final ValueChanged<String>? onSection;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +85,7 @@ class SettingsCategoryBody extends StatelessWidget {
         title: title,
         sections: sections,
         initialSection: initialSection,
+        onSection: onSection,
       );
     }
     return SettingsPageFrame(
@@ -79,11 +107,13 @@ class _TabbedSections extends StatefulWidget {
     required this.title,
     required this.sections,
     this.initialSection,
+    this.onSection,
   });
 
   final String title;
   final List<SettingsSection> sections;
   final String? initialSection;
+  final ValueChanged<String>? onSection;
 
   @override
   State<_TabbedSections> createState() => _TabbedSectionsState();
@@ -91,6 +121,14 @@ class _TabbedSections extends StatefulWidget {
 
 class _TabbedSectionsState extends State<_TabbedSections> {
   late String _selected = _resolve(widget.initialSection);
+
+  /// Ce que les pages ont dit attendre, par onglet ([SettingsSectionCount]).
+  final Map<String, int> _counts = {};
+
+  void _select(String id) {
+    setState(() => _selected = id);
+    widget.onSection?.call(id);
+  }
 
   String _resolve(String? id) =>
       widget.sections.any((s) => s.id == id) ? id! : widget.sections.first.id;
@@ -108,7 +146,13 @@ class _TabbedSectionsState extends State<_TabbedSections> {
   @override
   Widget build(BuildContext context) {
     final parent = SettingsLayout.maybeOf(context);
-    final section = widget.sections.firstWhere((s) => s.id == _selected);
+    final handheld = SettingsLayout.isHandheld(context);
+    final sections = [
+      for (final section in widget.sections)
+        if (handheld || !section.handheldOnly) section,
+    ];
+    final section = sections.firstWhere((s) => s.id == _selected,
+        orElse: () => sections.first);
 
     // Un lien vers un onglet voisin (« Tout voir » du tableau de bord vers
     // l'historique) change d'onglet sur place ; vers ailleurs, il remonte à la
@@ -117,7 +161,7 @@ class _TabbedSectionsState extends State<_TabbedSections> {
       isWide: parent?.isWide ?? false,
       openSection: (id) {
         if (widget.sections.any((s) => s.id == id)) {
-          setState(() => _selected = id);
+          _select(id);
         } else {
           parent?.openSection(id);
         }
@@ -125,13 +169,21 @@ class _TabbedSectionsState extends State<_TabbedSections> {
       child: SettingsPageFrame(
         title: widget.title,
         tabs: _SectionTabBar(
-          sections: widget.sections,
-          selected: _selected,
-          onSelect: (id) => setState(() => _selected = id),
+          sections: sections,
+          selected: section.id,
+          counts: _counts,
+          onSelect: _select,
         ),
-        child: KeyedSubtree(
-          key: ValueKey(section.id),
-          child: Builder(builder: section.builder),
+        child: NotificationListener<SettingsSectionCount>(
+          onNotification: (notification) {
+            setState(() =>
+                _counts[notification.sectionId] = notification.count);
+            return true;
+          },
+          child: KeyedSubtree(
+            key: ValueKey(section.id),
+            child: Builder(builder: section.builder),
+          ),
         ),
       ),
     );
@@ -146,11 +198,13 @@ class _SectionTabBar extends StatelessWidget {
   const _SectionTabBar({
     required this.sections,
     required this.selected,
+    required this.counts,
     required this.onSelect,
   });
 
   final List<SettingsSection> sections;
   final String selected;
+  final Map<String, int> counts;
   final ValueChanged<String> onSelect;
 
   @override
@@ -164,6 +218,7 @@ class _SectionTabBar extends StatelessWidget {
             _SectionTab(
               label: section.label,
               selected: section.id == selected,
+              count: counts[section.id] ?? 0,
               onTap: () => onSelect(section.id),
             ),
         ],
@@ -187,11 +242,15 @@ class _SectionTab extends StatefulWidget {
   const _SectionTab({
     required this.label,
     required this.selected,
+    required this.count,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
+
+  /// Ce qui attend dans la page ; rien à zéro.
+  final int count;
   final VoidCallback onTap;
 
   @override
@@ -241,17 +300,26 @@ class _SectionTabState extends State<_SectionTab> {
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                Text(
-                  widget.label,
-                  style: TextStyle(
-                    fontSize: AppType.callout,
-                    fontWeight: FontWeight.w600,
-                    color: filled
-                        ? FocusFill.ink
-                        : selected || _hovered
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.label,
+                      style: TextStyle(
+                        fontSize: AppType.callout,
+                        fontWeight: FontWeight.w600,
+                        color: filled
+                            ? FocusFill.ink
+                            : selected || _hovered
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
+                      ),
+                    ),
+                    if (widget.count > 0) ...[
+                      const SizedBox(width: 6),
+                      _CountBadge(widget.count),
+                    ],
+                  ],
                 ),
                 if (selected && !filled)
                   Positioned(
@@ -268,6 +336,34 @@ class _SectionTabState extends State<_SectionTab> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Le nombre d'éléments qui attendent, en encre sur blanc.
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.textPrimary,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: AppColors.background,
+          fontSize: AppType.caption,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

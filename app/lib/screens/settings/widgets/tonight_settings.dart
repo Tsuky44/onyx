@@ -84,28 +84,49 @@ class UserTonightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!user.supportsTonightChoice) return const SizedBox.shrink();
-    final server =
-        Provider.of<TonightProvider?>(context)?.off == TonightOff.server;
     return SettingsGroup(
       children: [
-        SettingsSwitchTile(
-          icon: AppIcons.moon,
-          title: tr('Idées pour ce soir'),
-          subtitle: server
-              ? tr('Désactivées pour tout le serveur.')
-              : switch (user.tonightOff) {
-                  TonightOff.self => tr('Désactivées par {0}.', [user.username]),
-                  TonightOff.admin || TonightOff.server => tr(
-                      'Désactivées par un administrateur : {0} ne peut pas les '
-                      'remettre.',
-                      [user.username]),
-                  null => tr('{0} peut aussi les désactiver dans son compte.',
-                      [user.username]),
-                },
-          value: !server && user.tonightOff == null,
-          onChanged: editable && !server ? (_) => onToggle() : null,
-        ),
+        UserTonightTile(user: user, editable: editable, onToggle: onToggle),
       ],
+    );
+  }
+}
+
+/// La ligne de [UserTonightCard], pour la fiche d'un téléphone qui la range
+/// avec les autres actions du compte. À ne montrer que si
+/// [User.supportsTonightChoice].
+class UserTonightTile extends StatelessWidget {
+  const UserTonightTile({
+    super.key,
+    required this.user,
+    required this.editable,
+    required this.onToggle,
+  });
+
+  final User user;
+  final bool editable;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final server =
+        Provider.of<TonightProvider?>(context)?.off == TonightOff.server;
+    return SettingsSwitchTile(
+      icon: AppIcons.moon,
+      title: tr('Idées pour ce soir'),
+      subtitle: server
+          ? tr('Désactivées pour tout le serveur.')
+          : switch (user.tonightOff) {
+              TonightOff.self => tr('Désactivées par {0}.', [user.username]),
+              TonightOff.admin || TonightOff.server => tr(
+                  'Désactivées par un administrateur : {0} ne peut pas les '
+                  'remettre.',
+                  [user.username]),
+              null => tr('{0} peut aussi les désactiver dans son compte.',
+                  [user.username]),
+            },
+      value: !server && user.tonightOff == null,
+      onChanged: editable && !server ? (_) => onToggle() : null,
     );
   }
 }

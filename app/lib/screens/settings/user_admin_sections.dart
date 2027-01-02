@@ -1,17 +1,15 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/tr.dart';
 import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
-import '../../theme/app_type.dart';
-import '../../widgets/global/onyx_dialog.dart';
 import 'widgets/admin_prompts.dart';
+import 'widgets/settings_labeled_group.dart';
 import 'widgets/settings_ui.dart';
+import 'invitation_link.dart';
 import 'user_admin_actions.dart';
 import 'widgets/user_account_tile.dart';
 
@@ -146,71 +144,10 @@ class _InvitationsSectionState extends State<InvitationsSection> {
 
   Future<void> _create() async {
     setState(() => _creating = true);
-    try {
-      final invitation = await context.read<ApiClient>().createInvitation();
-      if (!mounted) return;
-      setState(() => _creating = false);
-      _showLink(invitation);
-      _load();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _creating = false);
-      _toast(adminErrorText(e), error: true);
-    }
-  }
-
-  /// Shows the link and the raw code together. The link is built from the
-  /// address this client uses, which may be LAN-only; the code always works,
-  /// and on the native apps it is the only way in.
-  void _showLink(Invitation invitation) {
-    final link = context.read<ApiClient>().invitationLink(invitation);
-    showOnyxDialog<void>(
-      context: context,
-      builder: (ctx) => OnyxDialog(
-        title: tr('Invitation créée'),
-        icon: AppIcons.link,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(tr('Lien (navigateur, même réseau que cette adresse) :')),
-            const SizedBox(height: 4),
-            SelectableText(link,
-                style: const TextStyle(fontSize: AppType.footnote)),
-            const SizedBox(height: 16),
-            Text(tr('Code (à saisir dans l’app) :')),
-            const SizedBox(height: 4),
-            SelectableText(invitation.token,
-                style: const TextStyle(fontSize: AppType.footnote)),
-            const SizedBox(height: 16),
-            Text(
-              tr('Valable 7 jours, utilisable une seule fois.'),
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: AppType.footnote),
-            ),
-          ],
-        ),
-        actions: [
-          OnyxDialogAction(
-            label: tr('Copier le code'),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: invitation.token));
-              Navigator.of(ctx).pop();
-              _toast(tr('Code copié.'));
-            },
-          ),
-          OnyxDialogAction(
-            label: tr('Copier le lien'),
-            primary: true,
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: link));
-              Navigator.of(ctx).pop();
-              _toast(tr('Lien copié.'));
-            },
-          ),
-        ],
-      ),
-    );
+    final created = await createInvitationLink(context);
+    if (!mounted) return;
+    setState(() => _creating = false);
+    if (created) _load();
   }
 
   Future<void> _revoke(Invitation invitation) async {
@@ -247,6 +184,41 @@ class _InvitationsSectionState extends State<InvitationsSection> {
     }
   }
 
+  /// [icon] : la pastille de lien, qu'un téléphone n'a pas la place de montrer
+  /// à côté de deux commandes.
+  Widget _tile(Invitation invitation,
+          {required bool isAdmin, bool icon = true}) =>
+      SettingsTile(
+        icon: icon ? AppIcons.link : null,
+        title: invitation.token.length >= 8
+            ? invitation.token.substring(0, 8).toUpperCase()
+            : invitation.token.toUpperCase(),
+        subtitle: isAdmin
+            ? tr('{0} · créée par {1}',
+                [_statusLabel(invitation), invitation.inviter])
+            : _statusLabel(invitation),
+        // Deux icônes : elles restent au bout de la ligne dans la colonne
+        // étroite de la liste des comptes.
+        compactTrailing: true,
+        trailing: invitation.isPending
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: tr('Revoir le lien'),
+                    icon: const Icon(AppIcons.link),
+                    onPressed: () => showInvitationLink(context, invitation),
+                  ),
+                  IconButton(
+                    tooltip: tr('Révoquer'),
+                    icon: const Icon(AppIcons.blocked),
+                    onPressed: () => _revoke(invitation),
+                  ),
+                ],
+              )
+            : null,
+      );
+
   @override
   Widget build(BuildContext context) {
     final title = tr('Invitations');
@@ -263,6 +235,27 @@ class _InvitationsSectionState extends State<InvitationsSection> {
 
     final isAdmin = context.watch<AuthProvider>().permissions.manageUsers;
 
+    if (SettingsLayout.isHandheld(context)) {
+      return SettingsLabeledGroup(
+        label: _invitations.isEmpty
+            ? title
+            : tr('Invitations · {0}', [_invitations.length]),
+        footer: footer,
+        children: [
+          SettingsTile(
+            icon: AppIcons.add,
+            title: _creating ? tr('Création…') : tr('Générer une invitation'),
+            onTap: _creating ? null : _create,
+            showChevron: false,
+          ),
+          if (_error != null)
+            SettingsBanner(_error!, tone: BannerTone.error),
+          for (final invitation in _invitations)
+            _tile(invitation, isAdmin: isAdmin, icon: false),
+        ],
+      );
+    }
+
     return SettingsGroup(
       title: title,
       footer: footer,
@@ -277,36 +270,7 @@ class _InvitationsSectionState extends State<InvitationsSection> {
           SettingsEmptyNote(tr('Aucune invitation pour le moment.'),
               icon: AppIcons.link),
         for (final invitation in _invitations)
-          SettingsTile(
-            icon: AppIcons.link,
-            title: invitation.token.length >= 8
-                ? invitation.token.substring(0, 8).toUpperCase()
-                : invitation.token.toUpperCase(),
-            subtitle: isAdmin
-                ? tr('{0} · créée par {1}',
-                    [_statusLabel(invitation), invitation.inviter])
-                : _statusLabel(invitation),
-            // Deux icônes : elles restent au bout de la ligne dans la colonne
-            // étroite de la liste des comptes.
-            compactTrailing: true,
-            trailing: invitation.isPending
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: tr('Revoir le lien'),
-                        icon: const Icon(AppIcons.link),
-                        onPressed: () => _showLink(invitation),
-                      ),
-                      IconButton(
-                        tooltip: tr('Révoquer'),
-                        icon: const Icon(AppIcons.blocked),
-                        onPressed: () => _revoke(invitation),
-                      ),
-                    ],
-                  )
-                : null,
-          ),
+          _tile(invitation, isAdmin: isAdmin),
       ],
     );
   }

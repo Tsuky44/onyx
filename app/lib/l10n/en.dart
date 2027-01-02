@@ -4407,4 +4407,18 @@ const Map<String, String> kEnglish = <String, String>{
   'sur {0} comptes': 'across {0} accounts',
   'ces 5 dernières minutes': 'in the last 5 minutes',
   'depuis {0} jours ou plus': 'for {0} days or more',
+
+  // La fiche d'un compte sur téléphone.
+  'Accès': 'Access',
+  'Administrateurs · {0}': 'Administrators · {0}',
+  'Membres · {0}': 'Members · {0}',
+  'Enfants · {0}': 'Kids · {0}',
+  'Demandes d’accès · {0}': 'Access requests · {0}',
+  'Invitations · {0}': 'Invitations · {0}',
+  'Profil enfant': 'Child profile',
+  'A tous les droits': 'Has every right',
+  'Droits de ses invitations': 'Rights of their invitations',
+  'Appareils connectés': 'Connected devices',
+  'Touchez un compte pour voir ses droits et ses appareils, ou le modifier.':
+      'Tap an account to see its rights and devices, or to edit it.',
 };

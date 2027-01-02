@@ -9,8 +9,12 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../l10n/tr.dart';
 import '../../widgets/global/onyx_dialog.dart';
+import 'settings_sections.dart';
+import 'widgets/admin/phone_access_request.dart';
 import 'widgets/admin_prompts.dart';
 import 'widgets/permissions_sheet.dart';
+import 'widgets/settings_category_body.dart';
+import 'widgets/settings_labeled_group.dart';
 import 'widgets/settings_ui.dart';
 import 'widgets/user_rights.dart';
 
@@ -47,6 +51,8 @@ class _AccessRequestsSectionState extends State<AccessRequestsSection> {
         _loading = false;
         _error = null;
       });
+      SettingsSectionCount(SettingsSections.access, requests.length)
+          .dispatch(context);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -119,6 +125,12 @@ class _AccessRequestsSectionState extends State<AccessRequestsSection> {
     showSettingsSnack(context, message, error: error);
   }
 
+  String _details(AccessRequest request) => [
+        _waitingFor(request),
+        if (request.deviceName.isNotEmpty) request.deviceName,
+        if (request.message.isNotEmpty) '« ${request.message} »',
+      ].join(' · ');
+
   String _waitingFor(AccessRequest request) {
     final since = request.createdAt;
     if (since == null) return tr('En attente');
@@ -146,6 +158,32 @@ class _AccessRequestsSectionState extends State<AccessRequestsSection> {
     final canChooseGrants =
         context.watch<AuthProvider>().permissions.manageUsers;
 
+    if (SettingsLayout.isHandheld(context)) {
+      return SettingsLabeledGroup(
+        label: _requests.isEmpty
+            ? title
+            : tr('Demandes d’accès · {0}', [_requests.length]),
+        footer: footer,
+        children: [
+          if (_error != null)
+            SettingsBanner(_error!, tone: BannerTone.error)
+          else if (_requests.isEmpty)
+            SettingsEmptyNote(tr('Aucune demande en attente.'),
+                icon: AppIcons.person),
+          for (final request in _requests)
+            PhoneAccessRequest(
+              username: request.username,
+              details: _details(request),
+              busy: _busyId == request.id,
+              onDeny: () => _deny(request),
+              onApprove: () => _approve(request),
+              onChooseGrants:
+                  canChooseGrants ? () => _approveWithGrants(request) : null,
+            ),
+        ],
+      );
+    }
+
     return SettingsGroup(
       title: title,
       footer: footer,
@@ -164,11 +202,7 @@ class _AccessRequestsSectionState extends State<AccessRequestsSection> {
           SettingsTile(
             leading: UserAvatar(request.username, size: 34, rounded: true),
             title: request.username,
-            subtitle: [
-              _waitingFor(request),
-              if (request.deviceName.isNotEmpty) request.deviceName,
-              if (request.message.isNotEmpty) '« ${request.message} »',
-            ].join(' · '),
+            subtitle: _details(request),
             trailing: _busyId == request.id
                 ? const SizedBox(
                     width: 20,

@@ -653,7 +653,7 @@ class _CompactSettingsState extends State<_CompactSettings> {
   }
 }
 
-class _SectionRoute extends StatelessWidget {
+class _SectionRoute extends StatefulWidget {
   const _SectionRoute({
     required this.category,
     required this.section,
@@ -665,14 +665,38 @@ class _SectionRoute extends StatelessWidget {
   final ValueChanged<String> openSection;
 
   @override
+  State<_SectionRoute> createState() => _SectionRouteState();
+}
+
+class _SectionRouteState extends State<_SectionRoute> {
+  /// La page ouverte : sa commande est au bout de la barre de titre.
+  late String _section = widget.section;
+
+  @override
   Widget build(BuildContext context) {
+    final sections = widget.category.sections;
+    final action = sections
+        .firstWhere((s) => s.id == _section, orElse: () => sections.first)
+        .action;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(category.label)),
+      appBar: AppBar(
+        title: Text(widget.category.label),
+        actions: [
+          if (action != null && !TvScope.of(context)) ...[
+            action(context),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
       body: SettingsLayout(
         isWide: false,
-        openSection: openSection,
-        child: category.build(context, section: section),
+        openSection: widget.openSection,
+        child: widget.category.build(
+          context,
+          section: widget.section,
+          onSection: (id) => setState(() => _section = id),
+        ),
       ),
     );
   }

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/models.dart';
 import '../../tv/tv_mode.dart';
 import '../../utils/app_platform.dart';
+import 'invitation_link.dart';
+import 'pages/access_page.dart';
 import 'pages/account_page.dart';
 import 'pages/activity_page.dart';
 import 'pages/admin_devices_page.dart';
@@ -62,11 +64,14 @@ class SettingsCategory {
       sections.any((s) => s.id == sectionId) ||
       anchors.containsKey(sectionId);
 
-  Widget build(BuildContext context, {String? section}) => SettingsCategoryBody(
+  Widget build(BuildContext context,
+          {String? section, ValueChanged<String>? onSection}) =>
+      SettingsCategoryBody(
         title: label,
         sections: sections,
         layout: layout,
         initialSection: section,
+        onSection: onSection,
       );
 }
 
@@ -243,12 +248,28 @@ List<SettingsCategory> settingsCategoriesFor(
       hint: tr('Comptes, invitations, appareils'),
       admin: true,
       layout: SettingsSectionsLayout.tabbed,
+      // Qui invite sans gérer les comptes n'a que cette partie-là : la page
+      // Utilisateurs elle-même.
+      anchors: {
+        if (p.inviteUsers && !p.manageUsers)
+          SettingsSections.access: tr('Accès'),
+      },
       sections: [
         if (p.manageUsers || p.inviteUsers)
           SettingsSection(
             id: SettingsSections.users,
             label: tr('Comptes'),
             builder: (_) => const UsersPage(),
+            action:
+                p.manageUsers ? (_) => const GenerateInvitationButton() : null,
+          ),
+        // Un onglet sur un téléphone ; ailleurs, sous la liste des comptes.
+        if (p.manageUsers)
+          SettingsSection(
+            id: SettingsSections.access,
+            label: tr('Accès'),
+            handheldOnly: true,
+            builder: (_) => const AccessPage(),
           ),
         if (p.manageUsers)
           SettingsSection(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
+import '../../../tv/tv_mode.dart';
 import '../../../tv/tv_touchpad_pace.dart';
 import 'settings_card.dart';
 import 'settings_switch_theme.dart';
@@ -24,6 +25,13 @@ class SettingsLayout extends InheritedWidget {
 
   static SettingsLayout? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SettingsLayout>();
+
+  /// Un écran tenu en main : ni la page large d'un ordinateur, ni un
+  /// téléviseur, qui garde ses listes à la télécommande.
+  static bool isHandheld(BuildContext context) {
+    final layout = maybeOf(context);
+    return layout != null && !layout.isWide && !TvScope.of(context);
+  }
 
   @override
   bool updateShouldNotify(SettingsLayout oldWidget) =>

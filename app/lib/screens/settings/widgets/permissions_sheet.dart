@@ -6,6 +6,7 @@ import '../../../models/models.dart';
 import '../../../services/api_client.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_type.dart';
+import 'admin/rights_draft.dart';
 import 'admin_prompts.dart';
 import 'settings_ui.dart';
 import 'user_rights.dart';
@@ -115,8 +116,7 @@ class PermissionsSheet extends StatefulWidget {
 }
 
 class _PermissionsSheetState extends State<PermissionsSheet> {
-  late Permissions _permissions = widget.user.permissions;
-  late Permissions _inviteGrants = widget.user.inviteGrants;
+  late RightsDraft _draft = RightsDraft.of(widget.user);
   bool _saving = false;
   String? _error;
 
@@ -128,8 +128,8 @@ class _PermissionsSheetState extends State<PermissionsSheet> {
     try {
       await context.read<ApiClient>().updateUserPermissions(
             widget.user.id,
-            _permissions,
-            inviteGrants: _inviteGrants,
+            _draft.permissions,
+            inviteGrants: _draft.inviteGrants,
           );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -153,36 +153,27 @@ class _PermissionsSheetState extends State<PermissionsSheet> {
           children: [
             SettingsSwitchTile(
               title: tr('Administrateur'),
-              value: _permissions.isAdmin,
-              onChanged: (value) => setState(() {
-                _permissions = value
-                    ? Permissions.all
-                    : const Permissions(requestMedia: true);
-                if (!value) _inviteGrants = const Permissions();
-              }),
+              value: _draft.permissions.isAdmin,
+              onChanged: (value) =>
+                  setState(() => _draft = _draft.withAdmin(value)),
             ),
           ],
         ),
         PermissionSwitches(
-          value: _permissions,
-          onChanged: (key, granted) => setState(() {
-            _permissions = writePermission(_permissions, key, granted);
-            if (key == 'invite_users' && !granted) {
-              _inviteGrants = const Permissions();
-            }
-          }),
+          value: _draft.permissions,
+          onChanged: (key, granted) =>
+              setState(() => _draft = _draft.withRight(key, granted)),
         ),
-        if (_permissions.inviteUsers)
+        if (_draft.permissions.inviteUsers)
           PermissionSwitches(
             title: tr('Droits accordés par ses invitations'),
             footer: tr('C’est vous qui décidez ce que ses liens accordent : '
                 'la personne qui invite ne choisit rien, elle ne peut '
                 'donc pas se fabriquer un compte administrateur.'),
-            value: _inviteGrants,
+            value: _draft.inviteGrants,
             locked: const {'manage_users'},
-            onChanged: (key, granted) => setState(() {
-              _inviteGrants = writePermission(_inviteGrants, key, granted);
-            }),
+            onChanged: (key, granted) => setState(
+                () => _draft = _draft.withInviteGrant(key, granted)),
           ),
         if (_error != null) ...[
           SettingsBanner(_error!, tone: BannerTone.error),

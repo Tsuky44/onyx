@@ -357,9 +357,9 @@ List<_Setting> _settings(Permissions p) {
     if (p.deleteMedia)
       _s(SettingsSections.storage, tr('Stockage'), tr('Supprimer des médias'),
           'storage disk space delete free sorraa radarr sonarr'),
-    _s(SettingsSections.users, tr('Demandes d’accès'), tr('Demandes d’accès'),
+    _s(SettingsSections.access, tr('Demandes d’accès'), tr('Demandes d’accès'),
         'access requests inscription'),
-    _s(SettingsSections.users, tr('Invitations'), tr('Invitations'),
+    _s(SettingsSections.access, tr('Invitations'), tr('Invitations'),
         'invite code lien compte'),
   ];
 }
